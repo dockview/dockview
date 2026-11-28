@@ -63,7 +63,11 @@ import {
 } from './tabGroup';
 import { EdgeGroupPosition } from './dockviewShell';
 import { StripTarget, TabStrip } from './tabStrip';
-import { flatIndexOfTarget, tabGroupOfTarget } from './panelPlacement';
+import {
+    flatIndexOfTarget,
+    resolvePanelPlacement,
+    tabGroupOfTarget,
+} from './panelPlacement';
 
 interface GroupMoveEvent {
     groupId: string;
@@ -1483,12 +1487,12 @@ export class DockviewGroupPanelModel
     }
 
     public indexOf(panel: IDockviewPanel): number {
-        return this.tabsContainer.indexOf(panel.id);
+        return this._panels.indexOf(panel);
     }
 
     public toJSON(): GroupPanelViewState {
         const result: GroupPanelViewState = {
-            views: this.tabsContainer.panels,
+            views: this._panels.map((panel) => panel.id),
             activeView: this._activePanel?.id,
             id: this.id,
         };
@@ -1587,11 +1591,7 @@ export class DockviewGroupPanelModel
             skipSetGroupActive?: boolean;
         } = {}
     ): number {
-        const at =
-            options.at ??
-            (options.index === undefined
-                ? undefined
-                : { index: options.index });
+        const at = resolvePanelPlacement(options);
         // Clamp before any mutation: the panel may already have left its
         // source group, so a throw here would orphan it.
         const requested = flatIndexOfTarget(at);
@@ -1975,7 +1975,6 @@ export class DockviewGroupPanelModel
         }
 
         if (hasExistingPanel) {
-            // TODO - need to ensure ordering hasn't changed and if it has need to re-order this.panels
             return;
         }
 
@@ -2360,17 +2359,14 @@ export class DockviewGroupPanelModel
                 return false;
             }
 
-            // ITabsContainer.indexOf(id) is a domain method with no `includes`
-            // counterpart.
-            const fromSameGroup =
-                this.tabsContainer.indexOf(data.panelId) !== -1;
+            const fromSameGroup = this._strip.has(data.panelId);
 
             // a lone panel cannot split its own group when the emptied
             // group would be removed; with `closeEmptyGroups: false` the
             // group stays, so the split is allowed
             if (
                 fromSameGroup &&
-                this.tabsContainer.size === 1 &&
+                this._panels.length === 1 &&
                 this.accessor.options.closeEmptyGroups !== false &&
                 !(
                     type === 'header' &&
@@ -2384,7 +2380,9 @@ export class DockviewGroupPanelModel
             const { groupId, panelId } = data;
             const isSameGroup = this.id === groupId;
             if (isSameGroup && !position) {
-                const oldIndex = this.tabsContainer.indexOf(panelId);
+                const oldIndex = this._panels.findIndex(
+                    (p) => p.id === panelId
+                );
                 if (oldIndex === index) {
                     return false;
                 }

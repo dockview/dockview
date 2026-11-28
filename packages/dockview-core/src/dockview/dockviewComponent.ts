@@ -5943,11 +5943,7 @@ export class DockviewComponent
         sourceItemId: string
     ): void {
         const destinationGroup = options.to.group;
-        const at =
-            options.to.at ??
-            (options.to.index === undefined
-                ? undefined
-                : { index: options.to.index });
+        const at = resolvePanelPlacement(options.to);
 
         if (sourceGroup === destinationGroup) {
             // A reorder within the group: the panel stays put, only its place
