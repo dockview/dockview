@@ -1965,7 +1965,6 @@ export class DockviewGroupPanelModel
 
         if (!hasExistingPanel) {
             this._strip.add(panel, options?.target ?? { index }, index);
-            index = this._strip.toArray().indexOf(panel);
         }
 
         this.tabsContainer.show();
