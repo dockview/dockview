@@ -86,11 +86,9 @@ A tab dropped before the chip, or after the tab group's last tab, lands outside 
 ## Querying tab groups
 
 ```ts
-// Get all tab groups in a group panel, in the order they were created
+// Get all tab groups in a group panel, in the order they appear in the
+// tab strip (empty ones last)
 const tabGroups = api.getTabGroups({ groupId: 'group-1' });
-
-// ...or in the order they appear in the tab strip (empty ones last)
-const inTabOrder = api.getTabGroups({ groupId: 'group-1', order: 'tab' });
 
 // Find which tab group a panel belongs to
 const tabGroup = api.getTabGroupForPanel({
