@@ -295,4 +295,54 @@ describe('pinned state', () => {
             dockview.dispose();
         });
     });
+
+    test('a drop takes a pinned tab into a tab group only when it unpins it', () => {
+        const dockview = setup();
+        for (const id of ['a', 'b', 'c']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+        const group = dockview.groups[0];
+        const x = dockview.api.createTabGroup({ groupId: group.id });
+        for (const panelId of ['a', 'b']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        dockview.getGroupPanel('c')!.api.setPinned(true);
+        const header = (group.model as any).tabsContainer;
+        const dropCIntoX = () => {
+            const transfer =
+                LocalSelectionTransfer.getInstance<PanelTransfer>();
+            transfer.setData(
+                [new PanelTransfer(dockview.id, group.id, 'c')],
+                PanelTransfer.prototype
+            );
+            header.tabs.fireDrop({
+                event: new Event('drop'),
+                index: 1,
+                targetTabGroupId: x.id,
+                indexInTabGroup: 1,
+            });
+            transfer.clearData(PanelTransfer.prototype);
+        };
+
+        // a clamping resolver: the pinned tab stays pinned, out of x
+        header.setDropIndexResolver(() => ({ index: 0 }));
+        dropCIntoX();
+        expect(dockview.getGroupPanel('c')!.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['a', 'b']);
+        expect(order(dockview)).toEqual(['c', 'a', 'b']);
+
+        // a flipping resolver: it unpins and joins x
+        header.setDropIndexResolver((_id: string, index: number) => ({
+            index,
+            pinned: false,
+        }));
+        dropCIntoX();
+        expect(dockview.getGroupPanel('c')!.api.isPinned).toBe(false);
+        expect(x.panelIds).toEqual(['a', 'c', 'b']);
+        dockview.dispose();
+    });
 });

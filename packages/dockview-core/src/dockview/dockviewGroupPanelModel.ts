@@ -733,7 +733,11 @@ export class DockviewGroupPanelModel
                     undefined,
                     undefined,
                     {
-                        target: this._tabDropTarget(event, drop.index),
+                        target: this._pinnedSafeTarget(
+                            draggedPanelId,
+                            drop,
+                            this._tabDropTarget(event, drop.index)
+                        ),
                         pinned: drop.pinned,
                     }
                 );
@@ -2149,6 +2153,29 @@ export class DockviewGroupPanelModel
         return this._tabGroupMap.get(
             typeof tabGroup === 'string' ? tabGroup : tabGroup.id
         );
+    }
+
+    /**
+     * A drop takes a pinned tab into a tab group only when it unpins the
+     * tab (PinnedTabs' flip across the boundary). Otherwise the tab stays
+     * pinned, at the drop's index.
+     */
+    private _pinnedSafeTarget(
+        draggedPanelId: string | null,
+        drop: TabDropResolution,
+        target: TabStripTarget<ITabGroup> | undefined
+    ): TabStripTarget<ITabGroup> | undefined {
+        const dragged = draggedPanelId
+            ? this._panels.find((p) => p.id === draggedPanelId)
+            : undefined;
+        if (
+            dragged?.api.isPinned &&
+            drop.pinned !== false &&
+            tabGroupOfTarget(target) !== undefined
+        ) {
+            return { index: drop.index };
+        }
+        return target;
     }
 
     /** Whether landing at `at` moves `panelId` into or out of a tab group. */
