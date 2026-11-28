@@ -1039,7 +1039,7 @@ export class DockviewGroupPanelModel
     /** Unpin a panel about to join a tab group: tab groups live only in the
      *  unpinned section. */
     private _unpinToJoin(panel: IDockviewPanel | undefined): void {
-        if (!panel?.isPinned) {
+        if (!panel?.isMarkedPinned) {
             return;
         }
         if (this._isPinned(panel)) {
