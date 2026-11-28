@@ -310,11 +310,13 @@ SplitviewPanelApi
 Tab
 TabAnimation
 TabDragEvent
+TabDropResolution
 TabGroupChipsModule
 TabGroupChipsService
 TabGroupColorPalette
 TabGroupOptions
 TabPartInitParameters
+TabStripTarget
 TitleEvent
 ViewFactoryData
 VisibilityEvent

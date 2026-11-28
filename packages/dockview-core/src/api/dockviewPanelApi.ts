@@ -11,7 +11,7 @@ import {
 } from './dockviewGroupPanelApi';
 import { DockviewGroupLocation } from '../dockview/dockviewGroupPanelModel';
 import { DockviewPanelPlacement } from '../dockview/options';
-import { validatePanelPlacement } from '../dockview/panelPlacement';
+import { resolvePanelPlacement } from '../dockview/panelPlacement';
 
 export interface TitleEvent {
     readonly title: string;
@@ -59,10 +59,10 @@ export interface DockviewPanelApi
     readonly title: string | undefined;
     /**
      * Whether this panel's tab is pinned. Pinned tabs render before unpinned
-     * tabs, never overflow, and resist cross-boundary reorder. Owned by the
-     * PinnedTabs module. Reads `false` until a panel is pinned, which requires
-     * `pinnedTabs.enabled` (both `setPinned` and restore are gated on it), so a
-     * component with pinning disabled always reports `false`.
+     * tabs, never overflow, and resist cross-boundary reorder. Needs the
+     * PinnedTabs module and `pinnedTabs.enabled`: while pinning is off this
+     * reads `false`, and a pin set before comes back when it is turned on
+     * again (`onDidChangePinned` fires both times).
      */
     readonly isPinned: boolean;
     /**
@@ -151,7 +151,7 @@ export class DockviewPanelApiImpl
     }
 
     get isPinned(): boolean {
-        return this.panel.isPinned;
+        return this.panel.isPinned && this.accessor.isPinningActive;
     }
 
     get isHidden(): boolean {
@@ -246,7 +246,7 @@ export class DockviewPanelApiImpl
     }
 
     moveTo(options: DockviewPanelMoveParams): void {
-        validatePanelPlacement(options);
+        const at = resolvePanelPlacement(options);
 
         // Programmatic relocation: tag it `'api'` so the `'move'` layout
         // mutation reports the correct origin. User-gesture moves (DnD) drive
@@ -259,9 +259,7 @@ export class DockviewPanelApiImpl
                     position: options.group
                         ? (options.position ?? 'center')
                         : 'center',
-                    index: options.index,
-                    tabGroup: options.tabGroup,
-                    indexInTabGroup: options.indexInTabGroup,
+                    at,
                 },
                 skipSetActive: options.skipSetActive,
             })

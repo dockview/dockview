@@ -10,6 +10,7 @@ import {
     IPinnedTabsService,
     LocalSelectionTransfer,
     PanelTransfer,
+    TabDropResolution,
 } from 'dockview';
 
 /**
@@ -481,6 +482,8 @@ export function computePinnedRowDropIndex(
  * @param currentOrder panel ids in their current strip order
  * @param isPinned     predicate: is this panel id pinned?
  * @param pinnedOrder  canonical order of pinned ids
+ * @deprecated Unused by dockview: pinned tabs are kept first in the tab
+ * strip, in tab order. Read `group.panels` and filter on `api.isPinned`.
  */
 export function computePinnedFirstOrder(
     currentOrder: string[],
@@ -505,16 +508,11 @@ export function computePinnedFirstOrder(
 }
 
 /**
- * Enforces the pinned-first invariant on each group's tab strip. Pinned state
- * itself lives on the panel (`panel.api.isPinned`, mutated through the gated
- * `DockviewComponent.setPanelPinned`); this service only reacts to
- * pinned-state changes and reorders the strip; it never mutates pinned state
- * (except the deliberate cross-boundary-drag flip) or re-implements the tab
- * list.
- *
- * Owns: pinned-first ordering, overflow exclusion, the reorder guard, and (in
- * `separate-row` mode) the pinned second row. Compact rendering + serialization
- * live in core, keyed off the panel's pinned state.
+ * The pinned-tabs UI and drop policy. Pin state lives on the panel, and core
+ * keeps each tab strip in step with it (pinned tabs first, out of overflow).
+ * This service owns the reorder guard (clamp, or flip pin state across the
+ * boundary), the pinned second row in `separate-row` mode, and inline sticky
+ * scrolling.
  */
 export class PinnedTabsService
     implements IPinnedTabsService, IPinnedRowDragHost
@@ -527,11 +525,7 @@ export class PinnedTabsService
      *  `resolveDropIndex`). `undefined` when no row drag is active. */
     private _rowDragPanelId: string | undefined;
 
-    /** Flat set of pinned panel ids: the overflow-exclusion lookup. Panel ids
-     *  are unique component-wide, so a single set serves every group. */
-    private readonly _pinnedIds = new Set<string>();
-
-    /** Live groups, tracked so a `fromJSON` restore can seed every strip. */
+    /** Live groups, tracked to re-render their second rows. */
     private readonly _groups = new Set<DockviewGroupPanel>();
 
     /** Per-group pinned second row (only in `separate-row` mode). */
@@ -580,30 +574,15 @@ export class PinnedTabsService
 
         this._disposable = new CompositeDisposable(
             this._host.onDidPanelPinnedChange((event) => {
-                const group = event.panel.api.group;
-
-                if (event.isPinned) {
-                    this._pinnedIds.add(event.panel.id);
-                } else {
-                    this._pinnedIds.delete(event.panel.id);
-                }
-
-                // The strip has already moved the tab into its section.
-                // Refresh the dropdown so the pin takes effect immediately
-                // rather than waiting for the next resize/observer fire.
-                group.model.header.refreshOverflow();
                 // Move the tab in/out of the pinned second row.
-                this._secondRows.get(group)?.render();
+                this._secondRows.get(event.panel.api.group)?.render();
             }),
-            // Every group's tab strip consults the pinned predicate (overflow)
-            // and the pin-boundary resolver (reorder guard).
+            // Every group's tab strip consults the pin-boundary resolver
+            // (reorder guard).
             this._host.onDidAddGroup((group) => {
                 this._groups.add(group);
-                group.model.header.setOverflowExclude(
-                    this.isExcludedFromOverflow
-                );
                 group.model.header.setDropIndexResolver((panelId, index) =>
-                    this.resolveDropIndex(group, panelId, index)
+                    this.resolveDrop(group, panelId, index)
                 );
                 if (this._separateRow) {
                     this._secondRows.set(
@@ -620,24 +599,11 @@ export class PinnedTabsService
                 this._secondRows.get(group)?.dispose();
                 this._secondRows.delete(group);
             }),
-            // Drop a removed panel from the pinned set so its id can't leak
-            // into the overflow-exclusion lookup (a close is not an unpin).
-            this._host.onDidRemovePanel((panel) => {
-                this._pinnedIds.delete(panel.id);
-            }),
-            // A cross-group move lands a pinned tab in the destination's
-            // pinned section; refresh that group's dropdown.
-            this._host.onDidMovePanel(({ from, to }) => {
-                if (from !== to) {
-                    to.model.header.refreshOverflow();
-                }
-            }),
-            // A restore populates panels' `isPinned` directly (not via the
-            // gated setter), so seed the store from them and re-assert the
-            // invariant once the layout is fully built.
+            // A restore sets pin flags directly: render the second rows once
+            // the layout is built.
             this._host.onDidLayoutFromJSON(() => {
                 for (const group of this._groups) {
-                    this._seedFromRestore(group);
+                    this._secondRows.get(group)?.render();
                 }
             }),
             // A runtime `updateOptions` can flip the mode (inline <-> separate
@@ -653,9 +619,8 @@ export class PinnedTabsService
 
     /** Re-apply the current pinned-tabs mode to an already-tracked group after
      *  a runtime option change: create or tear down its separate row and set
-     *  inline sticky, then re-assert the pinned-first order and overflow so the
-     *  main strip stays consistent. Idempotent, so a no-op change costs nothing
-     *  visible. */
+     *  inline sticky. Core has already re-sorted the strip. Idempotent, so a
+     *  no-op change costs nothing visible. */
     private _reapplyMode(group: DockviewGroupPanel): void {
         if (this._separateRow) {
             let row = this._secondRows.get(group);
@@ -673,59 +638,46 @@ export class PinnedTabsService
             }
             group.model.header.setPinnedSticky(this._inlineSticky);
         }
-        this.enforceOrder(group);
         group.model.header.refreshOverflow();
     }
 
-    /** Seed the pinned set from a restored group's panels (already in
-     *  pinned-first strip order) and re-assert the invariant + overflow. */
-    private _seedFromRestore(group: DockviewGroupPanel): void {
-        for (const panel of group.model.panels) {
-            if (panel.api.isPinned) {
-                this._pinnedIds.add(panel.id);
-            }
-        }
-        this.enforceOrder(group);
-        group.model.header.refreshOverflow();
-        this._secondRows.get(group)?.render();
-    }
+    /** @deprecated Use `panel.api.isPinned`: core keeps pinned tabs out of
+     *  overflow. Always `false`; removed in the next major. */
+    readonly isExcludedFromOverflow = (_panelId: string): boolean => false;
 
-    /**
-     * Keep a panel's tab out of the overflow dropdown when it is pinned. A pure
-     * `Set.has` lookup (no DOM reads) so it is safe to call from the overflow
-     * filter, which re-fires on every resize. Returns `false` while the feature
-     * is dormant.
-     */
-    readonly isExcludedFromOverflow = (panelId: string): boolean => {
-        if (!this._host.options.pinnedTabs?.enabled) {
-            return false;
-        }
-        return this._pinnedIds.has(panelId);
-    };
-
-    /**
-     * Keep a header drop on the correct side of the pin boundary. By default a
-     * cross-boundary drop is **clamped** back (Chrome-style). Opt in to
-     * flipping the dragged panel's pinned state with
-     * `togglePinOnCrossBoundaryDrag: true` (VS-Code-style). The flip happens
-     * before the move, so the strip places the tab in its new section.
-     *
-     * The boundary is the pinned count *excluding the dragged panel*: the
-     * index is counted without it.
-     */
+    /** @deprecated Use `resolveDrop`. Removed in the next major. */
     resolveDropIndex(
         group: DockviewGroupPanel,
         panelId: string,
         index: number
     ): number {
+        return this.resolveDrop(group, panelId, index).index;
+    }
+
+    /**
+     * Keep a header drop on the correct side of the pin boundary. By default a
+     * cross-boundary drop is **clamped** back (Chrome-style). Opt in to
+     * flipping the dragged panel's pinned state with
+     * `togglePinOnCrossBoundaryDrag: true` (VS-Code-style). Nothing changes
+     * here: the drop applies a flip before the move, once `onWillDrop` lets
+     * it go ahead, so the strip places the tab in its new section.
+     *
+     * The boundary is the pinned count *excluding the dragged panel*: the
+     * index is counted without it.
+     */
+    resolveDrop(
+        group: DockviewGroupPanel,
+        panelId: string,
+        index: number
+    ): TabDropResolution {
         if (!this._host.options.pinnedTabs?.enabled) {
-            return index;
+            return { index };
         }
 
         const dragged = group.model.panels.find((p) => p.id === panelId);
         if (!dragged) {
             // Cross-group drop: the boundary is enforced within a group only.
-            return index;
+            return { index };
         }
 
         let boundary = 0;
@@ -749,35 +701,22 @@ export class PinnedTabsService
         if (dragged.api.isPinned) {
             // A pinned tab may land anywhere in [0, boundary].
             if (index <= boundary) {
-                return index;
+                return { index };
             }
-            if (flip) {
-                // Unpin first: the strip then places the tab by the drop.
-                dragged.api.setPinned(false);
-                return index;
-            }
-            return boundary;
+            return flip ? { index, pinned: false } : { index: boundary };
         }
 
         // An unpinned tab may land anywhere in [boundary, end].
         if (index >= boundary) {
-            return index;
+            return { index };
         }
-        if (flip) {
-            // Pin first: the strip then places the tab by the drop.
-            dragged.api.setPinned(true);
-            return index;
-        }
-        return boundary;
+        return flip ? { index, pinned: true } : { index: boundary };
     }
 
-    /**
-     * Re-assert the pinned-first order on `group`'s tab strip, for pinned
-     * state the strip has not seen change: a restore, or pinning turned on or
-     * off (with it off, no tab counts as pinned).
-     */
-    enforceOrder(group: DockviewGroupPanel): void {
-        group.model.reconcilePinnedOrder();
+    /** @deprecated No replacement needed: core re-sorts the strip when pin
+     *  state changes. A no-op; removed in the next major. */
+    enforceOrder(_group: DockviewGroupPanel): void {
+        // core re-sorts the strip itself
     }
 
     dispose(): void {
@@ -786,7 +725,6 @@ export class PinnedTabsService
             controller.dispose();
         }
         this._secondRows.clear();
-        this._pinnedIds.clear();
         this._groups.clear();
     }
 }

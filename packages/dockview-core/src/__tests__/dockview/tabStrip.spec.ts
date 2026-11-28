@@ -32,6 +32,33 @@ describe('TabStrip', () => {
         expect(s.tabGroupOf('a')).toBeUndefined();
     });
 
+    describe("membership is the tab groups' member lists", () => {
+        test('a tab group out of the strip no longer counts', () => {
+            const { s, x } = withTabGroup();
+            s.unwrap(x);
+            // the member list is the caller's to clear
+            expect(x.panelIds).toEqual(['c', 'd', 'e']);
+            expect(s.tabGroupOf('d')).toBeUndefined();
+            expect(s.tabGroups()).toEqual([]);
+        });
+
+        test('a tab group the strip does not hold never counts', () => {
+            const s = strip(['a', 'b']);
+            const other = new TabGroup('other');
+            other.addPanel('a');
+            expect(s.tabGroupOf('a')).toBeUndefined();
+        });
+
+        test('a panel that leaves is no longer a member', () => {
+            const { s, x } = withTabGroup();
+            s.move('d', { index: 0 });
+            expect(x.panelIds).toEqual(['c', 'e']);
+            expect(s.tabGroupOf('d')).toBeUndefined();
+            s.remove('c');
+            expect(x.panelIds).toEqual(['e']);
+        });
+    });
+
     describe('move into a tab group', () => {
         test('places the panel by the tab group, not where it was', () => {
             const { s, x } = withTabGroup();
@@ -255,14 +282,33 @@ describe('TabStrip', () => {
         expect(events).toEqual([]);
     });
 
-    test('finds a drop position among a tab group’s members', () => {
-        const s = strip(['a', 'b', 'c', 'd']);
-        const y = new TabGroup('y');
-        s.move('c', { tabGroup: y });
-        s.move('d', { tabGroup: y });
+    describe('ignores what it does not hold', () => {
+        test('moving an unknown panel changes nothing', () => {
+            const s = strip(['a', 'b']);
+            s.move('zz', { index: 0 });
+            expect(order(s)).toEqual(['a', 'b']);
+        });
 
-        // counted without b, index 2 of `a [y: c d]` is after c
-        expect(s.indexInTabGroupAt(y, 2, 'b')).toBe(1);
-        expect(s.indexInTabGroupAt(y, 1, 'b')).toBe(0);
+        test('a panel in no tab group leaves none', () => {
+            const s = strip(['a', 'b']);
+            expect(s.leave('a')).toBeUndefined();
+            expect(order(s)).toEqual(['a', 'b']);
+        });
+
+        test('moving a tab group with no members changes nothing', () => {
+            const s = strip(['a', 'b']);
+            s.moveTabGroup(new TabGroup('x'), 0);
+            expect(order(s)).toEqual(['a', 'b']);
+        });
+    });
+
+    test('removes a pinned panel from the pinned section', () => {
+        const s = new TabStrip<P>((p) => !!p.pinned);
+        s.add({ id: 'p1', pinned: true }, { index: 0 }, 0);
+        s.add({ id: 'a' }, { index: 1 }, 1);
+
+        expect(s.remove('p1')).toBeUndefined();
+        expect(order(s)).toEqual(['a']);
+        expect(s.has('p1')).toBe(false);
     });
 });

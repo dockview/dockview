@@ -54,7 +54,7 @@ function dropOnStrip(
     group: DockviewGroupPanel,
     panelId: string,
     index: number,
-    targetTabGroupId: string | null,
+    tabGroup: { id: string; index: number } | null,
     viewId: string = dockview.id
 ): void {
     const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
@@ -65,7 +65,8 @@ function dropOnStrip(
     (group.model as any).tabsContainer.tabs.fireDrop({
         event: new Event('drop'),
         index,
-        targetTabGroupId,
+        targetTabGroupId: tabGroup?.id ?? null,
+        indexInTabGroup: tabGroup?.index,
     });
     transfer.clearData(PanelTransfer.prototype);
 }
@@ -231,8 +232,7 @@ describe('tab group placement', () => {
 
             dockview.getGroupPanel('c')!.api.moveTo({
                 group,
-                tabGroup: x.id,
-                indexInTabGroup: 1,
+                at: { tabGroup: x.id, index: 1 },
             });
 
             expect(x.panelIds).toEqual(['a', 'c', 'b', 'd']);
@@ -246,7 +246,9 @@ describe('tab group placement', () => {
             const { dockview, group } = setup();
             const x = createTabGroup(dockview, group, ['a', 'b']);
 
-            dockview.getGroupPanel('d')!.api.moveTo({ group, tabGroup: x });
+            dockview
+                .getGroupPanel('d')!
+                .api.moveTo({ group, at: { tabGroup: x } });
 
             expect(x.panelIds).toEqual(['a', 'b', 'd']);
             expect(strip(group)).toEqual(['a', 'b', 'd', 'c']);
@@ -260,8 +262,7 @@ describe('tab group placement', () => {
 
             dockview.getGroupPanel('d')!.api.moveTo({
                 group,
-                tabGroup: x,
-                indexInTabGroup: 0,
+                at: { tabGroup: x, index: 0 },
             });
 
             expect(x.panelIds).toEqual(['d', 'a', 'b']);
@@ -277,8 +278,7 @@ describe('tab group placement', () => {
 
             dockview.getGroupPanel('b')!.api.moveTo({
                 group,
-                tabGroup: x,
-                indexInTabGroup: 0,
+                at: { tabGroup: x, index: 0 },
             });
 
             expect(group.model.getTabGroups()).toEqual([x]);
@@ -288,14 +288,13 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
 
-        test('tabGroup null leaves the tab group, snapped out of it', () => {
+        test('an index target leaves the tab group, snapped out of it', () => {
             const { dockview, group } = setup();
             const x = createTabGroup(dockview, group, ['a', 'b', 'd']);
 
             dockview.getGroupPanel('b')!.api.moveTo({
                 group,
-                index: 1,
-                tabGroup: null,
+                at: { index: 1 },
             });
 
             expect(x.panelIds).toEqual(['a', 'd']);
@@ -321,8 +320,7 @@ describe('tab group placement', () => {
 
             dockview.getGroupPanel('e')!.api.moveTo({
                 group,
-                tabGroup: x,
-                indexInTabGroup: 1,
+                at: { tabGroup: x, index: 1 },
             });
 
             expect(x.panelIds).toEqual(['a', 'e', 'b']);
@@ -343,12 +341,14 @@ describe('tab group placement', () => {
             dockview.onDidMovePanel((e) =>
                 events.push({
                     id: e.panel.id,
-                    tabGroup: e.tabGroup?.id,
+                    tabGroup: e.at.tabGroup?.id,
                     members: [...x.panelIds],
                 })
             );
 
-            dockview.getGroupPanel('c')!.api.moveTo({ group, tabGroup: x });
+            dockview
+                .getGroupPanel('c')!
+                .api.moveTo({ group, at: { tabGroup: x } });
 
             expect(events).toEqual([
                 { id: 'c', tabGroup: x.id, members: ['a', 'b', 'd', 'c'] },
@@ -369,12 +369,14 @@ describe('tab group placement', () => {
             const y = createTabGroup(dockview, other, ['e'], 'Y');
 
             expect(() =>
-                dockview.getGroupPanel('c')!.api.moveTo({ group, tabGroup: y })
+                dockview
+                    .getGroupPanel('c')!
+                    .api.moveTo({ group, at: { tabGroup: y } })
             ).toThrow(/does not exist in group/);
             expect(() =>
                 dockview.getGroupPanel('c')!.api.moveTo({
                     group,
-                    tabGroup: 'missing',
+                    at: { tabGroup: 'missing' },
                 })
             ).toThrow(/does not exist in group/);
 
@@ -390,18 +392,19 @@ describe('tab group placement', () => {
             const c = dockview.getGroupPanel('c')!;
 
             expect(() =>
-                c.api.moveTo({ group, tabGroup: x, index: 0 })
-            ).toThrow(/index cannot be combined with tabGroup/);
-            expect(() => c.api.moveTo({ group, indexInTabGroup: 0 })).toThrow(
-                /indexInTabGroup requires a tabGroup/
-            );
+                c.api.moveTo({ group, index: 0, at: { tabGroup: x } })
+            ).toThrow(/index cannot be combined with at/);
             expect(() =>
                 dockview.addPanel({
                     id: 'e',
                     component: 'default',
-                    position: { referenceGroup: group, tabGroup: x, index: 1 },
+                    position: {
+                        referenceGroup: group,
+                        index: 1,
+                        at: { tabGroup: x },
+                    },
                 })
-            ).toThrow(/index cannot be combined with tabGroup/);
+            ).toThrow(/index cannot be combined with at/);
 
             expect(strip(group)).toEqual(['a', 'b', 'c', 'd']);
             expect(x.panelIds).toEqual(['a', 'b']);
@@ -419,23 +422,30 @@ describe('tab group placement', () => {
             const c = dockview.getGroupPanel('c')!;
 
             expect(() =>
-                c.api.moveTo({ group, tabGroup: 'missing' })
+                c.api.moveTo({ group, at: { tabGroup: 'missing' } })
             ).toThrow();
             expect(() =>
-                c.api.moveTo({ group, position: 'right', tabGroup: x })
+                c.api.moveTo({ group, position: 'right', at: { tabGroup: x } })
             ).toThrow();
             expect(() =>
                 dockview.addPanel({
                     id: 'e',
                     component: 'default',
-                    position: { referenceGroup: group, tabGroup: 'missing' },
+                    position: {
+                        referenceGroup: group,
+                        at: { tabGroup: 'missing' },
+                    },
                 })
             ).toThrow();
             expect(() =>
                 dockview.addPanel({
                     id: 'e',
                     component: 'default',
-                    position: { referenceGroup: group, tabGroup: x, index: 1 },
+                    position: {
+                        referenceGroup: group,
+                        index: 1,
+                        at: { tabGroup: x },
+                    },
                 })
             ).toThrow();
             expect(() =>
@@ -445,7 +455,7 @@ describe('tab group placement', () => {
                     position: {
                         referencePanel: 'a',
                         direction: 'below',
-                        tabGroup: x,
+                        at: { tabGroup: x },
                     },
                 })
             ).toThrow();
@@ -463,7 +473,7 @@ describe('tab group placement', () => {
                 dockview.getGroupPanel('c')!.api.moveTo({
                     group,
                     position: 'right',
-                    tabGroup: x,
+                    at: { tabGroup: x },
                 })
             ).toThrow(/only be given when placing a panel within a group/);
             expect(dockview.groups).toHaveLength(1);
@@ -481,8 +491,7 @@ describe('tab group placement', () => {
                 component: 'default',
                 position: {
                     referenceGroup: group,
-                    tabGroup: x,
-                    indexInTabGroup: 0,
+                    at: { tabGroup: x, index: 0 },
                 },
             });
 
@@ -503,7 +512,7 @@ describe('tab group placement', () => {
                     position: {
                         referenceGroup: group,
                         direction: 'right',
-                        tabGroup: x,
+                        at: { tabGroup: x },
                     },
                 })
             ).toThrow(/only be given when placing a panel within a group/);
@@ -531,7 +540,7 @@ describe('tab group placement', () => {
             const { dockview, group } = setup();
             const x = createTabGroup(dockview, group, ['a', 'b', 'd']);
 
-            dropOnStrip(dockview, group, 'c', 1, x.id);
+            dropOnStrip(dockview, group, 'c', 1, { id: x.id, index: 1 });
 
             expect(x.panelIds).toEqual(['a', 'c', 'b', 'd']);
             expect(strip(group)).toEqual(['a', 'c', 'b', 'd']);
@@ -567,7 +576,14 @@ describe('tab group placement', () => {
             const { dockview, group } = setup(['a', 'b', 'c']);
             const x = createTabGroup(dockview, group, ['a', 'b']);
 
-            dropOnStrip(dockview, group, 'c', 1, x.id, 'another-instance');
+            dropOnStrip(
+                dockview,
+                group,
+                'c',
+                1,
+                { id: x.id, index: 1 },
+                'another-instance'
+            );
             dropOnStrip(dockview, group, 'a', 0, null, 'another-instance');
 
             expect(x.panelIds).toEqual(['a', 'b']);
@@ -576,15 +592,111 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
 
-        test('a cancelled drop still applies its tab group change in place', () => {
+        test('a cancelled drop changes nothing', () => {
             const { dockview, group } = setup(['a', 'b', 'c']);
             const x = createTabGroup(dockview, group, ['a', 'b']);
             dockview.onWillDrop((event) => event.preventDefault());
 
-            dropOnStrip(dockview, group, 'c', 2, x.id);
+            dropOnStrip(dockview, group, 'c', 2, { id: x.id, index: 2 });
+            dropOnStrip(dockview, group, 'a', 0, null);
+
+            expect(x.panelIds).toEqual(['a', 'b']);
+            expect(strip(group)).toEqual(['a', 'b', 'c']);
+
+            dockview.dispose();
+        });
+
+        test('a drop at its own slot that changes the tab group is a move', () => {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            const moved: string[] = [];
+            dockview.onDidMovePanel((e) => moved.push(e.panel.id));
+
+            dropOnStrip(dockview, group, 'c', 2, { id: x.id, index: 2 });
 
             expect(x.panelIds).toEqual(['a', 'b', 'c']);
-            expect(strip(group)).toEqual(['a', 'b', 'c']);
+            expect(moved).toEqual(['c']);
+
+            dockview.dispose();
+        });
+
+        test('a lone tab dropped at its own slot with no tab group change does nothing', () => {
+            const { dockview, group } = setup(['a']);
+            const moved: string[] = [];
+            dockview.onDidMovePanel((e) => moved.push(e.panel.id));
+
+            dropOnStrip(dockview, group, 'a', 0, null);
+
+            expect(strip(group)).toEqual(['a']);
+            expect(moved).toEqual([]);
+
+            dockview.dispose();
+        });
+    });
+
+    describe('reporting where a tab is', () => {
+        test('onDidMovePanel reports where the panel landed', () => {
+            const { dockview, group } = setup();
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            const ats: unknown[] = [];
+            dockview.onDidMovePanel((e) => ats.push(e.at));
+
+            dockview
+                .getGroupPanel('c')!
+                .api.moveTo({ group, at: { tabGroup: x, index: 1 } });
+            dockview.getGroupPanel('c')!.api.moveTo({ group, index: 3 });
+
+            expect(ats).toEqual([{ tabGroup: x, index: 1 }, { index: 3 }]);
+
+            dockview.dispose();
+        });
+
+        test('a tab bar drop reports where it lands', () => {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            const ats: unknown[] = [];
+            dockview.onWillDrop((e) => ats.push(e.at));
+
+            dropOnStrip(dockview, group, 'c', 1, { id: x.id, index: 1 });
+            dropOnStrip(dockview, group, 'c', 0, null);
+
+            expect(ats).toEqual([{ tabGroup: x, index: 1 }, { index: 0 }]);
+
+            dockview.dispose();
+        });
+
+        test('a drop that carries no panel still reports its tab group', () => {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            const ats: unknown[] = [];
+            dockview.onDidDrop((e) => ats.push(e.at));
+
+            (group.model as any).tabsContainer.tabs.fireDrop({
+                event: new Event('drop'),
+                index: 1,
+                targetTabGroupId: x.id,
+                indexInTabGroup: 1,
+            });
+
+            expect(ats).toEqual([{ tabGroup: x, index: 1 }]);
+
+            dockview.dispose();
+        });
+
+        test('getTabGroups lists tab groups in tab order on request', () => {
+            const { dockview, group } = setup();
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const empty = dockview.api.createTabGroup({ groupId: group.id });
+
+            expect(dockview.api.getTabGroups({ groupId: group.id })).toEqual([
+                x,
+                y,
+                empty,
+            ]);
+            expect(
+                dockview.api.getTabGroups({ groupId: group.id, order: 'tab' })
+            ).toEqual([y, x, empty]);
 
             dockview.dispose();
         });
@@ -662,8 +774,7 @@ describe('tab group placement', () => {
             });
             dockview.getGroupPanel('d')!.api.moveTo({
                 group,
-                tabGroup: x,
-                indexInTabGroup: 0,
+                at: { tabGroup: x, index: 0 },
             });
             group.model.moveTabGroup(x.id, 0);
 
@@ -753,7 +864,9 @@ describe('tab group placement', () => {
                 events.push(`join ${e.panelId}`)
             );
 
-            dockview.getGroupPanel('d')!.api.moveTo({ group, tabGroup: x });
+            dockview
+                .getGroupPanel('d')!
+                .api.moveTo({ group, at: { tabGroup: x } });
 
             // a reorder within the group: no remove or add
             expect(events).toEqual(['member add d', 'join d']);

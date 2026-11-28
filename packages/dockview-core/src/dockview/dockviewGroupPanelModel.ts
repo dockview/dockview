@@ -36,16 +36,20 @@ import {
     GroupDragEvent,
     ITabsContainer,
     TabDragEvent,
+    TabDropIndexEvent,
+    TabDropResolver,
     TabsContainer,
 } from './components/titlebar/tabsContainer';
 import { IWatermarkRenderer } from './types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
+import { TabDropResolution } from './moduleContracts';
 import {
     DockviewDndOverlayEvent,
     DockviewUnhandledDragOverEvent,
     DockviewHeaderDirection,
     DockviewHeaderPosition,
+    TabStripTarget,
 } from './options';
 import { OverlayRenderContainer } from '../overlay/overlayRenderContainer';
 import { TitleEvent } from '../api/dockviewPanelApi';
@@ -58,20 +62,15 @@ import {
     TabGroupOptions,
 } from './tabGroup';
 import { EdgeGroupPosition } from './dockviewShell';
-import { TabStrip } from './tabStrip';
+import { StripTarget, TabStrip } from './tabStrip';
+import { flatIndexOfTarget, tabGroupOfTarget } from './panelPlacement';
 
-interface TabGroupPlacement {
-    /** The tab group a moved panel joins; `null` for none. */
-    tabGroup: string | null;
-    /** Position within `tabGroup`. */
-    indexInTabGroup?: number;
-}
-
-interface GroupMoveEvent extends Partial<TabGroupPlacement> {
+interface GroupMoveEvent {
     groupId: string;
     itemId?: string;
     target: Position;
-    index?: number;
+    /** Where the moved panel, group or tab group lands in the tab strip. */
+    at?: TabStripTarget<ITabGroup>;
     /** The tab group being moved, for a tab group drag. */
     tabGroupId?: string;
 }
@@ -145,6 +144,15 @@ export class DockviewDidDropEvent extends DockviewEvent {
         return this.options.index;
     }
 
+    /**
+     * For a drop on a group's tab bar, where in the tab strip it asks to
+     * land: in a tab group, or at {@link index} outside one. `undefined` for
+     * a drop on a group's content or a layout edge.
+     */
+    get at(): TabStripTarget<ITabGroup> | undefined {
+        return this.options.at;
+    }
+
     get group(): DockviewGroupPanel | undefined {
         return this.options.group;
     }
@@ -159,6 +167,7 @@ export class DockviewDidDropEvent extends DockviewEvent {
             readonly position: Position;
             readonly panel?: IDockviewPanel;
             readonly index?: number;
+            readonly at?: TabStripTarget<ITabGroup>;
             getData(): PanelTransfer | undefined;
             group?: DockviewGroupPanel;
             api: DockviewApi;
@@ -191,6 +200,7 @@ export class DockviewWillDropEvent extends DockviewDidDropEvent {
         readonly position: Position;
         readonly panel?: IDockviewPanel;
         readonly index?: number;
+        readonly at?: TabStripTarget<ITabGroup>;
         getData(): PanelTransfer | undefined;
         kind: DockviewGroupDropLocation;
         group?: DockviewGroupPanel;
@@ -220,9 +230,9 @@ export interface IHeader {
     /** Enable/disable sticky-on-scroll for pinned tabs (PinnedTabs inline mode):
      *  pinned tabs freeze to the left edge as the strip scrolls. No-op default. */
     setPinnedSticky(enabled: boolean): void;
-    /** Register a resolver that clamps/redirects a header drop index (used by
-     *  the PinnedTabs module to enforce the pin boundary). Identity default. */
-    setDropIndexResolver(fn: (panelId: string, index: number) => number): void;
+    /** Register a resolver for header drops against the pin boundary (used
+     *  by the PinnedTabs module). Identity default. */
+    setDropIndexResolver(fn: TabDropResolver): void;
     /** Mount (or clear, with `undefined`) a second tab row above the main strip
      *  (PinnedTabs `separate-row` mode). The module owns the element. */
     setPinnedRow(el: HTMLElement | undefined): void;
@@ -245,6 +255,9 @@ export interface IDockviewGroupPanelModel extends IPanel {
     readonly onDidChangeTabOrder: Event<void>;
     /** Move panels whose pinned state changed into their section. */
     reconcilePinnedOrder(): void;
+    /** Run `fire`, which fires pin changes for this group's panels, then
+     *  re-sort the strip and refresh overflow once. */
+    batchPinChanges(fire: () => void): void;
     readonly onDidActivePanelChange: Event<DockviewGroupActivePanelChangeEvent>;
     readonly onMove: Event<GroupMoveEvent>;
     locked: DockviewGroupPanelLocked;
@@ -399,6 +412,10 @@ export class DockviewGroupPanelModel
         new Emitter<DockviewDndOverlayEvent>();
     readonly onUnhandledDragOver: Event<DockviewDndOverlayEvent> =
         this._onUnhandledDragOver.event;
+
+    /** Set while {@link batchPinChanges} fires pin changes, so the strip
+     *  re-sorts once for all of them. */
+    private _pinChangesBatched = false;
 
     private readonly _tabGroups: TabGroup[] = [];
     private readonly _tabGroupMap = new Map<string, TabGroup>();
@@ -698,48 +715,38 @@ export class DockviewGroupPanelModel
             this.tabsContainer.onDrop((event) => {
                 // Capture panel data before handleDropEvent (which may trigger moves)
                 const dragData = getPanelData();
-                const draggedPanelId = dragData?.panelId ?? null;
-
-                // Let an injected resolver (PinnedTabs) clamp/redirect the drop
-                // index, e.g. so an unpinned tab cannot land left of a pinned
-                // one. Identity by default; only same-panel header drops carry
-                // a panel id to resolve against.
-                const resolvedIndex = this._stripIndexForTabIndex(
-                    draggedPanelId
-                        ? this.tabsContainer.resolveDropIndex(
-                              draggedPanelId,
-                              event.index
-                          )
-                        : event.index,
+                // Only a tab of this dockview is resolved against this
+                // group's pin boundary (PinnedTabs): one from another instance
+                // may share a local panel's id.
+                const draggedPanelId =
+                    dragData?.viewId === this.accessor.id
+                        ? dragData.panelId
+                        : null;
+                const drop: TabDropResolution = draggedPanelId
+                    ? this.tabsContainer.resolveDrop(
+                          draggedPanelId,
+                          event.index
+                      )
+                    : { index: event.index };
+                // The strip reports a position among tabs; hidden panels have
+                // none, so translate it to a strip index.
+                const index = this._stripIndexForTabIndex(
+                    drop.index,
                     draggedPanelId
                 );
 
-                const moved = this.handleDropEvent(
+                this.handleDropEvent(
                     'header',
                     event.event,
                     'center',
-                    resolvedIndex,
+                    index,
                     undefined,
                     undefined,
-                    this._tabGroupPlacementForDrop(
-                        draggedPanelId,
-                        event.targetTabGroupId,
-                        resolvedIndex
-                    )
+                    {
+                        target: this._tabDropTarget(event, index),
+                        pinned: drop.pinned,
+                    }
                 );
-
-                // A drop that moved nothing (refused or cancelled) can still
-                // change the panel's tab group where it stands.
-                if (
-                    !moved &&
-                    draggedPanelId &&
-                    dragData?.viewId === this.accessor.id
-                ) {
-                    this._applyDropTabGroupInPlace(
-                        draggedPanelId,
-                        event.targetTabGroupId
-                    );
-                }
             }),
 
             this.contentContainer.onDidFocus(() => {
@@ -955,7 +962,7 @@ export class DockviewGroupPanelModel
         }
 
         this._bracketTabGroupMutation(() => {
-            this._unpinToJoin(panelId);
+            this._unpinToJoin(this._panels.find((p) => p.id === panelId));
             this._moveInStrip(panelId, () =>
                 this._strip.move(panelId, { tabGroup, index })
             );
@@ -1029,22 +1036,24 @@ export class DockviewGroupPanelModel
         this.tabsContainer.updateTabGroups();
     }
 
-    /** Pinned for tab order: only while pinning is enabled and the pinned
-     *  tabs feature is present, so a stale flag never locks a tab in front. */
+    /** Pinned for tab order: the panel's pin, which counts only while
+     *  pinning is on. */
     private _isPinned(panel: IDockviewPanel): boolean {
-        return (
-            !!panel.api.isPinned &&
-            !!this.accessor.options?.pinnedTabs?.enabled &&
-            !!this.accessor.pinnedTabsService
-        );
+        return panel.api.isPinned;
     }
 
     /** Unpin a panel about to join a tab group: tab groups live only in the
      *  unpinned section. */
-    private _unpinToJoin(panelId: string): void {
-        const panel = this._panels.find((p) => p.id === panelId);
-        if (panel && this._isPinned(panel)) {
+    private _unpinToJoin(panel: IDockviewPanel | undefined): void {
+        if (!panel?.isPinned) {
+            return;
+        }
+        if (this._isPinned(panel)) {
             panel.api.setPinned(false);
+        } else {
+            // pinning is off: clear the flag so the tab stays in its tab
+            // group when pinning comes back
+            panel.setPinned(false);
         }
     }
 
@@ -1053,6 +1062,17 @@ export class DockviewGroupPanelModel
      * pinned panel leaves its tab group for the end of the pinned block, a
      * newly unpinned one goes to the front of the rest.
      */
+    batchPinChanges(fire: () => void): void {
+        this._pinChangesBatched = true;
+        try {
+            fire();
+        } finally {
+            this._pinChangesBatched = false;
+        }
+        this.reconcilePinnedOrder();
+        this.tabsContainer.refreshOverflow();
+    }
+
     reconcilePinnedOrder(): void {
         const changes = this._strip.reconcilePinned();
         if (changes.length === 0) {
@@ -1160,6 +1180,15 @@ export class DockviewGroupPanelModel
         return this._tabGroups;
     }
 
+    /** The tab groups in tab strip order, then those with no tabs. */
+    getTabGroupsInTabOrder(): readonly ITabGroup[] {
+        const placed = this._strip.tabGroups();
+        return [
+            ...placed,
+            ...this._tabGroups.filter((tg) => !placed.includes(tg)),
+        ];
+    }
+
     updateTabGroups(): void {
         this.tabsContainer.updateTabGroups();
     }
@@ -1179,6 +1208,13 @@ export class DockviewGroupPanelModel
 
     getTabGroupForPanel(panelId: string): ITabGroup | undefined {
         return this._findTabGroupForPanel(panelId);
+    }
+
+    tabStripTargetOf(panelId: string): TabStripTarget<ITabGroup> {
+        const tabGroup = this._strip.tabGroupOf(panelId);
+        return tabGroup
+            ? { tabGroup, index: tabGroup.indexOfPanel(panelId) }
+            : { index: this._panels.findIndex((p) => p.id === panelId) };
     }
 
     private _findTabGroupForPanel(panelId: string): TabGroup | undefined {
@@ -1544,34 +1580,34 @@ export class DockviewGroupPanelModel
     public openPanel(
         panel: IDockviewPanel,
         options: {
+            /** Shorthand for `at: { index }`. */
             index?: number;
+            /** Where a newly added panel goes in the tab strip. */
+            at?: TabStripTarget;
             skipSetActive?: boolean;
             skipSetGroupActive?: boolean;
-            /** A tab group in this group for a newly added panel to join. */
-            tabGroupId?: string;
-            /** Position within `tabGroupId`. Defaults to the end. */
-            indexInTabGroup?: number;
         } = {}
     ): number {
+        const at =
+            options.at ??
+            (options.index === undefined
+                ? undefined
+                : { index: options.index });
         // Clamp before any mutation: the panel may already have left its
         // source group, so a throw here would orphan it.
-        if (
-            typeof options.index !== 'number' ||
-            options.index > this.panels.length
-        ) {
-            options.index = this.panels.length;
-        } else if (options.index < 0) {
-            options.index = 0;
-        }
+        const requested = flatIndexOfTarget(at);
+        const index =
+            typeof requested !== 'number' || requested > this.panels.length
+                ? this.panels.length
+                : Math.max(0, requested);
 
-        const tabGroup =
-            options.tabGroupId !== undefined && !this._strip.has(panel.id)
-                ? this._tabGroupMap.get(options.tabGroupId)
-                : undefined;
+        const tabGroup = this._strip.has(panel.id)
+            ? undefined
+            : this._tabGroupNamedBy(at);
 
-        if (tabGroup?.isDisposed === false && this._isPinned(panel)) {
+        if (tabGroup?.isDisposed === false) {
             // tab groups live only in the unpinned section
-            panel.api.setPinned(false);
+            this._unpinToJoin(panel);
         }
 
         // A hidden panel joins (or stays in) the group without a tab and is
@@ -1583,10 +1619,9 @@ export class DockviewGroupPanelModel
             skipSetActive,
         });
 
-        this.doAddPanel(panel, options.index, {
+        this.doAddPanel(panel, index, {
             skipSetActive: skipSetActive,
-            tabGroup,
-            indexInTabGroup: options.indexInTabGroup,
+            target: tabGroup ? { tabGroup, index: at?.index } : undefined,
         });
 
         if (tabGroup && this._strip.tabGroupOf(panel.id) === tabGroup) {
@@ -1630,35 +1665,35 @@ export class DockviewGroupPanelModel
     /**
      * Move a panel already in this group to a new place in its tab strip: a
      * reorder, so it is not removed and re-added and no panel events fire.
-     * Without `tabGroupId` the panel leaves any tab group.
+     * Outside a tab group, or without `at`, the panel leaves any tab group;
+     * without `at` it goes to the end.
      */
     public movePanel(
         panel: IDockviewPanel,
         options: {
-            index?: number;
-            tabGroupId?: string;
-            indexInTabGroup?: number;
+            at?: TabStripTarget;
             skipSetActive?: boolean;
         } = {}
     ): void {
         if (!this._strip.has(panel.id)) {
             return;
         }
-        const tabGroup =
-            options.tabGroupId === undefined
-                ? undefined
-                : this._tabGroupMap.get(options.tabGroupId);
+        const { at } = options;
+        const tabGroup = this._tabGroupNamedBy(at);
 
         this._bracketTabGroupMutation(() => {
             if (tabGroup) {
-                this._unpinToJoin(panel.id);
+                this._unpinToJoin(panel);
             }
             this._moveInStrip(panel.id, () =>
                 this._strip.move(
                     panel.id,
                     tabGroup
-                        ? { tabGroup, index: options.indexInTabGroup }
-                        : { index: options.index ?? this._panels.length }
+                        ? { tabGroup, index: at?.index }
+                        : {
+                              index:
+                                  flatIndexOfTarget(at) ?? this._panels.length,
+                          }
                 )
             );
         });
@@ -1922,23 +1957,14 @@ export class DockviewGroupPanelModel
         index: number = this.panels.length,
         options?: {
             skipSetActive?: boolean;
-            tabGroup?: TabGroup;
-            indexInTabGroup?: number;
+            /** Where in the strip, when not top-level at `index`. */
+            target?: StripTarget;
         }
     ): void {
         const hasExistingPanel = this._strip.has(panel.id);
 
         if (!hasExistingPanel) {
-            this._strip.add(
-                panel,
-                options?.tabGroup
-                    ? {
-                          tabGroup: options.tabGroup,
-                          index: options.indexInTabGroup,
-                      }
-                    : { index },
-                index
-            );
+            this._strip.add(panel, options?.target ?? { index }, index);
             index = this._strip.toArray().indexOf(panel);
         }
 
@@ -1972,7 +1998,14 @@ export class DockviewGroupPanelModel
                 panel.api.onDidParametersChange((event) =>
                     this._onDidPanelParametersChange.fire(event)
                 ),
-                panel.api.onDidChangePinned(() => this.reconcilePinnedOrder())
+                panel.api.onDidChangePinned(() => {
+                    if (this._pinChangesBatched) {
+                        return;
+                    }
+                    this.reconcilePinnedOrder();
+                    // pinned tabs never overflow
+                    this.tabsContainer.refreshOverflow();
+                })
             )
         );
 
@@ -2178,27 +2211,17 @@ export class DockviewGroupPanelModel
         return this.canDisplayOverlay(event, position, 'content');
     }
 
-    /** Join or leave `targetTabGroupId` without moving the panel. */
-    private _applyDropTabGroupInPlace(
-        panelId: string,
-        targetTabGroupId: string | null | undefined
-    ): void {
-        if (targetTabGroupId === null) {
-            this.removePanelFromTabGroup(panelId);
-            return;
+    /** The tab group of this group that `at` names, if any. */
+    private _tabGroupNamedBy(
+        at: TabStripTarget | undefined
+    ): TabGroup | undefined {
+        const tabGroup = tabGroupOfTarget(at);
+        if (tabGroup === undefined) {
+            return undefined;
         }
-        const tabGroup =
-            targetTabGroupId === undefined
-                ? undefined
-                : this._tabGroupMap.get(targetTabGroupId);
-        const index = this._panels.findIndex((p) => p.id === panelId);
-        if (!tabGroup || index === -1) {
-            return;
-        }
-        const indexInTabGroup = tabGroup.panelIds.filter(
-            (id) => this._panels.findIndex((p) => p.id === id) < index
-        ).length;
-        this.addPanelToTabGroup(tabGroup.id, panelId, indexInTabGroup);
+        return this._tabGroupMap.get(
+            typeof tabGroup === 'string' ? tabGroup : tabGroup.id
+        );
     }
 
     /**
@@ -2210,13 +2233,9 @@ export class DockviewGroupPanelModel
      * hidden.
      */
     private _stripIndexForTabIndex(
-        tabIndex: number | undefined,
+        tabIndex: number,
         draggedPanelId: string | null
-    ): number | undefined {
-        if (tabIndex === undefined) {
-            return undefined;
-        }
-
+    ): number {
         let visible = 0;
         let stripIndex = 0;
         for (const panel of this._strip.toArray()) {
@@ -2234,31 +2253,34 @@ export class DockviewGroupPanelModel
         return stripIndex;
     }
 
-    /** The tab group a dropped panel joins, and its position in it, worked
-     *  out from the drop index before the panel moves. */
-    private _tabGroupPlacementForDrop(
-        draggedPanelId: string | null,
-        targetTabGroupId: string | null | undefined,
-        index: number | undefined
-    ): TabGroupPlacement | undefined {
-        if (!draggedPanelId || targetTabGroupId === undefined) {
+    /** Whether landing at `at` moves `panelId` into or out of a tab group. */
+    private _changesTabGroup(
+        panelId: string,
+        at: TabStripTarget<ITabGroup>
+    ): boolean {
+        return tabGroupOfTarget(at) !== this._strip.tabGroupOf(panelId);
+    }
+
+    /**
+     * Where a tab drop asks to land, if it says which tab group: in the one
+     * it names, or top-level at `index` for none (or one this group no
+     * longer has).
+     */
+    private _tabDropTarget(
+        event: TabDropIndexEvent,
+        index: number
+    ): TabStripTarget<ITabGroup> | undefined {
+        const { targetTabGroupId, indexInTabGroup } = event;
+        if (targetTabGroupId === undefined) {
             return undefined;
         }
         const tabGroup =
             targetTabGroupId === null
                 ? undefined
                 : this._tabGroupMap.get(targetTabGroupId);
-        if (!tabGroup) {
-            return { tabGroup: null };
-        }
-        return {
-            tabGroup: tabGroup.id,
-            indexInTabGroup: this._strip.indexInTabGroupAt(
-                tabGroup,
-                index ?? this._panels.length,
-                draggedPanelId
-            ),
-        };
+        return tabGroup
+            ? { tabGroup, index: indexInTabGroup ?? tabGroup.size }
+            : { index };
     }
 
     private handleDropEvent(
@@ -2268,8 +2290,14 @@ export class DockviewGroupPanelModel
         index?: number,
         edge?: boolean,
         edgeGroup?: boolean,
-        tabGroupPlacement?: TabGroupPlacement
+        tabDrop?: {
+            /** Where it asks to land, when it says which tab group. */
+            target?: TabStripTarget<ITabGroup>;
+            /** The pinned state the dropped tab takes, if it changes. */
+            pinned?: boolean;
+        }
     ): boolean {
+        const tabDropTarget = tabDrop?.target;
         if (this.locked === 'no-drop-target') {
             return false;
         }
@@ -2302,11 +2330,17 @@ export class DockviewGroupPanelModel
         const panel =
             typeof index === 'number' ? this.panels[index] : undefined;
 
+        const at =
+            type === 'header' && typeof index === 'number'
+                ? (tabDropTarget ?? { index })
+                : undefined;
+
         const willDropEvent = new DockviewWillDropEvent({
             nativeEvent: event,
             position,
             panel,
             index,
+            at,
             getData: () => getPanelData(),
             kind: getKind(),
             group: this.groupPanel,
@@ -2354,7 +2388,7 @@ export class DockviewGroupPanelModel
                 this._onMove.fire({
                     target: position,
                     groupId: groupId,
-                    index,
+                    at: index === undefined ? undefined : { index },
                     tabGroupId: data.tabGroupId,
                 });
                 return false;
@@ -2371,7 +2405,12 @@ export class DockviewGroupPanelModel
             if (
                 fromSameGroup &&
                 this.tabsContainer.size === 1 &&
-                this.accessor.options.closeEmptyGroups !== false
+                this.accessor.options.closeEmptyGroups !== false &&
+                !(
+                    type === 'header' &&
+                    tabDropTarget !== undefined &&
+                    this._changesTabGroup(data.panelId, tabDropTarget)
+                )
             ) {
                 return false;
             }
@@ -2385,12 +2424,17 @@ export class DockviewGroupPanelModel
                 }
             }
 
+            if (tabDrop?.pinned !== undefined) {
+                // Pin first: the move then places the tab by the drop.
+                const dragged = this._panels.find((p) => p.id === data.panelId);
+                dragged?.api.setPinned(tabDrop.pinned);
+            }
+
             this._onMove.fire({
                 target: position,
                 groupId: data.groupId,
                 itemId: data.panelId,
-                index,
-                ...tabGroupPlacement,
+                at,
             });
             return true;
         } else {
@@ -2400,6 +2444,7 @@ export class DockviewGroupPanelModel
                     position,
                     panel,
                     index,
+                    at,
                     getData: () => getPanelData(),
                     group: this.groupPanel,
                     api: this._api,
