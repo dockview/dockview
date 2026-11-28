@@ -82,6 +82,7 @@ DockviewPanelApi
 DockviewPanelHiddenChangeEvent
 DockviewPanelMoveParams
 DockviewPanelPinnedChangeEvent
+DockviewPanelPlacement
 DockviewPanelRenderer
 DockviewPopoutGroupOptions
 DockviewReadyEvent

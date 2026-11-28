@@ -1,6 +1,8 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { IContentRenderer } from '../../dockview/types';
 import { DockviewPanel } from '../../dockview/dockviewPanel';
+import { fireEvent } from '@testing-library/dom';
+import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -45,6 +47,33 @@ function tabIds(dockview: DockviewComponent, groupId: string): string[] {
 
 function flush(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Drop `panelId` (from `fromGroupId`) on the left half of the tab at
+ *  `tabIndex` in `group`'s strip, as a header drag would. */
+function dropOnTab(
+    dockview: DockviewComponent,
+    group: { id: string; element: HTMLElement },
+    tabIndex: number,
+    fromGroupId: string,
+    panelId: string
+): void {
+    const tab =
+        group.element.querySelectorAll<HTMLElement>('.dv-tab')[tabIndex];
+    jest.spyOn(tab, 'offsetHeight', 'get').mockImplementation(() => 20);
+    jest.spyOn(tab, 'offsetWidth', 'get').mockImplementation(() => 100);
+
+    LocalSelectionTransfer.getInstance().setData(
+        [new PanelTransfer(dockview.id, fromGroupId, panelId)],
+        PanelTransfer.prototype
+    );
+    try {
+        fireEvent.dragEnter(tab);
+        fireEvent.dragOver(tab);
+        fireEvent.drop(tab);
+    } finally {
+        LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
+    }
 }
 
 /**
@@ -530,6 +559,66 @@ describe('hidden panels', () => {
                 'p1',
                 'p2',
                 'p3',
+            ]);
+        });
+    });
+
+    describe('header drops', () => {
+        test('a cross-group drop lands where the tab was dropped, not one slot early', () => {
+            const dockview = createDockview();
+            const { p2, group } = threePanels(dockview);
+            const p4 = dockview.addPanel({
+                id: 'p4',
+                component: 'default',
+                position: { referenceGroup: group },
+            });
+            const p5 = dockview.addPanel({
+                id: 'p5',
+                component: 'default',
+                position: { referencePanel: 'p1', direction: 'right' },
+            });
+            p2.api.setHidden(true);
+            expect(tabIds(dockview, group.id)).toEqual(['p1', 'p3', 'p4']);
+
+            // drop p5 between p3 and p4: tab index 2, which is strip index 3
+            dropOnTab(dockview, group, 2, p5.group.id, 'p5');
+
+            expect(tabIds(dockview, group.id)).toEqual([
+                'p1',
+                'p3',
+                'p5',
+                'p4',
+            ]);
+            expect(group.panels.map((p) => p.id)).toEqual([
+                'p1',
+                'p2',
+                'p3',
+                'p5',
+                'p4',
+            ]);
+            expect(p4.group).toBe(group);
+        });
+
+        test('a same-group reorder past a hidden panel lands where it was dropped', () => {
+            const dockview = createDockview();
+            const { p2, group } = threePanels(dockview);
+            dockview.addPanel({
+                id: 'p4',
+                component: 'default',
+                position: { referenceGroup: group },
+            });
+            p2.api.setHidden(true);
+            expect(tabIds(dockview, group.id)).toEqual(['p1', 'p3', 'p4']);
+
+            // drag p1 to the left half of p4's tab: between p3 and p4
+            dropOnTab(dockview, group, 2, group.id, 'p1');
+
+            expect(tabIds(dockview, group.id)).toEqual(['p3', 'p1', 'p4']);
+            expect(group.panels.map((p) => p.id)).toEqual([
+                'p2',
+                'p3',
+                'p1',
+                'p4',
             ]);
         });
     });
