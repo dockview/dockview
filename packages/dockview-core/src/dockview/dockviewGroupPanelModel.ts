@@ -886,18 +886,6 @@ export class DockviewGroupPanelModel
         });
         this._tabGroups.push(tabGroup);
         this._tabGroupMap.set(id, tabGroup);
-        tabGroup.setOwner({
-            addPanel: (panelId, index) =>
-                this.addPanelToTabGroup(id, panelId, index),
-            removePanel: (panelId) => {
-                if (this._strip.tabGroupOf(panelId) !== tabGroup) {
-                    return false;
-                }
-                this.removePanelFromTabGroup(panelId);
-                return true;
-            },
-        });
-
         this._tabGroupDisposables.set(
             id,
             new CompositeDisposable(
@@ -1235,7 +1223,6 @@ export class DockviewGroupPanelModel
         if (index !== -1) {
             this._tabGroups.splice(index, 1);
             this._tabGroupMap.delete(tabGroup.id);
-            tabGroup.setOwner(undefined);
             // Any members stay where they are, as top-level tabs; disposed
             // directly, as when dissolved, each one leaves first (not while
             // the group itself is being disposed).
