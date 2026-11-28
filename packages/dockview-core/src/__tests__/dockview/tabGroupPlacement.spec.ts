@@ -1078,4 +1078,56 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
     });
+
+    describe('joining a collapsed tab group', () => {
+        function withCollapsed(): {
+            dockview: DockviewComponent;
+            group: DockviewGroupPanel;
+            x: ITabGroup;
+        } {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+            return { dockview, group, x };
+        }
+
+        test('the active tab moved in is replaced by a visible one', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview
+                .getGroupPanel('c')!
+                .api.moveTo({ group, at: { tabGroup: x } });
+
+            expect(x.panelIds).toEqual(['a', 'b', 'c']);
+            expect(group.activePanel?.id).toBe('d');
+            dockview.dispose();
+        });
+
+        test('the active tab added through the api is replaced by a visible one', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId: 'c',
+            });
+
+            expect(group.activePanel?.id).toBe('d');
+            dockview.dispose();
+        });
+
+        test('another tab joining leaves the active tab alone', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId: 'd',
+            });
+
+            expect(group.activePanel?.id).toBe('c');
+            dockview.dispose();
+        });
+    });
 });

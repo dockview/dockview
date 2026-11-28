@@ -957,6 +957,7 @@ export class DockviewGroupPanelModel
                 this._strip.move(panelId, { tabGroup, index })
             );
         });
+        this._keepActivePanelVisible();
     }
 
     /** Move a panel to a new index within its tab group. */
@@ -1242,6 +1243,17 @@ export class DockviewGroupPanelModel
                     tabGroupDisposable.dispose();
                 });
             }
+        }
+    }
+
+    /** The active panel is never inside a collapsed tab group: one that
+     *  joined one gives way to a visible panel, as on a collapse. */
+    private _keepActivePanelVisible(): void {
+        const tabGroup =
+            this._activePanel &&
+            this._findTabGroupForPanel(this._activePanel.id);
+        if (tabGroup?.collapsed) {
+            this._handleGroupCollapse(tabGroup);
         }
     }
 
@@ -1610,6 +1622,7 @@ export class DockviewGroupPanelModel
         if (this._activePanel === panel) {
             // already on display: a re-render would remount the content
             this.contentContainer.openPanel(panel);
+            this._keepActivePanelVisible();
             return this._panels.indexOf(panel);
         }
 
@@ -1629,6 +1642,7 @@ export class DockviewGroupPanelModel
             panel.runEvents();
         }
 
+        this._keepActivePanelVisible();
         return this._panels.indexOf(panel);
     }
 
@@ -1672,6 +1686,7 @@ export class DockviewGroupPanelModel
             this.doSetActivePanel(panel);
             this.updateContainer();
         }
+        this._keepActivePanelVisible();
     }
 
     public removePanel(
