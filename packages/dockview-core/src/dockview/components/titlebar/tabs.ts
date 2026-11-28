@@ -57,16 +57,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private selectedIndex = -1;
     private _showTabsOverflowControl = false;
     /**
-     * Predicate that keeps a panel's tab out of the overflow dropdown
-     * regardless of visibility, on top of pinned tabs, which never overflow.
-     * Defaults to a no-op. Must stay a pure lookup (no DOM reads) because it
-     * runs inside the overflow filter, which the `OverflowObserver` re-fires on
-     * every resize.
-     */
-    private _overflowExclude: (panelId: string) => boolean = () => false;
-    /**
      * Predicate that forces a panel's tab into the overflow dropdown regardless
-     * of horizontal fit, the complement of {@link _overflowExclude}. Wired by
+     * of horizontal fit; pinned tabs, which never overflow, win. Wired by
      * the MultiRowTabs module: in wrap mode tabs never clip horizontally (they
      * wrap), so the `OverflowObserver` detects nothing; this routes the surplus
      * rows beyond `overflow.maxRows` into the dropdown. Defaults to a no-op so
@@ -135,30 +127,19 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         tabs: string[];
         tabGroups: string[];
         /**
-         * Overflow-excluded (pinned) tabs that have themselves clipped out of
-         * the strip. Rendered in a dedicated "Pinned" section at the top of the
-         * dropdown so an overflowing pinned block stays reachable. Empty unless
-         * the {@link _overflowExclude} predicate is wired (PinnedTabs module).
+         * Pinned tabs that have themselves clipped out of the strip. Rendered
+         * in a dedicated "Pinned" section at the top of the dropdown so an
+         * overflowing pinned block stays reachable. Empty unless pinning is on
+         * (PinnedTabs module).
          */
         pinnedTabs: string[];
         reset: boolean;
     }>();
     readonly onOverflowTabsChange = this._onOverflowTabsChange.event;
 
-    /**
-     * Register a predicate excluding panels from the overflow dropdown (pinned
-     * tabs). Re-evaluates the dropdown immediately if overflow is being
-     * observed. Passing `() => false` restores default behaviour.
-     */
-    setOverflowExclude(fn: (panelId: string) => boolean): void {
-        this._overflowExclude = fn;
-        this.refreshOverflow();
-    }
-
-    /** Whether a tab stays out of the overflow dropdown: it is pinned, or
-     *  {@link setOverflowExclude} excludes it. */
+    /** Whether a tab stays out of the overflow dropdown: it is pinned. */
     private _isExcludedFromOverflow(tab: Tab): boolean {
-        return !!tab.panel.api?.isPinned || this._overflowExclude(tab.panel.id);
+        return !!tab.panel.api?.isPinned;
     }
 
     /**

@@ -1,6 +1,6 @@
 // Force every tab to be reported as clipped so `toggleDropdown` would, by
 // default, push them all into the overflow set, isolating the effect of the
-// overflow-exclusion predicate from jsdom's zero-geometry.
+// pinned tabs from jsdom's zero-geometry.
 jest.mock('../../../../dom', () => {
     const actual = jest.requireActual('../../../../dom');
     return {
@@ -48,7 +48,18 @@ function createTabs(): Tabs {
     return new Tabs(group, accessor, { showTabsOverflowControl: true });
 }
 
-describe('tabs: overflow exclusion seam', () => {
+/** Pin the tabs `pinned` picks, as `panel.api.isPinned` reports them. */
+function pinTabs(tabs: Tabs, pinned: (id: string) => boolean): void {
+    for (const tab of tabs.tabs) {
+        (tab.panel as any).api = {
+            ...tab.panel.api,
+            isPinned: pinned(tab.panel.id),
+        };
+    }
+    tabs.refreshOverflow();
+}
+
+describe('tabs: pinned tabs stay out of overflow', () => {
     const overflowIds = (tabs: Tabs): string[] => {
         const events: { tabs: string[] }[] = [];
         const sub = tabs.onOverflowTabsChange((e) => events.push(e));
@@ -57,7 +68,7 @@ describe('tabs: overflow exclusion seam', () => {
         return events[events.length - 1]?.tabs ?? [];
     };
 
-    test('with no predicate every clipped tab is in the overflow set', () => {
+    test('with nothing pinned every clipped tab is in the overflow set', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
@@ -67,19 +78,19 @@ describe('tabs: overflow exclusion seam', () => {
         tabs.element.remove();
     });
 
-    test('excluded panels never enter the overflow set', () => {
+    test('pinned panels never enter the overflow set', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
         tabs.openPanel(createMockPanel('c'));
 
-        tabs.setOverflowExclude((id) => id === 'b');
+        pinTabs(tabs, (id) => id === 'b');
 
         expect(overflowIds(tabs)).toEqual(['a', 'c']);
         tabs.element.remove();
     });
 
-    test('setOverflowExclude recomputes immediately while observing', () => {
+    test('refreshOverflow recomputes immediately while observing', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
@@ -87,20 +98,20 @@ describe('tabs: overflow exclusion seam', () => {
         const events: { tabs: string[] }[] = [];
         tabs.onOverflowTabsChange((e) => events.push(e));
 
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
 
-        // The setter itself fired a recompute (no manual toggleDropdown).
+        // refreshOverflow fired a recompute (no manual toggleDropdown).
         expect(events[events.length - 1].tabs).toEqual(['b']);
         tabs.element.remove();
     });
 
-    test('resetting the predicate restores default behaviour', () => {
+    test('unpinning restores default behaviour', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
 
-        tabs.setOverflowExclude((id) => id === 'a');
-        tabs.setOverflowExclude(() => false);
+        pinTabs(tabs, (id) => id === 'a');
+        pinTabs(tabs, () => false);
 
         expect(overflowIds(tabs)).toEqual(['a', 'b']);
         tabs.element.remove();

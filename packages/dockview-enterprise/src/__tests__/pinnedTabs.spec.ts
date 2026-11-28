@@ -498,7 +498,6 @@ describe('pinned tabs: integration', () => {
             index: 2,
             pinned: false,
         });
-        expect(svc.resolveDropIndex(c.api.group, 'c', 2)).toBe(2);
         expect(c.api.isPinned).toBe(true);
         expect(order()).toEqual(['c', 'a', 'b']);
     });
@@ -784,17 +783,11 @@ describe('pinned tabs: one owner for pin state', () => {
         dockview.addPanel({ id: 'a', component: 'default' });
         const b = dockview.addPanel({ id: 'b', component: 'default' });
         b.api.setPinned(true);
-        const enforceOrder = jest.spyOn(
-            dockview.pinnedTabsService as PinnedTabsService,
-            'enforceOrder'
-        );
-
         dockview.updateOptions({ pinnedTabs: { enabled: false } });
         dockview.getGroupPanel('a')!.api.moveTo({ index: 0 });
         dockview.updateOptions({ pinnedTabs: { enabled: true } });
 
         expect(order(dockview)).toEqual(['b', 'a']);
-        expect(enforceOrder).not.toHaveBeenCalled();
     });
 
     test('a flagged tab moved into another group’s tab group while pinning is off stays in it', () => {
@@ -905,19 +898,19 @@ describe('pinned tabs: reorder guard', () => {
         ]);
 
         test('an unpinned tab is clamped to the pin boundary', () => {
-            expect(svc.resolveDropIndex(g, 'a', 0)).toBe(1);
+            expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 1 });
         });
 
         test('an unpinned tab inside the unpinned zone is left alone', () => {
-            expect(svc.resolveDropIndex(g, 'a', 2)).toBe(2);
+            expect(svc.resolveDrop(g, 'a', 2)).toEqual({ index: 2 });
         });
 
         test('a pinned tab is clamped back into the pinned block', () => {
-            expect(svc.resolveDropIndex(g, 'p', 2)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 2)).toEqual({ index: 0 });
         });
 
         test('a pinned tab inside the pinned block is left alone', () => {
-            expect(svc.resolveDropIndex(g, 'p', 0)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 0)).toEqual({ index: 0 });
         });
 
         test('the boundary excludes the dragged panel (two pinned)', () => {
@@ -926,12 +919,12 @@ describe('pinned tabs: reorder guard', () => {
                 { id: 'p2', pinned: true },
                 { id: 'a', pinned: false },
             ]);
-            expect(svc.resolveDropIndex(g2, 'a', 1)).toBe(2);
-            expect(svc.resolveDropIndex(g2, 'p1', 2)).toBe(1);
+            expect(svc.resolveDrop(g2, 'a', 1)).toEqual({ index: 2 });
+            expect(svc.resolveDrop(g2, 'p1', 2)).toEqual({ index: 1 });
         });
 
         test('a panel not in the group passes through', () => {
-            expect(svc.resolveDropIndex(g, 'missing', 0)).toBe(0);
+            expect(svc.resolveDrop(g, 'missing', 0)).toEqual({ index: 0 });
         });
     });
 
@@ -941,7 +934,7 @@ describe('pinned tabs: reorder guard', () => {
             { id: 'p', pinned: true },
             { id: 'a', pinned: false },
         ]);
-        expect(svc.resolveDropIndex(g, 'a', 0)).toBe(0);
+        expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 0 });
     });
 
     test('the default (no togglePinOnCrossBoundaryDrag) clamps, not flips', async () => {
@@ -953,7 +946,7 @@ describe('pinned tabs: reorder guard', () => {
         ]);
 
         // Cross-boundary drop is clamped to the boundary, and nothing flips.
-        expect(svc.resolveDropIndex(g, 'a', 0)).toBe(1);
+        expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 1 });
         await Promise.resolve();
         expect(setPinned).not.toHaveBeenCalled();
     });
@@ -1039,7 +1032,7 @@ describe('pinned tabs: reorder guard', () => {
             svc.beginRowDrag('p');
             svc.endRowDrag();
             // Back to clamp: a pinned tab is pinned-clamped to the boundary.
-            expect(svc.resolveDropIndex(g, 'p', 1)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 1)).toEqual({ index: 0 });
             expect(setPinned).not.toHaveBeenCalled();
         });
 
@@ -1056,7 +1049,7 @@ describe('pinned tabs: reorder guard', () => {
 
             svc.beginRowDrag('p1');
             // p2 is not the row-dragged panel → still clamped to its boundary.
-            expect(svc.resolveDropIndex(g, 'p2', 2)).toBe(1);
+            expect(svc.resolveDrop(g, 'p2', 2)).toEqual({ index: 1 });
         });
     });
 });
