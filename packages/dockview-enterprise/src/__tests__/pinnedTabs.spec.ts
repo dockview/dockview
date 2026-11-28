@@ -507,7 +507,8 @@ describe('pinned tabs: integration', () => {
         dockview: DockviewComponent,
         panel: { api: any },
         index: number,
-        viewId: string = dockview.id
+        viewId: string = dockview.id,
+        tabGroup: { id: string; index: number } | null = null
     ): void => {
         const group = panel.api.group;
         const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
@@ -518,10 +519,53 @@ describe('pinned tabs: integration', () => {
         group.model.header.tabs.fireDrop({
             event: new Event('drop'),
             index,
-            targetTabGroupId: null,
+            targetTabGroupId: tabGroup?.id ?? null,
+            indexInTabGroup: tabGroup?.index,
         });
         transfer.clearData(PanelTransfer.prototype);
     };
+
+    /** `c` pinned in front of tab group X = [a, b]. */
+    const pinnedBeforeTabGroup = (dockview: DockviewComponent) => {
+        const { a, c, order } = threePanels(dockview);
+        const x = dockview.api.createTabGroup({ groupId: a.api.group.id });
+        for (const panelId of ['a', 'b']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: a.api.group.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        c.api.setPinned(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+        return { c, x, order };
+    };
+
+    test('in clamp mode a pinned tab dropped into a tab group stays pinned, out of it', () => {
+        const dockview = make({ enabled: true });
+        const { c, x, order } = pinnedBeforeTabGroup(dockview);
+
+        // between a and b
+        dropOnStrip(dockview, c, 1, dockview.id, { id: x.id, index: 1 });
+
+        expect(c.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['a', 'b']);
+        expect(order()).toEqual(['c', 'a', 'b']);
+    });
+
+    test('with togglePinOnCrossBoundaryDrag a pinned tab dropped into a tab group unpins and joins it', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, x, order } = pinnedBeforeTabGroup(dockview);
+
+        dropOnStrip(dockview, c, 1, dockview.id, { id: x.id, index: 1 });
+
+        expect(c.api.isPinned).toBe(false);
+        expect(x.panelIds).toEqual(['a', 'c', 'b']);
+        expect(order()).toEqual(['a', 'c', 'b']);
+    });
 
     test('a header drop across the boundary flips the pin, then lands there', () => {
         const dockview = make({
@@ -1384,6 +1428,31 @@ describe('pinned tabs: separate-row mode', () => {
         // Pinned block is now [a, c]; the unpinned 'b' stays behind it.
         expect(order()).toEqual(['a', 'c', 'b']);
         expect(rowTabs().map((el) => el.textContent)).toEqual(['a', 'c']);
+    });
+
+    test('a tab from another dockview dropped into the row pins nothing here', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        const c = dockview.addPanel({ id: 'c', component: 'default' });
+        a.api.setPinned(true);
+        mockRowGeometry();
+
+        // another dockview's tab whose group and panel ids match local `c`
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer('another-dockview', c.api.group.id, 'c')],
+            PanelTransfer.prototype
+        );
+        const row = container.querySelector('.dv-pinned-row')!;
+        row.dispatchEvent(
+            new MouseEvent('dragover', { bubbles: true, clientX: 999 })
+        );
+        row.dispatchEvent(
+            new MouseEvent('drop', { bubbles: true, clientX: 999 })
+        );
+        transfer.clearData(PanelTransfer.prototype);
+
+        expect(c.api.isPinned).toBe(false);
     });
 
     test('pin-by-drag-in honours the drop slot within the pinned block', () => {

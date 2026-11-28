@@ -81,6 +81,7 @@ function createTabs(
         locked: false,
         model: fromPartial({
             canDisplayOverlay: jest.fn().mockReturnValue(true),
+            confirmTabGroupDrop: jest.fn().mockReturnValue(true),
             dropTargetContainer: undefined,
         }),
     });

@@ -4790,10 +4790,14 @@ export class DockviewComponent
                 maximumHeight: state.maximumHeight,
             } as AddPanelOptions);
 
-            // As on load, the pinned flag only applies where pinning is on;
-            // `setPanelPinned` ignores it otherwise.
+            // As on load, the stored flag is kept whether or not pinning is
+            // on; it counts only while it is.
             if (state.pinned) {
-                this.setPanelPinned(panel, true);
+                if (this.isPinningActive) {
+                    this.setPanelPinned(panel, true);
+                } else {
+                    panel.setPinned(true);
+                }
             }
 
             return panel;
@@ -5942,11 +5946,7 @@ export class DockviewComponent
         sourceItemId: string
     ): void {
         const destinationGroup = options.to.group;
-        const at =
-            options.to.at ??
-            (options.to.index === undefined
-                ? undefined
-                : { index: options.to.index });
+        const at = resolvePanelPlacement(options.to);
 
         if (sourceGroup === destinationGroup) {
             // A reorder within the group: the panel stays put, only its place
@@ -6367,8 +6367,13 @@ export class DockviewComponent
                 }
             });
 
-            // Recreate the tab group in the destination
+            // Recreate the tab group in the destination, under its own id
+            // unless the destination already has a tab group with it
+            const idTaken = targetGroup.model
+                .getTabGroups()
+                .some((tg) => tg.id === tabGroupId);
             const newTabGroup = targetGroup.model.createTabGroup({
+                id: idTaken ? undefined : tabGroupId,
                 label,
                 color,
                 collapsed,
