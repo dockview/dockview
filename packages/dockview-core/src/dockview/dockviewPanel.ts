@@ -283,12 +283,8 @@ export class DockviewPanel
 
         this.setTitle(state.title ?? this.id);
         this.setRenderer(state.renderer ?? this.accessor.renderer);
-        // Honour the serialized pinned flag only when pinning is enabled (see
-        // the deserializer for the rationale); disabled → load unpinned.
-        this.setPinned(
-            (state.pinned ?? false) &&
-                !!this.accessor.options.pinnedTabs?.enabled
-        );
+        // The stored flag loads whether or not pinning is on.
+        this.setPinned(state.pinned ?? false);
         this.setHidden(state.hidden ?? false);
 
         // state.contentComponent;

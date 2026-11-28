@@ -2,6 +2,7 @@ import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { IContentRenderer } from '../../dockview/types';
 import { ITabGroup } from '../../dockview/tabGroup';
+import { fireEvent } from '@testing-library/dom';
 import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
 
 class TestContent implements IContentRenderer {
@@ -966,6 +967,361 @@ describe('tab group placement', () => {
             expect(added).toEqual(['a', 'b']);
 
             dockview.dispose();
+        });
+    });
+
+    describe('dropping a tab group chip', () => {
+        /** Drop the chip of tab group `source` (of group `sourceGroupId` in
+         *  dockview `viewId`) on the chip of `onto`. */
+        function dropChip(
+            group: DockviewGroupPanel,
+            onto: ITabGroup,
+            source: { viewId: string; groupId: string; tabGroupId: string }
+        ): void {
+            const transfer =
+                LocalSelectionTransfer.getInstance<PanelTransfer>();
+            transfer.setData(
+                [
+                    new PanelTransfer(
+                        source.viewId,
+                        source.groupId,
+                        null,
+                        source.tabGroupId
+                    ),
+                ],
+                PanelTransfer.prototype
+            );
+            (group.model as any).tabsContainer.tabs._handleChipDrop(onto, {
+                nativeEvent: new Event('drop'),
+            });
+            transfer.clearData(PanelTransfer.prototype);
+        }
+
+        test('moves a tab group of this dockview', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: group.id,
+                tabGroupId: x.id,
+            });
+
+            expect(strip(group)).toEqual(['c', 'd', 'a', 'b']);
+            dockview.dispose();
+        });
+
+        test('changes nothing when onWillDrop cancels it', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            const kinds: string[] = [];
+            dockview.onWillDrop((event) => {
+                kinds.push(event.kind);
+                event.preventDefault();
+            });
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: group.id,
+                tabGroupId: x.id,
+            });
+
+            expect(kinds).toEqual(['tab']);
+            expect(strip(group)).toEqual(['a', 'b', 'c', 'd']);
+            dockview.dispose();
+        });
+
+        test('a group that takes no drops refuses it', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            group.locked = 'no-drop-target';
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: group.id,
+                tabGroupId: x.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b', 'c', 'd']);
+            dockview.dispose();
+        });
+
+        test('a locked group refuses one from another group', () => {
+            const { dockview, group } = setup(['a', 'b']);
+            dockview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { referenceGroup: group, direction: 'right' },
+            });
+            const other = dockview.getGroupPanel('e')!.group;
+            const z = createTabGroup(dockview, other, ['e'], 'Z');
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            group.locked = true;
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: other.id,
+                tabGroupId: z.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b']);
+            expect(strip(other)).toEqual(['e']);
+            dockview.dispose();
+        });
+
+        test('one from another dockview never moves a local tab group with its id', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            const dropped: string[] = [];
+            dockview.onDidDrop((event) =>
+                dropped.push(event.getData()!.tabGroupId!)
+            );
+
+            // another dockview's chip whose ids match local ones
+            dropChip(group, y, {
+                viewId: 'another-dockview',
+                groupId: group.id,
+                tabGroupId: x.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b', 'c', 'd']);
+            expect(x.panelIds).toEqual(['c', 'd']);
+            // the app hears about it, as for a tab from another dockview
+            expect(dropped).toEqual([x.id]);
+            dockview.dispose();
+        });
+
+        test("one from another dockview never pulls in a local group's tab group", () => {
+            const { dockview, group } = setup(['a', 'b']);
+            dockview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { referenceGroup: group, direction: 'right' },
+            });
+            const other = dockview.getGroupPanel('e')!.group;
+            const z = createTabGroup(dockview, other, ['e'], 'Z');
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+
+            dropChip(group, y, {
+                viewId: 'another-dockview',
+                groupId: other.id,
+                tabGroupId: z.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b']);
+            expect(strip(other)).toEqual(['e']);
+            expect(z.panelIds).toEqual(['e']);
+            dockview.dispose();
+        });
+    });
+
+    describe('joining a collapsed tab group', () => {
+        function withCollapsed(): {
+            dockview: DockviewComponent;
+            group: DockviewGroupPanel;
+            x: ITabGroup;
+        } {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+            return { dockview, group, x };
+        }
+
+        test('the active tab moved in is replaced by a visible one', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview
+                .getGroupPanel('c')!
+                .api.moveTo({ group, at: { tabGroup: x } });
+
+            expect(x.panelIds).toEqual(['a', 'b', 'c']);
+            expect(group.activePanel?.id).toBe('d');
+            dockview.dispose();
+        });
+
+        test('the active tab added through the api is replaced by a visible one', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId: 'c',
+            });
+
+            expect(group.activePanel?.id).toBe('d');
+            dockview.dispose();
+        });
+
+        test('another tab joining leaves the active tab alone', () => {
+            const { dockview, group, x } = withCollapsed();
+
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId: 'd',
+            });
+
+            expect(group.activePanel?.id).toBe('c');
+            dockview.dispose();
+        });
+    });
+
+    describe('disposing a tab group with tabs', () => {
+        function events(dockview: DockviewComponent, x: ITabGroup): string[] {
+            const log: string[] = [];
+            x.onDidPanelChange((e) =>
+                log.push(`member ${e.type} ${e.panelId}`)
+            );
+            dockview.api.onDidRemovePanelFromTabGroup((e) =>
+                log.push(`leave ${e.panelId}`)
+            );
+            dockview.api.onDidDestroyTabGroup(() => log.push('destroy'));
+            return log;
+        }
+
+        test('fires what dissolving it fires', () => {
+            const one = setup(['a', 'b', 'c']);
+            const x1 = createTabGroup(one.dockview, one.group, ['b', 'c']);
+            const dissolved = events(one.dockview, x1);
+            one.dockview.api.dissolveTabGroup({
+                groupId: one.group.id,
+                tabGroupId: x1.id,
+            });
+
+            const two = setup(['a', 'b', 'c']);
+            const x2 = createTabGroup(two.dockview, two.group, ['b', 'c']);
+            const disposed = events(two.dockview, x2);
+            x2.dispose();
+
+            expect(disposed).toEqual(dissolved);
+            expect(disposed).toEqual([
+                'member remove b',
+                'leave b',
+                'member remove c',
+                'leave c',
+                'destroy',
+            ]);
+            expect(x2.panelIds).toEqual([]);
+            expect(strip(two.group)).toEqual(['a', 'b', 'c']);
+            one.dockview.dispose();
+            two.dockview.dispose();
+        });
+    });
+
+    describe('moving a tab group to another group', () => {
+        function twoGroups() {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { referenceGroup: group, direction: 'right' },
+            });
+            const other = dockview.getGroupPanel('d')!.group;
+            const x = createTabGroup(dockview, group, ['b', 'c'], 'X');
+            return { dockview, group, other, x };
+        }
+
+        test('keeps its id', () => {
+            const { dockview, group, other, x } = twoGroups();
+            const id = x.id;
+
+            dockview.moveGroupOrPanel({
+                from: { groupId: group.id, tabGroupId: id },
+                to: { group: other, position: 'center' },
+            });
+
+            const moved = other.model.getTabGroups();
+            expect(moved.map((tg) => tg.id)).toEqual([id]);
+            expect(moved[0].label).toBe('X');
+            expect(moved[0].panelIds).toEqual(['b', 'c']);
+            dockview.dispose();
+        });
+
+        test('takes a new id when the destination already has its id', () => {
+            const { dockview, group, other, x } = twoGroups();
+            const clash = other.model.createTabGroup({ id: x.id });
+            other.model.addPanelToTabGroup(clash.id, 'd');
+
+            dockview.moveGroupOrPanel({
+                from: { groupId: group.id, tabGroupId: x.id },
+                to: { group: other, position: 'center' },
+            });
+
+            const ids = other.model.getTabGroups().map((tg) => tg.id);
+            expect(ids).toHaveLength(2);
+            expect(new Set(ids).size).toBe(2);
+            dockview.dispose();
+        });
+    });
+
+    describe('review follow-ups', () => {
+        test('a chip reorder in a locked group goes ahead with a real drag source', async () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            group.locked = true;
+            // chips render on a microtask
+            await Promise.resolve();
+            const tabs = (group.model as any).tabsContainer.tabs;
+            const chip = tabs._tabGroupManager.chipRenderers.get(x.id).chip
+                .element as HTMLElement;
+            const data: unknown[] = [];
+            dockview.onWillDrop((event) => data.push(event.getData()));
+
+            fireEvent.dragStart(chip);
+            tabs._commitGroupMove(x.id, 0, new Event('drop'));
+            fireEvent.dragEnd(chip);
+
+            expect(strip(group)).toEqual(['c', 'd', 'a', 'b']);
+            expect(data).toHaveLength(1);
+            expect((data[0] as PanelTransfer).tabGroupId).toBe(x.id);
+            dockview.dispose();
+        });
+
+        test('setting a collapsed tab group member active through the api still works', () => {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+
+            dockview.setActivePanel(dockview.getGroupPanel('a')!);
+
+            expect(group.activePanel?.id).toBe('a');
+            dockview.dispose();
+        });
+
+        test('a tab moved into a collapsed tab group is never announced active', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+            const active: (string | undefined)[] = [];
+            group.model.onDidActivePanelChange((e) => active.push(e.panel?.id));
+
+            dockview
+                .getGroupPanel('d')!
+                .api.moveTo({ group, at: { tabGroup: x } });
+
+            expect(x.panelIds).toEqual(['a', 'b', 'd']);
+            expect(active).not.toContain('d');
+            expect(group.activePanel?.id).toBe('c');
+            dockview.dispose();
+        });
+
+        test('disposing the dockview opens no tab group mutation', () => {
+            const { dockview, group } = setup(['a', 'b']);
+            createTabGroup(dockview, group, ['a', 'b']);
+            const kinds: string[] = [];
+            dockview.onWillMutateLayout((e) => kinds.push(e.kind));
+
+            dockview.dispose();
+
+            expect(kinds).toEqual([]);
         });
     });
 });

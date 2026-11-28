@@ -419,7 +419,11 @@ export class TabReorderController extends CompositeDisposable {
             if (sourceTabGroupId) {
                 const insertionIndex = this._animState.currentInsertionIndex;
                 this._animState = null;
-                this.commitGroupMove(sourceTabGroupId, insertionIndex);
+                this.commitGroupMove(
+                    sourceTabGroupId,
+                    insertionIndex,
+                    e.pointerEvent
+                );
             } else {
                 this.commitPointerReorder(e.pointerEvent);
             }
@@ -1540,9 +1544,14 @@ export class TabReorderController extends CompositeDisposable {
 
     /**
      * Commit a group-drag drop: clear drag classes, move the group
-     * in the model, and run a FLIP animation.
+     * in the model, and run a FLIP animation. The group model checks the
+     * drop first, as for a tab drop.
      */
-    commitGroupMove(sourceTabGroupId: string, insertionIndex: number): void {
+    commitGroupMove(
+        sourceTabGroupId: string,
+        insertionIndex: number,
+        event: DragEvent | PointerEvent
+    ): void {
         // Read transfer data first.
         const data = getPanelData();
 
@@ -1560,6 +1569,16 @@ export class TabReorderController extends CompositeDisposable {
         const isLocal = this.group.model
             .getTabGroups()
             .some((tg) => tg.id === sourceTabGroupId);
+
+        // The data was read before the chip's drag source cleared it.
+        if (
+            (!isLocal && !data) ||
+            !this.group.model.confirmTabGroupDrop(event, insertionIndex, data)
+        ) {
+            this._clearGroupDragClasses(sourceTabGroupId);
+            this.resetTabTransforms();
+            return;
+        }
 
         if (isLocal) {
             if (this.accessor.options.theme?.tabAnimation === 'smooth') {
@@ -1585,10 +1604,6 @@ export class TabReorderController extends CompositeDisposable {
             // their inline `margin-left` would otherwise persist as a
             // visible gap (issue #1243).
             this.resetTabTransforms();
-            // A locked group takes no new panels from its header.
-            if (this.group.locked) {
-                return;
-            }
             this.accessor.moveGroupOrPanel({
                 from: {
                     groupId: data.groupId,

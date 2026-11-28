@@ -249,4 +249,161 @@ describe('pinned state', () => {
             dockview.dispose();
         });
     });
+
+    describe('a pin kept while pinning is off survives a save and load', () => {
+        function pinnedThenOff(): DockviewComponent {
+            const dockview = setup();
+            dockview.addPanel({ id: 'a', component: 'default' });
+            dockview.addPanel({ id: 'b', component: 'default' });
+            dockview.getGroupPanel('b')!.api.setPinned(true);
+            dockview.updateOptions({ pinnedTabs: { enabled: false } });
+            return dockview;
+        }
+
+        test('through fromJSON', () => {
+            const dockview = pinnedThenOff();
+            dockview.fromJSON(dockview.toJSON());
+            const b = dockview.getGroupPanel('b')!;
+            expect(b.api.isPinned).toBe(false);
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            expect(order(dockview)).toEqual(['b', 'a']);
+            dockview.dispose();
+        });
+
+        test('through fromJSON reusing the existing panels', () => {
+            const dockview = pinnedThenOff();
+            dockview.fromJSON(dockview.toJSON(), {
+                reuseExistingPanels: true,
+            });
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            dockview.dispose();
+        });
+
+        test('through addPanelFromJSON while pinning is on', () => {
+            const dockview = setup();
+            dockview.addPanel({ id: 'a', component: 'default' });
+            const b = dockview.addPanel({ id: 'b', component: 'default' });
+            b.api.setPinned(true);
+            const state = b.toJSON();
+            dockview.removePanel(b);
+
+            dockview.addPanelFromJSON(state);
+
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            expect(order(dockview)).toEqual(['b', 'a']);
+            dockview.dispose();
+        });
+
+        test('through addPanelFromJSON', () => {
+            const dockview = pinnedThenOff();
+            const state = dockview.getGroupPanel('b')!.toJSON();
+            dockview.removePanel(dockview.getGroupPanel('b')!);
+            dockview.addPanelFromJSON(state);
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(false);
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            dockview.dispose();
+        });
+    });
+
+    test('a drop takes a pinned tab into a tab group only when it unpins it', () => {
+        const dockview = setup();
+        for (const id of ['a', 'b', 'c']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+        const group = dockview.groups[0];
+        const x = dockview.api.createTabGroup({ groupId: group.id });
+        for (const panelId of ['a', 'b']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: group.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        dockview.getGroupPanel('c')!.api.setPinned(true);
+        const header = (group.model as any).tabsContainer;
+        const dropCIntoX = () => {
+            const transfer =
+                LocalSelectionTransfer.getInstance<PanelTransfer>();
+            transfer.setData(
+                [new PanelTransfer(dockview.id, group.id, 'c')],
+                PanelTransfer.prototype
+            );
+            header.tabs.fireDrop({
+                event: new Event('drop'),
+                index: 1,
+                targetTabGroupId: x.id,
+                indexInTabGroup: 1,
+            });
+            transfer.clearData(PanelTransfer.prototype);
+        };
+
+        // a clamping resolver: the pinned tab stays pinned, out of x
+        header.setDropIndexResolver(() => ({ index: 0 }));
+        dropCIntoX();
+        expect(dockview.getGroupPanel('c')!.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['a', 'b']);
+        expect(order(dockview)).toEqual(['c', 'a', 'b']);
+
+        // a flipping resolver: it unpins and joins x
+        header.setDropIndexResolver((_id: string, index: number) => ({
+            index,
+            pinned: false,
+        }));
+        dropCIntoX();
+        expect(dockview.getGroupPanel('c')!.api.isPinned).toBe(false);
+        expect(x.panelIds).toEqual(['a', 'c', 'b']);
+        dockview.dispose();
+    });
+
+    test('a pinned tab dropped from another group into a tab group stays pinned', () => {
+        const dockview = setup();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({ id: 'b', component: 'default' });
+        dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const left = dockview.getGroupPanel('a')!.group;
+        const right = dockview.getGroupPanel('c')!.group;
+        dockview.addPanel({
+            id: 'd',
+            component: 'default',
+            position: { referenceGroup: right },
+        });
+        const x = dockview.api.createTabGroup({ groupId: right.id });
+        for (const panelId of ['c', 'd']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: right.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        dockview.getGroupPanel('b')!.api.setPinned(true);
+
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer(dockview.id, left.id, 'b')],
+            PanelTransfer.prototype
+        );
+        (right.model as any).tabsContainer.tabs.fireDrop({
+            event: new Event('drop'),
+            index: 1,
+            targetTabGroupId: x.id,
+            indexInTabGroup: 1,
+        });
+        transfer.clearData(PanelTransfer.prototype);
+
+        const b = dockview.getGroupPanel('b')!;
+        expect(b.group).toBe(right);
+        expect(b.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['c', 'd']);
+        dockview.dispose();
+    });
 });

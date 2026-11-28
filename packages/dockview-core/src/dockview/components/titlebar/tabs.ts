@@ -334,7 +334,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     ) {
                         event.preventDefault();
                         event.stopPropagation();
-                        this.handleVoidDrop();
+                        this.handleVoidDrop(event);
                     }
                 })
             );
@@ -346,7 +346,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      * space to the right of the tabs). Returns `true` if the drop was
      * consumed by an active group drag, `false` otherwise.
      */
-    handleVoidDrop(): boolean {
+    handleVoidDrop(event: DragEvent | PointerEvent): boolean {
         if (!this._animState?.sourceTabGroupId) {
             return false;
         }
@@ -354,7 +354,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         const insertionIndex =
             this._animState.currentInsertionIndex ?? this._tabs.length;
         this._reorder.take();
-        this._commitGroupMove(sourceTabGroupId, insertionIndex);
+        this._commitGroupMove(sourceTabGroupId, insertionIndex, event);
         return true;
     }
 
@@ -651,7 +651,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     if (animState.sourceTabGroupId) {
                         this._commitGroupMove(
                             animState.sourceTabGroupId,
-                            animState.currentInsertionIndex as number
+                            animState.currentInsertionIndex as number,
+                            event
                         );
                         return;
                     }
@@ -1078,7 +1079,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     this._commitGroupMove(
                         animState.sourceTabGroupId,
                         animState.currentInsertionIndex ??
-                            this._slotOnTab(tabIndex, event.position)
+                            this._slotOnTab(tabIndex, event.position),
+                        event.nativeEvent
                     );
                     return;
                 }
@@ -1564,7 +1566,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             const animState = this._reorder.take();
             this._commitGroupMove(
                 data.tabGroupId,
-                animState?.currentInsertionIndex ?? insertionIndex
+                animState?.currentInsertionIndex ?? insertionIndex,
+                event.nativeEvent
             );
             return;
         }
@@ -1634,9 +1637,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     private _commitGroupMove(
         sourceTabGroupId: string,
-        insertionIndex: number
+        insertionIndex: number,
+        event: DragEvent | PointerEvent
     ): void {
-        this._reorder.commitGroupMove(sourceTabGroupId, insertionIndex);
+        this._reorder.commitGroupMove(sourceTabGroupId, insertionIndex, event);
     }
 
     private runFlipAnimation(

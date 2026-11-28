@@ -69,11 +69,9 @@ export class DefaultDockviewDeserialzier implements IPanelDeserializer {
             params: params ?? {},
         });
 
-        // Only honour the serialized pinned flag when pinning is enabled.
-        // Otherwise a layout saved with pinning would restore a pinned tab
-        // (glyph, hidden close, no unpin path) into a component that can't
-        // interact with it. When disabled the `pinned` key is ignored (unpinned).
-        if (panelData.pinned && this.accessor.options.pinnedTabs?.enabled) {
+        // The stored flag loads whether or not pinning is on; it counts only
+        // while it is.
+        if (panelData.pinned) {
             panel.setPinned(true);
         }
 

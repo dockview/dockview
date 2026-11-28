@@ -63,7 +63,11 @@ import {
 } from './tabGroup';
 import { EdgeGroupPosition } from './dockviewShell';
 import { StripTarget, TabStrip } from './tabStrip';
-import { flatIndexOfTarget, tabGroupOfTarget } from './panelPlacement';
+import {
+    flatIndexOfTarget,
+    resolvePanelPlacement,
+    tabGroupOfTarget,
+} from './panelPlacement';
 
 interface GroupMoveEvent {
     groupId: string;
@@ -260,6 +264,13 @@ export interface IDockviewGroupPanelModel extends IPanel {
     batchPinChanges(fire: () => void): void;
     readonly onDidActivePanelChange: Event<DockviewGroupActivePanelChangeEvent>;
     readonly onMove: Event<GroupMoveEvent>;
+    /** Whether a tab group (chip) drop on the header at `index` goes ahead;
+     *  see {@link DockviewGroupPanelModel.confirmTabGroupDrop}. */
+    confirmTabGroupDrop(
+        event: DragEvent | PointerEvent,
+        index: number,
+        data: PanelTransfer | undefined
+    ): boolean;
     locked: DockviewGroupPanelLocked;
     headerPosition: DockviewHeaderPosition;
     setActive(isActive: boolean): void;
@@ -743,7 +754,11 @@ export class DockviewGroupPanelModel
                     undefined,
                     undefined,
                     {
-                        target: this._tabDropTarget(event, index),
+                        target: this._pinnedSafeTarget(
+                            draggedPanelId,
+                            { ...drop, index },
+                            this._tabDropTarget(event, index)
+                        ),
                         pinned: drop.pinned,
                     }
                 );
@@ -927,17 +942,21 @@ export class DockviewGroupPanelModel
         }
 
         this._bracketTabGroupMutation(() => {
-            // The members stay where they are, as top-level tabs.
-            const panelIds = [...tabGroup.panelIds];
-            this._strip.unwrap(tabGroup);
-            for (const panelId of panelIds) {
-                tabGroup.removeMember(panelId);
-                tabGroup.notifyPanelChange(panelId, 'remove');
-                this._onDidRemovePanelFromTabGroup.fire({ tabGroup, panelId });
-            }
-
+            this._releaseMembers(tabGroup);
             tabGroup.dispose();
         });
+    }
+
+    /** Take every member out of `tabGroup`, where they stay as top-level
+     *  tabs, firing each one's leave events. */
+    private _releaseMembers(tabGroup: TabGroup): void {
+        const panelIds = [...tabGroup.panelIds];
+        this._strip.unwrap(tabGroup);
+        for (const panelId of panelIds) {
+            tabGroup.removeMember(panelId);
+            tabGroup.notifyPanelChange(panelId, 'remove');
+            this._onDidRemovePanelFromTabGroup.fire({ tabGroup, panelId });
+        }
     }
 
     addPanelToTabGroup(
@@ -967,6 +986,7 @@ export class DockviewGroupPanelModel
                 this._strip.move(panelId, { tabGroup, index })
             );
         });
+        this._keepActivePanelVisible();
     }
 
     /** Move a panel to a new index within its tab group. */
@@ -1227,8 +1247,16 @@ export class DockviewGroupPanelModel
             this._tabGroups.splice(index, 1);
             this._tabGroupMap.delete(tabGroup.id);
             tabGroup.setOwner(undefined);
-            // Any members stay where they are, as top-level tabs.
-            this._strip.unwrap(tabGroup);
+            // Any members stay where they are, as top-level tabs; disposed
+            // directly, as when dissolved, each one leaves first (not while
+            // the group itself is being disposed).
+            if (tabGroup.isEmpty || this.isDisposed) {
+                this._strip.unwrap(tabGroup);
+            } else {
+                this._bracketTabGroupMutation(() =>
+                    this._releaseMembers(tabGroup)
+                );
+            }
             this._applyStrip();
 
             this._onDidDestroyTabGroup.fire({ tabGroup });
@@ -1252,6 +1280,17 @@ export class DockviewGroupPanelModel
                     tabGroupDisposable.dispose();
                 });
             }
+        }
+    }
+
+    /** The active panel is never inside a collapsed tab group: one that
+     *  joined one gives way to a visible panel, as on a collapse. */
+    private _keepActivePanelVisible(): void {
+        const tabGroup =
+            this._activePanel &&
+            this._findTabGroupForPanel(this._activePanel.id);
+        if (tabGroup?.collapsed) {
+            this._handleGroupCollapse(tabGroup);
         }
     }
 
@@ -1468,7 +1507,7 @@ export class DockviewGroupPanelModel
     }
 
     public indexOf(panel: IDockviewPanel): number {
-        return this.tabsContainer.indexOf(panel.id);
+        return this._panels.indexOf(panel);
     }
 
     public toJSON(): GroupPanelViewState {
@@ -1588,11 +1627,7 @@ export class DockviewGroupPanelModel
             skipSetGroupActive?: boolean;
         } = {}
     ): number {
-        const at =
-            options.at ??
-            (options.index === undefined
-                ? undefined
-                : { index: options.index });
+        const at = resolvePanelPlacement(options);
         // Clamp before any mutation: the panel may already have left its
         // source group, so a throw here would orphan it.
         const requested = flatIndexOfTarget(at);
@@ -1610,14 +1645,14 @@ export class DockviewGroupPanelModel
             this._unpinToJoin(panel);
         }
 
-        // A hidden panel joins (or stays in) the group without a tab and is
-        // never made active; `setPanelHidden` is the only way to bring it back.
-        const skipSetActive = !!options.skipSetActive || panel.isHidden;
+        // A panel joining a collapsed tab group is hidden, so it is not
+        // made active. Nor is a hidden panel: it joins (or stays in) the
+        // group without a tab, and `setPanelHidden` is the only way back.
+        const skipSetActive =
+            !!options.skipSetActive || !!tabGroup?.collapsed || panel.isHidden;
 
         // ensure the group is updated before we fire any events
-        panel.updateParentGroup(this.groupPanel, {
-            skipSetActive,
-        });
+        panel.updateParentGroup(this.groupPanel, { skipSetActive });
 
         this.doAddPanel(panel, index, {
             skipSetActive: skipSetActive,
@@ -1698,9 +1733,14 @@ export class DockviewGroupPanelModel
             );
         });
 
-        if (!options.skipSetActive) {
+        // A panel joining a collapsed tab group is hidden: it is not made
+        // active, and if it was the active panel a visible one takes over.
+        if (!options.skipSetActive && !tabGroup?.collapsed) {
             this.doSetActivePanel(panel);
             this.updateContainer();
+        }
+        if (tabGroup) {
+            this._keepActivePanelVisible();
         }
     }
 
@@ -1981,7 +2021,6 @@ export class DockviewGroupPanelModel
         }
 
         if (hasExistingPanel) {
-            // TODO - need to ensure ordering hasn't changed and if it has need to re-order this.panels
             return;
         }
 
@@ -2252,6 +2291,30 @@ export class DockviewGroupPanelModel
         return stripIndex;
     }
 
+    /**
+     * A drop takes a pinned tab into a tab group only when it unpins the
+     * tab (PinnedTabs' flip across the boundary). Otherwise the tab stays
+     * pinned, at the drop's index.
+     */
+    private _pinnedSafeTarget(
+        draggedPanelId: string | null,
+        drop: TabDropResolution,
+        target: TabStripTarget<ITabGroup> | undefined
+    ): TabStripTarget<ITabGroup> | undefined {
+        // from this group or another of this dockview
+        const dragged = draggedPanelId
+            ? this.accessor.getGroupPanel(draggedPanelId)
+            : undefined;
+        if (
+            dragged?.api.isPinned &&
+            drop.pinned !== false &&
+            tabGroupOfTarget(target) !== undefined
+        ) {
+            return { index: drop.index };
+        }
+        return target;
+    }
+
     /** Whether landing at `at` moves `panelId` into or out of a tab group. */
     private _changesTabGroup(
         panelId: string,
@@ -2280,6 +2343,48 @@ export class DockviewGroupPanelModel
         return tabGroup
             ? { tabGroup, index: indexInTabGroup ?? tabGroup.size }
             : { index };
+    }
+
+    /**
+     * Whether a tab group (chip) drop on the header at `index` goes ahead,
+     * checked as a tab drop is: a locked group refuses one from elsewhere,
+     * `onWillDrop` may cancel it, and one from another dockview fires
+     * `onDidDrop` and changes nothing here. `data` is the drag's payload,
+     * read before the chip's drag source clears it.
+     */
+    confirmTabGroupDrop(
+        event: DragEvent | PointerEvent,
+        index: number,
+        data: PanelTransfer | undefined
+    ): boolean {
+        if (this.locked === 'no-drop-target') {
+            return false;
+        }
+        if (this.locked && data?.groupId !== this.id) {
+            return false;
+        }
+        const details = {
+            nativeEvent: event,
+            position: 'center' as Position,
+            panel: this.panels[index],
+            index,
+            at: { index },
+            getData: () => data,
+            group: this.groupPanel,
+            api: this._api,
+        };
+        const willDrop = new DockviewWillDropEvent({ ...details, kind: 'tab' });
+        this._onWillDrop.fire(willDrop);
+        if (willDrop.defaultPrevented) {
+            return false;
+        }
+        // No data left means this strip's own drag, whose data is cleared
+        // on drag end.
+        if (data && data.viewId !== this.accessor.id) {
+            this._onDidDrop.fire(new DockviewDidDropEvent(details));
+            return false;
+        }
+        return true;
     }
 
     private handleDropEvent(
@@ -2393,17 +2498,14 @@ export class DockviewGroupPanelModel
                 return false;
             }
 
-            // ITabsContainer.indexOf(id) is a domain method with no `includes`
-            // counterpart.
-            const fromSameGroup =
-                this.tabsContainer.indexOf(data.panelId) !== -1;
+            const fromSameGroup = this._strip.has(data.panelId);
 
             // a lone panel cannot split its own group when the emptied
             // group would be removed; with `closeEmptyGroups: false` the
             // group stays, so the split is allowed
             if (
                 fromSameGroup &&
-                this.tabsContainer.size === 1 &&
+                this._panels.length === 1 &&
                 this.accessor.options.closeEmptyGroups !== false &&
                 !(
                     type === 'header' &&
@@ -2417,7 +2519,9 @@ export class DockviewGroupPanelModel
             const { groupId, panelId } = data;
             const isSameGroup = this.id === groupId;
             if (isSameGroup && !position) {
-                const oldIndex = this.tabsContainer.indexOf(panelId);
+                const oldIndex = this._panels.findIndex(
+                    (p) => p.id === panelId
+                );
                 if (oldIndex === index) {
                     return false;
                 }
