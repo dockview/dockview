@@ -1032,6 +1032,45 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
 
+        test('a group that takes no drops refuses it', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            group.locked = 'no-drop-target';
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: group.id,
+                tabGroupId: x.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b', 'c', 'd']);
+            dockview.dispose();
+        });
+
+        test('a locked group refuses one from another group', () => {
+            const { dockview, group } = setup(['a', 'b']);
+            dockview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { referenceGroup: group, direction: 'right' },
+            });
+            const other = dockview.getGroupPanel('e')!.group;
+            const z = createTabGroup(dockview, other, ['e'], 'Z');
+            const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            group.locked = true;
+
+            dropChip(group, y, {
+                viewId: dockview.id,
+                groupId: other.id,
+                tabGroupId: z.id,
+            });
+
+            expect(strip(group)).toEqual(['a', 'b']);
+            expect(strip(other)).toEqual(['e']);
+            dockview.dispose();
+        });
+
         test('one from another dockview never moves a local tab group with its id', () => {
             const { dockview, group } = setup(['a', 'b', 'c', 'd']);
             const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');

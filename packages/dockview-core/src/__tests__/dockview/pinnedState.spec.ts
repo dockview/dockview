@@ -283,6 +283,21 @@ describe('pinned state', () => {
             dockview.dispose();
         });
 
+        test('through addPanelFromJSON while pinning is on', () => {
+            const dockview = setup();
+            dockview.addPanel({ id: 'a', component: 'default' });
+            const b = dockview.addPanel({ id: 'b', component: 'default' });
+            b.api.setPinned(true);
+            const state = b.toJSON();
+            dockview.removePanel(b);
+
+            dockview.addPanelFromJSON(state);
+
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            expect(order(dockview)).toEqual(['b', 'a']);
+            dockview.dispose();
+        });
+
         test('through addPanelFromJSON', () => {
             const dockview = pinnedThenOff();
             const state = dockview.getGroupPanel('b')!.toJSON();
