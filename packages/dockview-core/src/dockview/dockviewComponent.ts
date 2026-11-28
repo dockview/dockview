@@ -4787,10 +4787,14 @@ export class DockviewComponent
                 maximumHeight: state.maximumHeight,
             } as AddPanelOptions);
 
-            // As on load, the pinned flag only applies where pinning is on;
-            // `setPanelPinned` ignores it otherwise.
+            // As on load, the stored flag is kept whether or not pinning is
+            // on; it counts only while it is.
             if (state.pinned) {
-                this.setPanelPinned(panel, true);
+                if (this.isPinningActive) {
+                    this.setPanelPinned(panel, true);
+                } else {
+                    panel.setPinned(true);
+                }
             }
 
             return panel;

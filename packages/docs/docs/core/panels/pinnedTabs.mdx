@@ -158,7 +158,7 @@ api.fromJSON(state); // pinned tabs are restored, in their pinned order
 ```
 
 :::info
-Layouts saved before pinning was enabled (or restored into a component with `pinnedTabs` disabled) load as a normal, unpinned strip. The `pinned` key is simply ignored when pinning is off.
+A layout restored while pinning is off shows its tabs unpinned, but keeps each tab's pin: turning pinning on pins them again. Layouts saved before pinning was enabled have no `pinned` keys, so they load as a normal, unpinned strip.
 :::
 
 ## See also

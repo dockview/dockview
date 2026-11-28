@@ -249,4 +249,50 @@ describe('pinned state', () => {
             dockview.dispose();
         });
     });
+
+    describe('a pin kept while pinning is off survives a save and load', () => {
+        function pinnedThenOff(): DockviewComponent {
+            const dockview = setup();
+            dockview.addPanel({ id: 'a', component: 'default' });
+            dockview.addPanel({ id: 'b', component: 'default' });
+            dockview.getGroupPanel('b')!.api.setPinned(true);
+            dockview.updateOptions({ pinnedTabs: { enabled: false } });
+            return dockview;
+        }
+
+        test('through fromJSON', () => {
+            const dockview = pinnedThenOff();
+            dockview.fromJSON(dockview.toJSON());
+            const b = dockview.getGroupPanel('b')!;
+            expect(b.api.isPinned).toBe(false);
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            expect(order(dockview)).toEqual(['b', 'a']);
+            dockview.dispose();
+        });
+
+        test('through fromJSON reusing the existing panels', () => {
+            const dockview = pinnedThenOff();
+            dockview.fromJSON(dockview.toJSON(), {
+                reuseExistingPanels: true,
+            });
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            dockview.dispose();
+        });
+
+        test('through addPanelFromJSON', () => {
+            const dockview = pinnedThenOff();
+            const state = dockview.getGroupPanel('b')!.toJSON();
+            dockview.removePanel(dockview.getGroupPanel('b')!);
+            dockview.addPanelFromJSON(state);
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(false);
+
+            dockview.updateOptions({ pinnedTabs: { enabled: true } });
+            expect(dockview.getGroupPanel('b')!.api.isPinned).toBe(true);
+            dockview.dispose();
+        });
+    });
 });
