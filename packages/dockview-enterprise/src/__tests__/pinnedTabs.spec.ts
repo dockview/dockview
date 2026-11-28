@@ -1393,6 +1393,31 @@ describe('pinned tabs: separate-row mode', () => {
         expect(rowTabs().map((el) => el.textContent)).toEqual(['a', 'c']);
     });
 
+    test('a tab from another dockview dropped into the row pins nothing here', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        const c = dockview.addPanel({ id: 'c', component: 'default' });
+        a.api.setPinned(true);
+        mockRowGeometry();
+
+        // another dockview's tab whose group and panel ids match local `c`
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer('another-dockview', c.api.group.id, 'c')],
+            PanelTransfer.prototype
+        );
+        const row = container.querySelector('.dv-pinned-row')!;
+        row.dispatchEvent(
+            new MouseEvent('dragover', { bubbles: true, clientX: 999 })
+        );
+        row.dispatchEvent(
+            new MouseEvent('drop', { bubbles: true, clientX: 999 })
+        );
+        transfer.clearData(PanelTransfer.prototype);
+
+        expect(c.api.isPinned).toBe(false);
+    });
+
     test('pin-by-drag-in honours the drop slot within the pinned block', () => {
         const dockview = make({ enabled: true, mode: 'separate-row' });
         const a = dockview.addPanel({ id: 'a', component: 'default' });

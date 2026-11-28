@@ -267,7 +267,7 @@ export class TabsContainer
             }),
             this.voidContainer.onDrop((event) => {
                 // If an active group drag is in progress, let Tabs handle it
-                if (this.tabs.handleVoidDrop()) {
+                if (this.tabs.handleVoidDrop(event.nativeEvent)) {
                     return;
                 }
                 this._onDrop.fire({

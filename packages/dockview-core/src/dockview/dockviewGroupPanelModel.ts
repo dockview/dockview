@@ -260,6 +260,12 @@ export interface IDockviewGroupPanelModel extends IPanel {
     batchPinChanges(fire: () => void): void;
     readonly onDidActivePanelChange: Event<DockviewGroupActivePanelChangeEvent>;
     readonly onMove: Event<GroupMoveEvent>;
+    /** Whether a tab group (chip) drop on the header at `index` goes ahead;
+     *  see {@link DockviewGroupPanelModel.confirmTabGroupDrop}. */
+    confirmTabGroupDrop(
+        event: DragEvent | PointerEvent,
+        index: number
+    ): boolean;
     locked: DockviewGroupPanelLocked;
     headerPosition: DockviewHeaderPosition;
     setActive(isActive: boolean): void;
@@ -2147,6 +2153,47 @@ export class DockviewGroupPanelModel
         return tabGroup
             ? { tabGroup, index: indexInTabGroup ?? tabGroup.size }
             : { index };
+    }
+
+    /**
+     * Whether a tab group (chip) drop on the header at `index` goes ahead,
+     * checked as a tab drop is: a locked group refuses one from elsewhere,
+     * `onWillDrop` may cancel it, and one from another dockview fires
+     * `onDidDrop` and changes nothing here.
+     */
+    confirmTabGroupDrop(
+        event: DragEvent | PointerEvent,
+        index: number
+    ): boolean {
+        if (this.locked === 'no-drop-target') {
+            return false;
+        }
+        const data = getPanelData();
+        if (this.locked && data?.groupId !== this.id) {
+            return false;
+        }
+        const details = {
+            nativeEvent: event,
+            position: 'center' as Position,
+            panel: this.panels[index],
+            index,
+            at: { index },
+            getData: () => getPanelData(),
+            group: this.groupPanel,
+            api: this._api,
+        };
+        const willDrop = new DockviewWillDropEvent({ ...details, kind: 'tab' });
+        this._onWillDrop.fire(willDrop);
+        if (willDrop.defaultPrevented) {
+            return false;
+        }
+        // No data left means this strip's own drag, whose data is cleared
+        // on drag end.
+        if (data && data.viewId !== this.accessor.id) {
+            this._onDidDrop.fire(new DockviewDidDropEvent(details));
+            return false;
+        }
+        return true;
     }
 
     private handleDropEvent(
