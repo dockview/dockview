@@ -37,6 +37,7 @@ function createTabsForDropTest() {
         locked: false,
         model: fromPartial({
             canDisplayOverlay: jest.fn().mockReturnValue(true),
+            confirmTabGroupDrop: jest.fn().mockReturnValue(true),
             dropTargetContainer: undefined,
             getTabGroupForPanel: jest.fn().mockReturnValue(null),
         }),
@@ -362,6 +363,7 @@ describe('tabs', () => {
                 locked: false,
                 model: fromPartial({
                     canDisplayOverlay: jest.fn().mockReturnValue(true),
+                    confirmTabGroupDrop: jest.fn().mockReturnValue(true),
                     dropTargetContainer: undefined,
                     getTabGroupForPanel: jest.fn().mockReturnValue(null),
                 }),
@@ -440,6 +442,7 @@ describe('tabs', () => {
                 locked: false,
                 model: fromPartial({
                     canDisplayOverlay: jest.fn().mockReturnValue(true),
+                    confirmTabGroupDrop: jest.fn().mockReturnValue(true),
                     dropTargetContainer: undefined,
                     getTabGroupForPanel: jest.fn().mockReturnValue(null),
                 }),
@@ -1100,14 +1103,17 @@ describe('tabs', () => {
                 dragState({ sourceTabGroupId: 'g', currentInsertionIndex: 2 })
             );
 
-            expect(tabs.handleVoidDrop()).toBe(true);
-            expect(commitGroupMove).toHaveBeenCalledWith('g', 2);
+            const event = new Event('drop') as DragEvent;
+            expect(tabs.handleVoidDrop(event)).toBe(true);
+            expect(commitGroupMove).toHaveBeenCalledWith('g', 2, event);
             expect((tabs as any)._animState).toBeNull();
         });
 
         test('the empty strip space ignores a drop that is not a tab group drag', () => {
             const { tabs } = setup();
-            expect(tabs.handleVoidDrop()).toBe(false);
+            expect(tabs.handleVoidDrop(new Event('drop') as DragEvent)).toBe(
+                false
+            );
         });
 
         test('a tab group dropped on a tab moves to the tab’s slot', () => {
@@ -1118,12 +1124,13 @@ describe('tabs', () => {
 
             // the drop the pointer backend delivers to the tab under it,
             // before any drag-over placed the tab group
+            const nativeEvent = new Event('drop');
             (tabs as any)._tabs[1].value._onDropped.fire({
                 position: 'right',
-                nativeEvent: new Event('drop'),
+                nativeEvent,
             });
 
-            expect(commitGroupMove).toHaveBeenCalledWith('g', 2);
+            expect(commitGroupMove).toHaveBeenCalledWith('g', 2, nativeEvent);
         });
 
         test('a smooth drop that still holds drag state animates the move', () => {

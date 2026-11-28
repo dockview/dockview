@@ -346,7 +346,13 @@ class SecondRowController extends CompositeDisposable {
      */
     private _incomingPinTarget(): IDockviewPanel | undefined {
         const data = getPanelData();
-        if (data?.panelId == null || data.groupId !== this.group.id) {
+        // Only a tab of this group in this dockview: one from another
+        // dockview may share a local group and panel id.
+        if (
+            data?.panelId == null ||
+            data.viewId !== this._dragHost.viewId ||
+            data.groupId !== this.group.id
+        ) {
             return undefined;
         }
         const panel = this.group.model.panels.find(
