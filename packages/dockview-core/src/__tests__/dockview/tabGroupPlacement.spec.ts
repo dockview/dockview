@@ -1130,4 +1130,46 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
     });
+
+    describe('disposing a tab group with tabs', () => {
+        function events(dockview: DockviewComponent, x: ITabGroup): string[] {
+            const log: string[] = [];
+            x.onDidPanelChange((e) =>
+                log.push(`member ${e.type} ${e.panelId}`)
+            );
+            dockview.api.onDidRemovePanelFromTabGroup((e) =>
+                log.push(`leave ${e.panelId}`)
+            );
+            dockview.api.onDidDestroyTabGroup(() => log.push('destroy'));
+            return log;
+        }
+
+        test('fires what dissolving it fires', () => {
+            const one = setup(['a', 'b', 'c']);
+            const x1 = createTabGroup(one.dockview, one.group, ['b', 'c']);
+            const dissolved = events(one.dockview, x1);
+            one.dockview.api.dissolveTabGroup({
+                groupId: one.group.id,
+                tabGroupId: x1.id,
+            });
+
+            const two = setup(['a', 'b', 'c']);
+            const x2 = createTabGroup(two.dockview, two.group, ['b', 'c']);
+            const disposed = events(two.dockview, x2);
+            x2.dispose();
+
+            expect(disposed).toEqual(dissolved);
+            expect(disposed).toEqual([
+                'member remove b',
+                'leave b',
+                'member remove c',
+                'leave c',
+                'destroy',
+            ]);
+            expect(x2.panelIds).toEqual([]);
+            expect(strip(two.group)).toEqual(['a', 'b', 'c']);
+            one.dockview.dispose();
+            two.dockview.dispose();
+        });
+    });
 });

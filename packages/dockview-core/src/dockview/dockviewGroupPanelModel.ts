@@ -917,17 +917,21 @@ export class DockviewGroupPanelModel
         }
 
         this._bracketTabGroupMutation(() => {
-            // The members stay where they are, as top-level tabs.
-            const panelIds = [...tabGroup.panelIds];
-            this._strip.unwrap(tabGroup);
-            for (const panelId of panelIds) {
-                tabGroup.removeMember(panelId);
-                tabGroup.notifyPanelChange(panelId, 'remove');
-                this._onDidRemovePanelFromTabGroup.fire({ tabGroup, panelId });
-            }
-
+            this._releaseMembers(tabGroup);
             tabGroup.dispose();
         });
+    }
+
+    /** Take every member out of `tabGroup`, where they stay as top-level
+     *  tabs, firing each one's leave events. */
+    private _releaseMembers(tabGroup: TabGroup): void {
+        const panelIds = [...tabGroup.panelIds];
+        this._strip.unwrap(tabGroup);
+        for (const panelId of panelIds) {
+            tabGroup.removeMember(panelId);
+            tabGroup.notifyPanelChange(panelId, 'remove');
+            this._onDidRemovePanelFromTabGroup.fire({ tabGroup, panelId });
+        }
     }
 
     addPanelToTabGroup(
@@ -1218,8 +1222,15 @@ export class DockviewGroupPanelModel
             this._tabGroups.splice(index, 1);
             this._tabGroupMap.delete(tabGroup.id);
             tabGroup.setOwner(undefined);
-            // Any members stay where they are, as top-level tabs.
-            this._strip.unwrap(tabGroup);
+            // Any members stay where they are, as top-level tabs; disposed
+            // directly, as when dissolved, each one leaves first.
+            if (tabGroup.isEmpty) {
+                this._strip.unwrap(tabGroup);
+            } else {
+                this._bracketTabGroupMutation(() =>
+                    this._releaseMembers(tabGroup)
+                );
+            }
             this._applyStrip();
 
             this._onDidDestroyTabGroup.fire({ tabGroup });
