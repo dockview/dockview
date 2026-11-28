@@ -256,8 +256,8 @@ describe('WrapTabGroupIndicator', () => {
         ]);
 
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const ctx = createContext({
             tabsList,
@@ -333,8 +333,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30, 0)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -352,9 +352,9 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['c', makeTab(60)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'red' });
-        tg.addPanel('a');
-        tg.addPanel('b');
-        tg.addPanel('c');
+        tg.insertMember('a');
+        tg.insertMember('b');
+        tg.insertMember('c');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -370,8 +370,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(0, 50)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'green' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -387,8 +387,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30, 12)], // row 2 run begins at left 12
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -408,8 +408,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -429,8 +429,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -449,8 +449,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -469,8 +469,8 @@ describe('WrapTabGroupIndicator continuation markers', () => {
             ['b', makeTab(30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -529,7 +529,7 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
             ['d', makeTab(40, 30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        ['a', 'b', 'c', 'd'].forEach((id) => tg.addPanel(id));
+        ['a', 'b', 'c', 'd'].forEach((id) => tg.insertMember(id));
 
         const { indicator } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -556,8 +556,8 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
             ['b', makeTab(0, 30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'green' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -574,7 +574,7 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
             ['c', makeTab(40, 0)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        ['a', 'b', 'c'].forEach((id) => tg.addPanel(id));
+        ['a', 'b', 'c'].forEach((id) => tg.insertMember(id));
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -599,7 +599,7 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
             ['c', makeTab(0, 0)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        ['a', 'b', 'c'].forEach((id) => tg.addPanel(id));
+        ['a', 'b', 'c'].forEach((id) => tg.insertMember(id));
 
         const { indicator, tabsList } = setup(tabMap, tg);
         (indicator as any)._positionUnderlinesSync();
@@ -618,8 +618,8 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
             ['b', makeTab(0, 30)],
         ]);
         const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
-        tg.addPanel('a');
-        tg.addPanel('b');
+        tg.insertMember('a');
+        tg.insertMember('b');
 
         const { indicator } = setup(tabMap, tg, 'right');
         (indicator as any)._positionUnderlinesSync();
