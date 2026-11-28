@@ -268,7 +268,8 @@ export interface IDockviewGroupPanelModel extends IPanel {
      *  see {@link DockviewGroupPanelModel.confirmTabGroupDrop}. */
     confirmTabGroupDrop(
         event: DragEvent | PointerEvent,
-        index: number
+        index: number,
+        data: PanelTransfer | undefined
     ): boolean;
     locked: DockviewGroupPanelLocked;
     headerPosition: DockviewHeaderPosition;
@@ -1231,8 +1232,9 @@ export class DockviewGroupPanelModel
             this._tabGroupMap.delete(tabGroup.id);
             tabGroup.setOwner(undefined);
             // Any members stay where they are, as top-level tabs; disposed
-            // directly, as when dissolved, each one leaves first.
-            if (tabGroup.isEmpty) {
+            // directly, as when dissolved, each one leaves first (not while
+            // the group itself is being disposed).
+            if (tabGroup.isEmpty || this.isDisposed) {
                 this._strip.unwrap(tabGroup);
             } else {
                 this._bracketTabGroupMutation(() =>
@@ -1609,12 +1611,12 @@ export class DockviewGroupPanelModel
             this._unpinToJoin(panel);
         }
 
-        const skipSetActive = !!options.skipSetActive;
+        // A panel joining a collapsed tab group is hidden, so it is not
+        // made active.
+        const skipSetActive = !!options.skipSetActive || !!tabGroup?.collapsed;
 
         // ensure the group is updated before we fire any events
-        panel.updateParentGroup(this.groupPanel, {
-            skipSetActive: options.skipSetActive,
-        });
+        panel.updateParentGroup(this.groupPanel, { skipSetActive });
 
         this.doAddPanel(panel, index, {
             skipSetActive: skipSetActive,
@@ -1637,7 +1639,6 @@ export class DockviewGroupPanelModel
         if (this._activePanel === panel) {
             // already on display: a re-render would remount the content
             this.contentContainer.openPanel(panel);
-            this._keepActivePanelVisible();
             return this._panels.indexOf(panel);
         }
 
@@ -1649,7 +1650,7 @@ export class DockviewGroupPanelModel
             this.accessor.doSetGroupActive(this.groupPanel);
         }
 
-        if (!options.skipSetActive) {
+        if (!skipSetActive) {
             this.updateContainer();
         } else {
             // `skipSetActive` leaves the group's active panel alone; it must
@@ -1657,7 +1658,6 @@ export class DockviewGroupPanelModel
             panel.runEvents();
         }
 
-        this._keepActivePanelVisible();
         return this._panels.indexOf(panel);
     }
 
@@ -1697,11 +1697,15 @@ export class DockviewGroupPanelModel
             );
         });
 
-        if (!options.skipSetActive) {
+        // A panel joining a collapsed tab group is hidden: it is not made
+        // active, and if it was the active panel a visible one takes over.
+        if (!options.skipSetActive && !tabGroup?.collapsed) {
             this.doSetActivePanel(panel);
             this.updateContainer();
         }
-        this._keepActivePanelVisible();
+        if (tabGroup) {
+            this._keepActivePanelVisible();
+        }
     }
 
     public removePanel(
@@ -2164,8 +2168,9 @@ export class DockviewGroupPanelModel
         drop: TabDropResolution,
         target: TabStripTarget<ITabGroup> | undefined
     ): TabStripTarget<ITabGroup> | undefined {
+        // from this group or another of this dockview
         const dragged = draggedPanelId
-            ? this._panels.find((p) => p.id === draggedPanelId)
+            ? this.accessor.getGroupPanel(draggedPanelId)
             : undefined;
         if (
             dragged?.api.isPinned &&
@@ -2211,16 +2216,17 @@ export class DockviewGroupPanelModel
      * Whether a tab group (chip) drop on the header at `index` goes ahead,
      * checked as a tab drop is: a locked group refuses one from elsewhere,
      * `onWillDrop` may cancel it, and one from another dockview fires
-     * `onDidDrop` and changes nothing here.
+     * `onDidDrop` and changes nothing here. `data` is the drag's payload,
+     * read before the chip's drag source clears it.
      */
     confirmTabGroupDrop(
         event: DragEvent | PointerEvent,
-        index: number
+        index: number,
+        data: PanelTransfer | undefined
     ): boolean {
         if (this.locked === 'no-drop-target') {
             return false;
         }
-        const data = getPanelData();
         if (this.locked && data?.groupId !== this.id) {
             return false;
         }
@@ -2230,7 +2236,7 @@ export class DockviewGroupPanelModel
             panel: this.panels[index],
             index,
             at: { index },
-            getData: () => getPanelData(),
+            getData: () => data,
             group: this.groupPanel,
             api: this._api,
         };

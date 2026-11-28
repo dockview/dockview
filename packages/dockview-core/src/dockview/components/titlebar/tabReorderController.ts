@@ -1564,17 +1564,21 @@ export class TabReorderController extends CompositeDisposable {
         this._tabGroupManager.disposeChipDrag(sourceTabGroupId);
         this._tabGroupManager.clearChipDropOverlays();
 
-        if (!this.group.model.confirmTabGroupDrop(event, insertionIndex)) {
-            this._clearGroupDragClasses(sourceTabGroupId);
-            this.resetTabTransforms();
-            return;
-        }
-
         // Check if the tab group exists in this group (within-group reorder)
         // or in another group (cross-group move).
         const isLocal = this.group.model
             .getTabGroups()
             .some((tg) => tg.id === sourceTabGroupId);
+
+        // The data was read before the chip's drag source cleared it.
+        if (
+            (!isLocal && !data) ||
+            !this.group.model.confirmTabGroupDrop(event, insertionIndex, data)
+        ) {
+            this._clearGroupDragClasses(sourceTabGroupId);
+            this.resetTabTransforms();
+            return;
+        }
 
         if (isLocal) {
             if (this.accessor.options.theme?.tabAnimation === 'smooth') {

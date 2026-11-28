@@ -360,4 +360,50 @@ describe('pinned state', () => {
         expect(x.panelIds).toEqual(['a', 'c', 'b']);
         dockview.dispose();
     });
+
+    test('a pinned tab dropped from another group into a tab group stays pinned', () => {
+        const dockview = setup();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({ id: 'b', component: 'default' });
+        dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const left = dockview.getGroupPanel('a')!.group;
+        const right = dockview.getGroupPanel('c')!.group;
+        dockview.addPanel({
+            id: 'd',
+            component: 'default',
+            position: { referenceGroup: right },
+        });
+        const x = dockview.api.createTabGroup({ groupId: right.id });
+        for (const panelId of ['c', 'd']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: right.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        dockview.getGroupPanel('b')!.api.setPinned(true);
+
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer(dockview.id, left.id, 'b')],
+            PanelTransfer.prototype
+        );
+        (right.model as any).tabsContainer.tabs.fireDrop({
+            event: new Event('drop'),
+            index: 1,
+            targetTabGroupId: x.id,
+            indexInTabGroup: 1,
+        });
+        transfer.clearData(PanelTransfer.prototype);
+
+        const b = dockview.getGroupPanel('b')!;
+        expect(b.group).toBe(right);
+        expect(b.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['c', 'd']);
+        dockview.dispose();
+    });
 });

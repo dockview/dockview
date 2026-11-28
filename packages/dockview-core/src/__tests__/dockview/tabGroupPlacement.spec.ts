@@ -2,6 +2,7 @@ import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { IContentRenderer } from '../../dockview/types';
 import { ITabGroup } from '../../dockview/tabGroup';
+import { fireEvent } from '@testing-library/dom';
 import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
 
 class TestContent implements IContentRenderer {
@@ -1255,6 +1256,72 @@ describe('tab group placement', () => {
             expect(ids).toHaveLength(2);
             expect(new Set(ids).size).toBe(2);
             dockview.dispose();
+        });
+    });
+
+    describe('review follow-ups', () => {
+        test('a chip reorder in a locked group goes ahead with a real drag source', async () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            createTabGroup(dockview, group, ['a', 'b'], 'Y');
+            const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
+            group.locked = true;
+            // chips render on a microtask
+            await Promise.resolve();
+            const tabs = (group.model as any).tabsContainer.tabs;
+            const chip = tabs._tabGroupManager.chipRenderers.get(x.id).chip
+                .element as HTMLElement;
+            const data: unknown[] = [];
+            dockview.onWillDrop((event) => data.push(event.getData()));
+
+            fireEvent.dragStart(chip);
+            tabs._commitGroupMove(x.id, 0, new Event('drop'));
+            fireEvent.dragEnd(chip);
+
+            expect(strip(group)).toEqual(['c', 'd', 'a', 'b']);
+            expect(data).toHaveLength(1);
+            expect((data[0] as PanelTransfer).tabGroupId).toBe(x.id);
+            dockview.dispose();
+        });
+
+        test('setting a collapsed tab group member active through the api still works', () => {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+
+            dockview.setActivePanel(dockview.getGroupPanel('a')!);
+
+            expect(group.activePanel?.id).toBe('a');
+            dockview.dispose();
+        });
+
+        test('a tab moved into a collapsed tab group is never announced active', () => {
+            const { dockview, group } = setup(['a', 'b', 'c', 'd']);
+            const x = createTabGroup(dockview, group, ['a', 'b']);
+            dockview.getGroupPanel('c')!.api.setActive();
+            x.collapse();
+            const active: (string | undefined)[] = [];
+            group.model.onDidActivePanelChange((e) => active.push(e.panel?.id));
+
+            dockview
+                .getGroupPanel('d')!
+                .api.moveTo({ group, at: { tabGroup: x } });
+
+            expect(x.panelIds).toEqual(['a', 'b', 'd']);
+            expect(active).not.toContain('d');
+            expect(group.activePanel?.id).toBe('c');
+            dockview.dispose();
+        });
+
+        test('disposing the dockview opens no tab group mutation', () => {
+            const { dockview, group } = setup(['a', 'b']);
+            createTabGroup(dockview, group, ['a', 'b']);
+            const kinds: string[] = [];
+            dockview.onWillMutateLayout((e) => kinds.push(e.kind));
+
+            dockview.dispose();
+
+            expect(kinds).toEqual([]);
         });
     });
 });
