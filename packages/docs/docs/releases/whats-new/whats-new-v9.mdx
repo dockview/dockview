@@ -1,0 +1,44 @@
+---
+title: What's new in v9
+sidebar_position: 1
+description: "Dockview 9.0 finishes the tab strip work from the 8.x releases: tab groups list in tab order, and deprecated tab group and pinned tabs API is removed."
+---
+
+Dockview 9.0 is a small release. It finishes the tab strip work from the 8.x
+releases by removing what those releases deprecated, so there is one way to do
+each thing. For the upgrade steps, see
+[Migrating to v9](/docs/releases/migrating/migrating-to-v9).
+
+## From the 8.x releases
+
+The 8.x releases reworked how a group's tabs, tab groups and pinned tabs fit
+together. If you are coming from 8.0, these are the changes to know:
+
+- **One way to say where a tab goes.** `moveTo` and `addPanel` take `at`, either
+  `{ index }` outside any tab group or `{ tabGroup, index }` in one. Move and
+  drop events report where a tab landed the same way. See
+  [Moving panels](/docs/core/panels/move#tab-groups).
+- **An index never splits a tab group.** It lands at the tab group's nearer
+  edge instead.
+- **Tab group drops follow one rule** with every tab animation, every input
+  and on wrapped tab strips. See
+  [Tab groups](/docs/core/panels/tabGroups#dragging-tabs-into-a-tab-group).
+- **A move within a group is a move.** It fires only `onDidMovePanel`, not a
+  remove and an add.
+- **A cancelled `onWillDrop` changes nothing**, and tab group chip drops raise
+  it too.
+- **`panel.api.isPinned` says whether a tab is pinned now.** A pin is kept
+  while pinning is turned off, including across a save and load.
+
+## Changes in v9
+
+- `api.getTabGroups` lists tab groups in the order they appear in the tab
+  strip, empty ones last.
+- `ITabGroup.addPanel` and `removePanel` are removed; use the `api` methods.
+- `IDockviewPanel.isPinned`, the stored pin flag, is renamed to
+  `isMarkedPinned`.
+- Deprecated members of the pinned tabs module contracts, and the unused
+  `setOverflowExclude` hook, are removed.
+
+Each has a short migration note in
+[Migrating to v9](/docs/releases/migrating/migrating-to-v9).

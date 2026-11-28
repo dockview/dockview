@@ -4,7 +4,8 @@ sidebar_position: 1
 description: "How to upgrade from Dockview v8 to v9: tab groups in tab order, two removed tab group methods and a renamed pin flag."
 ---
 
-v9 is a small release. It removes API that v8 deprecated and changes one
+v9 is a small release. It removes the tab group and pinned tabs API that v8
+deprecated, renames one property, removes one unused hook and changes one
 default. Most projects upgrade with no code changes; search your code for the
 names below.
 
@@ -48,11 +49,9 @@ renamed to `isMarkedPinned`.
 
 ```diff
 - if (panel.isPinned) {
-+ if (panel.api.isPinned) {
++ if (panel.api.isPinned) { // pinned now: what most code wants
++ if (panel.isMarkedPinned) { // the stored flag, also while pinning is off
 ```
-
-Most code wants `panel.api.isPinned`. Use `isMarkedPinned` only if you need
-the stored flag while pinning is off.
 
 ## Pinned tabs module contracts
 
@@ -64,6 +63,13 @@ implementation of `IPinnedTabsService` or read `IPinnedTabsHost`:
 - `IPinnedTabsService.enforceOrder` and `isExcludedFromOverflow` are removed.
   The tab strip keeps pinned tabs first and out of overflow itself.
 - `IPinnedTabsHost.onDidRemovePanel` and `onDidMovePanel` are removed.
+
+## `setOverflowExclude` is removed
+
+The tab header's `setOverflowExclude` hook, reachable as
+`group.model.header.setOverflowExclude`, kept chosen tabs out of the overflow
+dropdown. Nothing in dockview set it, and pinned tabs are now the only tabs
+kept out of overflow. Pin a tab to keep it out of the dropdown.
 
 ## Unchanged
 
