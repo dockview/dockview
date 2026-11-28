@@ -1172,4 +1172,50 @@ describe('tab group placement', () => {
             two.dockview.dispose();
         });
     });
+
+    describe('moving a tab group to another group', () => {
+        function twoGroups() {
+            const { dockview, group } = setup(['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { referenceGroup: group, direction: 'right' },
+            });
+            const other = dockview.getGroupPanel('d')!.group;
+            const x = createTabGroup(dockview, group, ['b', 'c'], 'X');
+            return { dockview, group, other, x };
+        }
+
+        test('keeps its id', () => {
+            const { dockview, group, other, x } = twoGroups();
+            const id = x.id;
+
+            dockview.moveGroupOrPanel({
+                from: { groupId: group.id, tabGroupId: id },
+                to: { group: other, position: 'center' },
+            });
+
+            const moved = other.model.getTabGroups();
+            expect(moved.map((tg) => tg.id)).toEqual([id]);
+            expect(moved[0].label).toBe('X');
+            expect(moved[0].panelIds).toEqual(['b', 'c']);
+            dockview.dispose();
+        });
+
+        test('takes a new id when the destination already has its id', () => {
+            const { dockview, group, other, x } = twoGroups();
+            const clash = other.model.createTabGroup({ id: x.id });
+            other.model.addPanelToTabGroup(clash.id, 'd');
+
+            dockview.moveGroupOrPanel({
+                from: { groupId: group.id, tabGroupId: x.id },
+                to: { group: other, position: 'center' },
+            });
+
+            const ids = other.model.getTabGroups().map((tg) => tg.id);
+            expect(ids).toHaveLength(2);
+            expect(new Set(ids).size).toBe(2);
+            dockview.dispose();
+        });
+    });
 });

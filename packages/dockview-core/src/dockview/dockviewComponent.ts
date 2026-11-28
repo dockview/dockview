@@ -6368,8 +6368,13 @@ export class DockviewComponent
                 }
             });
 
-            // Recreate the tab group in the destination
+            // Recreate the tab group in the destination, under its own id
+            // unless the destination already has a tab group with it
+            const idTaken = targetGroup.model
+                .getTabGroups()
+                .some((tg) => tg.id === tabGroupId);
             const newTabGroup = targetGroup.model.createTabGroup({
+                id: idTaken ? undefined : tabGroupId,
                 label,
                 color,
                 collapsed,
