@@ -683,20 +683,17 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
 
-        test('getTabGroups lists tab groups in tab order on request', () => {
+        test('getTabGroups lists tab groups in tab order, empty ones last', () => {
             const { dockview, group } = setup();
             const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
             const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
             const empty = dockview.api.createTabGroup({ groupId: group.id });
 
             expect(dockview.api.getTabGroups({ groupId: group.id })).toEqual([
-                x,
                 y,
+                x,
                 empty,
             ]);
-            expect(
-                dockview.api.getTabGroups({ groupId: group.id, order: 'tab' })
-            ).toEqual([y, x, empty]);
 
             dockview.dispose();
         });
