@@ -1645,7 +1645,7 @@ export class DockviewComponent
         // Not routed through assertModule: with `pinnedTabs.enabled` set, the
         // option rule in optionsModules.ts has already reported a missing
         // module, and warning here would report it twice.
-        if (panel.isPinned === pinned || !this.isPinningActive) {
+        if (panel.isMarkedPinned === pinned || !this.isPinningActive) {
             return;
         }
 
@@ -3306,7 +3306,10 @@ export class DockviewComponent
             for (const group of this.groups) {
                 group.model.batchPinChanges(() => {
                     for (const panel of group.panels) {
-                        if (panel.isPinned && panel instanceof DockviewPanel) {
+                        if (
+                            panel.isMarkedPinned &&
+                            panel instanceof DockviewPanel
+                        ) {
                             const isPinned = panel.api.isPinned;
                             panel.api._onDidChangePinned.fire({ isPinned });
                             this._onDidPanelPinnedChange.fire({
