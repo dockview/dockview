@@ -387,7 +387,7 @@ describe('tabs', () => {
             );
 
             // Simulate what dragstart sets up
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: 'panel-a',
                 sourceIndex: 0,
                 tabPositions: (tabs as any).snapshotTabPositions(),
@@ -400,7 +400,7 @@ describe('tabs', () => {
                 cursorOffsetFromDragStart: 0,
                 sourceGapSize: 0,
                 containerStart: 0,
-            };
+            });
 
             const tabsList = (tabs as any)._tabsList as HTMLElement;
             const drops: TabDropIndexEvent[] = [];
@@ -463,7 +463,7 @@ describe('tabs', () => {
             );
 
             // Insertion slot 0 is panel-a's own slot and it is ungrouped.
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: 'panel-a',
                 sourceIndex: 0,
                 tabPositions: (tabs as any).snapshotTabPositions(),
@@ -476,7 +476,7 @@ describe('tabs', () => {
                 cursorOffsetFromDragStart: 0,
                 sourceGapSize: 0,
                 containerStart: 0,
-            };
+            });
 
             const drops: TabDropIndexEvent[] = [];
             tabs.onDrop((e) => drops.push(e));
@@ -727,6 +727,502 @@ describe('tabs', () => {
             expect(drops).toHaveLength(1);
             expect(drops[0].index).toBe(1);
             expect(drops[0].targetTabGroupId).toBeNull();
+        });
+    });
+
+    describe('default-mode drop tab group target', () => {
+        // [chip X] a b c d, with a b c in tab group X
+        function setup(
+            sourceGroupId: string,
+            sourceId: string,
+            theme: object | undefined = { tabAnimation: 'default' }
+        ) {
+            const { tabs, group, accessor } = createTabsForDropTest();
+            (accessor.options as any).theme = theme;
+            ['a', 'b', 'c', 'd'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            const noopEvent = () => ({ dispose: jest.fn() });
+            const x = {
+                id: 'x',
+                panelIds: ['a', 'b', 'c'],
+                collapsed: false,
+                label: '',
+                color: undefined,
+                onDidChange: noopEvent,
+                onDidPanelChange: noopEvent,
+                onDidCollapseChange: noopEvent,
+            };
+            (group.model as any).getTabGroups = () => [x];
+            (group.model as any).getTabGroupForPanel = (id: string) =>
+                x.panelIds.includes(id) ? x : undefined;
+            tabs.updateTabGroups();
+            LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
+                [
+                    new PanelTransfer(
+                        'test-accessor-id',
+                        sourceGroupId,
+                        sourceId
+                    ),
+                ],
+                PanelTransfer.prototype
+            );
+            const drops: TabDropIndexEvent[] = [];
+            tabs.onDrop((e) => drops.push(e));
+            return { tabs, drops };
+        }
+
+        const target = (
+            sourceGroupId: string,
+            sourceId: string,
+            tabIndex: number,
+            side: 'left' | 'right'
+        ): string | null | undefined => {
+            const { tabs, drops } = setup(sourceGroupId, sourceId);
+            simulateDropOnTab(tabs, tabIndex, side);
+            return drops[0]?.targetTabGroupId;
+        };
+
+        test('a drop between two members joins their tab group', () => {
+            expect(target('other-group-id', 'z', 1, 'left')).toBe('x');
+            expect(target('other-group-id', 'z', 1, 'right')).toBe('x');
+        });
+
+        test('a drop into a tab group reports its position among the other members', () => {
+            const position = (
+                sourceGroupId: string,
+                sourceId: string,
+                tabIndex: number,
+                side: 'left' | 'right'
+            ) => {
+                const { tabs, drops } = setup(sourceGroupId, sourceId);
+                simulateDropOnTab(tabs, tabIndex, side);
+                return drops[0]?.indexInTabGroup;
+            };
+            expect(position('other-group-id', 'z', 0, 'left')).toBe(0);
+            expect(position('other-group-id', 'z', 1, 'left')).toBe(1);
+            expect(position('other-group-id', 'z', 1, 'right')).toBe(2);
+            // c is one of the members: it does not count itself
+            expect(position('test-group-id', 'c', 1, 'left')).toBe(1);
+        });
+
+        test('a drop on the first member joins at the front', () => {
+            expect(target('other-group-id', 'z', 0, 'left')).toBe('x');
+        });
+
+        test('a drop after the last member lands outside the tab group', () => {
+            expect(target('other-group-id', 'z', 2, 'right')).toBeNull();
+            expect(target('other-group-id', 'z', 3, 'left')).toBeNull();
+        });
+
+        test('the last member released next to its own slot stays', () => {
+            expect(target('test-group-id', 'c', 3, 'left')).toBe('x');
+        });
+
+        test('with no theme, a tab from another group follows the same rule', () => {
+            for (const [tabIndex, side, expected] of [
+                [1, 'left', 'x'],
+                [2, 'right', null],
+            ] as const) {
+                const { tabs, drops } = setup('other-group-id', 'z', undefined);
+                simulateDropOnTab(tabs, tabIndex, side);
+                expect(drops[0]?.targetTabGroupId).toBe(expected);
+            }
+        });
+
+        test('with no theme, a drop on the bottom half of a vertical tab lands after it', () => {
+            const { tabs, drops } = setup('other-group-id', 'z', undefined);
+            tabs.direction = 'vertical';
+            const targetEl = getTabElements(tabs)[3];
+            jest.spyOn(targetEl, 'offsetWidth', 'get').mockReturnValue(80);
+            jest.spyOn(targetEl, 'offsetHeight', 'get').mockReturnValue(30);
+            fireEvent.dragEnter(targetEl);
+            fireEvent(
+                targetEl,
+                createOffsetDragOverEvent({ clientX: 40, clientY: 25 })
+            );
+            fireEvent.drop(targetEl.querySelector('.dv-drop-target-dropzone')!);
+            expect(drops[0]?.index).toBe(4);
+        });
+
+        test('a drop on a chip keeps a tab released at its own slot in its tab group', () => {
+            // [chip Y] a b [chip X] c d: b, the last of Y, dropped on X's
+            // chip is back at its own slot, so nothing happens
+            const { tabs, group, accessor } = createTabsForDropTest();
+            (accessor.options as any).theme = { tabAnimation: 'default' };
+            ['a', 'b', 'c', 'd'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            const noopEvent = () => ({ dispose: jest.fn() });
+            const tabGroup = (id: string, panelIds: string[]) => ({
+                id,
+                panelIds,
+                collapsed: false,
+                label: '',
+                color: undefined,
+                onDidChange: noopEvent,
+                onDidPanelChange: noopEvent,
+                onDidCollapseChange: noopEvent,
+            });
+            const y = tabGroup('y', ['a', 'b']);
+            const x = tabGroup('x', ['c', 'd']);
+            (group.model as any).getTabGroups = () => [y, x];
+            (group.model as any).getTabGroupForPanel = (id: string) =>
+                [y, x].find((tg) => tg.panelIds.includes(id));
+            tabs.updateTabGroups();
+
+            const drops: TabDropIndexEvent[] = [];
+            tabs.onDrop((e) => drops.push(e));
+            const dropOnChip = (sourceId: string) => {
+                LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
+                    [
+                        new PanelTransfer(
+                            'test-accessor-id',
+                            'test-group-id',
+                            sourceId
+                        ),
+                    ],
+                    PanelTransfer.prototype
+                );
+                const chipEl = (
+                    tabs as any
+                )._tabGroupManager._chipRenderers.get('x').chip
+                    .element as HTMLElement;
+                jest.spyOn(chipEl, 'offsetWidth', 'get').mockReturnValue(40);
+                jest.spyOn(chipEl, 'offsetHeight', 'get').mockReturnValue(30);
+                fireEvent.dragEnter(chipEl);
+                fireEvent(
+                    chipEl,
+                    createOffsetDragOverEvent({ clientX: 10, clientY: 0 })
+                );
+                fireEvent.drop(
+                    chipEl.querySelector('.dv-drop-target-dropzone')!
+                );
+            };
+
+            dropOnChip('b');
+            expect(drops).toHaveLength(0);
+
+            // a, the first of Y, lands before X and leaves Y
+            dropOnChip('a');
+            expect(drops).toEqual([
+                expect.objectContaining({ index: 1, targetTabGroupId: null }),
+            ]);
+        });
+
+        test('a lone member dropped on the next chip stays in its tab group', () => {
+            // [chip Y] b [chip X] c d: b is back at its own slot, past its
+            // own chip, so nothing happens
+            const { tabs, group, accessor } = createTabsForDropTest();
+            (accessor.options as any).theme = { tabAnimation: 'default' };
+            ['b', 'c', 'd'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            const noopEvent = () => ({ dispose: jest.fn() });
+            const tabGroup = (id: string, panelIds: string[]) => ({
+                id,
+                panelIds,
+                collapsed: false,
+                label: '',
+                color: undefined,
+                onDidChange: noopEvent,
+                onDidPanelChange: noopEvent,
+                onDidCollapseChange: noopEvent,
+            });
+            const y = tabGroup('y', ['b']);
+            const x = tabGroup('x', ['c', 'd']);
+            (group.model as any).getTabGroups = () => [y, x];
+            (group.model as any).getTabGroupForPanel = (id: string) =>
+                [y, x].find((tg) => tg.panelIds.includes(id));
+            tabs.updateTabGroups();
+
+            const drops: TabDropIndexEvent[] = [];
+            tabs.onDrop((e) => drops.push(e));
+            LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
+                [new PanelTransfer('test-accessor-id', 'test-group-id', 'b')],
+                PanelTransfer.prototype
+            );
+            const chipEl = (tabs as any)._tabGroupManager._chipRenderers.get(
+                'x'
+            ).chip.element as HTMLElement;
+            jest.spyOn(chipEl, 'offsetWidth', 'get').mockReturnValue(40);
+            jest.spyOn(chipEl, 'offsetHeight', 'get').mockReturnValue(30);
+            fireEvent.dragEnter(chipEl);
+            fireEvent(
+                chipEl,
+                createOffsetDragOverEvent({ clientX: 10, clientY: 0 })
+            );
+            fireEvent.drop(chipEl.querySelector('.dv-drop-target-dropzone')!);
+
+            expect(drops).toHaveLength(0);
+        });
+
+        test('an anim-state drop takes its slot and tab group from the hit-test', () => {
+            // the hit-test put the drop between a and b; the pointer is
+            // released over d
+            const { tabs, drops } = setup('other-group-id', 'z');
+            (tabs as any)._reorder.beginDrag({
+                sourceTabId: 'z',
+                sourceIndex: -1,
+                currentInsertionIndex: 1,
+                targetTabGroupId: 'x',
+                sourceTabGroupId: null,
+                sourceGroupPanelIds: null,
+                tabPositions: new Map(),
+                chipSizes: new Map(),
+                sourceChipSize: 0,
+                cursorOffsetFromDragStart: 0,
+                sourceGapSize: 0,
+                containerStart: 0,
+            });
+            // keep the seeded hit-test result through the dragover
+            jest.spyOn(
+                (tabs as any)._reorder,
+                'handleDragOver'
+            ).mockImplementation(() => undefined);
+            simulateDropOnTab(tabs, 3, 'right');
+            expect(
+                drops.map(({ index, targetTabGroupId }) => ({
+                    index,
+                    targetTabGroupId,
+                }))
+            ).toEqual([{ index: 1, targetTabGroupId: 'x' }]);
+        });
+
+        test('an anim-state drop on the bottom half of a vertical tab lands after it', () => {
+            // a tab drop that still holds anim state, as one from another
+            // dockview instance does with the pointer backend
+            const { tabs, drops } = setup('other-group-id', 'z');
+            tabs.direction = 'vertical';
+            (tabs as any)._reorder.beginDrag({
+                sourceTabId: 'z',
+                sourceIndex: -1,
+                currentInsertionIndex: null,
+                targetTabGroupId: null,
+                sourceTabGroupId: null,
+                sourceGroupPanelIds: null,
+                tabPositions: new Map(),
+                chipSizes: new Map(),
+                sourceChipSize: 0,
+                cursorOffsetFromDragStart: 0,
+                sourceGapSize: 0,
+                containerStart: 0,
+            });
+            const targetEl = getTabElements(tabs)[3];
+            jest.spyOn(targetEl, 'offsetWidth', 'get').mockReturnValue(80);
+            jest.spyOn(targetEl, 'offsetHeight', 'get').mockReturnValue(30);
+            fireEvent.dragEnter(targetEl);
+            fireEvent(
+                targetEl,
+                createOffsetDragOverEvent({ clientX: 40, clientY: 25 })
+            );
+            fireEvent.drop(targetEl.querySelector('.dv-drop-target-dropzone')!);
+            expect(drops[0]?.index).toBe(4);
+        });
+    });
+
+    describe('a drag from another dockview instance', () => {
+        function setup(data: PanelTransfer) {
+            const { tabs, accessor } = createTabsForDropTest();
+            (accessor.options as any).theme = { tabAnimation: 'smooth' };
+            ['a', 'b', 'c'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
+                [data],
+                PanelTransfer.prototype
+            );
+            const reorder = (tabs as any)._reorder;
+            const taken = reorder.processDragOver(0, 0);
+            return { reorder, taken };
+        }
+
+        test('is not taken for this strip when its group id matches', () => {
+            const { reorder, taken } = setup(
+                new PanelTransfer('other-view', 'test-group-id', 'z')
+            );
+            expect(taken).toBe(true);
+            expect(reorder.animState.sourceIndex).toBe(-1);
+        });
+
+        test('does not hide a local tab that shares its id', () => {
+            const { reorder } = setup(
+                new PanelTransfer('other-view', 'other-group-id', 'b')
+            );
+            expect(
+                reorder
+                    ._walkStrip()
+                    .stops.map((s: { index: number }) => s.index)
+            ).toEqual([0, 1, 2]);
+        });
+
+        test('a tab group chip never reads a local group with its id', () => {
+            const { reorder, taken } = setup(
+                new PanelTransfer('other-view', 'test-group-id', null, 'tg')
+            );
+            expect(taken).toBe(true);
+            expect([...reorder.animState.sourceGroupPanelIds]).toEqual([]);
+        });
+    });
+
+    describe('drag state paths', () => {
+        const dragState = (overrides: object) => ({
+            sourceTabId: '',
+            sourceIndex: -1,
+            currentInsertionIndex: null,
+            targetTabGroupId: null,
+            sourceTabGroupId: null,
+            sourceGroupPanelIds: null,
+            tabPositions: new Map(),
+            chipSizes: new Map(),
+            sourceChipSize: 0,
+            cursorOffsetFromDragStart: 0,
+            sourceGapSize: 0,
+            containerStart: 0,
+            ...overrides,
+        });
+
+        function setup() {
+            const { tabs, accessor } = createTabsForDropTest();
+            (accessor.options as any).theme = { tabAnimation: 'default' };
+            ['a', 'b', 'c'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            const commitGroupMove = jest
+                .spyOn(tabs as any, '_commitGroupMove')
+                .mockImplementation(() => undefined);
+            return { tabs, accessor, commitGroupMove };
+        }
+
+        test('a tab group dropped on the empty strip space moves to its slot', () => {
+            const { tabs, commitGroupMove } = setup();
+            (tabs as any)._reorder.beginDrag(
+                dragState({ sourceTabGroupId: 'g', currentInsertionIndex: 2 })
+            );
+
+            expect(tabs.handleVoidDrop()).toBe(true);
+            expect(commitGroupMove).toHaveBeenCalledWith('g', 2);
+            expect((tabs as any)._animState).toBeNull();
+        });
+
+        test('the empty strip space ignores a drop that is not a tab group drag', () => {
+            const { tabs } = setup();
+            expect(tabs.handleVoidDrop()).toBe(false);
+        });
+
+        test('a tab group dropped on a tab moves to the tab’s slot', () => {
+            const { tabs, commitGroupMove } = setup();
+            (tabs as any)._reorder.beginDrag(
+                dragState({ sourceTabGroupId: 'g' })
+            );
+
+            // the drop the pointer backend delivers to the tab under it,
+            // before any drag-over placed the tab group
+            (tabs as any)._tabs[1].value._onDropped.fire({
+                position: 'right',
+                nativeEvent: new Event('drop'),
+            });
+
+            expect(commitGroupMove).toHaveBeenCalledWith('g', 2);
+        });
+
+        test('a smooth drop that still holds drag state animates the move', () => {
+            const { tabs, accessor } = setup();
+            (accessor.options as any).theme = { tabAnimation: 'smooth' };
+            const flip = jest
+                .spyOn(tabs, 'runFlipAnimation')
+                .mockImplementation(() => undefined);
+            // a tab from another view, still holding the strip's drag state
+            LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
+                [new PanelTransfer('other-view', 'other-group-id', 'z')],
+                PanelTransfer.prototype
+            );
+            (tabs as any)._reorder.beginDrag(
+                dragState({ sourceTabId: 'z', currentInsertionIndex: 1 })
+            );
+            const drops: TabDropIndexEvent[] = [];
+            tabs.onDrop((e) => drops.push(e));
+
+            // the drop the pointer backend delivers to the tab under it
+            (tabs as any)._tabs[2].value._onDropped.fire({
+                position: 'right',
+                nativeEvent: new Event('drop'),
+            });
+
+            expect(drops.map((d) => d.index)).toEqual([1]);
+            expect(flip).toHaveBeenCalledWith(
+                expect.any(Map),
+                'z',
+                true,
+                undefined
+            );
+        });
+    });
+
+    describe('reorder', () => {
+        function setup() {
+            const { tabs } = createTabsForDropTest();
+            ['a', 'b', 'c'].forEach((id, i) =>
+                tabs.openPanel(createMockPanel(id), i)
+            );
+            const list = (tabs as any)._tabsList as HTMLElement;
+            const ids = () => [...tabs.panels];
+            return { tabs, list, ids };
+        }
+
+        test('ignores an order that does not list every tab', () => {
+            const { tabs, ids } = setup();
+            tabs.reorder(['c', 'a']);
+            tabs.reorder(['c', 'a', 'zz']);
+            expect(ids()).toEqual(['a', 'b', 'c']);
+        });
+
+        test('moves no element when the order is unchanged', () => {
+            const { tabs, list } = setup();
+            const insert = jest.spyOn(list, 'insertBefore');
+            tabs.reorder(['a', 'b', 'c']);
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        test('during a drag, re-measures the tabs it moved', () => {
+            const { tabs, ids } = setup();
+            const reorder = (tabs as any)._reorder;
+            const stale = new Map();
+            reorder.beginDrag({
+                sourceTabId: 'a',
+                sourceIndex: 0,
+                currentInsertionIndex: null,
+                targetTabGroupId: null,
+                sourceTabGroupId: null,
+                sourceGroupPanelIds: null,
+                tabPositions: stale,
+                chipSizes: new Map(),
+                sourceChipSize: 0,
+                cursorOffsetFromDragStart: 0,
+                sourceGapSize: 0,
+                containerStart: 0,
+            });
+
+            tabs.reorder(['c', 'a', 'b']);
+
+            expect(ids()).toEqual(['c', 'a', 'b']);
+            expect(reorder.animState.tabPositions).not.toBe(stale);
+            expect([...reorder.animState.tabPositions.keys()]).toEqual([
+                'c',
+                'a',
+                'b',
+            ]);
+        });
+
+        test('outside a drag, measures nothing', () => {
+            const { tabs } = setup();
+            const reorder = (tabs as any)._reorder;
+            const measure = jest.spyOn(reorder, 'snapshotTabPositions');
+
+            tabs.reorder(['c', 'a', 'b']);
+
+            expect(measure).not.toHaveBeenCalled();
+            expect(reorder.animState).toBeNull();
         });
     });
 

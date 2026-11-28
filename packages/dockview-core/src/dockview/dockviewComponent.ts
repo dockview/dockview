@@ -52,6 +52,7 @@ import {
     DockviewHeaderPosition,
     SmartGuidesOptions,
     isEdgeGroupEnabled,
+    TabStripTarget,
 } from './options';
 import {
     BaseGrid,
@@ -124,6 +125,12 @@ import {
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
 import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
+import { ITabGroup } from './tabGroup';
+import {
+    flatIndexOfTarget,
+    resolvePanelPlacement,
+    tabGroupOfTarget,
+} from './panelPlacement';
 import {
     DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE,
     DEFAULT_FLOATING_GROUP_POSITION,
@@ -311,6 +318,8 @@ export interface MovePanelEvent {
      * its group and the group itself was relocated.
      */
     to: DockviewGroupPanel;
+    /** Where the panel now is in `to`'s tab strip. */
+    at: TabStripTarget<ITabGroup>;
 }
 
 /**
@@ -334,7 +343,10 @@ type MoveGroupOrPanelOptions = {
     to: {
         group: DockviewGroupPanel;
         position: Position;
+        /** Shorthand for `at: { index }`. */
         index?: number;
+        /** Where a moved panel lands in `group`'s tab strip. */
+        at?: TabStripTarget;
     };
     skipSetActive?: boolean;
     keepEmptyGroups?: boolean;
@@ -487,6 +499,9 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     moveGroupOrPanel(options: MoveGroupOrPanelOptions): void;
     moveGroup(options: MoveGroupOptions): void;
     setPanelPinned(panel: DockviewPanel, pinned: boolean): void;
+    /** Whether pinning is on: `pinnedTabs.enabled` with the PinnedTabs
+     *  module registered. A panel's pin flag counts only while it is. */
+    readonly isPinningActive: boolean;
     doSetGroupActive: (group: DockviewGroupPanel, skipFocus?: boolean) => void;
     removeGroup: (group: DockviewGroupPanel) => void;
     addPanel<T extends object = Parameters>(
@@ -1604,6 +1619,10 @@ export class DockviewComponent
         return this._moduleRegistry.services.pinnedTabsService;
     }
 
+    get isPinningActive(): boolean {
+        return !!this.options.pinnedTabs?.enabled && !!this.pinnedTabsService;
+    }
+
     get advancedOverflowService(): IAdvancedOverflowService | undefined {
         // Owned by AdvancedOverflowModule; undefined when the module is not
         // registered, so callers must `?.`-guard (the free flat overflow list
@@ -1623,22 +1642,10 @@ export class DockviewComponent
      * ordering.
      */
     setPanelPinned(panel: DockviewPanel, pinned: boolean): void {
-        if (panel.isPinned === pinned) {
-            return;
-        }
-
-        if (!this.options.pinnedTabs?.enabled) {
-            // Feature dormant; pinning is opt-in via `pinnedTabs.enabled`.
-            return;
-        }
-
-        // Not routed through assertModule: reaching here means
-        // `pinnedTabs.enabled` is set, so the option rule in optionsModules.ts
-        // has already reported the missing module at construction (or at the
-        // updateOptions that enabled it). Warning again here would report the
-        // same module twice for one mistake.
-        const service = this.pinnedTabsService;
-        if (!service) {
+        // Not routed through assertModule: with `pinnedTabs.enabled` set, the
+        // option rule in optionsModules.ts has already reported a missing
+        // module, and warning here would report it twice.
+        if (panel.isPinned === pinned || !this.isPinningActive) {
             return;
         }
 
@@ -3243,6 +3250,7 @@ export class DockviewComponent
 
         const oldDisableDnd = this.options.disableDnd;
         const oldDndStrategy = this.options.dndStrategy;
+        const wasPinningActive = this.isPinningActive;
         this._options = { ...this.options, ...options };
         const newDisableDnd = this.options.disableDnd;
         const newDndStrategy = this.options.dndStrategy;
@@ -3289,6 +3297,25 @@ export class DockviewComponent
                 this._options.tabGroupAccent !== 'off';
             for (const group of this.groups) {
                 group.model.refreshTabGroupAccent();
+            }
+        }
+
+        if (this.isPinningActive !== wasPinningActive) {
+            // Flagged tabs gain or lose their pin; each group's strip moves
+            // them as their pin state changes.
+            for (const group of this.groups) {
+                group.model.batchPinChanges(() => {
+                    for (const panel of group.panels) {
+                        if (panel.isPinned && panel instanceof DockviewPanel) {
+                            const isPinned = panel.api.isPinned;
+                            panel.api._onDidChangePinned.fire({ isPinned });
+                            this._onDidPanelPinnedChange.fire({
+                                panel,
+                                isPinned,
+                            });
+                        }
+                    }
+                });
             }
         }
 
@@ -4675,7 +4702,55 @@ export class DockviewComponent
     addPanel<T extends object = Parameters>(
         options: AddPanelOptions<T>
     ): DockviewPanel {
+        this.validateAddPanelPlacement(options);
         return this.mutation('add', () => this._doAddPanel(options));
+    }
+
+    /** Throw, before anything changes, for a `position` whose tab group
+     *  placement is invalid. A missing reference is left to `_doAddPanel`. */
+    private validateAddPanelPlacement(
+        options?: Pick<AddPanelOptions, 'position' | 'floating'>
+    ): void {
+        const position = options?.position;
+        if (
+            !position ||
+            !(
+                isPanelOptionsWithPanel(position) ||
+                isPanelOptionsWithGroup(position)
+            )
+        ) {
+            return;
+        }
+        const tabGroup = tabGroupOfTarget(resolvePanelPlacement(position));
+        if (tabGroup === undefined) {
+            return;
+        }
+        let referenceGroup: DockviewGroupPanel | undefined;
+        if (isPanelOptionsWithPanel(position)) {
+            const referencePanel =
+                typeof position.referencePanel === 'string'
+                    ? this.getGroupPanel(position.referencePanel)
+                    : position.referencePanel;
+            referenceGroup = referencePanel
+                ? this.findGroup(referencePanel)
+                : undefined;
+        } else {
+            referenceGroup =
+                typeof position.referenceGroup === 'string'
+                    ? this._groups.get(position.referenceGroup)?.value
+                    : position.referenceGroup;
+        }
+        if (!referenceGroup) {
+            return;
+        }
+        const target = toTarget(<Direction>position.direction || 'within');
+        this.validateTabGroupPlacement(
+            referenceGroup,
+            !options?.floating &&
+                (referenceGroup.api.location.type === 'edge' ||
+                    target === 'center'),
+            tabGroup
+        );
     }
 
     /**
@@ -4694,6 +4769,8 @@ export class DockviewComponent
                 `dockview: serialized panel ${state.id} has no contentComponent`
             );
         }
+
+        this.validateAddPanelPlacement(options);
 
         return this.mutation('add', () => {
             const panel = this._doAddPanel({
@@ -4742,7 +4819,7 @@ export class DockviewComponent
             height: options.initialHeight,
         };
 
-        let index: number | undefined;
+        let at: TabStripTarget | undefined;
 
         const shouldSkipSetActive = (group: DockviewGroupPanel) =>
             !!options.inactive && group.model.size > 0;
@@ -4753,7 +4830,7 @@ export class DockviewComponent
                     typeof options.position.referencePanel === 'string'
                         ? this.getGroupPanel(options.position.referencePanel)
                         : options.position.referencePanel;
-                index = options.position.index;
+                at = resolvePanelPlacement(options.position);
 
                 if (!referencePanel) {
                     const referenceId =
@@ -4772,7 +4849,7 @@ export class DockviewComponent
                         ? this._groups.get(options.position.referenceGroup)
                               ?.value
                         : options.position.referenceGroup;
-                index = options.position.index;
+                at = resolvePanelPlacement(options.position);
 
                 if (!referenceGroup) {
                     const referenceId =
@@ -4792,7 +4869,7 @@ export class DockviewComponent
                 group.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(group),
                     skipSetGroupActive: options.inactive,
-                    index,
+                    at,
                 });
 
                 if (!options.inactive) {
@@ -4816,6 +4893,10 @@ export class DockviewComponent
             const target = toTarget(
                 <Direction>options.position?.direction || 'within'
             );
+            const isWithinGroup =
+                !options.floating &&
+                (referenceGroup.api.location.type === 'edge' ||
+                    target === 'center');
 
             if (options.floating) {
                 const group = this.createGroup();
@@ -4839,17 +4920,14 @@ export class DockviewComponent
                 group.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(group),
                     skipSetGroupActive: options.inactive,
-                    index,
+                    at,
                 });
-            } else if (
-                referenceGroup.api.location.type === 'edge' ||
-                target === 'center'
-            ) {
+            } else if (isWithinGroup) {
                 panel = this.createPanel(options, referenceGroup);
                 referenceGroup.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(referenceGroup),
                     skipSetGroupActive: options.inactive,
-                    index,
+                    at,
                 });
 
                 referenceGroup.api.setSize({
@@ -4886,7 +4964,7 @@ export class DockviewComponent
                 group.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(group),
                     skipSetGroupActive: options.inactive,
-                    index,
+                    at,
                 });
 
                 if (!options.inactive) {
@@ -4914,7 +4992,7 @@ export class DockviewComponent
             group.model.openPanel(panel, {
                 skipSetActive: shouldSkipSetActive(group),
                 skipSetGroupActive: options.inactive,
-                index,
+                at,
             });
         } else {
             const group = this.createGroupAtLocation(
@@ -4927,7 +5005,7 @@ export class DockviewComponent
             group.model.openPanel(panel, {
                 skipSetActive: shouldSkipSetActive(group),
                 skipSetGroupActive: options.inactive,
-                index,
+                at,
             });
 
             if (!options.inactive) {
@@ -5247,13 +5325,15 @@ export class DockviewComponent
 
         const panels = this.deserializePanels(data, target);
 
-        panels.forEach((panel, offset) => {
-            target.model.openPanel(panel, {
-                index: index === undefined ? undefined : index + offset,
+        let nextIndex = index;
+        for (const panel of panels) {
+            const landed = target.model.openPanel(panel, {
+                index: nextIndex,
                 skipSetActive: panel.id !== activeView,
                 skipSetGroupActive: true,
             });
-        });
+            nextIndex = landed + 1;
+        }
 
         if (!options.skipSetActive) {
             this.doSetGroupAndPanelActive(target);
@@ -5810,11 +5890,117 @@ export class DockviewComponent
         panel: IDockviewPanel,
         from: DockviewGroupPanel
     ): void {
-        this._onDidMovePanel.fire({ panel, from, to: panel.group });
+        this._onDidMovePanel.fire({
+            panel,
+            from,
+            to: panel.group,
+            at: panel.group.model.tabStripTargetOf(panel.id),
+        });
     }
 
     moveGroupOrPanel(options: MoveGroupOrPanelOptions): void {
+        const tabGroup = tabGroupOfTarget(options.to.at);
+        if (tabGroup !== undefined) {
+            this.validateTabGroupPlacement(
+                options.to.group,
+                !options.to.position || options.to.position === 'center',
+                tabGroup
+            );
+        }
         this.mutation('move', () => this._doMoveGroupOrPanel(options));
+    }
+
+    /** Throw, before anything changes, if `tabGroup` can't take the panel. */
+    private validateTabGroupPlacement(
+        group: DockviewGroupPanel,
+        isWithinGroup: boolean,
+        tabGroup: ITabGroup | string
+    ): void {
+        const tabGroupId =
+            typeof tabGroup === 'string' ? tabGroup : tabGroup.id;
+        if (!isWithinGroup) {
+            throw new Error(
+                'dockview: a tab group can only be given when placing a panel within a group'
+            );
+        }
+        if (
+            !group.model
+                .getTabGroups()
+                .some((candidate) => candidate.id === tabGroupId)
+        ) {
+            throw new Error(
+                `dockview: tab group ${tabGroupId} does not exist in group ${group.id}`
+            );
+        }
+    }
+
+    /** Move a panel into `options.to.group`, optionally into one of its tab
+     *  groups. */
+    private movePanelIntoGroup(
+        options: MoveGroupOrPanelOptions,
+        sourceGroup: DockviewGroupPanel,
+        sourceItemId: string
+    ): void {
+        const destinationGroup = options.to.group;
+        const at =
+            options.to.at ??
+            (options.to.index === undefined
+                ? undefined
+                : { index: options.to.index });
+
+        if (sourceGroup === destinationGroup) {
+            // A reorder within the group: the panel stays put, only its place
+            // in the tab strip changes.
+            const panel = sourceGroup.panels.find((p) => p.id === sourceItemId);
+            if (!panel) {
+                throw new Error(`dockview: No panel with id ${sourceItemId}`);
+            }
+            this.movingLock(() =>
+                sourceGroup.model.movePanel(panel, {
+                    at,
+                    skipSetActive: options.skipSetActive,
+                })
+            );
+            if (!options.skipSetActive) {
+                this.doSetGroupAndPanelActive(destinationGroup);
+            }
+            this.fireDidMovePanel(panel, sourceGroup);
+            return;
+        }
+
+        const removedPanel: IDockviewPanel | undefined = this.movingLock(() =>
+            sourceGroup.model.removePanel(sourceItemId, {
+                skipSetActive: false,
+                skipSetActiveGroup: true,
+            })
+        );
+
+        if (!removedPanel) {
+            throw new Error(`dockview: No panel with id ${sourceItemId}`);
+        }
+
+        if (!this.keepEmptyGroups(options) && sourceGroup.model.size === 0) {
+            // remove the group and do not set a new group as active
+            this.doRemoveGroup(sourceGroup, { skipActive: true });
+        }
+
+        // Check if destination group is empty - if so, force render the component
+        const isDestinationGroupEmpty = destinationGroup.model.size === 0;
+
+        this.movingLock(() =>
+            destinationGroup.model.openPanel(removedPanel, {
+                at,
+                skipSetActive:
+                    (options.skipSetActive ?? false) &&
+                    !isDestinationGroupEmpty,
+                skipSetGroupActive: true,
+            })
+        );
+        if (!options.skipSetActive) {
+            this.doSetGroupAndPanelActive(destinationGroup);
+        }
+
+        this.fireDidMovePanel(removedPanel, sourceGroup);
     }
 
     private _doMoveGroupOrPanel(options: MoveGroupOrPanelOptions): void {
@@ -5822,7 +6008,8 @@ export class DockviewComponent
         const sourceGroupId = options.from.groupId;
         const sourceItemId = options.from.panelId;
         const destinationTarget = options.to.position;
-        const destinationIndex = options.to.index;
+        const destinationIndex =
+            options.to.index ?? flatIndexOfTarget(options.to.at);
 
         const sourceGroup = sourceGroupId
             ? this._groups.get(sourceGroupId)?.value
@@ -5865,49 +6052,7 @@ export class DockviewComponent
         }
 
         if (!destinationTarget || destinationTarget === 'center') {
-            /**
-             * Dropping a panel within another group
-             */
-
-            const removedPanel: IDockviewPanel | undefined = this.movingLock(
-                () =>
-                    sourceGroup.model.removePanel(sourceItemId, {
-                        skipSetActive: false,
-                        skipSetActiveGroup: true,
-                    })
-            );
-
-            if (!removedPanel) {
-                throw new Error(`dockview: No panel with id ${sourceItemId}`);
-            }
-
-            // keep the source group when moving within it
-            if (
-                !this.keepEmptyGroups(options) &&
-                sourceGroup.model.size === 0 &&
-                sourceGroup !== destinationGroup
-            ) {
-                // remove the group and do not set a new group as active
-                this.doRemoveGroup(sourceGroup, { skipActive: true });
-            }
-
-            // Check if destination group is empty - if so, force render the component
-            const isDestinationGroupEmpty = destinationGroup.model.size === 0;
-
-            this.movingLock(() =>
-                destinationGroup.model.openPanel(removedPanel, {
-                    index: destinationIndex,
-                    skipSetActive:
-                        (options.skipSetActive ?? false) &&
-                        !isDestinationGroupEmpty,
-                    skipSetGroupActive: true,
-                })
-            );
-            if (!options.skipSetActive) {
-                this.doSetGroupAndPanelActive(destinationGroup);
-            }
-
-            this.fireDidMovePanel(removedPanel, sourceGroup);
+            this.movePanelIntoGroup(options, sourceGroup, sourceItemId);
         } else {
             /**
              * Dropping a panel to the extremities of a group which will place that panel
@@ -6211,12 +6356,14 @@ export class DockviewComponent
 
         const addPanelsToGroup = (targetGroup: DockviewGroupPanel) => {
             this.movingLock(() => {
+                let index = destinationIndex;
                 for (const panel of removedPanels) {
-                    targetGroup.model.openPanel(panel, {
-                        index: destinationIndex,
+                    const landed = targetGroup.model.openPanel(panel, {
+                        index,
                         skipSetActive: true,
                         skipSetGroupActive: true,
                     });
+                    index = landed + 1;
                 }
             });
 
@@ -6709,8 +6856,7 @@ export class DockviewComponent
                     this._advancedDnDService?.dispatchWillDragGroup(event);
                 }),
                 view.model.onMove((event) => {
-                    const { groupId, itemId, target, index, tabGroupId } =
-                        event;
+                    const { groupId, itemId, target, tabGroupId, at } = event;
                     this.moveGroupOrPanel({
                         from: {
                             groupId: groupId,
@@ -6720,7 +6866,7 @@ export class DockviewComponent
                         to: {
                             group: view,
                             position: target,
-                            index,
+                            at,
                         },
                     });
                 }),

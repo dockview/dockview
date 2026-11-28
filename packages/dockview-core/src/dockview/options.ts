@@ -911,23 +911,46 @@ export interface PanelOptions<P extends object = Parameters> {
     title?: string;
 }
 
+/**
+ * A place in a group's tab strip.
+ *
+ * - `{ index }`: at that index among the group's tabs, outside any tab
+ *   group. An index between two tabs of a tab group moves to the nearer edge
+ *   of that tab group, so the tab never splits it.
+ * - `{ tabGroup, index? }`: in `tabGroup` (the tab group or its id), at
+ *   `index` among its tabs; the end when omitted.
+ *
+ * `G` is how the tab group is given: `ITabGroup | string` when you pass a
+ * target, `ITabGroup` when dockview reports one. Check `at.tabGroup` to
+ * tell the two apart.
+ */
+export type TabStripTarget<G = ITabGroup | string> =
+    | { readonly index: number; readonly tabGroup?: never }
+    | { readonly tabGroup: G; readonly index?: number };
+
+/**
+ * Where a panel lands in a group's tab strip. Only applicable if the
+ * placement is within an existing group.
+ */
+export interface DockviewPanelPlacement {
+    /** Shorthand for `at: { index }`. Can't be combined with `at`. */
+    index?: number;
+    /**
+     * The place in the tab strip. A tab group must belong to the group the
+     * panel is placed in.
+     */
+    at?: TabStripTarget;
+}
+
 type RelativePanel = {
     direction?: Direction;
     referencePanel: string | IDockviewPanel;
-    /**
-     * The index to place the panel within a group, only applicable if the placement is within an existing group
-     */
-    index?: number;
-};
+} & DockviewPanelPlacement;
 
 type RelativeGroup = {
     direction?: Direction;
     referenceGroup: string | DockviewGroupPanel;
-    /**
-     * The index to place the panel within a group, only applicable if the placement is within an existing group
-     */
-    index?: number;
-};
+} & DockviewPanelPlacement;
 
 type AbsolutePosition = {
     direction: Omit<Direction, 'within'>;
