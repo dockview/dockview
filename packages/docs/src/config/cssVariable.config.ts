@@ -53,12 +53,20 @@ export const cssVariableGroups: CssVariableGroup[] = [
             text: 'Corner radius of the tab strip (a full `border-radius` value, e.g. `12px 12px 0 0`).',
         },
         {
+            key: '--dv-header-border-radius-left',
+            text: 'Tab strip radius when the header is on the left; defaults to `--dv-header-border-radius`. `-right` and `-bottom` work the same way.',
+        },
+        {
             key: '--dv-header-padding',
             text: 'Inset of the tab strip along its length (across it on vertical rails).',
         },
         {
             key: '--dv-content-border-radius',
             text: 'Corner radius of the content area (a full `border-radius` value).',
+        },
+        {
+            key: '--dv-content-border-radius-left',
+            text: 'Content radius when the header is on the left; defaults to `--dv-content-border-radius`. `-right` and `-bottom` work the same way.',
         },
         {
             key: '--dv-content-background-color',
@@ -362,6 +370,10 @@ export const cssVariableGroups: CssVariableGroup[] = [
         variables: [        {
             key: '--dv-drag-over-background-color',
             text: 'Fill of the drop preview while dragging over a target.',
+        },
+        {
+            key: '--dv-edge-drop-strip-size',
+            text: 'Thickness of the transparent drop zones along the layout edges, shown while dragging, that dock a panel to an edge. Default `8px`.',
         },
         {
             key: '--dv-drag-over-border-color',
