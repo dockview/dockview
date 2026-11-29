@@ -233,7 +233,7 @@ describe('groupPanelApi', () => {
 
     test('isPinned is the pin flag while pinning is on', () => {
         const { cut } = createFixture({
-            panel: { isMarkedPinned: true } as any,
+            panel: { hasStoredPin: true } as any,
             accessor: { isPinningActive: true },
         });
         expect(cut.isPinned).toBe(true);
@@ -241,7 +241,7 @@ describe('groupPanelApi', () => {
 
     test('isPinned reads false while pinning is off', () => {
         const { cut } = createFixture({
-            panel: { isMarkedPinned: true } as any,
+            panel: { hasStoredPin: true } as any,
             accessor: { isPinningActive: false },
         });
         expect(cut.isPinned).toBe(false);

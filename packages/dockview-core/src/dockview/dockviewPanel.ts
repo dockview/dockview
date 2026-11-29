@@ -23,12 +23,12 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     readonly minimumHeight?: number;
     readonly maximumWidth?: number;
     readonly maximumHeight?: number;
-    /**
-     * Whether the panel is marked pinned: the stored flag, saved with the
-     * layout and kept while pinning is off. Whether the tab is pinned now is
-     * `api.isPinned`.
-     */
-    readonly isMarkedPinned: boolean;
+    /** Whether the tab is pinned: `false` while pinning is off. The same as
+     *  `api.isPinned`. */
+    readonly isPinned: boolean;
+    /** The stored pin, kept while pinning is off.
+     *  @internal */
+    readonly hasStoredPin: boolean;
     setPinned(pinned: boolean): void;
     updateParentGroup(
         group: DockviewGroupPanel,
@@ -67,7 +67,17 @@ export class DockviewPanel
         return this._title;
     }
 
-    get isMarkedPinned(): boolean {
+    get isPinned(): boolean {
+        return this.api.isPinned;
+    }
+
+    /**
+     * The stored pin: saved with the layout and kept while pinning is off,
+     * so the pin comes back when it is turned on again.
+     *
+     * @internal
+     */
+    get hasStoredPin(): boolean {
         return this._pinned;
     }
 

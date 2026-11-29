@@ -1034,14 +1034,14 @@ export class DockviewGroupPanelModel
     /** Unpin a panel about to join a tab group: tab groups live only in the
      *  unpinned section. */
     private _unpinToJoin(panel: IDockviewPanel | undefined): void {
-        if (!panel?.isMarkedPinned) {
+        if (!panel?.hasStoredPin) {
             return;
         }
         if (this._isPinned(panel)) {
             panel.api.setPinned(false);
         } else {
-            // pinning is off: clear the flag so the tab stays in its tab
-            // group when pinning comes back
+            // pinning is off: clear the stored pin so the tab stays in its
+            // tab group when pinning comes back
             panel.setPinned(false);
         }
     }

@@ -35,8 +35,8 @@ together. If you are coming from 8.0, these are the changes to know:
 - `api.getTabGroups` lists tab groups in the order they appear in the tab
   strip, empty ones last.
 - `ITabGroup.addPanel` and `removePanel` are removed; use the `api` methods.
-- `IDockviewPanel.isPinned`, the stored pin flag, is renamed to
-  `isMarkedPinned`.
+- `panel.isPinned` agrees with `panel.api.isPinned`: both read `false` while
+  pinning is off.
 - Deprecated members of the pinned tabs module contracts, and the unused
   `setOverflowExclude` hook, are removed.
 

@@ -1,12 +1,11 @@
 ---
 title: Migrating to v9
 sidebar_position: 1
-description: "How to upgrade from Dockview v8 to v9: tab groups in tab order, two removed tab group methods and a renamed pin flag."
+description: "How to upgrade from Dockview v8 to v9: tab groups in tab order, two removed tab group methods, and panel.isPinned reading false while pinning is off."
 ---
 
 v9 is a small release. It removes the tab group and pinned tabs API that v8
-deprecated, renames one property, removes one unused hook and changes one
-default. Most projects upgrade with no code changes; search your code for the
+deprecated, removes one unused hook and changes two defaults. Most projects upgrade with no code changes; search your code for the
 names below.
 
 ## `getTabGroups` lists tab groups in tab order
@@ -40,18 +39,16 @@ keeps the tab strip in order and fires the tab group events:
 To move a tab into a tab group in one step, use
 `panel.api.moveTo({ group, at: { tabGroup, index } })`.
 
-## `IDockviewPanel.isPinned` is now `isMarkedPinned`
+## `panel.isPinned` reads `false` while pinning is off
 
-The panel's own `isPinned` is the stored pin flag: it is saved with the layout
-and kept while pinning is turned off. It shared a name with
-`panel.api.isPinned`, which says whether the tab is pinned right now, so it is
-renamed to `isMarkedPinned`.
+In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
+was turned off, unlike `panel.api.isPinned`. In v9 the two always agree: both
+say whether the tab is pinned now, so both read `false` while pinning is off.
 
-```diff
-- if (panel.isPinned) {
-+ if (panel.api.isPinned) { // pinned now: what most code wants
-+ if (panel.isMarkedPinned) { // the stored flag, also while pinning is off
-```
+The pin itself is still kept while pinning is off, saved with the layout, and
+comes back when pinning is turned on again. If your code read `panel.isPinned`
+to find tabs that will be pinned again later, read `pinned` from the panel's
+entry in `api.toJSON()` instead.
 
 ## Pinned tabs module contracts
 

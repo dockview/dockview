@@ -124,7 +124,7 @@ export class DockviewPanelApiImpl
     }
 
     get isPinned(): boolean {
-        return this.panel.isMarkedPinned && this.accessor.isPinningActive;
+        return this.panel.hasStoredPin && this.accessor.isPinningActive;
     }
 
     get isGroupActive(): boolean {
