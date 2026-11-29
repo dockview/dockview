@@ -79,7 +79,7 @@ A tab dragged into a tab strip joins a tab group when it is dropped:
 - between two of the tab group's tabs;
 - before the tab group's first tab, past its chip.
 
-A tab dropped before the chip, or after the tab group's last tab, lands outside the tab group. A tab of a tab group dropped back where it started stays in the tab group. The same rule applies with either tab animation and on wrapped tab strips.
+A tab dropped before the chip, or after the tab group's last tab, lands outside the tab group. A tab of a tab group dropped back where it started stays in the tab group. The same rule applies with either tab animation, with mouse, touch or pen dragging, and on wrapped tab strips.
 
 ## Querying tab groups
 
@@ -124,7 +124,16 @@ tabGroup.toggle();
 // Panel membership
 tabGroup.containsPanel('panel-1');
 tabGroup.indexOfPanel('panel-1');
+
+// Remove the tab group; its tabs stay where they are
+tabGroup.dispose();
 ```
+
+`tabGroup.dispose()` does what `api.dissolveTabGroup` does: each tab leaves the tab group, firing the same events, and the tabs stay in place outside any tab group.
+
+A collapsed tab group hides its tabs, so the active panel is never one of them. Collapsing the tab group that holds the active panel makes a visible panel active, and a panel that joins a collapsed tab group is not made active.
+
+A tab group dragged by its chip to another group keeps its id there, unless that group already has a tab group with the same id.
 
 ## Colour palette
 
@@ -281,7 +290,7 @@ api.onDidTabGroupCollapsedChange((event) => {});
 Individual tab groups also expose events:
 
 ```ts
-tabGroup.onDidChange(() => {}); // label or color changed
+tabGroup.onDidChange(() => {}); // label or colour changed
 tabGroup.onDidCollapseChange((collapsed) => {});
 tabGroup.onDidPanelChange(({ panelId, type }) => {}); // 'add' | 'remove'
 tabGroup.onDidDestroy(() => {});
@@ -392,7 +401,7 @@ The renderer must implement:
 interface ITabGroupChipRenderer {
     readonly element: HTMLElement; // the chip DOM element
     init(params: { tabGroup: ITabGroup; api: DockviewApi }): void;
-    update?(params: { tabGroup: ITabGroup }): void; // called when label, color or componentParams change
+    update?(params: { tabGroup: ITabGroup }): void; // called when label, colour or componentParams change
     dispose(): void;
 }
 ```
@@ -444,8 +453,8 @@ Tab group appearance can be customised through CSS custom properties:
 | `--dv-tab-group-chip-padding` | `4px 8px` | Chip padding |
 | `--dv-tab-group-chip-border-radius` | `6px` | Chip border radius |
 | `--dv-tab-group-chip-font-size` | `11px` | Chip font size |
-| `--dv-tab-group-line-height` | `2px` | Height of the colored underline beneath grouped tabs |
-| `--dv-tab-group-line-opacity` | `0.6` | Opacity of the colored underline |
+| `--dv-tab-group-line-height` | `2px` | Height of the coloured underline beneath grouped tabs |
+| `--dv-tab-group-line-opacity` | `0.6` | Opacity of the coloured underline |
 
 ## Serialization
 
