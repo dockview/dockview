@@ -40,11 +40,14 @@ describe('pinned state', () => {
 
         dockview.updateOptions({ pinnedTabs: { enabled: false } });
         expect(b.api.isPinned).toBe(false);
+        // the panel reports the same as its api
+        expect(dockview.getGroupPanel('b')!.isPinned).toBe(false);
         a.api.moveTo({ index: 0 });
         expect(order(dockview)).toEqual(['a', 'b']);
 
         dockview.updateOptions({ pinnedTabs: { enabled: true } });
         expect(b.api.isPinned).toBe(true);
+        expect(dockview.getGroupPanel('b')!.isPinned).toBe(true);
         expect(order(dockview)).toEqual(['b', 'a']);
         expect(events).toEqual([false, true]);
         expect(componentEvents).toEqual(['b:false', 'b:true']);
