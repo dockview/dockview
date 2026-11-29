@@ -105,8 +105,12 @@ describe('v8 review triage', () => {
             getDropZoneRect: () => rect,
             onWillShowOverlay: willShow.event,
             onWillDrop: willDrop.event,
+            onWillDragPanel: new Emitter<any>().event,
+            onWillDragGroup: new Emitter<any>().event,
+            createEdgeDropTarget: () => ({ dispose: () => undefined }),
             revealEdgeGroupWithData: (pos: any, data: any, opts: any): void =>
                 dockview.revealEdgeGroupWithData(pos, data, opts),
+            getEdgeGroupPanel: (pos: any) => dockview.getEdgeGroupPanel(pos),
         };
         const service = new AutoEdgeGroupService(svcHost as any);
 

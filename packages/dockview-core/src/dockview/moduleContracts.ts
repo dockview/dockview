@@ -3,6 +3,10 @@
  * only these interfaces, never a module's implementation, so each module is
  * decoupled from core and independently testable / removable. Keep this file
  * implementation-free.
+ *
+ * The `I*Host` / `I*Service` contracts are `@internal`: exported only so the
+ * feature-module packages can implement them, not public API, and they may
+ * change in any release.
  */
 import { IDisposable } from '../lifecycle';
 import { Event } from '../events';
@@ -13,7 +17,7 @@ import {
     PositionResolverArgs,
     PositionResolverResult,
 } from '../dnd/droptarget';
-import { Box } from '../types';
+import { Box, LayoutChangeEvent } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -33,6 +37,7 @@ import {
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
     GroupNavigationDirection,
+    MovePanelEvent,
     SerializedDockview,
 } from './dockviewComponent';
 import { DockviewWillDropEvent } from './dockviewGroupPanelModel';
@@ -51,6 +56,7 @@ import {
 
 // --- ContextMenu ---
 
+/** @internal */
 export interface IContextMenuHost {
     readonly options: DockviewComponentOptions;
     readonly api: DockviewApi;
@@ -65,6 +71,7 @@ export interface IContextMenuHost {
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
 }
 
+/** @internal */
 export interface IContextMenuService {
     show(
         panel: IDockviewPanel,
@@ -80,6 +87,7 @@ export interface IContextMenuService {
 
 // --- TabGroupChips ---
 
+/** @internal */
 export interface ITabGroupChipsHost {
     readonly onDidAddGroup: Event<DockviewGroupPanel>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
@@ -96,6 +104,7 @@ export interface ITabGroupChipsHost {
     ): void;
 }
 
+/** @internal */
 export interface ITabGroupChipsService extends IDisposable {
     /**
      * Subscribe to the per-group tab-group events on the given group and
@@ -109,6 +118,7 @@ export interface ITabGroupChipsService extends IDisposable {
 
 // --- KeyboardNavigation ---
 
+/** @internal */
 export interface IKeyboardNavigationHost {
     /**
      * The outermost dockview element (the shell, which also contains edge
@@ -162,16 +172,20 @@ export interface IKeyboardNavigationHost {
     floatPanel(panel: IDockviewPanel): void;
 }
 
+/** @internal */
 export interface IKeyboardNavigationService extends IDisposable {}
 
 /**
  * Marker for the advanced keyboard docking service (spatial group focus +
  * keyboard move mode). Self-driven; the component never calls into it.
+ *
+ * @internal
  */
 export interface IKeyboardDockingService extends IDisposable {}
 
 // --- AdvancedDnD ---
 
+/** @internal */
 export interface IAdvancedDnDHost {
     readonly options: DockviewComponentOptions;
     readonly api: DockviewApi;
@@ -181,6 +195,7 @@ export interface IAdvancedDnDHost {
     fireWillShowOverlay(event: DockviewWillShowOverlayLocationEvent): void;
 }
 
+/** @internal */
 export interface IAdvancedDnDService extends IDisposable {
     dispatchWillDragPanel(event: TabDragEvent): void;
     dispatchWillDragGroup(event: GroupDragEvent): void;
@@ -221,6 +236,8 @@ export interface IAdvancedDnDService extends IDisposable {
  * (`DockviewComponent`). It reads/writes whole-layout snapshots and listens to
  * the mutation-transaction boundary, the only place a *pre-image* can be taken
  * before a mutation runs.
+ *
+ * @internal
  */
 export interface ILayoutHistoryHost {
     readonly options: DockviewComponentOptions;
@@ -233,9 +250,10 @@ export interface ILayoutHistoryHost {
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
-    /** Coalesced (microtask-buffered) ping after any layout change; the only
-     *  signal for sash resize, which does not go through the mutation boundary. */
-    readonly onDidLayoutChange: Event<void>;
+    /** Coalesced (microtask-buffered) ping after any layout change; `reasons`
+     *  is the union of what changed since the last ping. The only signal for
+     *  sash resize, and only a ping carrying `'geometry'` is a resize candidate. */
+    readonly onDidLayoutChange: Event<LayoutChangeEvent>;
     /** Settles once any in-flight popout-window restoration (from `fromJSON`)
      *  completes. Popouts re-open asynchronously, so undo/redo holds its guard
      *  until this resolves. Already-resolved when nothing is restoring. */
@@ -257,6 +275,7 @@ export interface LayoutHistoryChangeEvent {
     };
 }
 
+/** @internal */
 export interface ILayoutHistoryService extends IDisposable {
     readonly canUndo: boolean;
     readonly canRedo: boolean;
@@ -275,6 +294,8 @@ export interface ILayoutHistoryService extends IDisposable {
  * hit-test resolver; the component installs that resolver at the drop-target
  * seam (`dropPositionResolver`) and surfaces the drag-over signal the widget
  * follows. It never re-implements drop resolution or the commit path.
+ *
+ * @internal
  */
 export interface IDndCompassHost {
     readonly options: DockviewComponentOptions;
@@ -306,6 +327,7 @@ export interface IDndCompassHost {
     getLayoutElement(): HTMLElement;
 }
 
+/** @internal */
 export interface IDndCompassService extends IDisposable {
     /**
      * The cell hit-test resolver, installed by the host at the drop-target seam
@@ -325,6 +347,8 @@ export interface IDndCompassService extends IDisposable {
  * per-frame snap itself is driven by the component composing the service into
  * the float drag loop's `transformFloatingGroupDrag`, so it is not a host
  * member.
+ *
+ * @internal
  */
 export interface ISmartGuidesHost {
     readonly options: DockviewComponentOptions;
@@ -397,6 +421,7 @@ export interface SmartGuidesSnapTogetherEvent {
     readonly position: SmartGuidesSnapPosition;
 }
 
+/** @internal */
 export interface ISmartGuidesService extends IDisposable {
     /**
      * Snap the proposed drag position against the other floating groups,
@@ -424,6 +449,8 @@ export interface ISmartGuidesService extends IDisposable {
  * (`DockviewComponent`). Collapse/expand is delegated to the existing free
  * edge-group machinery (`setEdgeGroupCollapsed` → shell); the module owns
  * interaction + presentation, never layout/sizing.
+ *
+ * @internal
  */
 export interface IAutoHideEdgeGroupHost {
     readonly options: DockviewComponentOptions;
@@ -474,6 +501,7 @@ export interface IAutoHideEdgeGroupHost {
     announce(message: string): void;
 }
 
+/** @internal */
 export interface IAutoHideEdgeGroupService extends IDisposable {
     /** Peek (true) / close (false) the collapsed edge group at `position`. */
     peek(position: EdgeGroupPosition, peek: boolean): void;
@@ -496,6 +524,8 @@ export interface IAutoHideEdgeGroupService extends IDisposable {
  *
  * This service is what makes `dockToEdgeGroups` do anything: core implements no
  * part of it, and gates the widened activation band on this service's presence.
+ *
+ * @internal
  */
 export interface IAutoEdgeGroupHost {
     readonly options: DockviewComponentOptions;
@@ -510,6 +540,19 @@ export interface IAutoEdgeGroupHost {
     /** Viewport rect of the docked content area (the drop-target element), to
      *  classify a pointer's edge band and position the highlight. */
     getDropZoneRect(): DOMRect;
+    /** A panel / group drag of this dock is starting. */
+    readonly onWillDragPanel: Event<TabDragEvent>;
+    readonly onWillDragGroup: Event<GroupDragEvent>;
+    /** Make `element` a layout-edge drop zone for `position` in both DnD
+     *  backends, routed like the root edge band. Renders nothing. */
+    createEdgeDropTarget(
+        element: HTMLElement,
+        position: EdgeGroupPosition
+    ): IDisposable;
+    /** The edge group at `position`, if one exists. */
+    getEdgeGroupPanel(
+        position: EdgeGroupPosition
+    ): DockviewGroupPanel | undefined;
     /** Reveal (create-or-fill) the edge group at `position` and drop the dragged
      *  item into it. The primitive behind drag-revealed edges. */
     revealEdgeGroupWithData(
@@ -519,6 +562,7 @@ export interface IAutoEdgeGroupHost {
     ): void;
 }
 
+/** @internal */
 export interface IAutoEdgeGroupService extends IDisposable {
     /** The standalone position resolver installed on the group content drop
      *  targets: marks the outer band of the content area as an `edge` cell (so a
@@ -541,6 +585,8 @@ export interface IAutoEdgeGroupService extends IDisposable {
  * the host to relayout so the now-taller header shrinks the content area
  * (the free header-aware content-sizing seam does the actual subtraction). It
  * owns no tab model, overflow detection, or panel sizing math.
+ *
+ * @internal
  */
 export interface IMultiRowTabsHost {
     readonly options: DockviewComponentOptions;
@@ -576,6 +622,7 @@ export interface IMultiRowTabsHost {
     ): void;
 }
 
+/** @internal */
 export interface IMultiRowTabsService extends IDisposable {
     /** Whether wrap mode is currently active (`overflow.mode === 'wrap'`). */
     readonly enabled: boolean;
@@ -590,6 +637,8 @@ export interface IMultiRowTabsService extends IDisposable {
  * `DockviewComponent.setPanelPinned`); the module only observes pinned-state
  * changes and re-orders each group's tab strip so pinned tabs render first. No
  * layout or sizing is touched.
+ *
+ * @internal
  */
 export interface IPinnedTabsHost {
     /** The owning component's id: the `viewId` a within-component drag payload
@@ -607,36 +656,54 @@ export interface IPinnedTabsHost {
     /** Fires after a panel's pinned flag is mutated via the gated
      *  `setPanelPinned`; the service's sole trigger to re-order the strip. */
     readonly onDidPanelPinnedChange: Event<DockviewPanelPinnedChangeEvent>;
-    /** Fires after a `fromJSON` restore completes; the service seeds its
-     *  pinned store from the restored panels' `isPinned` flags and re-asserts
-     *  the invariant. */
+    /** Fires after a `fromJSON` restore completes; the service renders its
+     *  pinned second rows. */
     readonly onDidLayoutFromJSON: Event<void>;
-    /** Fires when a panel is removed; the service prunes it from its pinned
-     *  bookkeeping so a closed pinned panel's id can't leak. */
+    /** @deprecated Use the component's `onDidRemovePanel`; the service no
+     *  longer reads this. Removed in the next major. */
     readonly onDidRemovePanel: Event<IDockviewPanel>;
+    /** @deprecated Use the component's `onDidMovePanel`; the service no
+     *  longer reads this. Removed in the next major. */
+    readonly onDidMovePanel: Event<MovePanelEvent>;
 }
 
 /**
- * Pinned-tabs module service. Its presence is what
- * `DockviewComponent.setPanelPinned` checks (via `assertModule`) before
- * mutating pinned state; the pinned-first ordering is enforced internally and
- * reactively as panels are pinned/unpinned, added, or moved.
+ * Pinned-tabs module service. Its presence, with `pinnedTabs.enabled`, turns
+ * pinning on (`DockviewComponent.isPinningActive`). Core keeps each tab strip
+ * in step with pin state; the service owns the pinned UI and drop policy.
+ *
+ * @internal
  */
 export interface IPinnedTabsService extends IDisposable {
-    /** Re-assert the pinned-first invariant on a single group's tab strip. */
+    /** @deprecated No replacement needed: core re-sorts the strip when pin
+     *  state changes. Removed in the next major. */
     enforceOrder(group: DockviewGroupPanel): void;
-    /** Pure predicate (handed to each group's `Tabs`); true keeps the panel
-     *  out of the overflow dropdown. */
+    /** @deprecated Use `panel.api.isPinned`: core keeps pinned tabs out of
+     *  overflow. Removed in the next major. */
     isExcludedFromOverflow(panelId: string): boolean;
-    /** Clamp/redirect a proposed header drop `index` against the group's pin
-     *  boundary so the dragged panel lands on the correct side. May flip the
-     *  panel's pinned state instead of clamping when
-     *  `togglePinOnCrossBoundaryDrag` is enabled. */
+    /** Where a header drop of `panelId` at `index` lands against the
+     *  group's pin boundary: clamped to the right side, or, when
+     *  `togglePinOnCrossBoundaryDrag` is on, at `index` with the pinned
+     *  state flipped. Changes nothing itself; the drop applies the result. */
+    resolveDrop(
+        group: DockviewGroupPanel,
+        panelId: string,
+        index: number
+    ): TabDropResolution;
+    /** @deprecated Use `resolveDrop`, which also says how the pin changes.
+     *  Removed in the next major. */
     resolveDropIndex(
         group: DockviewGroupPanel,
         panelId: string,
         index: number
     ): number;
+}
+
+/** Where a header drop lands once the pin boundary is applied. */
+export interface TabDropResolution {
+    readonly index: number;
+    /** The pinned state the dropped tab takes, when the drop changes it. */
+    readonly pinned?: boolean;
 }
 
 // --- AdvancedOverflow ---
@@ -710,6 +777,8 @@ export interface AdvancedOverflowRenderParams {
  * (`DockviewComponent`). The service self-wires MRU tracking off these events;
  * the component never calls into it except through the rendering seam
  * (`renderOverflow`).
+ *
+ * @internal
  */
 export interface IAdvancedOverflowHost {
     readonly options: DockviewComponentOptions;
@@ -722,6 +791,8 @@ export interface IAdvancedOverflowHost {
  * Advanced overflow module service. When registered, the tab-overflow dropdown
  * upgrades in place into a command-palette tab switcher (search + MRU +
  * keyboard). Absent, core renders the free flat list unchanged.
+ *
+ * @internal
  */
 export interface IAdvancedOverflowService extends IDisposable {
     /** Build AND open the advanced overflow popover for a group. */

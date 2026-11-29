@@ -7,12 +7,14 @@ import {
     getActiveElement,
     getOverlayParent,
     getDockviewTheme,
+    getEventDocument,
     getHitTestRoot,
     isChildEntirelyVisibleWithinParent,
     isEventWithin,
     isInDocument,
     isShadowRoot,
     onDidWindowMoveEnd,
+    onDidWindowResizeEnd,
     prefersReducedMotion,
     quasiDefaultPrevented,
     quasiPreventDefault,
@@ -547,6 +549,37 @@ describe('onDidWindowMoveEnd', () => {
     });
 });
 
+describe('onDidWindowResizeEnd', () => {
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('fires the callback once the resize events settle', () => {
+        jest.useFakeTimers();
+        const cb = jest.fn();
+        const disposable = onDidWindowResizeEnd(window, cb);
+
+        window.dispatchEvent(new Event('resize'));
+        window.dispatchEvent(new Event('resize'));
+        jest.runAllTimers();
+        expect(cb).toHaveBeenCalledTimes(1);
+
+        disposable.dispose();
+    });
+
+    test('disposing cancels a pending callback', () => {
+        jest.useFakeTimers();
+        const cb = jest.fn();
+        const disposable = onDidWindowResizeEnd(window, cb);
+
+        window.dispatchEvent(new Event('resize'));
+        disposable.dispose();
+        jest.runAllTimers();
+
+        expect(cb).not.toHaveBeenCalled();
+    });
+});
+
 describe('shadow-DOM-aware focus and overlay helpers', () => {
     let host: HTMLElement;
 
@@ -701,6 +734,43 @@ describe('addStyles and getDockviewTheme across a shadow boundary', () => {
         expect(getDockviewTheme(dock)).toBe('dockview-theme-abyss');
 
         host.remove();
+    });
+});
+
+describe('getEventDocument', () => {
+    function dispatchOn(target: EventTarget): Event {
+        const event = new Event('pointerup');
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    test("returns an element target's document", () => {
+        const el = document.createElement('div');
+        document.body.appendChild(el);
+
+        expect(getEventDocument(dispatchOn(el))).toBe(document);
+
+        el.remove();
+    });
+
+    test("returns a window target's document", () => {
+        expect(getEventDocument(dispatchOn(window))).toBe(document);
+    });
+
+    test('returns a document target itself', () => {
+        expect(getEventDocument(dispatchOn(document))).toBe(document);
+    });
+
+    test("returns another document's own document for its nodes", () => {
+        const other = document.implementation.createHTMLDocument('popout');
+        const el = other.createElement('div');
+        other.body.appendChild(el);
+
+        expect(getEventDocument(dispatchOn(el))).toBe(other);
+    });
+
+    test('returns null for an event that was never dispatched', () => {
+        expect(getEventDocument(new Event('pointerup'))).toBeNull();
     });
 });
 

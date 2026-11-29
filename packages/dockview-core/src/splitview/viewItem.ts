@@ -95,12 +95,14 @@ export class ViewItem {
         }
 
         if (visible) {
+            // visible first, so constraints that depend on it see the new state
+            const cachedVisibleSize = this._cachedVisibleSize ?? 0;
+            this._cachedVisibleSize = undefined;
             this.size = clamp(
-                this._cachedVisibleSize ?? 0,
+                cachedVisibleSize,
                 this.viewMinimumSize,
                 this.viewMaximumSize
             );
-            this._cachedVisibleSize = undefined;
         } else {
             this._cachedVisibleSize =
                 typeof size === 'number' ? size : this.size;
@@ -112,6 +114,24 @@ export class ViewItem {
         if (this.view.setVisible) {
             this.view.setVisible(visible);
         }
+    }
+
+    /**
+     * Rescales the size, or the cached size while hidden, by `factor`.
+     */
+    scale(factor: number): void {
+        if (this._cachedVisibleSize !== undefined) {
+            this._cachedVisibleSize = Math.round(
+                this._cachedVisibleSize * factor
+            );
+            return;
+        }
+
+        this.size = clamp(
+            Math.round(this.size * factor),
+            this.minimumSize,
+            this.maximumSize
+        );
     }
 
     dispose(): IView {

@@ -266,6 +266,7 @@ describe('dockviewGroupPanelModel', () => {
             renderer: 'onlyWhenVisible',
             onDidTitleChange: new Emitter().event,
             onDidParametersChange: new Emitter().event,
+            onDidChangePinned: new Emitter().event,
         });
 
         dockview = fromPartial<DockviewComponent>({
@@ -486,6 +487,29 @@ describe('dockviewGroupPanelModel', () => {
         groupview.model.moveToNext();
         groupview.model.moveToNext();
         expect(groupview.model.activePanel).toBe(panel2);
+    });
+
+    test('openPanel clamps a negative index to the front of the group', () => {
+        const panel1 = new TestPanel('panel1', panelApi);
+        const panel2 = new TestPanel('panel2', panelApi);
+        const panel3 = new TestPanel('panel3', panelApi);
+
+        groupview.model.openPanel(panel1);
+        groupview.model.openPanel(panel2);
+
+        expect(() =>
+            groupview.model.openPanel(panel3, { index: -1 })
+        ).not.toThrow();
+
+        expect(groupview.model.panels).toEqual([panel3, panel1, panel2]);
+        expect(groupview.model.indexOf(panel3)).toBe(0);
+        expect(
+            Array.from(
+                groupview.element.querySelectorAll('.dv-tab'),
+                (el) => el.getAttribute('data-testid') ?? el.textContent
+            )
+        ).toHaveLength(3);
+        expect(groupview.model.activePanel).toBe(panel3);
     });
 
     test('default', () => {
@@ -1354,6 +1378,208 @@ describe('dockviewGroupPanelModel', () => {
         LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
     });
 
+    test('that a lone panel dropped on its own edge does not fire onMove by default', () => {
+        const accessor = fromPartial<DockviewComponent>({
+            id: 'testcomponentid',
+            options: {},
+            getPanel: jest.fn(),
+            doSetGroupActive: jest.fn(),
+            onDidAddPanel: jest.fn(),
+            onDidRemovePanel: jest.fn(),
+            overlayRenderContainer: new OverlayRenderContainer(
+                document.createElement('div'),
+                fromPartial<DockviewComponent>({})
+            ),
+            onDidOptionsChange: jest.fn(),
+        });
+
+        const groupviewMock = jest.fn<Partial<DockviewGroupPanelModel>, []>(
+            () => {
+                return {
+                    canDisplayOverlay: jest.fn(),
+                };
+            }
+        );
+
+        const groupView = new groupviewMock() as DockviewGroupPanelModel;
+
+        const groupPanelMock = jest.fn<Partial<DockviewGroupPanel>, []>(() => {
+            return {
+                id: 'testgroupid',
+                model: groupView,
+            };
+        });
+
+        const container = document.createElement('div');
+        const cut = new DockviewGroupPanelModel(
+            container,
+            accessor,
+            'groupviewid',
+            {},
+            new groupPanelMock() as DockviewGroupPanel
+        );
+
+        cut.openPanel(new TestPanel('panel1', panelApi));
+
+        const element = container
+            .getElementsByClassName('dv-content-container')
+            .item(0) as HTMLElement;
+
+        jest.spyOn(element, 'offsetHeight', 'get').mockImplementation(
+            () => 100
+        );
+        jest.spyOn(element, 'offsetWidth', 'get').mockImplementation(() => 100);
+
+        // the group's only panel dragged onto its own edge
+        LocalSelectionTransfer.getInstance().setData(
+            [new PanelTransfer('testcomponentid', 'groupviewid', 'panel1')],
+            PanelTransfer.prototype
+        );
+
+        const moveEvents: Array<{
+            target: string;
+            tabGroupId?: string;
+            itemId?: string;
+        }> = [];
+        cut.onMove((e) => {
+            moveEvents.push({
+                target: e.target,
+                tabGroupId: e.tabGroupId,
+                itemId: e.itemId,
+            });
+        });
+
+        fireEvent.dragEnter(element);
+        // Position cursor near the right edge so the drop position
+        // resolves to 'right' (split).
+        fireEvent(
+            element,
+            createOffsetDragOverEvent({ clientX: 95, clientY: 50 })
+        );
+
+        const target = element.querySelector(
+            '.dv-drop-target-dropzone'
+        ) as HTMLElement;
+        expect(target).not.toBeNull();
+
+        jest.spyOn(target, 'clientHeight', 'get').mockImplementation(() => 100);
+        jest.spyOn(target, 'clientWidth', 'get').mockImplementation(() => 100);
+
+        // Re-fire with the dropzone target so the directional zone is
+        // computed against the dropzone's geometry.
+        fireEvent(
+            target,
+            createOffsetDragOverEvent({ clientX: 95, clientY: 50 })
+        );
+        fireEvent.drop(target);
+
+        expect(moveEvents).toHaveLength(0);
+
+        LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
+    });
+
+    test('that a lone panel dropped on its own edge fires onMove with closeEmptyGroups false', () => {
+        const accessor = fromPartial<DockviewComponent>({
+            id: 'testcomponentid',
+            options: { closeEmptyGroups: false },
+            getPanel: jest.fn(),
+            doSetGroupActive: jest.fn(),
+            onDidAddPanel: jest.fn(),
+            onDidRemovePanel: jest.fn(),
+            overlayRenderContainer: new OverlayRenderContainer(
+                document.createElement('div'),
+                fromPartial<DockviewComponent>({})
+            ),
+            onDidOptionsChange: jest.fn(),
+        });
+
+        const groupviewMock = jest.fn<Partial<DockviewGroupPanelModel>, []>(
+            () => {
+                return {
+                    canDisplayOverlay: jest.fn(),
+                };
+            }
+        );
+
+        const groupView = new groupviewMock() as DockviewGroupPanelModel;
+
+        const groupPanelMock = jest.fn<Partial<DockviewGroupPanel>, []>(() => {
+            return {
+                id: 'testgroupid',
+                model: groupView,
+            };
+        });
+
+        const container = document.createElement('div');
+        const cut = new DockviewGroupPanelModel(
+            container,
+            accessor,
+            'groupviewid',
+            {},
+            new groupPanelMock() as DockviewGroupPanel
+        );
+
+        cut.openPanel(new TestPanel('panel1', panelApi));
+
+        const element = container
+            .getElementsByClassName('dv-content-container')
+            .item(0) as HTMLElement;
+
+        jest.spyOn(element, 'offsetHeight', 'get').mockImplementation(
+            () => 100
+        );
+        jest.spyOn(element, 'offsetWidth', 'get').mockImplementation(() => 100);
+
+        // the group's only panel dragged onto its own edge
+        LocalSelectionTransfer.getInstance().setData(
+            [new PanelTransfer('testcomponentid', 'groupviewid', 'panel1')],
+            PanelTransfer.prototype
+        );
+
+        const moveEvents: Array<{
+            target: string;
+            tabGroupId?: string;
+            itemId?: string;
+        }> = [];
+        cut.onMove((e) => {
+            moveEvents.push({
+                target: e.target,
+                tabGroupId: e.tabGroupId,
+                itemId: e.itemId,
+            });
+        });
+
+        fireEvent.dragEnter(element);
+        // Position cursor near the right edge so the drop position
+        // resolves to 'right' (split).
+        fireEvent(
+            element,
+            createOffsetDragOverEvent({ clientX: 95, clientY: 50 })
+        );
+
+        const target = element.querySelector(
+            '.dv-drop-target-dropzone'
+        ) as HTMLElement;
+        expect(target).not.toBeNull();
+
+        jest.spyOn(target, 'clientHeight', 'get').mockImplementation(() => 100);
+        jest.spyOn(target, 'clientWidth', 'get').mockImplementation(() => 100);
+
+        // Re-fire with the dropzone target so the directional zone is
+        // computed against the dropzone's geometry.
+        fireEvent(
+            target,
+            createOffsetDragOverEvent({ clientX: 95, clientY: 50 })
+        );
+        fireEvent.drop(target);
+
+        expect(moveEvents).toHaveLength(1);
+        expect(moveEvents[0].target).toBe('right');
+        expect(moveEvents[0].itemId).toBe('panel1');
+
+        LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
+    });
+
     // Companion regression test: full-group drag on self (no tabGroupId)
     // must still be a no-op so we don't regress the original behavior.
     test('that full group drop on self at edge does not fire onMove', () => {
@@ -1443,6 +1669,77 @@ describe('dockviewGroupPanelModel', () => {
         }
 
         expect(moveEvents).toHaveLength(0);
+
+        LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
+    });
+
+    test('an external drop on the tab bar reports the tab index it landed at', () => {
+        const accessor = fromPartial<DockviewComponent>({
+            id: 'testcomponentid',
+            options: {},
+            getPanel: jest.fn(),
+            doSetGroupActive: jest.fn(),
+            onDidAddPanel: jest.fn(),
+            onDidRemovePanel: jest.fn(),
+            overlayRenderContainer: new OverlayRenderContainer(
+                document.createElement('div'),
+                fromPartial<DockviewComponent>({})
+            ),
+            onDidOptionsChange: jest.fn(),
+        });
+
+        // The tab drop target consults the group's model through the group
+        // panel, so route that back to the model under test.
+        const groupView = {
+            canDisplayOverlay: (
+                ...args: Parameters<
+                    DockviewGroupPanelModel['canDisplayOverlay']
+                >
+            ) => cut.canDisplayOverlay(...args),
+            getTabGroupForPanel: () => undefined,
+        } as unknown as DockviewGroupPanelModel;
+
+        const groupPanelMock = jest.fn<Partial<DockviewGroupPanel>, []>(() => {
+            return {
+                id: 'testgroupid',
+                model: groupView,
+            };
+        });
+
+        const container = document.createElement('div');
+        const cut: DockviewGroupPanelModel = new DockviewGroupPanelModel(
+            container,
+            accessor,
+            'groupviewid',
+            {},
+            new groupPanelMock() as DockviewGroupPanel
+        );
+
+        cut.onUnhandledDragOver((event) => event.accept());
+        const drops: { index: number | undefined; panel?: string }[] = [];
+        cut.onDidDrop((event) => {
+            drops.push({ index: event.index, panel: event.panel?.id });
+        });
+
+        cut.openPanel(new TestPanel('panel1', panelApi));
+        cut.openPanel(new TestPanel('panel2', panelApi));
+
+        const tab = container
+            .getElementsByClassName('dv-tab')
+            .item(1) as HTMLElement;
+        jest.spyOn(tab, 'offsetHeight', 'get').mockImplementation(() => 20);
+        jest.spyOn(tab, 'offsetWidth', 'get').mockImplementation(() => 100);
+
+        LocalSelectionTransfer.getInstance().setData(
+            [new PanelTransfer('anothercomponentid', 'groupviewid', 'panel1')],
+            PanelTransfer.prototype
+        );
+
+        fireEvent.dragEnter(tab);
+        fireEvent.dragOver(tab);
+        fireEvent.drop(tab);
+
+        expect(drops).toEqual([{ index: 1, panel: 'panel2' }]);
 
         LocalSelectionTransfer.getInstance().clearData(PanelTransfer.prototype);
     });
@@ -1715,6 +2012,46 @@ describe('dockviewGroupPanelModel', () => {
             expect(tabGroup.panelIds).toEqual(['panel1', 'panel3', 'panel2']);
         });
 
+        test('addPanelToTabGroup at index 0 places the panel before the first member', () => {
+            for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+
+            const tabGroup = groupview.model.createTabGroup();
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel4', 0);
+
+            expect(tabGroup.panelIds).toEqual(['panel4', 'panel2', 'panel3']);
+            expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                'panel1',
+                'panel4',
+                'panel2',
+                'panel3',
+            ]);
+        });
+
+        test('movePanelWithinGroup moving a member forward reorders the strip to match', () => {
+            for (const id of ['m0', 'p', 'm1', 'm2']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+
+            const tabGroup = groupview.model.createTabGroup();
+            for (const id of ['m0', 'p', 'm1', 'm2']) {
+                groupview.model.addPanelToTabGroup(tabGroup.id, id);
+            }
+
+            groupview.model.movePanelWithinGroup(tabGroup.id, 'p', 2);
+
+            expect(tabGroup.panelIds).toEqual(['m0', 'm1', 'p', 'm2']);
+            expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                'm0',
+                'm1',
+                'p',
+                'm2',
+            ]);
+        });
+
         test('addPanelToTabGroup moves panel between groups', () => {
             const panel1 = new TestPanel('panel1', panelApi);
             groupview.model.openPanel(panel1);
@@ -1826,6 +2163,277 @@ describe('dockviewGroupPanelModel', () => {
             groupview.model.removePanel('panel1');
 
             expect(tabGroup.panelIds).toEqual(['panel2']);
+        });
+
+        test('removePanelFromTabGroup keeps the remaining members contiguous', () => {
+            for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+            const tabGroup = groupview.model.createTabGroup();
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+
+            // Removing the middle member must not leave it sitting between
+            // the two remaining members in the strip.
+            groupview.model.removePanelFromTabGroup('panel2');
+
+            expect(tabGroup.panelIds).toEqual(['panel1', 'panel3']);
+            expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                'panel1',
+                'panel3',
+                'panel2',
+                'panel4',
+            ]);
+            expect((groupview.model as any).tabsContainer.tabs.panels).toEqual([
+                'panel1',
+                'panel3',
+                'panel2',
+                'panel4',
+            ]);
+        });
+
+        test('removePanelFromTabGroup leaves an edge member where it is', () => {
+            for (const id of ['panel1', 'panel2', 'panel3']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+            const tabGroup = groupview.model.createTabGroup();
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+
+            groupview.model.removePanelFromTabGroup('panel1');
+            groupview.model.removePanelFromTabGroup('panel3');
+
+            expect(tabGroup.panelIds).toEqual(['panel2']);
+            expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                'panel1',
+                'panel2',
+                'panel3',
+            ]);
+        });
+
+        test('addPanelToTabGroup after a middle removal keeps panelIds in strip order', () => {
+            for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+            const tabGroup = groupview.model.createTabGroup();
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+            groupview.model.removePanelFromTabGroup('panel2');
+
+            groupview.model.addPanelToTabGroup(tabGroup.id, 'panel4');
+
+            expect(tabGroup.panelIds).toEqual(['panel1', 'panel3', 'panel4']);
+            const order = groupview.model.panels.map((p) => p.id);
+            expect(order).toEqual(['panel1', 'panel3', 'panel4', 'panel2']);
+            // The group's panelIds read in strip order.
+            expect(
+                order.filter((id) => tabGroup.panelIds.includes(id))
+            ).toEqual([...tabGroup.panelIds]);
+        });
+
+        test('movePanelBetweenGroups into an empty group keeps the source group contiguous', () => {
+            for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                groupview.model.openPanel(new TestPanel(id, panelApi));
+            }
+            const groupA = groupview.model.createTabGroup();
+            groupview.model.addPanelToTabGroup(groupA.id, 'panel1');
+            groupview.model.addPanelToTabGroup(groupA.id, 'panel2');
+            groupview.model.addPanelToTabGroup(groupA.id, 'panel3');
+            const groupB = groupview.model.createTabGroup();
+
+            // A's middle member becomes B's only member: it must leave A's
+            // span rather than sit between panel1 and panel3.
+            groupview.model.movePanelBetweenGroups('panel2', groupB.id);
+
+            expect(groupA.panelIds).toEqual(['panel1', 'panel3']);
+            expect(groupB.panelIds).toEqual(['panel2']);
+            const order = groupview.model.panels.map((p) => p.id);
+            expect(order).toEqual(['panel1', 'panel3', 'panel2', 'panel4']);
+            expect((groupview.model as any).tabsContainer.tabs.panels).toEqual(
+                order
+            );
+            expect(order.filter((id) => groupA.panelIds.includes(id))).toEqual([
+                ...groupA.panelIds,
+            ]);
+        });
+
+        describe('active tab survives a contiguity reinsertion', () => {
+            // The tab element carrying `dv-active-tab`, asserted to be the
+            // only one and to match the model's `activePanel` and the
+            // tabpanel's `aria-labelledby`.
+            const expectActiveTabIs = (panelId: string) => {
+                const model = groupview.model as any;
+                const tabs = model.tabsContainer.tabs.tabs as {
+                    panel: IDockviewPanel;
+                    element: HTMLElement;
+                }[];
+                const active = tabs.filter((t) =>
+                    t.element.classList.contains('dv-active-tab')
+                );
+                expect(active.map((t) => t.panel.id)).toEqual([panelId]);
+                expect(groupview.model.activePanel?.id).toBe(panelId);
+                expect(active[0].element.getAttribute('aria-selected')).toBe(
+                    'true'
+                );
+                expect(active[0].element.tabIndex).toBe(0);
+                for (const t of tabs) {
+                    if (t !== active[0]) {
+                        expect(
+                            t.element.classList.contains('dv-inactive-tab')
+                        ).toBe(true);
+                        expect(t.element.getAttribute('aria-selected')).toBe(
+                            'false'
+                        );
+                        expect(t.element.tabIndex).toBe(-1);
+                    }
+                }
+                expect(
+                    model.contentContainer.element.getAttribute(
+                        'aria-labelledby'
+                    )
+                ).toBe(active[0].element.id);
+            };
+
+            let activeEvents: unknown[];
+
+            beforeEach(() => {
+                for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                    groupview.model.openPanel(new TestPanel(id, panelApi));
+                }
+                activeEvents = [];
+            });
+
+            const watchActive = () =>
+                groupview.model.onDidActivePanelChange((e) =>
+                    activeEvents.push(e)
+                );
+
+            test('removePanelFromTabGroup of the active panel', () => {
+                const tabGroup = groupview.model.createTabGroup();
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+                groupview.model.openPanel(groupview.model.panels[1]);
+                expectActiveTabIs('panel2');
+                watchActive();
+
+                groupview.model.removePanelFromTabGroup('panel2');
+
+                expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                    'panel1',
+                    'panel3',
+                    'panel2',
+                    'panel4',
+                ]);
+                expectActiveTabIs('panel2');
+                expect(activeEvents).toHaveLength(0);
+            });
+
+            test('removePanelFromTabGroup of an inactive panel', () => {
+                const tabGroup = groupview.model.createTabGroup();
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel3');
+                groupview.model.openPanel(groupview.model.panels[0]);
+                watchActive();
+
+                groupview.model.removePanelFromTabGroup('panel2');
+
+                expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                    'panel1',
+                    'panel3',
+                    'panel2',
+                    'panel4',
+                ]);
+                expectActiveTabIs('panel1');
+                expect(activeEvents).toHaveLength(0);
+            });
+
+            test('addPanelToTabGroup of the active panel', () => {
+                const tabGroup = groupview.model.createTabGroup();
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+                // panel4 is active and sits after panel3; joining the group
+                // moves it next to panel2 via `_enforceContiguity`.
+                watchActive();
+
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel4');
+
+                expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                    'panel1',
+                    'panel2',
+                    'panel4',
+                    'panel3',
+                ]);
+                expectActiveTabIs('panel4');
+                expect(activeEvents).toHaveLength(0);
+            });
+
+            test('movePanelBetweenGroups of the active panel into an empty group', () => {
+                const groupA = groupview.model.createTabGroup();
+                groupview.model.addPanelToTabGroup(groupA.id, 'panel1');
+                groupview.model.addPanelToTabGroup(groupA.id, 'panel2');
+                groupview.model.addPanelToTabGroup(groupA.id, 'panel3');
+                const groupB = groupview.model.createTabGroup();
+                groupview.model.openPanel(groupview.model.panels[1]);
+                watchActive();
+
+                groupview.model.movePanelBetweenGroups('panel2', groupB.id);
+
+                expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                    'panel1',
+                    'panel3',
+                    'panel2',
+                    'panel4',
+                ]);
+                expectActiveTabIs('panel2');
+                expect(activeEvents).toHaveLength(0);
+            });
+
+            test('moveTabGroup rebuilds the strip around the active panel', () => {
+                const tabGroup = groupview.model.createTabGroup();
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel1');
+                groupview.model.addPanelToTabGroup(tabGroup.id, 'panel2');
+                groupview.model.openPanel(groupview.model.panels[2]);
+                watchActive();
+
+                groupview.model.moveTabGroup(tabGroup.id, 4);
+
+                expect(groupview.model.panels.map((p) => p.id)).toEqual([
+                    'panel3',
+                    'panel4',
+                    'panel1',
+                    'panel2',
+                ]);
+                expectActiveTabIs('panel3');
+                expect(activeEvents).toHaveLength(0);
+            });
+
+            test('moveTabGroup with no active panel leaves every tab inactive', () => {
+                const tabGroup = groupview.model.createTabGroup();
+                for (const id of ['panel1', 'panel2', 'panel3', 'panel4']) {
+                    groupview.model.addPanelToTabGroup(tabGroup.id, id);
+                }
+                // Collapsing the only group leaves nothing to activate.
+                tabGroup.collapse();
+                expect(groupview.model.activePanel).toBeUndefined();
+                watchActive();
+
+                groupview.model.moveTabGroup(tabGroup.id, 0);
+
+                const tabs = (groupview.model as any).tabsContainer.tabs
+                    .tabs as { element: HTMLElement }[];
+                expect(
+                    tabs.filter((t) =>
+                        t.element.classList.contains('dv-active-tab')
+                    )
+                ).toHaveLength(0);
+                expect(groupview.model.activePanel).toBeUndefined();
+                expect(activeEvents).toHaveLength(0);
+            });
         });
 
         test('label and color update fires onDidTabGroupChange', () => {

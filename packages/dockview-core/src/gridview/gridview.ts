@@ -30,6 +30,22 @@ function findLeaf(candiateNode: Node, last: boolean): LeafNode {
     throw new Error('invalid node');
 }
 
+/**
+ * The sizing to re-add a branch's child with, so a hidden child stays hidden
+ * (with its cached size) instead of coming back visible at size 0.
+ */
+function childSizing(
+    node: BranchNode,
+    index: number,
+    size: number,
+    scale = 1
+): number | Sizing {
+    const cachedVisibleSize = node.getChildCachedVisibleSize(index);
+    return cachedVisibleSize === undefined
+        ? size
+        : Sizing.Invisible(Math.round(cachedVisibleSize * scale));
+}
+
 function cloneNode<T extends Node>(
     node: T,
     size: number,
@@ -49,9 +65,15 @@ function cloneNode<T extends Node>(
         for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
 
+            // A branch's `size` is its own-axis extent; its extent along the
+            // parent axis is `orthogonalSize`. Leaves store the parent-axis
+            // extent in `size`.
+            const childSize =
+                child instanceof BranchNode ? child.orthogonalSize : child.size;
+
             result.addChild(
                 cloneNode(child, child.size, child.orthogonalSize),
-                child.size,
+                childSizing(node, i, childSize),
                 0,
                 true
             );
@@ -81,6 +103,11 @@ function flipNode<T extends Node>(
 
         let totalSize = 0;
 
+        // A hidden branch is laid out at size 0, so its children have nothing
+        // to scale against. Keep their cached sizes as they are rather than
+        // collapsing them to 0.
+        const cachedSizeScale = node.size === 0 ? 1 : size / node.size;
+
         for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
             const childSize =
@@ -99,7 +126,7 @@ function flipNode<T extends Node>(
 
             result.addChild(
                 flipNode(child, orthogonalSize, newSize),
-                newSize,
+                childSizing(node, i, newSize, cachedSizeScale),
                 0,
                 true
             );
@@ -1089,17 +1116,29 @@ export class Gridview implements IDisposable {
         grandParent.removeChild(parentIndex, sizing).dispose();
 
         if (sibling instanceof BranchNode) {
-            // replace the parent with the siblings children
-            sizes.splice(
-                parentIndex,
-                1,
-                ...sibling.children.map((c) => c.size)
+            // A child's extent along the sibling's axis (which is also the
+            // grandparent's axis) is `size` for a leaf but `orthogonalSize`
+            // for a branch, whose `size` is its own-axis extent.
+            const childSizes = sibling.children.map((c) =>
+                c instanceof BranchNode ? c.orthogonalSize : c.size
             );
 
-            // and add those siblings to the grandparent
+            // replace the parent with the siblings children
+            sizes.splice(parentIndex, 1, ...childSizes);
+
+            // and add those siblings to the grandparent. If the sibling branch
+            // itself was hidden its children must stay hidden too, otherwise
+            // they come back visible once the branch is flattened away.
             for (let i = 0; i < sibling.children.length; i++) {
                 const child = sibling.children[i];
-                grandParent.addChild(child, child.size, parentIndex + i);
+                const childSize = childSizing(sibling, i, childSizes[i]);
+                grandParent.addChild(
+                    child,
+                    !isSiblingVisible && typeof childSize === 'number'
+                        ? Sizing.Invisible(childSize)
+                        : childSize,
+                    parentIndex + i
+                );
             }
 
             /**

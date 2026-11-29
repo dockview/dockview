@@ -12,11 +12,15 @@ import {
     PopoutGroupChangePositionEvent,
     PopoutGroupChangeSizeEvent,
     SerializedDockview,
+    SerializedDockviewGroup,
 } from '../dockview/dockviewComponent';
 import { PopoutWindowEvent, PopoutWindowFailure } from '../popoutWindow';
 import { DndCapabilities } from '../dockview/dndCapabilities';
+import { GroupviewPanelState } from '../dockview/types';
 import {
     AddGroupOptions,
+    AddGroupFromJSONOptions,
+    AddPanelFromJSONOptions,
     AddPanelOptions,
     DockviewComponentOptions,
     DockviewDndOverlayEvent,
@@ -54,6 +58,7 @@ import {
     IDockviewGroupPanel,
 } from '../dockview/dockviewGroupPanel';
 import { Event } from '../events';
+import { LayoutChangeEvent } from '../types';
 import {
     LayoutHistoryChangeEvent,
     SmartGuidesSnapEvent,
@@ -96,7 +101,7 @@ import type {
 export interface CommonApi<T = any> {
     readonly height: number;
     readonly width: number;
-    readonly onDidLayoutChange: Event<void>;
+    readonly onDidLayoutChange: Event<LayoutChangeEvent>;
     readonly onDidLayoutFromJSON: Event<void>;
     focus(): void;
     layout(width: number, height: number): void;
@@ -165,8 +170,9 @@ export class SplitviewApi implements CommonApi<SerializedSplitview> {
     /**
      * Invoked whenever any aspect of the layout changes.
      * If listening to this event it may be worth debouncing ouputs.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -303,8 +309,9 @@ export class PaneviewApi implements CommonApi<SerializedPaneview> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -467,8 +474,9 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -602,6 +610,12 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
 export interface DockviewGetTabGroupsOptions {
     groupId: string;
+    /**
+     * `'creation'` (default): the order the tab groups were created in.
+     * `'tab'`: the order they appear in the tab strip; tab groups with no
+     * tabs come last.
+     */
+    order?: 'creation' | 'tab';
 }
 
 export class DockviewApi implements CommonApi<SerializedDockview> {
@@ -743,8 +757,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -1009,10 +1024,17 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
 
     /**
      * Remove a panel given the panel object.
+     *
+     * `removeEmptyGroup` overrides the `closeEmptyGroups` option for this
+     * call: `false` keeps the group if the panel was its last one, `true`
+     * removes it.
      */
-    removePanel(panel: IDockviewPanel): void {
+    removePanel(
+        panel: IDockviewPanel,
+        options?: { removeEmptyGroup?: boolean }
+    ): void {
         this.component.withOrigin('api', () =>
-            this.component.removePanel(panel)
+            this.component.removePanel(panel, options)
         );
     }
 
@@ -1022,6 +1044,46 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     addGroup(options?: AddGroupOptions): DockviewGroupPanel {
         return this.component.withOrigin('api', () =>
             this.component.addGroup(options)
+        );
+    }
+
+    /**
+     * Serialize one group together with the state of every panel it holds.
+     * The result is self-contained and can be rehydrated with
+     * `addGroupFromJSON`, on this instance or another one.
+     */
+    serializeGroup(group: IDockviewGroupPanel): SerializedDockviewGroup {
+        return this.component.serializeGroup(<DockviewGroupPanel>group);
+    }
+
+    /**
+     * Rebuild a group from `serializeGroup` output and add it to the live
+     * layout, positioned as for `addGroup`, leaving the rest of the layout
+     * untouched. Throws before changing anything if a panel id is already in
+     * use.
+     */
+    addGroupFromJSON(
+        data: SerializedDockviewGroup,
+        options?: AddGroupFromJSONOptions
+    ): DockviewGroupPanel {
+        return this.component.withOrigin('api', () =>
+            this.component.addGroupFromJSON(data, options)
+        );
+    }
+
+    /**
+     * Add a panel from its `toJSON()` state, placed as `addPanel` places
+     * one: the counterpart to `panel.toJSON()` for a single tab moving
+     * between layouts or instances, as `addGroupFromJSON` is to
+     * `serializeGroup`. Throws before changing anything if the panel id is
+     * already in use.
+     */
+    addPanelFromJSON(
+        state: GroupviewPanelState,
+        options?: AddPanelFromJSONOptions
+    ): IDockviewPanel {
+        return this.component.withOrigin('api', () =>
+            this.component.addPanelFromJSON(state, options)
         );
     }
 
@@ -1381,7 +1443,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
 
     getTabGroups(options: DockviewGetTabGroupsOptions): readonly ITabGroup[] {
         const model = this._getGroupModel(options.groupId);
-        return model.getTabGroups();
+        return options.order === 'tab'
+            ? model.getTabGroupsInTabOrder()
+            : model.getTabGroups();
     }
 
     getTabGroupForPanel(options: {

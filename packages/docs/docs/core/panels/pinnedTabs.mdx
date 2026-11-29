@@ -88,6 +88,10 @@ or unpins the active panel's tab. The binding is rebindable through
 
 Pin, unpin and observe a tab programmatically through its panel `api`.
 
+Placing a tab by `index` (with `moveTo`, or `addPanel` within a group) keeps it on its side of the pin boundary: a pinned tab stays within the pinned block, and an unpinned tab lands after it.
+
+Pinned tabs are never part of a [tab group](/docs/core/panels/tabGroups): pinning a tab takes it out of its tab group, and adding a pinned tab to a tab group unpins it. Dragging a pinned tab into a tab group follows the boundary rule: by default it is clamped back and stays pinned; with `togglePinOnCrossBoundaryDrag` it unpins and joins the tab group.
+
 <DocRef
     declaration="DockviewPanelApi"
     methods={['isPinned', 'setPinned', 'onDidChangePinned']}
@@ -127,6 +131,10 @@ api.onDidPanelPinnedChange((event) => {
 `setPinned` only takes effect when `pinnedTabs.enabled` is `true`. With pinning disabled, `isPinned` always reads `false` and `setPinned` is a no-op.
 :::
 
+Turning pinning off with `updateOptions` keeps each tab's pin. While it is off, those tabs read `isPinned: false` and show as unpinned at the front of the unpinned tabs. Turning it back on pins them again. `onDidChangePinned` fires both times. A pinned tab that joins a tab group while pinning is off loses its pin, so it stays in the tab group.
+
+The pin kept while pinning is off is the panel's stored flag, `panel.isPinned` (on the panel itself, not its `api`). Read `panel.api.isPinned` to know whether a tab is pinned now.
+
 ## Context menu
 
 When `contextMenuItem` is left enabled (the default) a "Pin"/"Unpin" item is added to the tab context menu automatically, toggling based on the tab's current state. If you want to place it yourself, set `pinnedTabs.contextMenuItem: false` to stop the automatic injection (otherwise the item appears twice), then include the built-in `'pin'` item in your own builder:
@@ -152,7 +160,7 @@ api.fromJSON(state); // pinned tabs are restored, in their pinned order
 ```
 
 :::info
-Layouts saved before pinning was enabled (or restored into a component with `pinnedTabs` disabled) load as a normal, unpinned strip. The `pinned` key is simply ignored when pinning is off.
+A layout restored while pinning is off shows its tabs unpinned, but keeps each tab's pin: turning pinning on pins them again. Layouts saved before pinning was enabled have no `pinned` keys, so they load as a normal, unpinned strip.
 :::
 
 ## See also

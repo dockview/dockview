@@ -81,6 +81,7 @@ function createTabs(
         locked: false,
         model: fromPartial({
             canDisplayOverlay: jest.fn().mockReturnValue(true),
+            confirmTabGroupDrop: jest.fn().mockReturnValue(true),
             dropTargetContainer: undefined,
         }),
     });
@@ -119,6 +120,16 @@ function mockVerticalTabRect(
     jest.spyOn(element, 'getBoundingClientRect').mockReturnValue(
         makeDOMRect(0, rect.top, 100, rect.height)
     );
+}
+
+/** Answer `getTabGroupForPanel` from the stubbed `getTabGroups`. */
+function stubTabGroupForPanel(group: DockviewGroupPanel): void {
+    (group.model as any).getTabGroupForPanel = (panelId: string) =>
+        (group.model as any)
+            .getTabGroups()
+            .find((tg: { panelIds: string[] }) =>
+                tg.panelIds.includes(panelId)
+            );
 }
 
 describe('tabs - animation', () => {
@@ -280,12 +291,12 @@ describe('tabs - animation', () => {
             elements[1].classList.add('dv-tab--shifting');
 
             // Set animation state
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: 'panel-a',
                 sourceIndex: 0,
                 tabPositions: new Map(),
                 currentInsertionIndex: null,
-            };
+            });
 
             // Trigger dragend
             const tabsList = (tabs as any)._tabsList as HTMLElement;
@@ -394,7 +405,7 @@ describe('tabs - animation', () => {
             mockTabRect(elements[1], { left: 0, width: 80 });
 
             // tab.onDrop nulls _animState before invoking runFlipAnimation.
-            (tabs as any)._animState = null;
+            (tabs as any)._reorder.take();
             (tabs as any).runFlipAnimation(firstPositions, 'panel-a');
 
             expect(elements[1].style.transform).toBe('translateX(80px)');
@@ -434,7 +445,7 @@ describe('tabs - animation', () => {
             mockTabRect(elements[0], { left: 80, width: 80 });
             mockTabRect(elements[1], { left: 0, width: 80 });
 
-            (tabs as any)._animState = null;
+            (tabs as any)._reorder.take();
             (tabs as any).runFlipAnimation(firstPositions, 'panel-a');
 
             expect(elements[1].style.transform).toBe('translateX(80px)');
@@ -670,6 +681,7 @@ describe('tabs - animation', () => {
                 featureGroup,
                 monitoringGroup,
             ];
+            stubTabGroupForPanel(group);
 
             // Set up chip renderers map so the code knows there are chips
             const chipRenderers = (tabs as any)._tabGroupManager
@@ -716,6 +728,47 @@ describe('tabs - animation', () => {
             );
         });
 
+        test.each([
+            [true, 'monitoring-group', 4],
+            [false, null, 3],
+        ])('just before a tab group, half its chip is enough when collapsed (%s)', (collapsed, target, index) => {
+            // [A][B][C][D][Monitoring chip][E]: drag D, cursor at 260, a
+            // third of the way across the 30px Monitoring chip at 240.
+            const { tabs, group } = createTabs({ tabAnimation: 'smooth' });
+            const ids = ['panel-a', 'panel-b', 'panel-c', 'panel-d', 'panel-e'];
+            ids.forEach((id, i) => tabs.openPanel(createMockPanel(id), i));
+            const elements = getTabElements(tabs);
+            [0, 80, 160, 240, 300].forEach((left, i) =>
+                mockTabRect(elements[i], { left, width: 80 })
+            );
+            const monitoring = {
+                id: 'monitoring-group',
+                panelIds: ['panel-e'],
+                collapsed,
+            };
+            (group.model as any).getTabGroups = () => [monitoring];
+            stubTabGroupForPanel(group);
+            (tabs as any)._tabGroupManager._chipRenderers.set(
+                'monitoring-group',
+                {
+                    chip: { element: document.createElement('span') },
+                    disposable: { dispose: jest.fn() },
+                }
+            );
+
+            fireEvent.dragStart(elements[3]);
+            flushRAF();
+            const state = getAnimState(tabs);
+            state.chipSizes.set('monitoring-group', 30);
+            state.containerStart = 0;
+            state.cursorOffsetFromDragStart = 40;
+
+            (tabs as any).handleDragOver({ clientX: 260 } as DragEvent);
+
+            expect(getAnimState(tabs).targetTabGroupId).toBe(target);
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(index);
+        });
+
         test('dragging a group chip just before another group keeps insertion index outside the group (issue #1264)', () => {
             // Regression: dragging a chip onto the left of a standalone tab
             // T, when a chip group sits immediately to T's right, must drop
@@ -746,6 +799,7 @@ describe('tabs - animation', () => {
                 collapsed: false,
             };
             (group.model as any).getTabGroups = () => [groupA];
+            stubTabGroupForPanel(group);
 
             const chipRenderers = (tabs as any)._tabGroupManager
                 ._chipRenderers as Map<string, any>;
@@ -756,7 +810,7 @@ describe('tabs - animation', () => {
 
             // Simulate cross-group chip drag state (source chip from another
             // group, no overlap with destination panels).
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: '',
                 sourceIndex: -1,
                 tabPositions: (tabs as any).snapshotTabPositions(),
@@ -769,7 +823,7 @@ describe('tabs - animation', () => {
                 cursorOffsetFromDragStart: 40,
                 sourceGapSize: 80,
                 containerStart: 0,
-            };
+            });
 
             // Cursor at clientX=20 → dragLeftEdge = -20, availableSpace = -20.
             // T's midpoint check: 0 + 40 ≤ -20 → false, insertionIndex = 0.
@@ -820,6 +874,7 @@ describe('tabs - animation', () => {
                 featureGroup,
                 monitoringGroup,
             ];
+            stubTabGroupForPanel(group);
 
             const chipRenderers = (tabs as any)._tabGroupManager
                 ._chipRenderers as Map<string, any>;
@@ -833,7 +888,7 @@ describe('tabs - animation', () => {
             });
 
             // Manually initialize a group drag (sourceTabGroupId is set)
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: '',
                 sourceIndex: 0,
                 tabPositions: (tabs as any).snapshotTabPositions(),
@@ -849,7 +904,7 @@ describe('tabs - animation', () => {
                 cursorOffsetFromDragStart: 40,
                 sourceGapSize: 190,
                 containerStart: 0,
-            };
+            });
 
             // Position cursor between C and D (inside Monitoring group range)
             // Without the fix, targetTabGroupId would be 'monitoring-group'
@@ -1077,12 +1132,12 @@ describe('tabs - animation', () => {
             mockTabRect(elements[1], { left: 100, width: 60 });
 
             // Manually initialize external drag state (as dragover listener would)
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: 'external-panel',
                 sourceIndex: -1,
                 tabPositions: (tabs as any).snapshotTabPositions(),
                 currentInsertionIndex: null,
-            };
+            });
 
             // cursor at 30 → left half of panel-a (midpoint 50) → insert at index 0
             (tabs as any).handleDragOver({ clientX: 30 } as DragEvent);
@@ -1702,6 +1757,7 @@ describe('tabs - animation', () => {
 
             // The tab group does not exist in this group (simulate cross-group)
             (group.model as any).getTabGroups = () => [];
+            stubTabGroupForPanel(group);
 
             // Set up PanelTransfer so _commitGroupMove reads it
             const transfer = dataTransfer.LocalSelectionTransfer.getInstance();
@@ -1748,6 +1804,7 @@ describe('tabs - animation', () => {
 
             // The tab group does not exist in this group
             (group.model as any).getTabGroups = () => [];
+            stubTabGroupForPanel(group);
 
             const transfer = dataTransfer.LocalSelectionTransfer.getInstance();
             transfer.setData(
@@ -2086,6 +2143,7 @@ describe('tabs - animation', () => {
             // the dragged tab group; that group lives in another dockview
             // group. Simulate the cross-group condition.
             (group.model as any).getTabGroups = () => [];
+            stubTabGroupForPanel(group);
             (accessor as any).moveGroupOrPanel = jest.fn();
             (accessor as any).getPanel = jest.fn().mockReturnValue({
                 model: {
@@ -2163,6 +2221,7 @@ describe('tabs - animation', () => {
             // new panel order. This is the path that actually runs on drop.
             const panelOrder = ['panel-a', 'panel-b', 'panel-c', 'panel-d'];
             (group.model as any).getTabGroups = () => [tabGroup];
+            stubTabGroupForPanel(group);
             (group.model as any).moveTabGroup = (
                 tabGroupId: string,
                 targetIndex: number
@@ -2268,14 +2327,14 @@ describe('tabs - animation', () => {
             (accessor as any).getPanel = jest.fn().mockReturnValue(undefined);
 
             // Set up stale _animState from a previous drag of tab group 'old-tg'
-            (tabs as any)._animState = {
+            (tabs as any)._reorder.beginDrag({
                 sourceTabId: '',
                 sourceIndex: -1,
                 sourceTabGroupId: 'old-tg',
                 tabPositions: new Map(),
                 currentInsertionIndex: null,
                 sourceGroupPanelIds: new Set(),
-            };
+            });
 
             // Mock getPanelData to return a different tab group from another group
             (dataTransfer.getPanelData as jest.Mock).mockReturnValue(
@@ -2316,7 +2375,7 @@ describe('tabs - animation', () => {
                 currentInsertionIndex: 2,
                 sourceGroupPanelIds: new Set(),
             };
-            (tabs as any)._animState = originalState;
+            (tabs as any)._reorder.beginDrag(originalState);
 
             // Same tab group id, so not stale
             (dataTransfer.getPanelData as jest.Mock).mockReturnValue(

@@ -3,7 +3,7 @@ import {
     Emitter,
     addDisposableListener,
 } from './events';
-import { IDisposable, CompositeDisposable } from './lifecycle';
+import { IDisposable, CompositeDisposable, Disposable } from './lifecycle';
 
 export interface OverflowEvent {
     hasScrollX: boolean;
@@ -33,6 +33,15 @@ export class OverflowObserver extends CompositeDisposable {
             })
         );
     }
+}
+
+/**
+ * Force a synchronous layout, so styles set before the call are where a
+ * transition started after it begins (for example, disable a transition,
+ * set a size, force a reflow, then re-enable it).
+ */
+export function forceReflow(element: HTMLElement): void {
+    element.getBoundingClientRect();
 }
 
 export function watchElementResize(
@@ -408,6 +417,23 @@ export function getHitTestRoot(node: Node): DocumentOrShadowRoot {
     return node.ownerDocument ?? document;
 }
 
+/**
+ * The document an event was dispatched in, read from its target: a node's
+ * owner document, a window's document, or the document itself. Duck-typed,
+ * since `instanceof` fails for targets from another window (a popout).
+ */
+export function getEventDocument(event: Event): Document | null {
+    const target = event.target;
+    if (!target) {
+        return null;
+    }
+    const node = target as Partial<Node>;
+    if (node.nodeType === Node.DOCUMENT_NODE) {
+        return target as Document;
+    }
+    return node.ownerDocument ?? (target as Partial<Window>).document ?? null;
+}
+
 export function addTestId(element: HTMLElement, id: string): void {
     element.dataset.testid = id;
 }
@@ -679,7 +705,10 @@ export function onDidWindowResizeEnd(element: Window, cb: () => void) {
             resizeTimeout = setTimeout(() => {
                 cb();
             }, DEBOUCE_DELAY);
-        })
+        }),
+        // Cancel a pending callback so it cannot fire after a popout window
+        // is closed and its `window` reference is gone.
+        Disposable.from(() => clearTimeout(resizeTimeout))
     );
 
     return disposable;

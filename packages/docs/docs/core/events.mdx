@@ -36,16 +36,20 @@ api.onDidActivePanelChange((event: DockviewActivePanelChangeEvent) => {
     // event.origin: 'user' | 'api'
 });
 
-// Fires when a panel moves from one group to another
+// Fires when a panel moves, to another group or within its own
 api.onDidMovePanel((event: MovePanelEvent) => {
     // event.panel: IDockviewPanel
     // event.from: DockviewGroupPanel, the group the panel left
     // event.to: DockviewGroupPanel, the group the panel now belongs to
+    // event.at: where it now is in that group's tab strip,
+    //   { tabGroup, index } in a tab group, { index } outside one
 });
 ```
 
 :::info
 `onDidAddPanel` and `onDidRemovePanel` fire during panel moves. A panel being moved from group A to group B will trigger a remove followed by an add. Use `onDidMovePanel` if you only want to react to explicit moves.
+
+A move within a group, such as a tab reorder, fires only `onDidMovePanel`, with `from` and `to` the same group. Listen to it, not to add and remove, to notice a reorder.
 :::
 
 ### Relocation paths
@@ -53,7 +57,7 @@ api.onDidMovePanel((event: MovePanelEvent) => {
 `onDidMovePanel` covers every way a panel is relocated. Whichever path a panel takes, three things hold by the time the event reaches you:
 
 -   it fires **once the move has settled**, so `event.panel.api.location` already reports the destination and `event.to` is the panel's current group;
--   the panel is **back in the layout**, so it appears in `api.panels` — you never see it mid-transition, belonging to neither group;
+-   the panel is **back in the layout**, so it appears in `api.panels`: you never see it mid-transition, belonging to neither group;
 -   the panel's `onDidLocationChange` fires **at most once** for the whole relocation, reporting where it ended up rather than once per internal step.
 
 What differs between paths is how many events you get, whether the panel changed group, and which transaction brackets the work:
@@ -68,17 +72,17 @@ What differs between paths is how many events you get, whether the panel changed
 | Whole group floated | per panel | same as `from` | `floating` | `float` |
 | Whole group popped out | per panel | new group | `popout` | `popout` |
 | Group merged onto another group's centre | per panel | destination group | `grid` | `move` |
-| Popout window closed | per panel | reference group | `grid` | — |
+| Popout window closed | per panel | reference group | `grid` | none |
 | Popout window closed, re-floating its group | per panel | same as `from` | `floating` | `float` |
-| Floating groups restored from `fromJSON` | — | — | — | `load` |
-| Panel added with `floating: true` | — | — | — | `add` |
+| Floating groups restored from `fromJSON` | none | | | `load` |
+| Panel added with `floating: true` | none | | | `add` |
 
-`event.to` equals `event.from` when the group itself moved and took its panels with it. It differs when the panels were rehomed into another group — popping a group out rebuilds it in the new window, merging empties one group into another, and closing a popout returns its panels to the group it left behind in the main window.
+`event.to` equals `event.from` when the group itself moved and took its panels with it. It differs when the panels were rehomed into another group: popping a group out rebuilds it in the new window, merging empties one group into another, and closing a popout returns its panels to the group it left behind in the main window.
 
 The last two rows are not relocations at all: building a layout is not moving within one, so restoring from JSON and adding a panel straight into a floating window are silent.
 
 :::note
-Closing a popout window is currently the one path that reports moves without a transaction around them — a window closing is driven by the browser rather than by a call into the component, so nothing opens a bracket. If you are mirroring layout state, drive it from `onDidMovePanel` rather than from the mutation boundary alone.
+Closing a popout window is currently the one path that reports moves without a transaction around them: a window closing is driven by the browser rather than by a call into the component, so nothing opens a bracket. If you are mirroring layout state, drive it from `onDidMovePanel` rather than from the mutation boundary alone.
 :::
 
 ## Group lifecycle
@@ -96,16 +100,20 @@ api.onDidRemoveGroup((group: DockviewGroupPanel) => {});
 api.onDidActiveGroupChange((group: DockviewGroupPanel | undefined) => {});
 ```
 
-Moving the last panel out of a group destroys the group it leaves behind, and that destruction is reported through `onDidRemoveGroup`. This holds whether the panel was dropped into another group or floated out into a window of its own. Edge groups are the exception: they are permanent, so emptying one leaves it in place and reports nothing. Floating a whole group out of the grid relocates it intact, so that reports neither an add nor a remove.
+Moving the last panel out of a group destroys the group it leaves behind, and that destruction is reported through `onDidRemoveGroup`. This holds whether the panel was dropped into another group or floated out into a window of its own. Edge groups are the exception: they are permanent, so emptying one leaves it in place and reports nothing. The same applies to every group when [`closeEmptyGroups`](/docs/core/watermark#keeping-empty-groups) is `false`: the emptied group stays and no remove event fires. Floating a whole group out of the grid relocates it intact, so that reports neither an add nor a remove.
 
 ## Layout
 
 These events fire when the overall layout structure changes.
 
 ```ts
-// Fires on any layout change (aggregation of many events).
+// Fires on any layout change (aggregation of many events). It is coalesced,
+// and `event.reasons` is the set of what changed since the last fire:
+// 'geometry' (a sash drag, setSize, maximize, a floating / popout group moved
+// or resized), 'structure' (panels or groups added, removed or moved),
+// 'activePanel', 'panelTitle' or 'panelParameters'.
 // Consider debouncing if using for persistence.
-api.onDidLayoutChange(() => {});
+api.onDidLayoutChange((event: LayoutChangeEvent) => {});
 
 // Fires after a layout is loaded via api.fromJSON()
 api.onDidLayoutFromJSON(() => {});
@@ -142,11 +150,17 @@ These events let you intercept and customise drag and drop behaviour.
 ```ts
 // Fires before dockview handles a drop. Call event.preventDefault() to cancel it.
 api.onWillDrop((event: DockviewWillDropEvent) => {
+    // event.at: where a drop on the tab strip would land,
+    //   { tabGroup, index } in a tab group, { index } outside one;
+    //   undefined for a drop on a group's content or a layout edge
     // event.preventDefault() to cancel the drop
 });
 
-// Fires when a drop completes that dockview handled
-api.onDidDrop((event: DockviewDidDropEvent) => {});
+// Fires for a drop dockview does not handle itself, such as one dragged
+// from outside dockview or from another dockview instance
+api.onDidDrop((event: DockviewDidDropEvent) => {
+    // event.at: as for onWillDrop
+});
 
 // Fires before a drop overlay is shown. Call event.preventDefault() to prevent it.
 api.onWillShowOverlay((event: DockviewWillShowOverlayLocationEvent) => {
@@ -165,6 +179,8 @@ api.onUnhandledDragOver((event: DockviewDndOverlayEvent) => {
     event.accept();
 });
 ```
+
+A cancelled drop changes nothing: no move, no tab group change, and no pin change. Dropping a tab group chip raises `onWillDrop` too, so it can be cancelled the same way. A tab or tab group chip dragged from another dockview never moves anything in this one, even when its ids match local ones; it raises `onDidDrop` instead.
 
 > See [Drag and drop](/docs/core/dnd/dragAndDrop) and [External Dnd Events](/docs/core/dnd/external) for full examples.
 
