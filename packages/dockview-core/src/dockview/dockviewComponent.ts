@@ -7174,15 +7174,13 @@ export class DockviewComponent
             shell?.style.setProperty('--dv-group-gap', `${gap}px`);
         }
 
-        // Inline, so it overrides the theme's CSS; prefer setting
-        // `--dv-drag-over-border` in CSS.
-        if (theme.dndOverlayBorder === undefined) {
+        // Deprecated but still honoured. Inline, so it overrides the theme's
+        // CSS; prefer setting `--dv-drag-over-border` in CSS.
+        const dropBorder = theme.dndOverlayBorder; // NOSONAR
+        if (dropBorder === undefined) {
             shell?.style.removeProperty('--dv-drag-over-border');
         } else {
-            shell?.style.setProperty(
-                '--dv-drag-over-border',
-                theme.dndOverlayBorder
-            );
+            shell?.style.setProperty('--dv-drag-over-border', dropBorder);
         }
 
         switch (settings.dndOverlayMounting) {
