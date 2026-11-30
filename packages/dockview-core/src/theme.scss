@@ -1007,8 +1007,8 @@
     --dv-tabs-and-actions-container-height: 32px;
     --dv-tab-margin: 3px 0 0 0;
     --dv-separator-border: transparent;
-    // Around the layout; match the theme object's `gap` between sheets.
-    --dv-spacing-padding: 8px;
+    // Around the layout: the theme object's gap, set by dockview.
+    --dv-spacing-padding: var(--dv-group-gap, 8px);
     --dv-root-padding: var(--dv-spacing-padding);
 
     // Nothing else paints the band between the edge rails and the centre, so

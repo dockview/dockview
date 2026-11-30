@@ -124,20 +124,17 @@ The quickest start is `themeBase`. It derives every colour, radius and padding f
 | `--dv-spacing`          | tab padding                                                                                     |
 | `--dv-border-radius`    | group, floating and peek radii; tab and dropdown (⅔), sash (⅓), drop preview (¼) |
 
-Add your class next to the base theme's. Layout styles are classes too: `dockview-spaced` lays groups out as rounded cards, and `dockview-tabs-connected` gives folder tabs. `dockview-spaced` pairs with the [theme settings](#theme-settings) the spaced themes use, so set those on the object too. Load your stylesheet after dockview's so your values win.
+Add your class next to the base theme's. Layout styles are classes too: `dockview-spaced` lays groups out as rounded cards, and `dockview-tabs-connected` gives folder tabs. `dockview-spaced` pairs with the [theme settings](#theme-settings) in `spacedThemeSettings`, so spread those into the object too. Its padding around the dock follows the theme's `gap`. Load your stylesheet after dockview's so your values win.
 
 ```ts
-import { DockviewTheme, themeBase } from 'dockview';
+import { DockviewTheme, spacedThemeSettings, themeBase } from 'dockview';
 
 const myTheme: DockviewTheme = {
     ...themeBase,
+    ...spacedThemeSettings,
     name: 'mine',
     colorScheme: 'light',
     className: `dockview-spaced ${themeBase.className} my-theme`,
-    gap: 10,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
 };
 ```
 

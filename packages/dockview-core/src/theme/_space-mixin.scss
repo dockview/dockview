@@ -1,6 +1,7 @@
 @use 'tokens' as dv;
 @mixin dockview-design-space-mixin {
-    --dv-spacing-padding: 10px;
+    // dockview sets --dv-group-gap from the theme object's gap.
+    --dv-spacing-padding: var(--dv-group-gap, 10px);
     --dv-tab-font-size: 13px;
     --dv-border-radius: 12px;
     @include dv.declare(dv.$radius-tokens);

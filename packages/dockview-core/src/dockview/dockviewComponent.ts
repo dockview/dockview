@@ -7192,6 +7192,13 @@ export class DockviewComponent
             gridview.margin = gap;
         }
         this._shellManager?.updateTheme(gap, settings.edgeGroupCollapsedSize);
+        // Lets the spaced layouts pad the dock by the same gap. Left unset when
+        // the theme object has no gap, so their own padding applies.
+        if (theme.gap === undefined) {
+            shell?.style.removeProperty('--dv-group-gap');
+        } else {
+            shell?.style.setProperty('--dv-group-gap', `${gap}px`);
+        }
 
         this.applyDropPreviewStyle(theme, style);
 

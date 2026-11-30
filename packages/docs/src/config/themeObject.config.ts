@@ -30,7 +30,7 @@ export const themeObjectProperties: ThemeObjectProperty[] = [
         name: 'gap',
         type: 'number',
         default: '`0`',
-        text: 'Space between groups, and between the edge groups and the main area, in px.',
+        text: 'Space between groups, and between the edge groups and the main area, in px. The spaced and Slate layouts also pad the dock by it.',
     },
     {
         name: 'edgeGroupCollapsedSize',

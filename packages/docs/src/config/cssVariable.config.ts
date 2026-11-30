@@ -134,7 +134,11 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-spacing-padding',
-            text: 'The spaced layout’s inset: feeds `--dv-root-padding` and `--dv-floating-inset` in the spaced themes.',
+            text: 'The spaced layout’s inset: feeds `--dv-root-padding` and `--dv-floating-inset` in the spaced and Slate themes. Defaults to `--dv-group-gap`.',
+        },
+        {
+            key: '--dv-group-gap',
+            text: 'The theme object’s `gap`, set on the dock by dockview for styles to read. Setting it in CSS doesn’t change the gap; set `gap` on the theme object.',
         },
         {
             key: '--dv-tab-border-radius',

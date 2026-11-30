@@ -16959,6 +16959,20 @@ describe('theme settings and className themes', () => {
         dv.dispose();
     });
 
+    test("the shell carries the theme's gap for the spaced padding", () => {
+        const dv = createDockview({ name: 't', className: 't', gap: 6 });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('6px');
+
+        dv.updateOptions({ theme: { name: 't', className: 't', gap: 0 } });
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('0px');
+
+        // No gap on the object: the layout's own padding applies.
+        dv.updateOptions({ theme: { name: 't', className: 't' } });
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('');
+        dv.dispose();
+    });
+
     test('a className-applied theme hands its drop-preview styling to the shell', () => {
         const style = document.createElement('style');
         style.textContent =
@@ -16992,7 +17006,7 @@ describe('theme settings and className themes', () => {
         style.textContent =
             // Declared on both, as inheritance would give in a browser (jsdom
             // doesn't inherit custom properties).
-            '.dv-shell, .dv-component-root { --dv-drop-target-border-radius: 6px; } .layout-class { --dv-group-gap: 3px; }';
+            '.dv-shell, .dv-component-root { --dv-drop-target-border-radius: 6px; } .layout-class { --dv-tab-font-size: 3px; }';
         document.head.appendChild(style);
         try {
             const dv = createDockview();

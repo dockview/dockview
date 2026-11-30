@@ -85,6 +85,18 @@ export type DockviewThemeSettings = Pick<
 export type ResolvedDockviewThemeSettings = Required<DockviewThemeSettings>;
 
 /**
+ * The settings the `dockview-spaced` layout is designed for. Spread them into a
+ * theme whose `className` includes `dockview-spaced`.
+ */
+export const spacedThemeSettings: DockviewThemeSettings = {
+    gap: 10,
+    edgeGroupCollapsedSize: 44,
+    dndOverlayMounting: 'absolute',
+    dndPanelOverlay: 'group',
+    dndTabIndicator: 'line',
+};
+
+/**
  * Derives every colour, radius and padding from five base tokens:
  * `--dv-background-color`, `--dv-foreground-color`, `--dv-accent-color`,
  * `--dv-spacing` and `--dv-border-radius`. Add your own class next to it to set
@@ -134,11 +146,7 @@ export const themeAbyssSpaced: DockviewTheme = {
     name: 'abyssSpaced',
     className: 'dockview-theme-abyss-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -146,11 +154,7 @@ export const themeLightSpaced: DockviewTheme = {
     name: 'lightSpaced',
     className: 'dockview-theme-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -164,11 +168,7 @@ export const themeNordSpaced: DockviewTheme = {
     name: 'nordSpaced',
     className: 'dockview-theme-nord-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -182,11 +182,7 @@ export const themeCatppuccinMochaSpaced: DockviewTheme = {
     name: 'catppuccinMochaSpaced',
     className: 'dockview-theme-catppuccin-mocha-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -206,11 +202,7 @@ export const themeSolarizedLightSpaced: DockviewTheme = {
     name: 'solarizedLightSpaced',
     className: 'dockview-theme-solarized-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -224,11 +216,7 @@ export const themeGithubDarkSpaced: DockviewTheme = {
     name: 'githubDarkSpaced',
     className: 'dockview-theme-github-dark-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
@@ -242,11 +230,7 @@ export const themeGithubLightSpaced: DockviewTheme = {
     name: 'githubLightSpaced',
     className: 'dockview-theme-github-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    ...spacedThemeSettings,
     dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 

@@ -196,7 +196,7 @@ describe('theme stylesheet', () => {
 
     test.each(spaced)('%s declares the spaced layout', (className) => {
         const d = declarationsOf(className);
-        expect(d.get('--dv-spacing-padding')).toBe('10px');
+        expect(d.get('--dv-spacing-padding')).toBe('var(--dv-group-gap, 10px)');
         expect(d.get('--dv-tabs-and-actions-container-height')).toBe('32px');
         // Gap and drag-and-drop settings live on the theme object.
         expect(d.has('--dv-group-gap')).toBe(false);
@@ -210,7 +210,7 @@ describe('theme stylesheet', () => {
         '.dockview-theme-slate-dark',
     ])('%s declares the sheet layout', (className) => {
         const d = declarationsOf(className);
-        expect(d.get('--dv-spacing-padding')).toBe('8px');
+        expect(d.get('--dv-spacing-padding')).toBe('var(--dv-group-gap, 8px)');
         expect(d.get('--dv-root-padding')).toBe('var(--dv-spacing-padding)');
         expect(d.get('--dv-tabs-and-actions-container-height')).toBe('32px');
         expect(d.get('--dv-tab-shoulder-size')).toBe('10px');

@@ -21,6 +21,7 @@ import {
     themeSolarizedLight,
     themeSolarizedLightSpaced,
     themeVisualStudio,
+    spacedThemeSettings,
 } from '../../dockview/theme';
 import { resolveThemeSettings } from '../../dockview/themeSettings';
 
@@ -242,6 +243,12 @@ describe('theme', () => {
                 expect(theme.dndOverlayBorder).toBe(
                     '2px solid var(--dv-active-sash-color)'
                 );
+            }
+        });
+
+        test('use the exported spaced settings', () => {
+            for (const theme of spacedThemes) {
+                expect(theme).toMatchObject(spacedThemeSettings);
             }
         });
     });

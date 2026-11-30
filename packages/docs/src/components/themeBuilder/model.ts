@@ -1,5 +1,5 @@
 import type { DockviewTheme, DockviewThemeSettings } from 'dockview-react';
-import { themeBase } from 'dockview-react';
+import { spacedThemeSettings, themeBase } from 'dockview-react';
 import { themeConfig } from '../../config/theme.config';
 
 /** Settings the builder can override; unset ones come from the theme's CSS. */
@@ -66,13 +66,19 @@ export function classNameOf(state: BuilderState): string {
         .join(' ');
 }
 
-/** The settings the card layout pairs with, as the spaced themes set them. */
+/** The settings the card layout pairs with. */
 export const CARD_SETTINGS: SettingOverrides = {
-    gap: 10,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
+    gap: spacedThemeSettings.gap,
+    dndOverlayMounting: spacedThemeSettings.dndOverlayMounting,
+    dndPanelOverlay: spacedThemeSettings.dndPanelOverlay,
+    dndTabIndicator: spacedThemeSettings.dndTabIndicator,
 };
+
+/** The base theme, plus the spaced settings when cards are on. */
+function startingTheme(state: BuilderState): DockviewTheme {
+    const theme = themeByName(state.base);
+    return state.cards ? { ...theme, ...spacedThemeSettings } : theme;
+}
 
 /** The settings before any edit: the theme's own, plus the card layout's. */
 export function inheritedSettings(state: BuilderState): SettingOverrides {
@@ -88,9 +94,9 @@ export function inheritedSettings(state: BuilderState): SettingOverrides {
     return state.cards ? { ...own, ...CARD_SETTINGS } : own;
 }
 
-/** Every setting the builder's theme object carries beyond the base theme's. */
+/** Every setting the builder's theme object carries beyond the base theme's (and the spaced settings, with cards). */
 function addedSettings(state: BuilderState): SettingOverrides {
-    const theme = themeByName(state.base);
+    const theme = startingTheme(state);
     const merged = { ...inheritedSettings(state), ...validSettings(state.settings) };
     return Object.fromEntries(
         Object.entries(merged).filter(
@@ -105,7 +111,7 @@ export function effectiveTheme(state: BuilderState): DockviewTheme {
     const theme = themeByName(state.base);
     const scheme = state.vars['color-scheme'];
     return {
-        ...theme,
+        ...startingTheme(state),
         ...addedSettings(state),
         name: `${theme.name}-builder`,
         className: classNameOf(state),
@@ -145,10 +151,13 @@ export function exportTs(state: BuilderState): string {
         .join(' ');
 
     const lines = [
-        `import { DockviewTheme, ${importName} } from 'dockview';`,
+        state.cards
+            ? `import { DockviewTheme, ${importName}, spacedThemeSettings } from 'dockview';`
+            : `import { DockviewTheme, ${importName} } from 'dockview';`,
         '',
         'const myTheme: DockviewTheme = {',
         `    ...${importName},`,
+        ...(state.cards ? ['    ...spacedThemeSettings,'] : []),
         `    name: 'my-theme',`,
     ];
     if (classes !== `\${${importName}.className}`) {
