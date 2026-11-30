@@ -636,6 +636,197 @@ describe('WrapTabGroupIndicator vertical columns (DV-14)', () => {
     });
 });
 
+describe('underlines in a scrolled tab strip (#1793)', () => {
+    // The strip's visible box, offset from the page so container-relative
+    // maths is exercised. Each test sets the scroll offset on top of it.
+    const STRIP = { left: 100, top: 50, width: 400, height: 35 };
+
+    const makeStrip = (scroll: { left?: number; top?: number } = {}) => {
+        const tabsList = document.createElement('div');
+        tabsList.getBoundingClientRect = () =>
+            ({
+                ...STRIP,
+                right: STRIP.left + STRIP.width,
+                bottom: STRIP.top + STRIP.height,
+                x: STRIP.left,
+                y: STRIP.top,
+            }) as DOMRect;
+        tabsList.scrollLeft = scroll.left ?? 0;
+        tabsList.scrollTop = scroll.top ?? 0;
+        return tabsList;
+    };
+
+    // A tab (or chip) at a fixed on-screen position, as the browser reports it.
+    const makeEl = (box: {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+    }) => {
+        const el = document.createElement('div');
+        el.getBoundingClientRect = () =>
+            ({
+                ...box,
+                width: box.right - box.left,
+                height: box.bottom - box.top,
+                x: box.left,
+                y: box.top,
+            }) as DOMRect;
+        return el;
+    };
+    const makeTab = (box: {
+        left: number;
+        right: number;
+        top: number;
+        bottom: number;
+    }) => ({ value: { element: makeEl(box) } });
+
+    test('a horizontal strip scrolled 1000px places the underline 1000px further along', () => {
+        const tabsList = makeStrip({ left: 1000 });
+        // Chip and two tabs visible near the strip's left edge.
+        const chip = makeEl({ left: 110, right: 118, top: 58, bottom: 77 });
+        chip.style.marginLeft = '8px';
+        const tabMap = new Map<string, any>([
+            ['a', makeTab({ left: 120, right: 170, top: 50, bottom: 85 })],
+            ['b', makeTab({ left: 170, right: 220, top: 50, bottom: 85 })],
+        ]);
+        const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
+        tg.addPanel('a');
+        tg.addPanel('b');
+
+        const ctx = createContext({
+            tabsList,
+            getTabGroups: () => [tg],
+            getTabMap: () => tabMap as any,
+            getChipElement: () => chip,
+        });
+        const indicator = new NoneTabGroupIndicator(ctx);
+        indicator.syncUnderlineElements(new Set(['tg-1']));
+        (indicator as any)._positionUnderlinesSync();
+
+        const underline = indicator.getUnderline('tg-1')!;
+        // chip left (110) less its margin (8), relative to the strip's
+        // scrolled content origin (100 - 1000 = -900)
+        expect(underline.style.left).toBe('1002px');
+        // ...through to the last tab's right edge (220)
+        expect(underline.style.width).toBe('118px');
+
+        indicator.dispose();
+    });
+
+    test('a vertical strip scrolled 300px places the sideline 300px further down', () => {
+        const tabsList = makeStrip({ top: 300 });
+        const tabMap = new Map<string, any>([
+            ['a', makeTab({ left: 100, right: 135, top: 60, bottom: 86 })],
+            ['b', makeTab({ left: 100, right: 135, top: 86, bottom: 112 })],
+        ]);
+        const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
+        tg.addPanel('a');
+        tg.addPanel('b');
+
+        const ctx = createContext({
+            tabsList,
+            getTabGroups: () => [tg],
+            getTabMap: () => tabMap as any,
+            getDirection: () => 'vertical',
+        });
+        const indicator = new NoneTabGroupIndicator(ctx);
+        indicator.syncUnderlineElements(new Set(['tg-1']));
+        (indicator as any)._positionUnderlinesSync();
+
+        const underline = indicator.getUnderline('tg-1')!;
+        // first tab top (60) relative to the scrolled origin (50 - 300 = -250)
+        expect(underline.style.top).toBe('310px');
+        expect(underline.style.height).toBe('52px');
+
+        indicator.dispose();
+    });
+
+    test('the wrap indicator keeps its arch over the active tab when scrolled', () => {
+        const tabMap = new Map<string, any>([
+            ['a', makeTab({ left: 120, right: 170, top: 50, bottom: 85 })],
+            ['b', makeTab({ left: 170, right: 220, top: 50, bottom: 85 })],
+        ]);
+        const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
+        tg.addPanel('a');
+        tg.addPanel('b');
+
+        const render = (scrollLeft: number) => {
+            const ctx = createContext({
+                tabsList: makeStrip({ left: scrollLeft }),
+                getTabGroups: () => [tg],
+                getTabMap: () => tabMap as any,
+                getActivePanelId: () => 'b',
+                getHeaderPosition: () => 'top',
+            });
+            const indicator = new WrapTabGroupIndicator(ctx);
+            indicator.syncUnderlineElements(new Set(['tg-1']));
+            (indicator as any)._positionUnderlinesSync();
+            const underline = indicator.getUnderline('tg-1')!;
+            const result = {
+                left: Number.parseFloat(underline.style.left),
+                width: underline.style.width,
+                d: underline.querySelector('path')!.getAttribute('d'),
+            };
+            indicator.dispose();
+            return result;
+        };
+
+        const still = render(0);
+        const scrolled = render(1000);
+        expect(scrolled.left - still.left).toBe(1000);
+        // The group is the same width and the path (drawn relative to the
+        // group start) is unchanged: the arch stays over the active tab.
+        expect(scrolled.width).toBe(still.width);
+        expect(scrolled.d).toBe(still.d);
+        expect(still.d).toContain('Q');
+    });
+
+    test('a wrapped strip scrolled on its cross axis moves the segments and pips with the rows', () => {
+        const tabMap = new Map<string, any>([
+            ['a', makeTab({ left: 100, right: 150, top: 60, bottom: 86 })],
+            ['b', makeTab({ left: 100, right: 150, top: 90, bottom: 116 })],
+        ]);
+        const tg = new TabGroup('tg-1', { label: 'Test', color: 'blue' });
+        tg.addPanel('a');
+        tg.addPanel('b');
+
+        const render = (scrollTop: number) => {
+            const tabsList = makeStrip({ top: scrollTop });
+            tabsList.classList.add('dv-tabs-container--wrap');
+            const ctx = createContext({
+                tabsList,
+                getTabGroups: () => [tg],
+                getTabMap: () => tabMap as any,
+                getActivePanelId: () => 'a',
+                getHeaderPosition: () => 'top',
+            });
+            const indicator = new WrapTabGroupIndicator(ctx);
+            indicator.syncUnderlineElements(new Set(['tg-1']));
+            (indicator as any)._positionUnderlinesSync();
+            const underline = indicator.getUnderline('tg-1')!;
+            const pip = tabsList.querySelector<HTMLElement>(
+                '.dv-tab-group-chip-continuation'
+            )!;
+            const result = {
+                top: Number.parseFloat(underline.style.top),
+                height: underline.style.height,
+                d: underline.querySelector('path')!.getAttribute('d'),
+                pipTop: Number.parseFloat(pip.style.top),
+            };
+            indicator.dispose();
+            return result;
+        };
+
+        const still = render(0);
+        const scrolled = render(100);
+        expect(scrolled.top - still.top).toBe(100);
+        expect(scrolled.pipTop - still.pipTop).toBe(100);
+        expect(scrolled.height).toBe(still.height);
+        expect(scrolled.d).toBe(still.d);
+    });
+});
+
 describe('indicator type identity', () => {
     test('NoneTabGroupIndicator and WrapTabGroupIndicator are distinct types', () => {
         const ctx = createContext();
