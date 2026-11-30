@@ -53,7 +53,8 @@
 }
 
 .dv-edge-peek,
-.dv-edge-peek-clip {
+.dv-edge-peek-clip,
+.dv-edge-peek > .dv-content-container {
     border-bottom-left-radius: #{dv.ref('edge-peek-border-radius')};
     border-bottom-right-radius: #{dv.ref('edge-peek-border-radius')};
 }

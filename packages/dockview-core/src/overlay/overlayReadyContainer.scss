@@ -9,8 +9,15 @@
     height: 100%;
     contain: layout paint;
     isolation: isolate;
-    // Overlays the content container, so it takes the same corner shape.
-    border-radius: var(--dv-content-border-radius, 0px);
+    // Overlays the content container outside the group's clip, so it takes
+    // the content's corners and the group's below (a header on top).
+    --_dv-content-radius: var(--dv-content-border-radius, 0px);
+    --_dv-outer-radius: max(
+        var(--_dv-content-radius),
+        #{dv.ref('group-border-radius')}
+    );
+    border-radius: var(--_dv-content-radius) var(--_dv-content-radius)
+        var(--_dv-outer-radius) var(--_dv-outer-radius);
     
     /* GPU optimizations */
     will-change: transform;

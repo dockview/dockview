@@ -46,15 +46,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-group-border-radius',
-            text: 'Corner radius of each group.',
-        },
-        {
-            key: '--dv-header-border-radius',
-            text: 'Corner radius of the tab strip (a full `border-radius` value, e.g. `12px 12px 0 0`).',
-        },
-        {
-            key: '--dv-header-border-radius-left',
-            text: 'Tab strip radius when the header is on the left; defaults to `--dv-header-border-radius`. `-right` and `-bottom` work the same way.',
+            text: 'Outer corner radius of each group, on whichever side its header is; the tab strip and content are clipped to it. Defaults to `--dv-border-radius`.',
         },
         {
             key: '--dv-header-padding',
@@ -62,11 +54,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-content-border-radius',
-            text: 'Corner radius of the content area (a full `border-radius` value).',
-        },
-        {
-            key: '--dv-content-border-radius-left',
-            text: 'Content radius when the header is on the left; defaults to `--dv-content-border-radius`. `-right` and `-bottom` work the same way.',
+            text: 'Radius of the content area on all four corners, inside the group’s corners: set it to round the content as a sheet of its own. Default `0`.',
         },
         {
             key: '--dv-content-background-color',
@@ -337,14 +325,6 @@ export const cssVariableGroups: CssVariableGroup[] = [
         {
             key: '--dv-edge-peek-box-shadow',
             text: 'Shadow of the auto-hide peek.',
-        },
-        {
-            key: '--dv-tool-window-header-border-radius',
-            text: 'Tab strip radius in a docked auto-hide tool window; defaults to `--dv-header-border-radius`.',
-        },
-        {
-            key: '--dv-tool-window-content-border-radius',
-            text: 'Content radius in a docked tool window; defaults to `--dv-content-border-radius`.',
         },
         ],
     },
