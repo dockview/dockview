@@ -1002,9 +1002,13 @@ export class Gridview implements IDisposable {
                 newSiblingSize = Sizing.Invisible(newSiblingCachedVisibleSize);
             }
 
+            // Replace the leaf with the new branch in the same slot, the way
+            // Splitview.moveView does: remove without a relayout and re-add at
+            // the slot's own size, so the siblings never change size.
             // BranchNode.removeChild(index) is a domain method, not the DOM
             // Node.removeChild.
-            const child = grandParent.removeChild(parentIndex);
+            const slotSize = grandParent.getChildSize(parentIndex);
+            const child = grandParent.removeChild(parentIndex, undefined, true);
             child.dispose();
 
             const newParent = new BranchNode(
@@ -1016,7 +1020,7 @@ export class Gridview implements IDisposable {
                 this.locked,
                 this.margin
             );
-            grandParent.addChild(newParent, parent.size, parentIndex);
+            grandParent.addChild(newParent, slotSize, parentIndex);
 
             const newSibling = new LeafNode(
                 parent.view,
