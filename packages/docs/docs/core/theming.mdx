@@ -138,7 +138,7 @@ const myTheme: DockviewTheme = {
 };
 ```
 
-To recolour an existing theme while keeping its layout, add `dockview-base-colors` next to it: its colours then derive from the base tokens, and its spacing, radii and tab shapes stay as they are. Surfaces step darker on a light `color-scheme` and lighter on a dark one, so if your background switches between light and dark, set `color-scheme` to match.
+To recolour an existing theme while keeping its layout, add `dockview-base-colors` next to it: its colours then derive from the base tokens, and its spacing, radii and tab shapes stay as they are. Every built-in theme sets the base tokens from its own palette, so the class alone keeps the theme's look; set them in your own class to recolour it. Surfaces step darker on a light `color-scheme` and lighter on a dark one, so if your background switches between light and dark, set `color-scheme` to match.
 
 ```ts
 import { DockviewTheme, themeSlateDark } from 'dockview';

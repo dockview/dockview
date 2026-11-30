@@ -173,6 +173,36 @@ describe('theme stylesheet', () => {
         expect(d.has('--dv-group-gap')).toBe(false);
     });
 
+    test.each([
+        'dark',
+        'light',
+        'vs',
+        'abyss',
+        'dracula',
+        'abyss-spaced',
+        'light-spaced',
+        'nord',
+        'nord-spaced',
+        'catppuccin-mocha',
+        'catppuccin-mocha-spaced',
+        'monokai',
+        'solarized-light',
+        'solarized-light-spaced',
+        'github-dark',
+        'github-dark-spaced',
+        'github-light',
+        'github-light-spaced',
+    ])('dockview-theme-%s sets the base colours from its palette', (name) => {
+        const d = declarationsOf(`.dockview-theme-${name}`);
+        for (const token of [
+            '--dv-background-color',
+            '--dv-foreground-color',
+            '--dv-accent-color',
+        ]) {
+            expect(d.get(token)).toBeTruthy();
+        }
+    });
+
     test('the base colours part keeps lines hidden in layouts without them', () => {
         const d = declarationsOf('.dockview-base-colors');
         expect(d.get('--dv-separator-border')).toMatch(
