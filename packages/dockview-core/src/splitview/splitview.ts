@@ -417,7 +417,11 @@ export class Splitview {
             return;
         }
 
-        size = typeof size === 'number' ? size : item.size;
+        // a view asks for its own size; its slot also holds its margin share
+        size =
+            typeof size === 'number'
+                ? size + (item.visible ? this.marginShare : 0)
+                : item.size;
         size = clamp(size, item.minimumSize, item.maximumSize);
 
         item.size = size;
