@@ -109,6 +109,10 @@
             'context-menu-background-color',
         )
     );
+    // Layout switches (set by the spaced and sheet layouts) don't reach a
+    // nested dock.
+    --_dv-layout-separator: initial;
+    --_dv-layout-tab-divider: initial;
 }
 
 // Every token declared from the base tokens, so a theme only has to set
@@ -1008,6 +1012,7 @@
     --dv-tabs-and-actions-container-height: 32px;
     --dv-tab-margin: 3px 0 0 0;
     --dv-separator-border: transparent;
+    --_dv-layout-separator: transparent;
     // Around the layout: the theme object's gap, set by dockview.
     --dv-spacing-padding: var(--dv-group-gap, 8px);
     --dv-root-padding: var(--dv-spacing-padding);
@@ -1287,26 +1292,13 @@
 
 .dockview-base-colors {
     @include dv.declare(dv.$color-tokens);
-}
-
-// Layouts that separate groups by space rather than lines keep them hidden
-// when their colours are re-derived. `:where()` keeps these at one class of
-// specificity, so a user's own class loaded after dockview's still wins.
-.dockview-spaced:where(.dockview-base-colors),
-.dockview-theme-nord-spaced:where(.dockview-base-colors),
-.dockview-theme-catppuccin-mocha-spaced:where(.dockview-base-colors),
-.dockview-theme-solarized-light-spaced:where(.dockview-base-colors),
-.dockview-theme-github-dark-spaced:where(.dockview-base-colors),
-.dockview-theme-github-light-spaced:where(.dockview-base-colors),
-.dockview-theme-abyss-spaced:where(.dockview-base-colors),
-.dockview-theme-light-spaced:where(.dockview-base-colors) {
-    --dv-separator-border: transparent;
-    --dv-tab-divider-color: transparent;
+    // Layouts without lines (spaced, sheet) keep them hidden.
+    --dv-separator-border: var(--_dv-layout-separator, #{dv.default('separator-border')});
+    --dv-tab-divider-color: var(--_dv-layout-tab-divider, #{dv.default('tab-divider-color')});
 }
 
 .dockview-theme-slate:where(.dockview-base-colors),
 .dockview-theme-slate-dark:where(.dockview-base-colors) {
-    --dv-separator-border: transparent;
     // The sheets (selected tab and content) are the background colour; the
     // canvas around them is a tint of it.
     --dv-group-view-background-color: #{dv.step(10%)};

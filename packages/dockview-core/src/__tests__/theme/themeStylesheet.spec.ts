@@ -173,14 +173,23 @@ describe('theme stylesheet', () => {
         expect(d.has('--dv-group-gap')).toBe(false);
     });
 
-    test.each([
-        '.dockview-spaced:where(.dockview-base-colors)',
-        '.dockview-theme-nord-spaced:where(.dockview-base-colors)',
-        '.dockview-theme-slate-dark:where(.dockview-base-colors)',
-    ])('%s keeps its lines hidden', (selector) => {
-        expect(declarationsOf(selector).get('--dv-separator-border')).toBe(
-            'transparent'
+    test('the base colours part keeps lines hidden in layouts without them', () => {
+        const d = declarationsOf('.dockview-base-colors');
+        expect(d.get('--dv-separator-border')).toMatch(
+            /^var\(--_dv-layout-separator\b/
         );
+        expect(d.get('--dv-tab-divider-color')).toMatch(
+            /^var\(--_dv-layout-tab-divider\b/
+        );
+        for (const className of [
+            '.dockview-spaced',
+            '.dockview-theme-nord-spaced',
+            '.dockview-theme-slate-dark',
+        ]) {
+            expect(
+                declarationsOf(className).get('--_dv-layout-separator')
+            ).toBe('transparent');
+        }
     });
 
     const spaced = [

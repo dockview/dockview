@@ -33,9 +33,12 @@
     // Keep the handle seamless with the gap: no divider line below it.
     --dv-floating-titlebar-border-bottom: none;
 
-    // Cards are separated by the gap, not by lines.
+    // Cards are separated by the gap, not by lines. The `--_dv-layout-*`
+    // switches keep them hidden under `.dockview-base-colors` too.
     --dv-separator-border: transparent;
     --dv-tab-divider-color: transparent;
+    --_dv-layout-separator: transparent;
+    --_dv-layout-tab-divider: transparent;
 
     // The gap and drag-and-drop settings are on the theme object.
     --dv-drag-over-border: 2px solid #{dv.ref('active-sash-color')};
