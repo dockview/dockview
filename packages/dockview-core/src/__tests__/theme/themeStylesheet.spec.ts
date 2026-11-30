@@ -231,3 +231,35 @@ describe('theme stylesheet', () => {
         ).toBe('22px');
     });
 });
+
+describe('theme root selectors', () => {
+    const files = ['theme.scss', 'dockview/dockviewComponent.scss'];
+    const css = files
+        .map((f) => compile(path.join(__dirname, '..', '..', f)).css)
+        .join('\n');
+    // The rules that match any element carrying a theme class. The parser
+    // splits on commas, so rejoin each rule's selector list.
+    const selectors = parseRules(css)
+        .map((rule) => rule.selectors.join(', '))
+        .filter((s) => s.includes('[class'));
+
+    test('match a dockview-theme-* class, not a class containing the text', () => {
+        expect(selectors.length).toBeGreaterThan(0);
+        const element = (className: string) => {
+            const el = document.createElement('div');
+            el.className = className;
+            return el;
+        };
+        for (const selector of selectors) {
+            expect(element('dockview-theme-abyss').matches(selector)).toBe(
+                true
+            );
+            expect(
+                element('h-full dockview-theme-abyss').matches(selector)
+            ).toBe(true);
+            expect(element('app-dockview-theme-picker').matches(selector)).toBe(
+                false
+            );
+        }
+    });
+});

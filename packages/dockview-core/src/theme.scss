@@ -101,7 +101,8 @@
 // theme-specific tokens, such as the tab gap, do inherit), and app code
 // reading var(--dv-*) sees them. Hover and the context menu background fall
 // back where they are used (the keyboard-docking hint tells unset apart).
-:where([class*='dockview-theme-']) {
+// A class starting with `dockview-theme-`, not one merely containing it.
+:where([class^='dockview-theme-'], [class*=' dockview-theme-']) {
     @include dv.declare-all(
         $except: (
             'tab-inactive-hover-background-color',

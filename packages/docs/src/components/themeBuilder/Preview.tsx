@@ -161,9 +161,7 @@ export const Preview = (props: {
             props.vars
         );
         const id = requestAnimationFrame(() => {
-            const root = container.querySelector<HTMLElement>(
-                '[class*="dockview-theme"]'
-            );
+            const root = container.querySelector<HTMLElement>('.dv-shell');
             if (root) props.onRendered(root);
         });
         return () => cancelAnimationFrame(id);
