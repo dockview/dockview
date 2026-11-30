@@ -16973,54 +16973,48 @@ describe('theme settings and className themes', () => {
         dv.dispose();
     });
 
-    test('a className-applied theme hands its drop-preview styling to the shell', () => {
-        const style = document.createElement('style');
-        style.textContent =
-            '.drop-class { --dv-drag-over-border: 3px solid red; --dv-drop-target-border-radius: 5px; }';
-        document.head.appendChild(style);
-        try {
-            const dv = createDockview();
-            const shell = dv.element.closest('.dv-shell') as HTMLElement;
-            expect(shell).toBeTruthy();
+    test('theme classes in className go on the shell with the theme', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 'dockview-theme-abyss',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
 
-            dv.updateOptions({ className: 'drop-class' });
-            expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe(
-                '3px solid red'
-            );
-            expect(
-                shell.style.getPropertyValue('--dv-drop-target-border-radius')
-            ).toBe('5px');
+        dv.updateOptions({ className: 'dockview-theme-light h-full' });
+        // A theme in className replaces the theme object's class.
+        expect(shell.classList).toContain('dockview-theme-light');
+        expect(shell.classList).not.toContain('dockview-theme-abyss');
+        // App classes stay on the component root.
+        expect(dv.element.classList).toContain('h-full');
+        expect(dv.element.classList).not.toContain('dockview-theme-light');
+        expect(shell.classList).not.toContain('h-full');
 
-            dv.updateOptions({ className: '' });
-            expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe(
-                ''
-            );
-            dv.dispose();
-        } finally {
-            style.remove();
-        }
+        // A layout part adds to the theme object's class.
+        dv.updateOptions({ className: 'dockview-spaced' });
+        expect(shell.classList).toContain('dockview-theme-abyss');
+        expect(shell.classList).toContain('dockview-spaced');
+        expect(dv.element.classList).not.toContain('dockview-spaced');
+
+        dv.updateOptions({ className: '' });
+        expect(shell.classList).toContain('dockview-theme-abyss');
+        expect(shell.classList).not.toContain('dockview-spaced');
+        dv.dispose();
     });
 
-    test('the shell keeps its own drop-preview values when className leaves them unchanged', () => {
-        const style = document.createElement('style');
-        style.textContent =
-            // Declared on both, as inheritance would give in a browser (jsdom
-            // doesn't inherit custom properties).
-            '.dv-shell, .dv-component-root { --dv-drop-target-border-radius: 6px; } .layout-class { --dv-tab-font-size: 3px; }';
-        document.head.appendChild(style);
-        try {
-            const dv = createDockview();
-            const shell = dv.element.closest('.dv-shell') as HTMLElement;
+    test('dndOverlayBorder is set on the shell and cleared when unset', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 't',
+            dndOverlayBorder: '3px solid red',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+        expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe(
+            '3px solid red'
+        );
 
-            dv.updateOptions({ className: 'layout-class' });
-            // Not copied inline, so the shell's own (live) value still applies.
-            expect(
-                shell.style.getPropertyValue('--dv-drop-target-border-radius')
-            ).toBe('');
-            dv.dispose();
-        } finally {
-            style.remove();
-        }
+        dv.updateOptions({ theme: { name: 't', className: 't' } });
+        expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe('');
+        dv.dispose();
     });
 
     test('a popout uses a theme applied through className over the theme object', async () => {

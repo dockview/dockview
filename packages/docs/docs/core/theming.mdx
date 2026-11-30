@@ -198,9 +198,7 @@ Layout and drag-and-drop settings are read by JavaScript, so they go on the `Doc
 | `tabGroupIndicator`      | `'wrap'`     |
 | `tabAnimation`           | `'default'`  |
 
-`gap` sets the space between groups. The padding around the layout is CSS (`--dv-root-padding`), so keep the two in step.
-
-`dndOverlayBorder` sets `--dv-drag-over-border`, which a theme can also set in CSS.
+`gap` sets the space between groups. dockview also sets it on the dock as `--dv-group-gap`, and the spaced and Slate layouts pad the dock by it, so the two stay in step.
 
 ## Theme properties
 
@@ -226,7 +224,7 @@ Controls how the indicator under a tab group's tabs is rendered.
 
 ### `dndOverlayBorder`
 
-A CSS `border` value for the drop preview (the highlight that appears when dragging a panel over a group), for example `'2px solid var(--dv-active-sash-color)'`. It sets `--dv-drag-over-border`.
+Deprecated: set `--dv-drag-over-border` in the theme's CSS instead. A CSS `border` value for the drop preview (the highlight that appears when dragging a panel over a group). It is applied inline, so it overrides the CSS value.
 
 ### `dndTabIndicator`
 
@@ -265,4 +263,4 @@ As an example, to give the **dockview-theme-abyss** theme a 2px rule under the t
 }
 ```
 
-To opt an existing theme into connected folder tabs, add the `dockview-tabs-connected` class alongside it (for example through the `className` option), or set the variables it sets yourself.
+To opt an existing theme into connected folder tabs, add the `dockview-tabs-connected` class alongside it (for example through the `className` option), or set the variables it sets yourself. In a dock, `dockview-*` classes in `className` go on the same element as the theme, so edge groups and drop previews follow them; a `dockview-theme-*` class there replaces the theme object's class.

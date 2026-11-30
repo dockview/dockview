@@ -10,17 +10,6 @@ const DEFAULT_THEME_SETTINGS: ResolvedDockviewThemeSettings = {
     tabAnimation: 'default',
 };
 
-// Returns `''` when `getPropertyValue` is missing (partial `getComputedStyle`
-// mocks in tests or non-browser environments).
-export function readStyleProperty(
-    style: Pick<CSSStyleDeclaration, 'getPropertyValue'>,
-    property: string
-): string {
-    return typeof style.getPropertyValue === 'function'
-        ? (style.getPropertyValue(property) ?? '').trim()
-        : '';
-}
-
 /** The theme's settings, with defaults for those it leaves unset. */
 export function resolveThemeSettings(
     theme: DockviewTheme | undefined

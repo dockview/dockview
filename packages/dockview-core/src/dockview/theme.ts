@@ -45,6 +45,9 @@ export interface DockviewTheme {
      * The CSS value applied to `--dv-drag-over-border` when this theme is active.
      * For example `'2px solid var(--dv-active-sash-color)'`.
      * When unset the CSS variable is left to the stylesheet default (`none`).
+     *
+     * @deprecated Set `--dv-drag-over-border` in the theme's CSS instead. This
+     * is applied inline, so it overrides any CSS value.
      */
     dndOverlayBorder?: string;
     /**
@@ -147,7 +150,6 @@ export const themeAbyssSpaced: DockviewTheme = {
     className: 'dockview-theme-abyss-spaced',
     colorScheme: 'dark',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeLightSpaced: DockviewTheme = {
@@ -155,7 +157,6 @@ export const themeLightSpaced: DockviewTheme = {
     className: 'dockview-theme-light-spaced',
     colorScheme: 'light',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeNord: DockviewTheme = {
@@ -169,7 +170,6 @@ export const themeNordSpaced: DockviewTheme = {
     className: 'dockview-theme-nord-spaced',
     colorScheme: 'dark',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeCatppuccinMocha: DockviewTheme = {
@@ -183,7 +183,6 @@ export const themeCatppuccinMochaSpaced: DockviewTheme = {
     className: 'dockview-theme-catppuccin-mocha-spaced',
     colorScheme: 'dark',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeMonokai: DockviewTheme = {
@@ -203,7 +202,6 @@ export const themeSolarizedLightSpaced: DockviewTheme = {
     className: 'dockview-theme-solarized-light-spaced',
     colorScheme: 'light',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeGithubDark: DockviewTheme = {
@@ -217,7 +215,6 @@ export const themeGithubDarkSpaced: DockviewTheme = {
     className: 'dockview-theme-github-dark-spaced',
     colorScheme: 'dark',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeGithubLight: DockviewTheme = {
@@ -231,7 +228,6 @@ export const themeGithubLightSpaced: DockviewTheme = {
     className: 'dockview-theme-github-light-spaced',
     colorScheme: 'light',
     ...spacedThemeSettings,
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
 };
 
 export const themeSlate: DockviewTheme = {

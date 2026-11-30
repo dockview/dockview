@@ -240,9 +240,8 @@ describe('theme', () => {
                 expect(theme.dndOverlayMounting).toBe('absolute');
                 expect(theme.dndPanelOverlay).toBe('group');
                 expect(theme.dndTabIndicator).toBe('line');
-                expect(theme.dndOverlayBorder).toBe(
-                    '2px solid var(--dv-active-sash-color)'
-                );
+                // The spaced CSS sets the drop border.
+                expect(theme.dndOverlayBorder).toBeUndefined();
             }
         });
 

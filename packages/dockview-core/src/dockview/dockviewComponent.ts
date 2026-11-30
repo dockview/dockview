@@ -157,7 +157,7 @@ import {
     ResolvedDockviewThemeSettings,
     themeAbyss,
 } from './theme';
-import { readStyleProperty, resolveThemeSettings } from './themeSettings';
+import { resolveThemeSettings } from './themeSettings';
 import {
     EdgeGroupPosition,
     AddEdgeGroupOptions,
@@ -459,15 +459,34 @@ export interface PopoutGroup {
     readonly window: Window;
 }
 
-// Copied from a `className`-applied theme to the shell, where the root and
-// floating drop previews mount (outside the component root).
-const SHELL_DROP_PREVIEW_PROPERTIES = [
-    '--dv-drag-over-border',
-    '--dv-drag-over-background-color',
-    '--dv-drop-target-border-radius',
-    '--dv-drop-target-content-border-radius',
-    '--dv-drop-target-travel',
-] as const;
+/**
+ * The `dockview-*` classes of the `className` option. They go on the shell with
+ * the theme, so edge groups and drop previews (which mount outside the
+ * component root) follow them too.
+ */
+function themeClassesOf(className: string | undefined): string[] {
+    return (className ?? '')
+        .split(/\s+/)
+        .filter((cls) => cls.startsWith('dockview-'));
+}
+
+/**
+ * The shell's theme classes: a theme applied through `className` replaces the
+ * theme object's class, and layout parts in `className` add to it.
+ */
+function shellThemeClassName(
+    theme: DockviewTheme | undefined,
+    className: string | undefined
+): string | undefined {
+    const fromClassName = themeClassesOf(className);
+    const replacesTheme = fromClassName.some((cls) =>
+        cls.startsWith('dockview-theme-')
+    );
+    const classes = replacesTheme
+        ? fromClassName
+        : [theme?.className, ...fromClassName];
+    return classes.filter(Boolean).join(' ') || undefined;
+}
 
 export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     /** The active theme's settings, with defaults for those it leaves unset. */
@@ -878,6 +897,14 @@ export class DockviewComponent
 
     get themeSettings(): ResolvedDockviewThemeSettings {
         return resolveThemeSettings(this._options.theme);
+    }
+
+    /** Theme classes in `className` go on the shell instead; see updateTheme. */
+    protected override rootClassName(className: string | undefined): string {
+        return (className ?? '')
+            .split(/\s+/)
+            .filter((cls) => cls && !cls.startsWith('dockview-'))
+            .join(' ');
     }
 
     private readonly _onDidActiveGroupChange = new Emitter<
@@ -2104,17 +2131,10 @@ export class DockviewComponent
             return this.addPopoutGroup(itemToPopout.group, options);
         }
 
-        // A `className` theme overrides the theme object in the main window,
-        // so it wins here too.
-        const classNameTheme = (this._options.className ?? '')
-            .split(/\s+/)
-            .filter((cls) => cls.startsWith('dockview-'));
-        const theme = classNameTheme.some((cls) =>
-            cls.startsWith('dockview-theme-')
-        )
-            ? classNameTheme.join(' ')
-            : (this._options.theme?.className ??
-              getDockviewTheme(this.gridview.element));
+        // The main window's theme classes.
+        const theme =
+            shellThemeClassName(this._options.theme, this._options.className) ??
+            getDockviewTheme(this.gridview.element);
         const element = this.element;
 
         // Always returns absolute *screen* coordinates. A caller-supplied /
@@ -7127,63 +7147,17 @@ export class DockviewComponent
             : orthogonal(rootOrientation);
     }
 
-    private applyDropPreviewStyle(
-        theme: DockviewTheme,
-        style: CSSStyleDeclaration | undefined
-    ): void {
-        const shell = this._shellManager?.element;
-        const shellStyle = shell?.style;
-        const classNameApplied =
-            style !== undefined && !!this._options.className?.trim();
-        const shellComputed =
-            classNameApplied && shell ? getComputedStyle(shell) : undefined;
-        // Copy only what `className` changes: copies are resolved values, so
-        // the shell's own `var()`-based ones stay live.
-        for (const property of SHELL_DROP_PREVIEW_PROPERTIES) {
-            const value = classNameApplied
-                ? readStyleProperty(style, property)
-                : '';
-            if (
-                value &&
-                (!shellComputed ||
-                    value !== readStyleProperty(shellComputed, property))
-            ) {
-                shellStyle?.setProperty(property, value);
-            }
-        }
-
-        if (theme.dndOverlayBorder !== undefined) {
-            this.element.style.setProperty(
-                '--dv-drag-over-border',
-                theme.dndOverlayBorder
-            );
-            shellStyle?.setProperty(
-                '--dv-drag-over-border',
-                theme.dndOverlayBorder
-            );
-        }
-    }
-
     private updateTheme(): void {
         const theme = this._options.theme ?? themeAbyss;
-        // Apply the theme class only to the shell so edge groups and the
-        // main grid both inherit its CSS custom properties via the cascade.
-        // Re-declaring it on `.dv-dockview` would block consumer overrides
-        // set on the shell from reaching the dockview subtree.
-        this._shellThemeClassnames?.setClassNames(theme.className);
+        // Theme classes go only on the shell so edge groups, drop previews and
+        // the main grid all inherit its CSS custom properties. Re-declaring
+        // them on `.dv-dockview` would block consumer overrides set on the
+        // shell from reaching the dockview subtree.
+        this._shellThemeClassnames?.setClassNames(
+            shellThemeClassName(theme, this._options.className) ?? ''
+        );
 
         const shell = this._shellManager?.element;
-        // Clear values copied to the shell last time so they aren't read back.
-        for (const property of SHELL_DROP_PREVIEW_PROPERTIES) {
-            shell?.style.removeProperty(property);
-        }
-        this.element.style.removeProperty('--dv-drag-over-border');
-        shell?.style.removeProperty('--dv-drag-over-border');
-
-        const style =
-            typeof getComputedStyle === 'function' && this.element.isConnected
-                ? getComputedStyle(this.element)
-                : undefined;
         const settings = resolveThemeSettings(theme);
 
         const gap = settings.gap;
@@ -7200,7 +7174,16 @@ export class DockviewComponent
             shell?.style.setProperty('--dv-group-gap', `${gap}px`);
         }
 
-        this.applyDropPreviewStyle(theme, style);
+        // Inline, so it overrides the theme's CSS; prefer setting
+        // `--dv-drag-over-border` in CSS.
+        if (theme.dndOverlayBorder === undefined) {
+            shell?.style.removeProperty('--dv-drag-over-border');
+        } else {
+            shell?.style.setProperty(
+                '--dv-drag-over-border',
+                theme.dndOverlayBorder
+            );
+        }
 
         switch (settings.dndOverlayMounting) {
             case 'absolute':

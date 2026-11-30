@@ -60,7 +60,7 @@ export const themeObjectProperties: ThemeObjectProperty[] = [
         name: 'dndOverlayBorder',
         type: 'string',
         default: '`none`',
-        text: 'A CSS border for the drop preview, for example `2px solid var(--dv-active-sash-color)`. Sets `--dv-drag-over-border`.',
+        text: 'Deprecated: set `--dv-drag-over-border` in CSS instead. A CSS border for the drop preview, applied inline so it overrides the CSS value.',
     },
     {
         name: 'tabGroupIndicator',
