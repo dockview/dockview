@@ -459,15 +459,23 @@ export interface PopoutGroup {
     readonly window: Window;
 }
 
+/** A theme class or one of the layout parts that combine with it. */
+function isThemeClass(cls: string): boolean {
+    return (
+        cls.startsWith('dockview-theme-') ||
+        cls === 'dockview-spaced' ||
+        cls === 'dockview-tabs-connected' ||
+        cls === 'dockview-base-colors'
+    );
+}
+
 /**
- * The `dockview-*` classes of the `className` option. They go on the shell with
- * the theme, so edge groups and drop previews (which mount outside the
- * component root) follow them too.
+ * The theme classes of the `className` option. They go on the shell with the
+ * theme, so edge groups and drop previews (which mount outside the component
+ * root) follow them too.
  */
 function themeClassesOf(className: string | undefined): string[] {
-    return (className ?? '')
-        .split(/\s+/)
-        .filter((cls) => cls.startsWith('dockview-'));
+    return (className ?? '').split(/\s+/).filter(isThemeClass);
 }
 
 /**
@@ -903,7 +911,7 @@ export class DockviewComponent
     protected override rootClassName(className: string | undefined): string {
         return (className ?? '')
             .split(/\s+/)
-            .filter((cls) => cls && !cls.startsWith('dockview-'))
+            .filter((cls) => cls && !isThemeClass(cls))
             .join(' ');
     }
 

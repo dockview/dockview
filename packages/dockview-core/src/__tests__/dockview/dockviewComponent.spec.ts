@@ -16973,6 +16973,51 @@ describe('theme settings and className themes', () => {
         dv.dispose();
     });
 
+    test('app classes that start with dockview- stay on the component root', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 'dockview-theme-abyss',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+
+        dv.updateOptions({
+            className: 'dockview-host dockview-spaced dockview-theme-light',
+        });
+        expect(dv.element.classList).toContain('dockview-host');
+        expect(shell.classList).not.toContain('dockview-host');
+        expect(shell.classList).toContain('dockview-spaced');
+        expect(shell.classList).toContain('dockview-theme-light');
+        dv.dispose();
+    });
+
+    test('an always-rendered overlay is told which side its group header is on', async () => {
+        const dv = createDockview();
+        dv.layout(1000, 500);
+        const panel = dv.addPanel({
+            id: 'a',
+            component: 'default',
+            renderer: 'always',
+        });
+        const overlay = () =>
+            document.querySelector('.dv-render-overlay') as HTMLElement;
+
+        panel.group.api.setHeaderPosition('bottom');
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).toContain(
+            'dv-render-overlay-header-bottom'
+        );
+
+        panel.group.api.setHeaderPosition('left');
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).toContain('dv-render-overlay-header-left');
+        expect(overlay().classList).not.toContain(
+            'dv-render-overlay-header-bottom'
+        );
+        dv.dispose();
+    });
+
     test('theme classes in className go on the shell with the theme', () => {
         const dv = createDockview({
             name: 't',

@@ -127,7 +127,8 @@
 
             &:not(.disabled):active,
             &:not(.disabled):hover {
-                background-color: #{dv.ref('active-sash-color')};
+                // Plain `var()`: splitviews outside a theme keep no highlight.
+                background-color: var(--dv-active-sash-color, transparent);
                 transition-property: background-color;
                 transition-timing-function: ease-in-out;
                 transition-duration: var(
@@ -186,7 +187,8 @@
             left: 0;
             z-index: 5;
             pointer-events: none;
-            background-color: #{dv.ref('separator-border')};
+            // Plain `var()`: splitviews outside a theme keep no line.
+            background-color: var(--dv-separator-border, transparent);
         }
     }
 }
