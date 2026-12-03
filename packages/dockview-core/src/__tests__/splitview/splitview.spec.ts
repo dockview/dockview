@@ -1042,6 +1042,9 @@ describe('splitview', () => {
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
     });
 
+    // Asserts the stored extent arithmetic rather than anything a user sees.
+    // Rewrite in user-visible units when the layout model stops storing the
+    // gap share in each view's size (see __tests__/gap).
     test('marginShare is the margin each visible view gives up', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

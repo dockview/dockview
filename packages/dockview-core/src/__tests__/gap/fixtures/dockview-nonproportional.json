@@ -1,0 +1,138 @@
+{
+    "description": "Three groups with proportionalLayout: false, saved with a 10px gap.",
+    "savedWithGap": 10,
+    "layout": {
+        "grid": {
+            "root": {
+                "type": "branch",
+                "data": [
+                    {
+                        "type": "leaf",
+                        "data": {
+                            "views": [
+                                "a"
+                            ],
+                            "activeView": "a",
+                            "id": "1"
+                        },
+                        "size": 326.3333333333333
+                    },
+                    {
+                        "type": "leaf",
+                        "data": {
+                            "views": [
+                                "b"
+                            ],
+                            "activeView": "b",
+                            "id": "2"
+                        },
+                        "size": 200
+                    },
+                    {
+                        "type": "leaf",
+                        "data": {
+                            "views": [
+                                "c"
+                            ],
+                            "activeView": "c",
+                            "id": "3"
+                        },
+                        "size": 453.6666666666667
+                    }
+                ],
+                "size": 800
+            },
+            "width": 1000,
+            "height": 800,
+            "orientation": "HORIZONTAL"
+        },
+        "panels": {
+            "a": {
+                "id": "a",
+                "contentComponent": "x",
+                "title": "a"
+            },
+            "b": {
+                "id": "b",
+                "contentComponent": "x",
+                "title": "b"
+            },
+            "c": {
+                "id": "c",
+                "contentComponent": "x",
+                "title": "c"
+            }
+        },
+        "activeGroup": "3"
+    },
+    "rendered": {
+        "0": {
+            "loaded": {
+                "groups": {
+                    "1": {
+                        "width": 326.3333333333333,
+                        "height": 800
+                    },
+                    "2": {
+                        "width": 200,
+                        "height": 800
+                    },
+                    "3": {
+                        "width": 473.6666666666667,
+                        "height": 800
+                    }
+                }
+            },
+            "resized": {
+                "groups": {
+                    "1": {
+                        "width": 326.3333333333333,
+                        "height": 600
+                    },
+                    "2": {
+                        "width": 199.99999999999994,
+                        "height": 600
+                    },
+                    "3": {
+                        "width": 673.6666666666667,
+                        "height": 600
+                    }
+                }
+            }
+        },
+        "10": {
+            "loaded": {
+                "groups": {
+                    "1": {
+                        "width": 319.66666666666663,
+                        "height": 800
+                    },
+                    "2": {
+                        "width": 193.33333333333334,
+                        "height": 800
+                    },
+                    "3": {
+                        "width": 467,
+                        "height": 800
+                    }
+                }
+            },
+            "resized": {
+                "groups": {
+                    "1": {
+                        "width": 319.66666666666663,
+                        "height": 600
+                    },
+                    "2": {
+                        "width": 193.3333333333333,
+                        "height": 600
+                    },
+                    "3": {
+                        "width": 667.0000000000001,
+                        "height": 600
+                    }
+                }
+            }
+        }
+    }
+}
