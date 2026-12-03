@@ -26,13 +26,19 @@
 
         &:not(:first-child) {
             .dv-pane > .dv-pane-header {
-                border-top: 1px solid #{dv.ref('paneview-header-border-color')};
+                // Plain `var()`s here: a paneview outside a theme keeps its
+                // unstyled header.
+                border-top: 1px solid
+                    var(
+                        --dv-paneview-header-border-color,
+                        var(--dv-separator-border, transparent)
+                    );
             }
         }
 
         .dv-default-header {
-            background-color: #{dv.ref('group-view-background-color')};
-            color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+            background-color: var(--dv-group-view-background-color);
+            color: var(--dv-activegroup-visiblepanel-tab-color);
             display: flex;
             padding: 0px 8px;
             cursor: pointer;

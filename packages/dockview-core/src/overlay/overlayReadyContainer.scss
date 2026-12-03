@@ -10,7 +10,7 @@
     contain: layout paint;
     isolation: isolate;
     // Overlays the content container outside the group's clip, so it takes
-    // the content's corners and the group's below (a header on top).
+    // the content's corners next to the header and the group's elsewhere.
     --_dv-content-radius: var(--dv-content-border-radius, 0px);
     --_dv-outer-radius: max(
         var(--_dv-content-radius),
@@ -18,6 +18,21 @@
     );
     border-radius: var(--_dv-content-radius) var(--_dv-content-radius)
         var(--_dv-outer-radius) var(--_dv-outer-radius);
+
+    &.dv-render-overlay-header-bottom {
+        border-radius: var(--_dv-outer-radius) var(--_dv-outer-radius)
+            var(--_dv-content-radius) var(--_dv-content-radius);
+    }
+
+    &.dv-render-overlay-header-left {
+        border-radius: var(--_dv-content-radius) var(--_dv-outer-radius)
+            var(--_dv-outer-radius) var(--_dv-content-radius);
+    }
+
+    &.dv-render-overlay-header-right {
+        border-radius: var(--_dv-outer-radius) var(--_dv-content-radius)
+            var(--_dv-content-radius) var(--_dv-outer-radius);
+    }
     
     /* GPU optimizations */
     will-change: transform;
