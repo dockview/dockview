@@ -1545,11 +1545,270 @@ describe('tabs', () => {
             jest.spyOn(tabsList, 'clientWidth', 'get').mockReturnValue(150);
             tabsList.scrollLeft = 0;
 
-            // activating the last (overflowed) tab must scroll to its true
-            // offsetLeft (250), not the accumulated client-width sum (200)
+            // activating the last (overflowed) tab must scroll by its true
+            // offsetLeft (250 + 100 - 150 = 200 to bring its end into view),
+            // not the accumulated client-width sum (200 + 100 - 150 = 150)
             tabs.setActivePanel(panels[2]);
 
-            expect(tabsList.scrollLeft).toBe(250);
+            expect(tabsList.scrollLeft).toBe(200);
+        });
+    });
+
+    describe('active tab follow (issue #1798)', () => {
+        /**
+         * Capture the `ResizeObserver` callbacks `watchElementResize` installs
+         * (keyed by observed element) and queue `requestAnimationFrame`
+         * callbacks so a test can fire a resize for one element and flush it.
+         */
+        function setupResizeHarness() {
+            const originalResizeObserver = window.ResizeObserver;
+            const callbacks = new Map<
+                Element,
+                (entries: ResizeObserverEntry[]) => void
+            >();
+            window.ResizeObserver = class {
+                constructor(
+                    private readonly cb: (
+                        entries: ResizeObserverEntry[]
+                    ) => void
+                ) {}
+                observe(element: Element) {
+                    callbacks.set(element, this.cb);
+                }
+                unobserve(element: Element) {
+                    callbacks.delete(element);
+                }
+                disconnect() {
+                    /* noop */
+                }
+            } as unknown as typeof ResizeObserver;
+
+            const frames = new Map<number, FrameRequestCallback>();
+            let nextFrameId = 1;
+            const raf = jest
+                .spyOn(window, 'requestAnimationFrame')
+                .mockImplementation((cb) => {
+                    const id = nextFrameId++;
+                    frames.set(id, cb);
+                    return id;
+                });
+            const caf = jest
+                .spyOn(window, 'cancelAnimationFrame')
+                .mockImplementation((id) => {
+                    frames.delete(id);
+                });
+
+            return {
+                /** Fire a resize of `element` and run the deferred frames. */
+                resize: (element: Element) => {
+                    callbacks.get(element)?.([
+                        { target: element } as unknown as ResizeObserverEntry,
+                    ]);
+                    const pending = [...frames.values()];
+                    frames.clear();
+                    for (const frame of pending) {
+                        frame(0);
+                    }
+                },
+                isObserved: (element: Element) => callbacks.has(element),
+                restore: () => {
+                    raf.mockRestore();
+                    caf.mockRestore();
+                    window.ResizeObserver = originalResizeObserver;
+                },
+            };
+        }
+
+        /**
+         * Three 100px tabs at 0 / 125 / 250 in a strip `listWidth` wide
+         * (150 by default), where the last tab starts out `initialWidth` wide
+         * (a framework tab whose content has not mounted yet is only its
+         * padding wide). `widths` and `sizes` are live: change them to model
+         * a later layout change.
+         */
+        function setupOverflowingStrip(initialWidth: number, listWidth = 150) {
+            const { tabs } = createTabsForDropTest();
+            const panels = [
+                createMockPanel('p0'),
+                createMockPanel('p1'),
+                createMockPanel('p2'),
+            ];
+            for (const panel of panels) {
+                tabs.openPanel(panel);
+            }
+
+            const elements = getTabElements(tabs);
+            const offsets = [0, 125, 250];
+            const widths = [100, 100, initialWidth];
+            elements.forEach((el, i) => {
+                jest.spyOn(el, 'offsetLeft', 'get').mockReturnValue(offsets[i]);
+                jest.spyOn(el, 'offsetWidth', 'get').mockImplementation(
+                    () => widths[i]
+                );
+            });
+
+            const sizes = { listWidth };
+            const tabsList = tabs.tabsList;
+            jest.spyOn(tabsList, 'clientWidth', 'get').mockImplementation(
+                () => sizes.listWidth
+            );
+            // jsdom lays nothing out, so give the strip its content extent
+            jest.spyOn(tabsList, 'scrollWidth', 'get').mockReturnValue(350);
+            tabsList.scrollLeft = 0;
+
+            return { tabs, panels, elements, widths, sizes, tabsList };
+        }
+
+        let harness: ReturnType<typeof setupResizeHarness>;
+
+        beforeEach(() => {
+            harness = setupResizeHarness();
+        });
+
+        afterEach(() => {
+            harness.restore();
+        });
+
+        test('re-reveals the active tab when it grows after activation', () => {
+            const { tabs, panels, elements, widths, tabsList } =
+                setupOverflowingStrip(10);
+
+            // the padding-wide tab ends at 260, so the strip goes to 110
+            tabs.setActivePanel(panels[2]);
+            expect(tabsList.scrollLeft).toBe(110);
+
+            // The browser clamps that scroll against the still-short strip,
+            // then the tab's content mounts and it grows to its full width.
+            tabsList.scrollLeft = 60;
+            widths[2] = 100;
+            harness.resize(elements[2]);
+
+            expect(tabsList.scrollLeft).toBe(200);
+        });
+
+        test('re-reveals the active tab when the strip changes size', () => {
+            // the strip is wide enough for every tab, so activation scrolls
+            // nowhere
+            const { tabs, panels, sizes, tabsList } = setupOverflowingStrip(
+                100,
+                400
+            );
+
+            tabs.setActivePanel(panels[2]);
+            expect(tabsList.scrollLeft).toBe(0);
+
+            // The overflow dropdown button appears a frame later and narrows
+            // the strip, clipping the tab that was just revealed.
+            sizes.listWidth = 150;
+            harness.resize(tabsList);
+
+            expect(tabsList.scrollLeft).toBe(200);
+        });
+
+        test('its own scroll does not stop it following', () => {
+            const { tabs, panels, elements, widths, tabsList } =
+                setupOverflowingStrip(10);
+
+            tabs.setActivePanel(panels[2]);
+            // The scroll event the reveal itself produced lands where the
+            // reveal put the strip.
+            fireEvent.scroll(tabsList);
+
+            tabsList.scrollLeft = 60;
+            widths[2] = 100;
+            harness.resize(elements[2]);
+
+            expect(tabsList.scrollLeft).toBe(200);
+        });
+
+        test('the browser clamping the position when the strip grows does not stop it following', () => {
+            const { tabs, panels, elements, widths, sizes, tabsList } =
+                setupOverflowingStrip(10);
+
+            tabs.setActivePanel(panels[2]);
+            expect(tabsList.scrollLeft).toBe(110);
+
+            // the strip grows: the browser clamps scrollLeft to the new
+            // maximum (350 - 300 = 50) and fires a scroll event
+            sizes.listWidth = 300;
+            tabsList.scrollLeft = 50;
+            fireEvent.scroll(tabsList);
+
+            // the strip shrinks again and the tab grows: still followed
+            sizes.listWidth = 150;
+            widths[2] = 100;
+            harness.resize(elements[2]);
+
+            expect(tabsList.scrollLeft).toBe(200);
+        });
+
+        test('stops following once the user scrolls the strip', () => {
+            const { tabs, panels, elements, widths, tabsList } =
+                setupOverflowingStrip(10);
+
+            tabs.setActivePanel(panels[2]);
+
+            // the user scrolls back to the start
+            tabsList.scrollLeft = 0;
+            fireEvent.scroll(tabsList);
+
+            widths[2] = 100;
+            harness.resize(elements[2]);
+            harness.resize(tabsList);
+
+            expect(tabsList.scrollLeft).toBe(0);
+            expect(harness.isObserved(elements[2])).toBe(false);
+            expect(harness.isObserved(tabsList)).toBe(false);
+        });
+
+        test('a new activation replaces the previous follow', () => {
+            const { tabs, panels, elements, widths, tabsList } =
+                setupOverflowingStrip(10);
+
+            tabs.setActivePanel(panels[2]);
+            tabs.setActivePanel(panels[0]);
+            expect(tabsList.scrollLeft).toBe(0);
+            expect(harness.isObserved(elements[2])).toBe(false);
+
+            // the old active tab growing no longer moves the strip
+            widths[2] = 100;
+            harness.resize(elements[2]);
+            expect(tabsList.scrollLeft).toBe(0);
+        });
+
+        test('closing the followed tab stops the follow', () => {
+            const { tabs, panels, elements, tabsList } =
+                setupOverflowingStrip(100);
+
+            tabs.setActivePanel(panels[2]);
+            expect(harness.isObserved(elements[2])).toBe(true);
+
+            tabs.delete('p2');
+
+            expect(harness.isObserved(elements[2])).toBe(false);
+            expect(harness.isObserved(tabsList)).toBe(false);
+        });
+
+        test('deactivating every tab stops the follow', () => {
+            const { tabs, panels, elements, tabsList } =
+                setupOverflowingStrip(100);
+
+            tabs.setActivePanel(panels[2]);
+            tabs.setActivePanel(undefined);
+
+            expect(harness.isObserved(elements[2])).toBe(false);
+            expect(harness.isObserved(tabsList)).toBe(false);
+        });
+
+        test('disposing the strip stops the follow', () => {
+            const { tabs, panels, elements, tabsList } =
+                setupOverflowingStrip(100);
+
+            tabs.setActivePanel(panels[2]);
+            tabs.dispose();
+
+            expect(harness.isObserved(elements[2])).toBe(false);
+            expect(harness.isObserved(tabsList)).toBe(false);
         });
     });
 

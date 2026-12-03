@@ -6,6 +6,7 @@ import {
     OverflowObserver,
     removeClasses,
     toggleClass,
+    watchElementResize,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -49,6 +50,16 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _tabsList: HTMLElement;
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
+    /**
+     * Keeps the active tab revealed while its layout settles after
+     * activation (see {@link _followActiveTab}). Reset on every activation
+     * and on the first user scroll of the strip.
+     */
+    private readonly _activeTabFollow = new MutableDisposable();
+    /** The tab {@link _activeTabFollow} is watching, if any. */
+    private _followedTab: Tab | undefined;
+    /** A reveal put off because a drag was resizing the strip. */
+    private _revealAfterDrag: (() => void) | null = null;
     private readonly _scrollbar: Scrollbar | null = null;
 
     private _tabs: IValueDisposable<Tab>[] = [];
@@ -498,6 +509,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._onOverflowTabsChange,
             this._observerDisposable,
             this._pointerActivation,
+            this._activeTabFollow,
             this._onWillShowOverlay,
             this._onDrop,
             this._onTabDragStart,
@@ -508,6 +520,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // its own transfer payload + iframe-shield cleanup.
             PointerDragController.getInstance().onDragEnd((e) => {
                 this._reorder.handlePointerDragEnd(e);
+                this._revealAfterDragEnd();
             }),
             // Pointer-event mirror of the HTML5 dragover / dragleave handlers
             // below. Drives smooth-reorder for `dndStrategy: 'pointer'` and
@@ -614,6 +627,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             ),
             addDisposableListener(this._tabsList, 'dragend', () => {
                 this._reorder.resetDragAnimation();
+                this._revealAfterDragEnd();
             }),
             addDisposableListener(
                 this._tabsList,
@@ -823,16 +837,19 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     setActivePanel(panel: IDockviewPanel | undefined): void {
-        const isVertical = this._direction === 'vertical';
+        let activeTab: Tab | undefined;
 
         for (const tab of this._tabs) {
             const isActivePanel = panel?.id === tab.value.panel.id;
             tab.value.setActive(isActivePanel);
 
             if (isActivePanel) {
-                this._scrollTabIntoView(tab.value.element, isVertical);
+                activeTab = tab.value;
             }
         }
+
+        // scrolls the active tab into view and keeps it there
+        this._followActiveTab(activeTab);
 
         // Reposition underlines so the wrap-around follows the new active tab
         if (this._tabGroupManager.groupUnderlines.size > 0) {
@@ -841,18 +858,115 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     /**
-     * Scroll the active tab into view within its scroll container. Uses the
-     * element's own offset (relative to the container) rather than accumulating
-     * tab client sizes, which omits tab margins and any in-flow group chips
-     * between tabs and so undershoots the active tab's real position.
+     * Keep `tab` revealed until the user scrolls the strip themselves.
+     *
+     * The scroll in {@link setActivePanel} measures the tab at the moment of
+     * activation, but the layout often moves afterwards (issue #1798):
+     *
+     * - A framework tab renderer (React, Vue, Angular) mounts its content
+     *   asynchronously, so at activation the tab is only its padding wide.
+     *   The scroll is clamped against that short strip and, once the content
+     *   mounts, only that padding-wide sliver of the tab is left in view.
+     * - The first time the strip overflows, the overflow dropdown button is
+     *   added a frame later and narrows the strip by its own width, clipping
+     *   the tab that was just revealed.
+     *
+     * So re-run the scroll whenever the tab or the strip changes size. A
+     * `scroll` event that lands anywhere but where the last reveal put the
+     * strip is the user (wheel, scrollbar, touch) taking over: stop following
+     * so a later resize does not yank the strip back. Each activation starts
+     * afresh.
+     */
+    private _followActiveTab(tab: Tab | undefined): void {
+        this._activeTabFollow.value = Disposable.NONE;
+        this._followedTab = tab;
+        this._revealAfterDrag = null;
+        if (!tab) {
+            return;
+        }
+
+        const list = this._tabsList;
+        const scrollPosition = (): number =>
+            this._direction === 'vertical' ? list.scrollTop : list.scrollLeft;
+        const maxScrollPosition = (): number =>
+            this._direction === 'vertical'
+                ? list.scrollHeight - list.clientHeight
+                : list.scrollWidth - list.clientWidth;
+        // Where the last reveal asked the strip to go, and where the strip
+        // was at the last scroll event. With `scroll-behavior: smooth` the
+        // strip moves from `last` to `expected` over several events.
+        let expected = scrollPosition();
+        let last = expected;
+
+        const reveal = (): void => {
+            // A smooth reorder resizes tabs while it animates; the reorder
+            // controller owns the strip until it settles, so reveal then.
+            if (this._animState) {
+                this._revealAfterDrag = reveal;
+                return;
+            }
+            last = scrollPosition();
+            expected =
+                this._scrollTabIntoView(
+                    tab.element,
+                    this._direction === 'vertical'
+                ) ?? last;
+        };
+        reveal();
+
+        this._activeTabFollow.value = new CompositeDisposable(
+            watchElementResize(tab.element, reveal),
+            watchElementResize(list, reveal),
+            addDisposableListener(list, 'scroll', () => {
+                const position = scrollPosition();
+                // When the strip grows the browser clamps the position down
+                // to the new maximum on its own; that is not the user.
+                const clamped = Math.max(
+                    0,
+                    Math.min(expected, maxScrollPosition())
+                );
+                // Strictly past `last`: a scroll back to where the strip
+                // came from is the user, not the animation.
+                const onItsWay =
+                    position === expected ||
+                    (expected > last
+                        ? position > last && position < expected
+                        : position < last && position > expected);
+                if (onItsWay || position === clamped) {
+                    last = position;
+                    return;
+                }
+                this._followActiveTab(undefined);
+            })
+        );
+    }
+
+    /** Run the reveal a drag in progress put off, now that it has ended. */
+    private _revealAfterDragEnd(): void {
+        const reveal = this._revealAfterDrag;
+        this._revealAfterDrag = null;
+        reveal?.();
+    }
+
+    /**
+     * Scroll the active tab into view within its scroll container, by the
+     * least amount: a tab clipped at the trailing edge is aligned to that
+     * edge, not dragged to the leading edge, where sticky pinned tabs would
+     * cover it. Uses the element's own offset (relative to the container)
+     * rather than accumulating tab client sizes, which omits tab margins and
+     * any in-flow group chips between tabs and so undershoots the active
+     * tab's real position.
+     *
+     * @returns the position asked for, or `undefined` if the tab was already
+     * in view.
      */
     private _scrollTabIntoView(
         element: HTMLElement,
         isVertical: boolean
-    ): void {
+    ): number | undefined {
         const parentElement = element.parentElement;
         if (!parentElement) {
-            return;
+            return undefined;
         }
 
         const start = isVertical ? element.offsetTop : element.offsetLeft;
@@ -864,13 +978,22 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             ? parentElement.clientHeight
             : parentElement.clientWidth;
 
-        if (start < scrollStart || start + size > scrollStart + clientSize) {
-            if (isVertical) {
-                parentElement.scrollTop = start;
-            } else {
-                parentElement.scrollLeft = start;
-            }
+        let target: number;
+        if (start < scrollStart) {
+            target = start;
+        } else if (start + size > scrollStart + clientSize) {
+            // a tab wider than the strip is aligned to its start
+            target = Math.min(start, start + size - clientSize);
+        } else {
+            return undefined;
         }
+
+        if (isVertical) {
+            parentElement.scrollTop = target;
+        } else {
+            parentElement.scrollLeft = target;
+        }
+        return target;
     }
 
     /**
@@ -1193,6 +1316,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         const { value, disposable } = this._tabs.splice(index, 1)[0];
         this._tabMap.delete(id);
+
+        if (this._followedTab === value) {
+            this._followActiveTab(undefined);
+        }
 
         disposable.dispose();
         value.dispose();
