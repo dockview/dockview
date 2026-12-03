@@ -206,7 +206,7 @@ describe('theme stylesheet', () => {
     test.each([
         'dark',
         'light',
-        'abyss',
+        'dracula',
         'nord',
         'nord-spaced',
         'monokai',
@@ -222,11 +222,7 @@ describe('theme stylesheet', () => {
             expect(d.has(token)).toBe(false);
         }
         // Tab dividers stay opt-in.
-        expect(
-            declarationsOf(`.dockview-theme-${name}`).has(
-                '--dv-tab-divider-color'
-            )
-        ).toBe(true);
+        expect(d.has('--dv-tab-divider-color')).toBe(true);
     });
 
     test('the base colours part keeps lines hidden in layouts without them', () => {
