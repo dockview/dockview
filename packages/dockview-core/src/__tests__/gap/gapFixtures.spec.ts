@@ -222,7 +222,7 @@ const edgeStages = (dv: DockviewComponent, stages: Stages) => {
     stages.shown = { groups: groupSizes(dv), edges: edgeSizes(dv) };
 };
 
-export const CASES: Case[] = [
+const CASES: Case[] = [
     {
         name: 'dockview-gap-hidden',
         description:
@@ -389,6 +389,24 @@ if (UPDATE_FIXTURES) {
     });
 }
 
+/**
+ * How far a stage may be from the recording. Loading is exact. A resize
+ * rounds, so it may be a pixel off. Under a gap, the stages after loading
+ * (a view shown, expanded or constrained) may differ by up to a gap: the
+ * generating code moved every sibling by the change in its gap share, while
+ * the current layout leaves the siblings their sizes and the view at the end
+ * of the axis makes the room, which `gapInvariants.spec.ts` asserts exactly.
+ */
+function toleranceFor(gap: Gap, stage: string): number | undefined {
+    if (stage === 'loaded') {
+        return undefined;
+    }
+    if (gap === 0) {
+        return stage === RESIZED ? 1 : undefined;
+    }
+    return gap + 1;
+}
+
 function expectStage(actual: Stage, expected: Stage, tolerance?: number) {
     expect(Object.keys(actual).sort()).toEqual(Object.keys(expected).sort());
     if (expected.groups) {
@@ -412,20 +430,34 @@ function expectStage(actual: Stage, expected: Stage, tolerance?: number) {
                 visible: e.visible,
                 collapsed: e.collapsed,
             });
+            // The generating code reported a hidden group's expanded size with
+            // the gap share it had when last visible, not the size it shows
+            // at (which the `shown` stage records and checks), so that one
+            // value is not compared.
+            const expanded = e.visible
+                ? {
+                      [`${position}:expanded`]: {
+                          width: a.expandedSize,
+                          height: 0,
+                      },
+                  }
+                : {};
+            const expectedExpanded = e.visible
+                ? {
+                      [`${position}:expanded`]: {
+                          width: e.expandedSize,
+                          height: 0,
+                      },
+                  }
+                : {};
             expectSizes(
                 {
                     [position]: { width: a.width, height: a.height },
-                    [`${position}:expanded`]: {
-                        width: a.expandedSize,
-                        height: 0,
-                    },
+                    ...expanded,
                 },
                 {
                     [position]: { width: e.width, height: e.height },
-                    [`${position}:expanded`]: {
-                        width: e.expandedSize,
-                        height: 0,
-                    },
+                    ...expectedExpanded,
                 },
                 tolerance
             );
@@ -448,15 +480,11 @@ if (!UPDATE_FIXTURES)
                     expect(Object.keys(actual)).toEqual(Object.keys(expected));
 
                     if (c.exactUnder.includes(gap)) {
-                        let tolerance: number | undefined;
                         for (const stage of Object.keys(expected)) {
-                            if (stage === RESIZED) {
-                                tolerance = 1;
-                            }
                             expectStage(
                                 actual[stage],
                                 expected[stage],
-                                tolerance
+                                toleranceFor(gap, stage)
                             );
                         }
                     }
@@ -553,10 +581,10 @@ if (!UPDATE_FIXTURES)
     });
 
 if (!UPDATE_FIXTURES)
-    describe('gap fixtures: known defects in the generating code', () => {
-        // A view's minimum applies to its extent, so under a gap it renders
-        // short of its minimum by the gap share.
-        test.failing('dockview-minimum: a group constrained to 300 renders at 300 under a gap', () => {
+    describe('gap fixtures: what the generating code got wrong', () => {
+        // The generating code applied a view's minimum to its extent, so under
+        // a gap it rendered short of its minimum by the gap share.
+        test('dockview-minimum: a group constrained to 300 renders at 300 under a gap', () => {
             const c = CASES.find((x) => x.name === 'dockview-minimum')!;
             const { layout } = readFixture<Stages>(c.name);
             const loaded = c.load(10, layout);

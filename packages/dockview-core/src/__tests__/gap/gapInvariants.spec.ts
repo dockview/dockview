@@ -369,10 +369,10 @@ describe('gap invariants: a dockview', () => {
     });
 });
 
-describe('gap invariants: known defects', () => {
-    // A view's minimum is applied to its stored extent, which still holds
-    // the view's gap share, so the view renders short of its minimum.
-    test.failing('a group constrained to a minimum width renders at that minimum', () => {
+describe('gap invariants: sizes are what is rendered', () => {
+    // A view's minimum applies to the size it renders at, not to an extent
+    // that still holds the view's gap share.
+    test('a group constrained to a minimum width renders at that minimum', () => {
         const dv = createDockview(GAP);
         dv.layout(1000, 800);
         dv.addPanel({ id: 'a', component: 'x' });
@@ -425,9 +425,6 @@ describe('gap invariants: known defects', () => {
         return { before, once, twice };
     }
 
-    // Persisted extents are fractional under a gap (a 300px group holds an
-    // extent of 306.67) and the loader rounds extents to whole pixels, so
-    // one round trip can move a group by up to a pixel. It then stays put.
     test('a dockview round trip after setSize under a gap is within a pixel and then stable', () => {
         const { before, once, twice } = roundTripRow();
         for (let i = 0; i < before.length; i++) {
@@ -436,16 +433,17 @@ describe('gap invariants: known defects', () => {
         expect(twice).toEqual(once);
     });
 
-    // Exact once rendered sizes are whole pixels and the gap share is added
-    // on save and removed on load (the layout-model change).
-    test.failing('a dockview round trip after setSize under a gap is exact', () => {
+    // The gap share is added on save and taken off on load, and a layout
+    // that changes no room leaves the sizes alone, so a round trip is exact
+    // even where the persisted extents are fractional (300px holds 306.67).
+    test('a dockview round trip after setSize under a gap is exact', () => {
         const { before, once } = roundTripRow();
         expect(once).toEqual(before);
     });
 
     // Collapsing a branch back into its parent re-adds the children at their
-    // rendered sizes, which the parent stores as extents.
-    test.failing('flattening a same-axis branch under a gap keeps the widths', () => {
+    // rendered sizes, which is what the parent stores too.
+    test('flattening a same-axis branch under a gap keeps the widths', () => {
         const { grid, views } = gridWithRow(2);
         const c = new GridViewMock('c');
         const d = new GridViewMock('d');

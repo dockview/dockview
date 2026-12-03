@@ -230,20 +230,6 @@ describe('EdgeGroupView', () => {
             expect(view.collapsedSize).toBe(60);
         });
 
-        test('the measured tab size is added to the gap contribution', () => {
-            const group = makeGroup();
-            const view = new EdgeGroupView(
-                { id: 'test', collapsedSize: 44 },
-                group,
-                'vertical',
-                { marginShare: 5, size: 1000 }
-            );
-            expect(view.collapsedSize).toBe(49);
-
-            (view as any)._applyMeasuredTabSize(60);
-            expect(view.collapsedSize).toBe(65);
-        });
-
         test('when collapsed: a measured tab size resizes via onDidChange', () => {
             const group = makeGroup();
             const view = new EdgeGroupView(
@@ -489,7 +475,7 @@ describe('ShellManager', () => {
         shell: ShellManager,
         position: 'top' | 'bottom' | 'left' | 'right'
     ): number {
-        return (shell as any)._slotSize(position);
+        return (shell as any)._viewSize(position);
     }
 
     describe('hasEdgeGroup', () => {
@@ -730,7 +716,9 @@ describe('ShellManager', () => {
                 const shell = makeShell(cfg(), 10);
                 shell.setEdgeGroupCollapsed(position, true);
                 shell.setEdgeGroupCollapsed(position, false);
-                expect((shell.toJSON() as any)[position].size).toBe(260);
+                // persisted as its extent: the size plus its share of the one
+                // gap on the axis, which the centre shares with it
+                expect((shell.toJSON() as any)[position].size).toBe(265);
 
                 shell.layout(1000, 800);
                 expect(sizeOf(shell, position)).toBe(260);
@@ -1090,12 +1078,12 @@ describe('ShellManager', () => {
                 shell.setEdgeGroupCollapsed('left', false);
             }
             expect(sizeOf(shell, 'left')).toBe(300);
-            // The peek uses the group's own size, without the gap share.
-            expect(shell.getEdgeGroupExpandedSize('left')).toBe(295);
+            // The peek uses the size the group expands to.
+            expect(shell.getEdgeGroupExpandedSize('left')).toBe(300);
             shell.dispose();
         });
 
-        test('a lone collapsed group shown again takes its strip with the share', () => {
+        test('a lone collapsed group shown again takes its strip', () => {
             const shell = makeShell(
                 { left: { id: 'left', initialSize: 260 } },
                 10
@@ -1106,8 +1094,7 @@ describe('ShellManager', () => {
 
             shell.setEdgeGroupVisible('left', true);
 
-            // 35 plus the share of the one margin it has next to the center
-            expect(sizeOf(shell, 'left')).toBe(40);
+            expect(sizeOf(shell, 'left')).toBe(35);
             shell.dispose();
         });
 
@@ -1121,8 +1108,10 @@ describe('ShellManager', () => {
 
             shell.updateTheme(10, 35);
 
-            // the group now gives up its share of the new margin
-            expect(group.layout).toHaveBeenLastCalledWith(255, 800);
+            // the group is laid out again at its size; the centre makes the
+            // room for the new gap
+            expect(group.layout).toHaveBeenLastCalledWith(260, 800);
+            expect(sizeOf(shell, 'left')).toBe(260);
             shell.dispose();
         });
 
@@ -1132,9 +1121,6 @@ describe('ShellManager', () => {
             ['top', 'bottom'],
             ['bottom', 'top'],
         ] as const)('%s with a hidden %s', (position, sibling) => {
-            // the share, as the collapsed strip carries it over the base 35
-            const shareOf = (shell: ShellManager, pos: typeof position) =>
-                (shell as any)[`_${pos}View`].collapsedSize - 35;
             const cycle = (shell: ShellManager) => {
                 shell.setEdgeGroupCollapsed(position, true);
                 shell.setEdgeGroupCollapsed(position, false);
@@ -1145,21 +1131,6 @@ describe('ShellManager', () => {
                     [sibling]: { id: sibling, initialSize: 200 },
                 }) as Parameters<typeof makeShell>[0];
 
-            test('the gap share follows the visible views on the axis', () => {
-                const shell = makeShell(two(), 10);
-                shell.layout(1000, 800);
-                // three visible views share two margins
-                expect(shareOf(shell, position)).toBeCloseTo(20 / 3);
-
-                shell.setEdgeGroupVisible(sibling, false);
-                // two visible views share one margin
-                expect(shareOf(shell, position)).toBe(5);
-
-                shell.setEdgeGroupVisible(sibling, true);
-                expect(shareOf(shell, position)).toBeCloseTo(20 / 3);
-                shell.dispose();
-            });
-
             test('collapse and expand keep the size after the sibling is hidden', () => {
                 const shell = makeShell(two(), 10);
                 shell.layout(1000, 800);
@@ -1169,7 +1140,8 @@ describe('ShellManager', () => {
                     cycle(shell);
                     expect(sizeOf(shell, position)).toBe(260);
                 }
-                expect((shell.toJSON() as any)[position].size).toBe(260);
+                // its extent: the size plus its share of the one gap left
+                expect((shell.toJSON() as any)[position].size).toBe(265);
                 shell.dispose();
             });
 
@@ -1199,17 +1171,17 @@ describe('ShellManager', () => {
                 shell.dispose();
             });
 
-            test('a collapsed strip tracks the share when the sibling is hidden', () => {
+            test('a collapsed strip keeps its size as the sibling is hidden and shown', () => {
                 const shell = makeShell(two(), 10);
                 shell.layout(1000, 800);
                 shell.setEdgeGroupCollapsed(position, true);
-                expect(sizeOf(shell, position)).toBeCloseTo(35 + 20 / 3);
+                expect(sizeOf(shell, position)).toBe(35);
 
                 shell.setEdgeGroupVisible(sibling, false);
-                expect(sizeOf(shell, position)).toBe(40);
+                expect(sizeOf(shell, position)).toBe(35);
 
                 shell.setEdgeGroupVisible(sibling, true);
-                expect(sizeOf(shell, position)).toBeCloseTo(35 + 20 / 3);
+                expect(sizeOf(shell, position)).toBe(35);
                 shell.dispose();
             });
 
@@ -1220,7 +1192,11 @@ describe('ShellManager', () => {
                 expect((shell as any)[`_${sibling}View`].lastExpandedSize).toBe(
                     200
                 );
-                expect((shell.toJSON() as any)[sibling].size).toBe(200);
+                // persisted as the extent it would take if shown: its size
+                // plus a third of the two gaps there would then be
+                expect((shell.toJSON() as any)[sibling].size).toBeCloseTo(
+                    200 + 20 / 3
+                );
 
                 // collapsed while hidden, shown, then expanded
                 shell.setEdgeGroupCollapsed(sibling, true);
@@ -1230,19 +1206,18 @@ describe('ShellManager', () => {
                 shell.dispose();
             });
 
-            test('a hidden collapsed group takes the current share when shown', () => {
+            test('a hidden collapsed group shows at its strip', () => {
                 const shell = makeShell(two(), 10);
                 shell.layout(1000, 800);
                 shell.setEdgeGroupCollapsed(position, true);
                 shell.setEdgeGroupVisible(position, false);
                 shell.setEdgeGroupVisible(sibling, false);
 
-                // shown next to the center alone: one margin shared by two
                 shell.setEdgeGroupVisible(position, true);
-                expect(sizeOf(shell, position)).toBe(40);
+                expect(sizeOf(shell, position)).toBe(35);
 
                 shell.setEdgeGroupVisible(sibling, true);
-                expect(sizeOf(shell, position)).toBeCloseTo(35 + 20 / 3);
+                expect(sizeOf(shell, position)).toBe(35);
                 shell.dispose();
             });
 
@@ -1265,7 +1240,7 @@ describe('ShellManager', () => {
                 shell.dispose();
             });
 
-            test('a group at its minimum follows the share when the sibling is shown', () => {
+            test('a group at its minimum stays there when the sibling is shown', () => {
                 const shell = makeShell(
                     {
                         ...two(),
@@ -1279,19 +1254,18 @@ describe('ShellManager', () => {
                 );
                 shell.layout(1000, 800);
                 shell.setEdgeGroupVisible(sibling, false);
-                // the minimum carries the share of one margin
                 shell.resizeEdgeGroup(position, 100);
-                expect(sizeOf(shell, position)).toBe(105);
+                expect(sizeOf(shell, position)).toBe(100);
 
-                // and of two once the sibling is back
+                // the gap the sibling brings is not taken from a group at its
+                // minimum
                 shell.setEdgeGroupVisible(sibling, true);
-                expect(sizeOf(shell, position)).toBeCloseTo(100 + 20 / 3);
+                expect(sizeOf(shell, position)).toBe(100);
                 shell.dispose();
             });
         });
 
-        test('gap is added to collapsedSize for all four positions', () => {
-            // All 4 positions: outerN=3, innerN=3, gapAdd = gap*(n-1)/n = 10*2/3
+        test('collapsedSize is the configured size under a gap, for all four positions', () => {
             const shell = makeShell(
                 {
                     top: { id: 'top' },
@@ -1302,55 +1276,37 @@ describe('ShellManager', () => {
                 10,
                 44
             );
-            const expected = 44 + (10 * 2) / 3; // ≈ 50.667
-            expect((shell as any)._topView.collapsedSize).toBeCloseTo(
-                expected,
-                5
-            );
-            expect((shell as any)._bottomView.collapsedSize).toBeCloseTo(
-                expected,
-                5
-            );
-            expect((shell as any)._leftView.collapsedSize).toBeCloseTo(
-                expected,
-                5
-            );
-            expect((shell as any)._rightView.collapsedSize).toBeCloseTo(
-                expected,
-                5
-            );
+            for (const position of ['top', 'bottom', 'left', 'right']) {
+                expect((shell as any)[`_${position}View`].collapsedSize).toBe(
+                    44
+                );
+            }
             shell.dispose();
         });
 
-        test('gap is added on top of per-panel collapsedSize override', () => {
-            // Only left configured: outerN=2, outerGapAdd = 10*1/2 = 5
+        test('a per-panel collapsedSize override is the strip under a gap', () => {
             const shell = makeShell(
                 { left: { id: 'left', collapsedSize: 60 } },
                 10,
                 44
             );
-            // per-panel 60 + gapAdd 5 = 65
-            expect((shell as any)._leftView.collapsedSize).toBe(65);
+            expect((shell as any)._leftView.collapsedSize).toBe(60);
             shell.dispose();
         });
 
-        test('gap is added to minimumSize when explicitly provided', () => {
-            // Only left configured: outerN=2, outerGapAdd = 5
+        test('an explicit minimumSize is the minimum under a gap', () => {
             const shell = makeShell(
                 { left: { id: 'left', minimumSize: 100 } },
                 10,
                 44
             );
-            // minimumSize 100 + gapAdd 5 = 105
-            expect((shell as any)._leftView.minimumSize).toBe(105);
+            expect((shell as any)._leftView.minimumSize).toBe(100);
             shell.dispose();
         });
 
-        test('minimumSize is NOT adjusted when not explicitly provided', () => {
-            // Only top configured: innerN=2, innerGapAdd = 10*1/2 = 5
+        test('minimumSize defaults to collapsedSize + 50 under a gap', () => {
             const shell = makeShell({ top: { id: 'top' } }, 10, 44);
-            // no minimumSize provided → defaults to collapsedSize + 50 = 49 + 50 = 99
-            expect((shell as any)._topView.minimumSize).toBe(99);
+            expect((shell as any)._topView.minimumSize).toBe(94);
             shell.dispose();
         });
     });
@@ -1469,9 +1425,7 @@ describe('ShellManager', () => {
     });
 
     describe('updateTheme', () => {
-        test('switching gap=0→10 updates collapsed sizes on all panels', () => {
-            // Only left+right configured: outerN=3, outerGapAdd = 10*2/3
-            // Only bottom configured:     innerN=2, innerGapAdd = 10*1/2 = 5
+        test('switching gap=0→10 applies the new default collapsed size on all panels', () => {
             const shell = makeShell(
                 {
                     left: { id: 'left' },
@@ -1484,29 +1438,15 @@ describe('ShellManager', () => {
 
             shell.updateTheme(10, 44);
 
-            const outerGapAdd = (10 * 2) / 3; // ≈ 6.667
-            const innerGapAdd = (10 * 1) / 2; // = 5
-
-            expect((shell as any)._leftView.collapsedSize).toBeCloseTo(
-                44 + outerGapAdd,
-                5
-            );
-            expect((shell as any)._rightView.collapsedSize).toBeCloseTo(
-                44 + outerGapAdd,
-                5
-            );
-            expect((shell as any)._bottomView.collapsedSize).toBe(
-                44 + innerGapAdd
-            );
+            expect((shell as any)._leftView.collapsedSize).toBe(44);
+            expect((shell as any)._rightView.collapsedSize).toBe(44);
+            expect((shell as any)._bottomView.collapsedSize).toBe(44);
             shell.dispose();
         });
 
         test('switching gap=10→0 resets collapsed sizes to the default', () => {
-            // Only left configured: outerN=2, outerGapAdd = 10*1/2 = 5 initially
             const shell = makeShell({ left: { id: 'left' } }, 10, 44);
-
-            // initial collapsed size = 44 + 5 = 49
-            expect((shell as any)._leftView.collapsedSize).toBe(49);
+            expect((shell as any)._leftView.collapsedSize).toBe(44);
 
             shell.updateTheme(0, 35);
 
@@ -1521,33 +1461,32 @@ describe('ShellManager', () => {
                 35
             );
 
-            shell.updateTheme(10, 44); // outerGapAdd = 10*1/2 = 5
+            shell.updateTheme(10, 44);
 
-            // original collapsedSize=40, gapAdd=5 → 45
-            expect((shell as any)._leftView.collapsedSize).toBe(45);
+            expect((shell as any)._leftView.collapsedSize).toBe(40);
             shell.dispose();
         });
 
-        test('per-panel minimumSize is adjusted by new gapAdd after updateTheme', () => {
+        test('per-panel minimumSize is kept after updateTheme', () => {
             const shell = makeShell(
                 { left: { id: 'left', minimumSize: 100 } },
                 0,
                 35
             );
 
-            shell.updateTheme(10, 44); // outerGapAdd = 5
+            shell.updateTheme(10, 44);
 
-            expect((shell as any)._leftView.minimumSize).toBe(105);
+            expect((shell as any)._leftView.minimumSize).toBe(100);
             shell.dispose();
         });
 
         test('minimumSize defaults to collapsedSize+50 when not provided after updateTheme', () => {
             const shell = makeShell({ bottom: { id: 'bottom' } }, 0, 35);
 
-            shell.updateTheme(10, 44); // innerN=2, innerGapAdd=5
+            shell.updateTheme(10, 44);
 
-            expect((shell as any)._bottomView.collapsedSize).toBe(49);
-            expect((shell as any)._bottomView.minimumSize).toBe(99);
+            expect((shell as any)._bottomView.collapsedSize).toBe(44);
+            expect((shell as any)._bottomView.minimumSize).toBe(94);
             shell.dispose();
         });
 

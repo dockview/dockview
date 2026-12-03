@@ -16,6 +16,7 @@ import { Node } from './types';
 import { Emitter, Event } from '../events';
 import { IDisposable, MutableDisposable } from '../lifecycle';
 import { Position } from '../dnd/droptarget';
+import { fromExtent, toExtent } from '../splitview/gapShare';
 
 function findLeaf(candiateNode: Node, last: boolean): LeafNode {
     if (candiateNode instanceof LeafNode) {
@@ -302,7 +303,7 @@ const serializeBranchNode = <T extends IGridView>(
             return {
                 type: 'leaf',
                 data: node.view.toJSON(),
-                size: node.cachedVisibleSize,
+                size: node.extent ?? node.cachedVisibleSize,
                 visible: false,
             };
         }
@@ -321,7 +322,7 @@ const serializeBranchNode = <T extends IGridView>(
         return {
             type: 'branch',
             data,
-            size: node.cachedVisibleSize,
+            size: node.extent ?? node.cachedVisibleSize,
             visible: false,
         };
     }
@@ -702,18 +703,33 @@ export class Gridview implements IDisposable {
         node: ISerializedNode,
         orientation: Orientation,
         deserializer: IViewDeserializer,
-        orthogonalSize: number
+        orthogonalSize: number,
+        size: number = node.size
     ): Node {
         let result: Node;
         if (node.type === 'branch') {
             const serializedChildren = node.data;
+
+            // A child's persisted `size` is its extent: its rendered size plus
+            // an even share of the gaps between the visible children. Take
+            // the share back out to get the size to lay the child out at.
+            const visibleCount = serializedChildren.filter(
+                (child) => child.visible !== false
+            ).length;
+
             const children = serializedChildren.map((serializedChild) => {
+                const hidden = serializedChild.visible === false;
                 return {
                     node: this._deserializeNode(
                         serializedChild,
                         orthogonal(orientation),
                         deserializer,
-                        node.size
+                        size,
+                        fromExtent(
+                            serializedChild.size,
+                            this.margin,
+                            hidden ? visibleCount + 1 : visibleCount
+                        )
                     ),
                     visible: (serializedChild as { visible: boolean }).visible,
                 } as INodeDescriptor;
@@ -723,7 +739,7 @@ export class Gridview implements IDisposable {
                 orientation,
                 this.proportionalLayout,
                 this.styles,
-                node.size, // <- orthogonal size - flips at each depth
+                size, // <- orthogonal size - flips at each depth
                 orthogonalSize, // <- size - flips at each depth,
                 this.locked,
                 this.margin,
@@ -735,7 +751,7 @@ export class Gridview implements IDisposable {
                 view.setVisible?.(node.visible);
             }
 
-            result = new LeafNode(view, orientation, orthogonalSize, node.size);
+            result = new LeafNode(view, orientation, orthogonalSize, size);
         }
 
         return result;
@@ -884,16 +900,34 @@ export class Gridview implements IDisposable {
 
         const children: GridNode<IGridView>[] = [];
 
+        // The persisted extent of a child is its rendered size plus an even
+        // share of the gaps between its parent's visible children; a hidden
+        // child persists the extent it would take among them if shown.
+        let visibleCount = 0;
+        for (let i = 0; i < node.children.length; i++) {
+            if (node.isChildVisible(i)) {
+                visibleCount++;
+            }
+        }
+
         for (let i = 0; i < node.children.length; i++) {
             const child = node.children[i];
             const nodeCachedVisibleSize = node.getChildCachedVisibleSize(i);
+            const extent =
+                nodeCachedVisibleSize === undefined
+                    ? toExtent(node.getChildSize(i), node.margin, visibleCount)
+                    : toExtent(
+                          nodeCachedVisibleSize,
+                          node.margin,
+                          visibleCount + 1
+                      );
 
             children.push(
                 this._getViews(
                     child,
                     orthogonal(orientation),
                     nodeCachedVisibleSize,
-                    node.getChildSize(i)
+                    extent
                 )
             );
         }
@@ -1028,12 +1062,12 @@ export class Gridview implements IDisposable {
                 newSiblingSize = Sizing.Invisible(newSiblingCachedVisibleSize);
             }
 
-            // Replace the leaf with the new branch in the same slot, the way
-            // Splitview.moveView does: remove without a relayout and re-add at
-            // the slot's own size, so the siblings never change size.
+            // Replace the leaf with the new branch at the leaf's own size, the
+            // way Splitview.moveView does: remove without a relayout and
+            // re-add at that size, so the siblings never change size.
             // BranchNode.removeChild(index) is a domain method, not the DOM
             // Node.removeChild.
-            const slotSize = grandParent.getChildSize(parentIndex);
+            const leafSize = grandParent.getChildSize(parentIndex);
             const child = grandParent.removeChild(parentIndex, undefined, true);
             child.dispose();
 
@@ -1046,7 +1080,7 @@ export class Gridview implements IDisposable {
                 this.locked,
                 this.margin
             );
-            grandParent.addChild(newParent, slotSize, parentIndex);
+            grandParent.addChild(newParent, leafSize, parentIndex);
 
             const newSibling = new LeafNode(
                 parent.view,

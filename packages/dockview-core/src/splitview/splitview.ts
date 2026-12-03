@@ -199,9 +199,9 @@ export class Splitview {
         this.size = this.orthogonalSize;
         this.orthogonalSize = tmp;
 
-        // views keep their share of the old axis, so the next `layout` has
-        // no delta left to push onto the last view
-        this.rescaleViews(this.size);
+        // views keep their proportion of the old axis, so the next `layout`
+        // has no delta left to push onto the last view
+        this.rescaleViews(this.layoutSize);
 
         removeClasses(this.element, 'dv-horizontal', 'dv-vertical');
         this.element.classList.add(
@@ -211,14 +211,20 @@ export class Splitview {
         );
     }
 
+    // The splitview's own constraints: the views' constraints plus the gaps
+    // between the visible views, which take space the views cannot.
     get minimumSize(): number {
-        return this.viewItems.reduce((r, item) => r + item.minimumSize, 0);
+        return (
+            this.viewItems.reduce((r, item) => r + item.minimumSize, 0) +
+            this.gapsSize(this.visibleViewCount)
+        );
     }
 
     get maximumSize(): number {
         return this.length === 0
             ? Number.POSITIVE_INFINITY
-            : this.viewItems.reduce((r, item) => r + item.maximumSize, 0);
+            : this.viewItems.reduce((r, item) => r + item.maximumSize, 0) +
+                  this.gapsSize(this.visibleViewCount);
     }
 
     get startSnappingEnabled(): boolean {
@@ -261,18 +267,39 @@ export class Splitview {
         return this._margin;
     }
 
-    /**
-     * The size each visible view gives up to the margins: `n` visible views
-     * are separated by `n - 1` margins, spread evenly over the `n`.
-     */
-    get marginShare(): number {
-        let visibleViewCount = 0;
+    private get visibleViewCount(): number {
+        let count = 0;
         for (const item of this.viewItems) {
             if (item.visible) {
-                visibleViewCount++;
+                count++;
             }
         }
-        return this.marginShareFor(visibleViewCount);
+        return count;
+    }
+
+    /**
+     * The space the views share once the fixed gaps between them are taken
+     * out: `n` visible views are separated by `n - 1` gaps of `margin`. The
+     * visible views' sizes always sum to this.
+     */
+    private get layoutSize(): number {
+        return this._size - this.gapsSize(this.visibleViewCount);
+    }
+
+    private gapsSize(visibleViewCount: number): number {
+        return this._margin * Math.max(0, visibleViewCount - 1);
+    }
+
+    /**
+     * Rounds a view size so that its *extent*, the size plus an even share of
+     * the gaps (`margin * (n - 1) / n` for `n` visible views), is whole. The
+     * extent is what a layout persists, so whole extents reload to exactly the
+     * numbers they were saved with; without a margin this is `Math.round`.
+     */
+    private roundToExtent(size: number): number {
+        const n = this.visibleViewCount;
+        const share = n > 0 ? this.gapsSize(n) / n : 0;
+        return Math.round(size + share) - share;
     }
 
     set margin(value: number) {
@@ -394,12 +421,14 @@ export class Splitview {
             (i) => this.viewItems[i].priority === LayoutPriority.High
         );
 
+        // The size is kept as given: under a margin a view's size is a whole
+        // extent less its share of the gaps, so rounding here would move a
+        // restored layout off the numbers it was saved with.
         const item = this.viewItems[index];
-        size = Math.round(size);
         size = clamp(
             size,
             item.minimumSize,
-            Math.min(item.maximumSize, this._size)
+            Math.min(item.maximumSize, this.layoutSize)
         );
 
         item.size = size;
@@ -417,11 +446,7 @@ export class Splitview {
             return;
         }
 
-        // a view asks for its own size; its slot also holds its margin share
-        size =
-            typeof size === 'number'
-                ? size + (item.visible ? this.marginShare : 0)
-                : item.size;
+        size = typeof size === 'number' ? size : item.size;
         size = clamp(size, item.minimumSize, item.maximumSize);
 
         item.size = size;
@@ -460,16 +485,21 @@ export class Splitview {
         if (typeof size === 'number') {
             viewSize = size;
         } else if (size.type === 'split') {
-            // Take the new view's room from the view being split. Halving it
-            // here keeps the branch total unchanged, so the relayout below has
-            // no deficit to claw back from a sibling with slack (#1612).
+            // Take the new view's room, and the gap that now separates the
+            // pair, from the view being split. The pair then fills exactly
+            // the space the one view did, so the relayout below has no
+            // deficit to claw back from a sibling with slack (#1612) and the
+            // siblings keep their sizes.
             const splitTarget = this.viewItems[size.index];
             if (splitTarget) {
-                const half = Math.floor(splitTarget.size / 2);
-                viewSize = splitTarget.size - half;
+                const room = Math.max(0, splitTarget.size - this._margin);
+                const half = Math.floor(room / 2);
+                viewSize = room - half;
                 splitTarget.size = half;
             } else {
-                viewSize = this.getViewSize(size.index) / 2;
+                viewSize =
+                    Math.max(0, this.getViewSize(size.index) - this._margin) /
+                    2;
             }
         } else if (size.type === 'invisible') {
             viewSize = { cachedVisibleSize: size.cachedVisibleSize };
@@ -670,15 +700,24 @@ export class Splitview {
     distributeViewSizes(): void {
         const flexibleViewItems: ViewItem[] = [];
         let flexibleSize = 0;
+        let fixedSize = 0;
 
         for (const item of this.viewItems) {
             if (item.maximumSize - item.minimumSize > 0) {
                 flexibleViewItems.push(item);
                 flexibleSize += item.size;
+            } else {
+                fixedSize += item.size;
             }
         }
 
-        const size = Math.floor(flexibleSize / flexibleViewItems.length);
+        // Share the space the gaps leave once it is known; before the first
+        // layout only the views' own sizes say how much there is.
+        const available =
+            this._size > 0
+                ? Math.max(0, this.layoutSize - fixedSize)
+                : flexibleSize;
+        const size = Math.floor(available / flexibleViewItems.length);
 
         for (const item of flexibleViewItems) {
             item.size = clamp(size, item.minimumSize, item.maximumSize);
@@ -742,7 +781,7 @@ export class Splitview {
     }
 
     public layout(size: number, orthogonalSize: number): void {
-        const previousSize = Math.max(this.size, this._contentSize);
+        const previousSize = Math.max(this.layoutSize, this._contentSize);
         this.size = size;
         this.orthogonalSize = orthogonalSize;
 
@@ -751,6 +790,9 @@ export class Splitview {
         if (!this._proportions) {
             this.saveProportions();
         }
+
+        // the views share what is left once the gaps are taken out
+        let available = this.layoutSize;
 
         if (this.proportions) {
             let total = 0;
@@ -762,7 +804,7 @@ export class Splitview {
                 if (typeof proportion === 'number') {
                     total += proportion;
                 } else {
-                    size -= item.size;
+                    available -= item.size;
                 }
             }
 
@@ -771,11 +813,15 @@ export class Splitview {
                 const proportion = this.proportions[i];
 
                 if (typeof proportion === 'number' && total > 0) {
-                    item.size = clamp(
-                        Math.round((proportion * size) / total),
-                        item.minimumSize,
-                        item.maximumSize
-                    );
+                    const target = (proportion * available) / total;
+                    // a layout that leaves a view its room leaves it its size:
+                    // rounding only when the size changes keeps a restored
+                    // layout on the numbers it was saved with
+                    const size =
+                        Math.abs(target - item.size) < 1e-6
+                            ? item.size
+                            : this.roundToExtent(target);
+                    item.size = clamp(size, item.minimumSize, item.maximumSize);
                 }
             }
         } else {
@@ -789,7 +835,7 @@ export class Splitview {
 
             this.resize(
                 this.viewItems.length - 1,
-                size - previousSize,
+                available - previousSize,
                 undefined,
                 lowPriorityIndexes,
                 highPriorityIndexes
@@ -808,7 +854,7 @@ export class Splitview {
 
         this.resize(
             this.viewItems.length - 1,
-            this._size - contentSize,
+            this.layoutSize - contentSize,
             undefined,
             lowPriorityIndexes,
             highPriorityIndexes
@@ -823,7 +869,7 @@ export class Splitview {
         for (const item of this.viewItems) {
             contentSize += item.size;
         }
-        let emptyDelta = this.size - contentSize;
+        let emptyDelta = this.layoutSize - contentSize;
 
         // nothing to redistribute — bail before allocating any index bookkeeping
         // (the loop below would no-op anyway). Common on frames where the
@@ -923,24 +969,16 @@ export class Splitview {
     }
 
     /**
-     * Margin explain:
-     *
-     * For `n` views in a splitview there will be `n-1` margins `m`.
-     *
-     * To fit the margins each view must reduce in size by `(m * (n - 1)) / n`.
-     *
-     * For each view `i` the offet must be adjusted by `m * i/(n - 1)`.
+     * Positions the views along the axis with a fixed gap of `margin`
+     * between each pair of visible views. A view's stored size is its
+     * rendered size; the gaps belong to no view. A sash sits centred in the
+     * gap that follows its view.
      */
     private layoutViews(): void {
-        // single pass to derive content size and the visible-view count,
-        // replacing a `reduce` + a `filter` + a `reduce`-built array
+        // single pass to derive content size and the visible-view count
         let contentSize = 0;
-        let visibleViewCount = 0;
         for (const item of this.viewItems) {
             contentSize += item.size;
-            if (item.visible) {
-                visibleViewCount++;
-            }
         }
         this._contentSize = contentSize;
 
@@ -950,51 +988,32 @@ export class Splitview {
             return;
         }
 
-        const sashCount = Math.max(0, visibleViewCount - 1);
-        const marginReducedSize = this.marginShareFor(visibleViewCount);
-
-        let totalLeftOffset = 0;
-        const viewLeftOffsets: number[] = [];
-
         const sashWidth = 4; // hardcoded in css
 
-        // running count of visible views up to and including the current index,
-        // maintained inline rather than pre-built into an array
-        let runningVisiblePanelCount = 0;
+        // where the previous view ended; the next visible view starts a gap
+        // after it
+        let end = 0;
+        let visibleViewsBefore = 0;
 
-        // calculate both view and sash positions
         this.viewItems.forEach((view, i) => {
-            totalLeftOffset += this.viewItems[i].size;
-            viewLeftOffsets.push(totalLeftOffset);
-
-            runningVisiblePanelCount += view.visible ? 1 : 0;
-
-            const size = view.visible ? view.size - marginReducedSize : 0;
-
-            const visiblePanelsBeforeThisView = Math.max(
-                0,
-                runningVisiblePanelCount - 1
-            );
-
+            const size = view.visible ? view.size : 0;
             const offset =
-                i === 0 || visiblePanelsBeforeThisView === 0
-                    ? 0
-                    : viewLeftOffsets[i - 1] +
-                      (visiblePanelsBeforeThisView / sashCount) *
-                          marginReducedSize;
+                view.visible && visibleViewsBefore > 0
+                    ? end + this._margin
+                    : end;
 
             if (i < this.viewItems.length - 1) {
-                const newSize = view.visible
-                    ? offset + size - sashWidth / 2 + this.margin / 2
+                const sashPosition = view.visible
+                    ? offset + size - sashWidth / 2 + this._margin / 2
                     : offset;
 
                 const sash = this.sashes[i];
 
                 if (this._orientation === Orientation.HORIZONTAL) {
-                    setSashPosition(sash, `${newSize}px`, `0px`);
+                    setSashPosition(sash, `${sashPosition}px`, `0px`);
                 }
                 if (this._orientation === Orientation.VERTICAL) {
-                    setSashPosition(sash, `0px`, `${newSize}px`);
+                    setSashPosition(sash, `0px`, `${sashPosition}px`);
                 }
             }
 
@@ -1014,12 +1033,12 @@ export class Splitview {
             }
 
             view.view.layout(size, this._orthogonalSize);
-        });
-    }
 
-    private marginShareFor(visibleViewCount: number): number {
-        const sashCount = Math.max(0, visibleViewCount - 1);
-        return (this._margin * sashCount) / Math.max(1, visibleViewCount);
+            end = offset + size;
+            if (view.visible) {
+                visibleViewsBefore++;
+            }
+        });
     }
 
     private findFirstSnapIndex(indexes: number[]): number | undefined {
