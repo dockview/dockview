@@ -249,13 +249,23 @@ export const orthogonal = (orientation: Orientation) =>
 export interface GridLeafNode<T extends IGridView> {
     readonly view: T;
     readonly cachedVisibleSize: number | undefined;
+    /** The rendered size. */
     readonly box: { width: number; height: number };
+    /**
+     * The space the node occupies in its parent along the parent's axis:
+     * the rendered size plus the node's share of the gaps between the
+     * parent's children. Undefined for the root.
+     */
+    readonly extent: number | undefined;
 }
 
 export interface GridBranchNode<T extends IGridView> {
     readonly children: GridNode<T>[];
+    /** The rendered size. */
     readonly box: { width: number; height: number };
     readonly cachedVisibleSize: number | undefined;
+    /** See {@link GridLeafNode.extent}. */
+    readonly extent: number | undefined;
 }
 
 export type GridNode<T extends IGridView> = GridLeafNode<T> | GridBranchNode<T>;
@@ -277,8 +287,15 @@ const serializeBranchNode = <T extends IGridView>(
     node: GridNode<T>,
     orientation: Orientation
 ): SerializedGridObject<any> => {
+    // A visible node persists its extent in its parent, not its rendered
+    // size: the extent sums to the parent's size and does not depend on the
+    // theme's gap, so a layout saved under one theme loads the same under
+    // another. The root has no parent and persists its rendered size.
     const size =
-        orientation === Orientation.VERTICAL ? node.box.width : node.box.height;
+        node.extent ??
+        (orientation === Orientation.VERTICAL
+            ? node.box.width
+            : node.box.height);
 
     if (!isGridBranchNode(node)) {
         if (typeof node.cachedVisibleSize === 'number') {
@@ -319,6 +336,12 @@ const serializeBranchNode = <T extends IGridView>(
 export interface ISerializedLeafNode<T = any> {
     type: 'leaf';
     data: T;
+    /**
+     * The space the node occupies in its parent along the parent's axis,
+     * including its share of the gaps between the parent's children. The
+     * sizes of a parent's children sum to the parent's own size along that
+     * axis. For a hidden node, the size it had when last visible.
+     */
     size: number;
     visible?: boolean;
 }
@@ -326,6 +349,7 @@ export interface ISerializedLeafNode<T = any> {
 export interface ISerializedBranchNode {
     type: 'branch';
     data: ISerializedNode[];
+    /** See {@link ISerializedLeafNode.size}. */
     size: number;
     visible?: boolean;
 }
@@ -849,12 +873,13 @@ export class Gridview implements IDisposable {
     private _getViews(
         node: Node,
         orientation: Orientation,
-        cachedVisibleSize?: number
+        cachedVisibleSize?: number,
+        extent?: number
     ): GridNode<IGridView> {
         const box = { height: node.height, width: node.width };
 
         if (node instanceof LeafNode) {
-            return { box, view: node.view, cachedVisibleSize };
+            return { box, view: node.view, cachedVisibleSize, extent };
         }
 
         const children: GridNode<IGridView>[] = [];
@@ -867,12 +892,13 @@ export class Gridview implements IDisposable {
                 this._getViews(
                     child,
                     orthogonal(orientation),
-                    nodeCachedVisibleSize
+                    nodeCachedVisibleSize,
+                    node.getChildSize(i)
                 )
             );
         }
 
-        return { box, children, cachedVisibleSize };
+        return { box, children, cachedVisibleSize, extent };
     }
 
     private progmaticSelect(location: number[], reverse = false): LeafNode {

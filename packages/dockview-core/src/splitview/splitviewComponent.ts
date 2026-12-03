@@ -374,6 +374,8 @@ export class SplitviewComponent
         this.splitview = new Splitview(this.element, {
             orientation,
             proportionalLayout: this.options.proportionalLayout,
+            styles: this.options.styles,
+            margin: this.options.margin,
             descriptor: {
                 size,
                 views: views.map((view) => {

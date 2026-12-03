@@ -329,9 +329,9 @@ export const CASES: Case[] = [
                 dispose: () => sv.dispose(),
             };
         },
-        // SplitviewComponent.fromJSON rebuilds its splitview without the
-        // margin option, so under a margin the generating code renders no
-        // gaps at all; see the known-defects tests
+        // the generating code's fromJSON dropped the margin, so under a
+        // margin it rendered no gaps at all; the known-defects tests check
+        // the loaded sizes against the persisted extents instead
         exactUnder: [0],
     },
     {
@@ -526,23 +526,29 @@ if (!UPDATE_FIXTURES)
             }
         });
 
-        // Gridview writes rendered sizes for visible nodes, which depend on the
-        // gap they were rendered under. Step 2a of the gap plan makes it write
-        // extents like the other formats; these flip to passing then.
-        test.failing('dockview-gap-hidden: loading under either gap and saving again gives the same JSON', () => {
+        // Gridview persists each visible node's extent, which does not depend
+        // on the gap, like the other formats.
+        test('dockview-gap-hidden: loading under either gap and saving again gives the same JSON', () => {
             const c = CASES.find((x) => x.name === 'dockview-gap-hidden')!;
             const { layout } = readFixture<Stages>(c.name);
             expect(resave(c, layout, 0)).toEqual(resave(c, layout, 10));
         });
 
-        test.failing('dockview-gap-hidden: the visible leaf sizes and the hidden one sum to the grid width', () => {
-            const { layout } = readFixture<Stages>('dockview-gap-hidden');
-            const grid = (layout as any).grid;
-            const sum = grid.root.data.reduce(
-                (acc: number, node: any) => acc + node.size,
-                0
-            );
-            expect(round2(sum)).toBe(round2(grid.width));
+        test('dockview-gap-hidden: once saved again, the visible leaf sizes sum to the grid width', () => {
+            const c = CASES.find((x) => x.name === 'dockview-gap-hidden')!;
+            const { layout } = readFixture<Stages>(c.name);
+            for (const gap of GAPS) {
+                const grid = (resave(c, layout, gap) as any).grid;
+                // a hidden node persists the size it had when visible, which
+                // is not part of the fill
+                const sum = grid.root.data
+                    .filter((node: any) => node.visible !== false)
+                    .reduce((acc: number, node: any) => acc + node.size, 0);
+                expect({ gap, sum: round2(sum) }).toEqual({
+                    gap,
+                    sum: round2(grid.width),
+                });
+            }
         });
     });
 
@@ -570,9 +576,10 @@ if (!UPDATE_FIXTURES)
             expect(filled(sizes, 10)).toBeCloseTo(extent, 1);
         });
 
-        // SplitviewComponent.fromJSON rebuilds the splitview without the margin
-        // (or styles) given to the constructor, so a loaded splitview has no gaps.
-        test.failing('splitview-margin: a loaded splitview keeps its margin', () => {
+        // The fixture's gap-10 rendering was recorded when fromJSON dropped
+        // the margin, so the loaded sizes are checked against the persisted
+        // extents: each visible panel renders at its extent less its share.
+        test('splitview-margin: a loaded splitview keeps its margin', () => {
             const c = CASES.find((x) => x.name === 'splitview-margin')!;
             const { layout } = readFixture<Stages>(c.name);
             const views = (layout as any).views as {

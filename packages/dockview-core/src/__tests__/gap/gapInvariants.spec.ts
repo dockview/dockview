@@ -393,9 +393,11 @@ describe('gap invariants: known defects', () => {
         expect(width).toBe(300);
     });
 
-    // Gridview serializes rendered sizes but loads them as extents, so a
-    // layout saved under a gap drifts on every round trip.
-    test.failing('a dockview round trip after setSize under a gap is exact', () => {
+    function roundTripRow(): {
+        before: number[];
+        once: number[];
+        twice: number[];
+    } {
         const dv = createDockview(GAP);
         dv.layout(1000, 800);
         dv.addPanel({ id: 'a', component: 'x' });
@@ -416,9 +418,29 @@ describe('gap invariants: known defects', () => {
             );
         const before = sizes();
         dv.fromJSON(clone(dv.toJSON()));
-        const after = sizes();
+        const once = sizes();
+        dv.fromJSON(clone(dv.toJSON()));
+        const twice = sizes();
         dv.dispose();
-        expect(after).toEqual(before);
+        return { before, once, twice };
+    }
+
+    // Persisted extents are fractional under a gap (a 300px group holds an
+    // extent of 306.67) and the loader rounds extents to whole pixels, so
+    // one round trip can move a group by up to a pixel. It then stays put.
+    test('a dockview round trip after setSize under a gap is within a pixel and then stable', () => {
+        const { before, once, twice } = roundTripRow();
+        for (let i = 0; i < before.length; i++) {
+            expect(Math.abs(once[i] - before[i])).toBeLessThanOrEqual(1);
+        }
+        expect(twice).toEqual(once);
+    });
+
+    // Exact once rendered sizes are whole pixels and the gap share is added
+    // on save and removed on load (the layout-model change).
+    test.failing('a dockview round trip after setSize under a gap is exact', () => {
+        const { before, once } = roundTripRow();
+        expect(once).toEqual(before);
     });
 
     // Collapsing a branch back into its parent re-adds the children at their

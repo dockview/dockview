@@ -142,6 +142,68 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
+    test("serialize persists each visible node's extent, so the sizes sum to the parent and a round trip under a margin is exact", () => {
+        const gridview = new Gridview(
+            false,
+            { separatorBorder: '' },
+            Orientation.HORIZONTAL
+        );
+        gridview.margin = 10;
+        gridview.layout(1000, 1000);
+
+        const views = [
+            new MockGridview('a'),
+            new MockGridview('b'),
+            new MockGridview('c'),
+            new MockGridview('d'),
+        ];
+        gridview.addView(views[0], Sizing.Distribute, [0]);
+        gridview.addView(views[1], Sizing.Distribute, [1]);
+        gridview.addView(views[2], Sizing.Distribute, [2]);
+        gridview.addView(views[3], Sizing.Distribute, [1, 1]);
+
+        const serialized = gridview.serialize();
+        const root = serialized.root as any;
+        const sum = (nodes: any[]) =>
+            nodes.reduce((acc, node) => acc + node.size, 0);
+
+        // the row's extents fill the width, the column's fill the height
+        expect(sum(root.data)).toBeCloseTo(1000, 6);
+        expect(root.data[1].type).toBe('branch');
+        expect(sum(root.data[1].data)).toBeCloseTo(1000, 6);
+        // and a rendered size is not what is persisted
+        expect(root.data[1].size).toBeGreaterThan(views[1].width);
+
+        const restored = new Gridview(
+            false,
+            { separatorBorder: '' },
+            Orientation.HORIZONTAL
+        );
+        restored.margin = 10;
+        restored.layout(1000, 1000);
+        const restoredViews: MockGridview[] = [];
+        restored.deserialize(JSON.parse(JSON.stringify(serialized)), {
+            fromJSON: () => {
+                const view = new MockGridview();
+                restoredViews.push(view);
+                return view;
+            },
+        });
+
+        // the deserializer sees the views in document order: a, b, then d
+        // under b, then c
+        const inDocumentOrder = [views[0], views[1], views[3], views[2]];
+        expect(restoredViews.map((v) => v.width)).toEqual(
+            inDocumentOrder.map((v) => v.width)
+        );
+        expect(restoredViews.map((v) => v.height)).toEqual(
+            inDocumentOrder.map((v) => v.height)
+        );
+
+        gridview.dispose();
+        restored.dispose();
+    });
+
     test('a nested branch with all children hidden round-trips hidden, not visible at size 0', () => {
         const gridview = new Gridview(
             false,

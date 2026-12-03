@@ -511,6 +511,44 @@ describe('componentSplitview', () => {
         splitview.dispose();
     });
 
+    test('fromJSON keeps the margin and styles the component was created with', () => {
+        const container = document.createElement('div');
+        const splitview = new SplitviewComponent(container, {
+            orientation: Orientation.HORIZONTAL,
+            margin: 10,
+            styles: { separatorBorder: 'red' },
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestPanel(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        splitview.layout(1000, 500);
+        splitview.addPanel({ id: 'panel1', component: 'default' });
+        splitview.addPanel({ id: 'panel2', component: 'default' });
+
+        const widths = () => splitview.panels.map((panel) => panel.width);
+        const separator = () =>
+            (
+                container.querySelector(
+                    '.dv-split-view-container'
+                ) as HTMLElement
+            ).style.getPropertyValue('--dv-separator-border');
+
+        expect(widths()).toEqual([495, 495]);
+        expect(separator()).toBe('red');
+
+        splitview.fromJSON(JSON.parse(JSON.stringify(splitview.toJSON())));
+
+        expect(widths()).toEqual([495, 495]);
+        expect(separator()).toBe('red');
+
+        splitview.dispose();
+    });
+
     test('fromJSON treats a missing `visible` flag as visible', () => {
         const splitview = new SplitviewComponent(container, {
             orientation: Orientation.HORIZONTAL,
