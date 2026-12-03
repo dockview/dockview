@@ -848,6 +848,41 @@
                         });
                         return { groupId, tabGroupId: tabGroup.id };
                     },
+                    // An overflowing tab strip: twelve panels in a 400px
+                    // dock, the last two in a tab group and the last one
+                    // active, so the strip has scrolled to its end (#1793).
+                    setupOverflowingTabGroup: (headerPosition) => {
+                        el.style.width = '400px';
+                        el.style.height = '300px';
+                        dockview.layout(400, 300);
+                        const ids = [];
+                        for (let i = 0; i < 12; i++) {
+                            const id = `panel-${String(i).padStart(2, '0')}`;
+                            ids.push(id);
+                            panels[id] = dockview.addPanel({
+                                id,
+                                component: 'default',
+                                title: id,
+                            });
+                        }
+                        const group = panels[ids[0]].group;
+                        if (headerPosition) {
+                            group.api.setHeaderPosition(headerPosition);
+                        }
+                        const tabGroup = dockview.api.createTabGroup({
+                            groupId: group.id,
+                            label: 'Grp',
+                            color: 'blue',
+                        });
+                        for (const panelId of ids.slice(-2)) {
+                            dockview.api.addPanelToTabGroup({
+                                groupId: group.id,
+                                tabGroupId: tabGroup.id,
+                                panelId,
+                            });
+                        }
+                        panels[ids[ids.length - 1]].api.setActive();
+                    },
                     // Two tab groups (chips) in a single group so one can be
                     // dragged past the other and back — the within-group move
                     // that must stay repeatable (#1410). Flat order is
