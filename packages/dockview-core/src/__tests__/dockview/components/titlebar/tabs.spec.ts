@@ -1698,6 +1698,27 @@ describe('tabs', () => {
             expect(tabsList.scrollLeft).toBe(250);
         });
 
+        test('a hidden active tab does not scroll the strip', () => {
+            // a pinned tab's copy in the main strip is display:none in
+            // separate-row mode: it measures as position 0, size 0
+            const { tabs, panels, elements, widths, tabsList } = setupStrip(
+                0,
+                150
+            );
+            jest.spyOn(elements[2], 'offsetLeft', 'get').mockReturnValue(0);
+            tabsList.scrollLeft = 120;
+
+            tabs.setActivePanel(panels[2]);
+            harness.resize(tabsList);
+            expect(tabsList.scrollLeft).toBe(120);
+
+            // once it is rendered it is revealed as usual
+            widths[2] = 100;
+            jest.spyOn(elements[2], 'offsetLeft', 'get').mockReturnValue(250);
+            harness.resize(elements[2]);
+            expect(tabsList.scrollLeft).toBe(250);
+        });
+
         test('a new activation watches the new active tab only', () => {
             const { tabs, panels, elements, widths, tabsList } = setupStrip(
                 10,
@@ -1720,11 +1741,13 @@ describe('tabs', () => {
             closed.tabs.setActivePanel(closed.panels[2]);
             closed.tabs.delete('p2');
             expect(harness.isObserved(closed.elements[2])).toBe(false);
+            closed.tabs.dispose();
 
             const cleared = setupStrip(100, 150);
             cleared.tabs.setActivePanel(cleared.panels[2]);
             cleared.tabs.setActivePanel(undefined);
             expect(harness.isObserved(cleared.elements[2])).toBe(false);
+            cleared.tabs.dispose();
 
             const disposed = setupStrip(100, 150);
             disposed.tabs.setActivePanel(disposed.panels[2]);

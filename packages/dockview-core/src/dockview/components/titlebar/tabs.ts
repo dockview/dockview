@@ -856,12 +856,18 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private _revealActiveTab(): void {
-        if (this._activeTab) {
-            this._scrollTabIntoView(
-                this._activeTab.element,
-                this._direction === 'vertical'
-            );
+        if (!this._activeTab) {
+            return;
         }
+        const isVertical = this._direction === 'vertical';
+        const element = this._activeTab.element;
+        // A tab without a size is not rendered (a pinned tab's hidden copy in
+        // separate-row mode, a collapsing drag source): it measures as 0 and
+        // would scroll the strip to its start.
+        if ((isVertical ? element.offsetHeight : element.offsetWidth) === 0) {
+            return;
+        }
+        this._scrollTabIntoView(element, isVertical);
     }
 
     /**
