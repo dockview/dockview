@@ -19,6 +19,10 @@
     --dv-border-radius: 0px;
     @include dv.declare(dv.$radius-tokens);
     --dv-tab-margin: 0;
+    // Tab dividers are opt-in. Also the context-menu / overflow-list border;
+    // declared, not left unset, so `var()` consumers without a fallback stay
+    // valid.
+    --dv-tab-divider-color: transparent;
     --dv-paneview-header-border-color: #{dv.ref('separator-border')};
     // Active-tab marker on the tab edge facing the content (drawn in
     // dockviewComponent.scss). Transparent by default; a theme opts in.
@@ -140,7 +144,6 @@
     --dv-separator-border: rgb(68, 68, 68);
     --dv-paneview-header-border-color: rgba(204, 204, 204, 0.2);
     --dv-tab-inactive-hover-background-color: #383838;
-    --dv-active-sash-color: #007fd4;
 }
 
 @mixin dockview-theme-light-mixin {
@@ -167,8 +170,6 @@
     --dv-separator-border: rgba(128, 128, 128, 0.35);
     --dv-paneview-header-border-color: rgb(51, 51, 51);
     --dv-tab-inactive-hover-background-color: #e0e0e0;
-    --dv-active-sash-color: #0066b8;
-    --dv-paneview-active-outline-color: #0066b8;
 
     --dv-scrollbar-background-color: rgba(0, 0, 0, 0.25);
     --dv-floating-box-shadow:
@@ -206,7 +207,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: white;
 
     --dv-tab-inactive-hover-background-color: #3a3a3d;
-    --dv-active-sash-color: #007acc;
     // The active tab is itself the accent blue, so the focus ring is white.
     --dv-focus-ring-color: #ffffff;
 
@@ -255,7 +255,6 @@
 
     --dv-paneview-active-outline-color: #596f99;
     --dv-tab-inactive-hover-background-color: #1a2440;
-    --dv-active-sash-color: var(--dv-color-abyss-accent);
 }
 
 @mixin dockview-theme-dracula-mixin {
@@ -286,7 +285,6 @@
 
     --dv-paneview-active-outline-color: #6272a4;
     --dv-tab-inactive-hover-background-color: #2b2d3a;
-    --dv-active-sash-color: #bd93f9;
 
     --dv-tab-marker-size: 1px;
     --dv-activegroup-tab-marker-color: #94527e;
@@ -346,8 +344,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: #8e9ab0;
     --dv-separator-border: var(--dv-color-nord-polar-3);
     --dv-paneview-header-border-color: var(--dv-color-nord-polar-3);
-    --dv-paneview-active-outline-color: var(--dv-color-nord-frost);
-    --dv-active-sash-color: var(--dv-color-nord-frost);
     --dv-scrollbar-background-color: rgba(76, 86, 106, 0.5);
     --dv-tab-inactive-hover-background-color: var(--dv-color-nord-polar-3);
 
@@ -391,8 +387,6 @@
     --dv-inactivegroup-visiblepanel-tab-color: #b2bdd5;
     --dv-inactivegroup-hiddenpanel-tab-color: #818fa7;
     --dv-paneview-header-border-color: var(--dv-color-nord-polar-3);
-    --dv-paneview-active-outline-color: var(--dv-color-nord-frost);
-    --dv-active-sash-color: var(--dv-color-nord-frost);
     --dv-scrollbar-background-color: rgba(76, 86, 106, 0.5);
     --dv-tab-inactive-hover-background-color: var(--dv-color-nord-polar-2);
 
@@ -444,8 +438,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(166, 173, 200, 0.55);
     --dv-separator-border: var(--dv-color-mocha-surface1);
     --dv-paneview-header-border-color: var(--dv-color-mocha-surface1);
-    --dv-paneview-active-outline-color: var(--dv-color-mocha-mauve);
-    --dv-active-sash-color: var(--dv-color-mocha-mauve);
     --dv-scrollbar-background-color: rgba(49, 50, 68, 0.8);
     --dv-tab-inactive-hover-background-color: var(--dv-color-mocha-surface1);
 
@@ -489,8 +481,6 @@
     --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-mocha-subtext0);
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(166, 173, 200, 0.55);
     --dv-paneview-header-border-color: var(--dv-color-mocha-surface1);
-    --dv-paneview-active-outline-color: var(--dv-color-mocha-mauve);
-    --dv-active-sash-color: var(--dv-color-mocha-mauve);
     --dv-scrollbar-background-color: rgba(49, 50, 68, 0.8);
     --dv-tab-inactive-hover-background-color: var(--dv-color-mocha-surface0);
 
@@ -532,8 +522,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(163, 157, 138, 0.7);
     --dv-separator-border: var(--dv-color-monokai-bg-light);
     --dv-paneview-header-border-color: var(--dv-color-monokai-bg-light);
-    --dv-paneview-active-outline-color: var(--dv-color-monokai-green);
-    --dv-active-sash-color: var(--dv-color-monokai-green);
     --dv-scrollbar-background-color: rgba(117, 113, 94, 0.5);
     --dv-tab-inactive-hover-background-color: #35342a;
     // The separator colour equals the strip here, so give the menu its own.
@@ -582,8 +570,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: #768181;
     --dv-separator-border: var(--dv-color-sol-base2);
     --dv-paneview-header-border-color: var(--dv-color-sol-base2);
-    --dv-paneview-active-outline-color: var(--dv-color-sol-blue);
-    --dv-active-sash-color: var(--dv-color-sol-blue);
     --dv-scrollbar-background-color: rgba(101, 123, 131, 0.25);
     --dv-tab-inactive-hover-background-color: #e2dcc8;
     // Deeper blue for the focus ring: base blue is <3:1 on the warm tab fills.
@@ -634,8 +620,6 @@
     --dv-inactivegroup-visiblepanel-tab-color: #5b6464;
     --dv-inactivegroup-hiddenpanel-tab-color: #849191;
     --dv-paneview-header-border-color: var(--dv-color-sol-base2);
-    --dv-paneview-active-outline-color: var(--dv-color-sol-blue);
-    --dv-active-sash-color: var(--dv-color-sol-blue);
     --dv-floating-box-shadow:
         0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
     --dv-scrollbar-background-color: rgba(101, 123, 131, 0.25);
@@ -687,8 +671,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(139, 148, 158, 0.7);
     --dv-separator-border: var(--dv-color-gh-border);
     --dv-paneview-header-border-color: var(--dv-color-gh-border);
-    --dv-paneview-active-outline-color: var(--dv-color-gh-accent);
-    --dv-active-sash-color: var(--dv-color-gh-accent);
     --dv-scrollbar-background-color: rgba(48, 54, 61, 0.7);
     --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.05);
 
@@ -735,8 +717,6 @@
     --dv-inactivegroup-visiblepanel-tab-color: #9a9fa7;
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(139, 148, 158, 0.7);
     --dv-paneview-header-border-color: var(--dv-color-gh-border);
-    --dv-paneview-active-outline-color: var(--dv-color-gh-accent);
-    --dv-active-sash-color: var(--dv-color-gh-accent);
     --dv-scrollbar-background-color: rgba(48, 54, 61, 0.7);
     --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.05);
 
@@ -785,8 +765,6 @@
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(110, 118, 129, 0.8);
     --dv-separator-border: var(--dv-color-gh-light-border);
     --dv-paneview-header-border-color: var(--dv-color-gh-light-border);
-    --dv-paneview-active-outline-color: var(--dv-color-gh-light-accent);
-    --dv-active-sash-color: var(--dv-color-gh-light-accent);
     --dv-scrollbar-background-color: rgba(208, 215, 222, 0.5);
     --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
 
@@ -836,8 +814,6 @@
     --dv-inactivegroup-visiblepanel-tab-color: #565d65;
     --dv-inactivegroup-hiddenpanel-tab-color: rgba(110, 118, 129, 0.8);
     --dv-paneview-header-border-color: var(--dv-color-gh-light-border);
-    --dv-paneview-active-outline-color: var(--dv-color-gh-light-accent);
-    --dv-active-sash-color: var(--dv-color-gh-light-accent);
     --dv-floating-box-shadow:
         0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
     --dv-scrollbar-background-color: rgba(208, 215, 222, 0.5);
@@ -887,7 +863,6 @@
     // A lighter step of the Abyss outline blue: #596f99 is only 2.7:1 on the
     // lighter active pill, so the focus ring would vanish there.
     --dv-paneview-active-outline-color: #7f95c4;
-    --dv-active-sash-color: var(--dv-color-abyss-accent);
     --dv-tab-inactive-hover-background-color: #242438;
 
     --dv-floating-group-border: 2px solid var(--dv-color-abyss-dark);
@@ -923,11 +898,6 @@
     //
     --dv-paneview-header-border-color: rgb(51, 51, 51);
 
-    /////
-    --dv-active-sash-color: rgb(91, 30, 207);
-    // Same purple for the paneview outline and focus ring: dodgerblue (the core
-    // default) is only 2.65:1 on the white cards.
-    --dv-paneview-active-outline-color: rgb(91, 30, 207);
     --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
     //
     --dv-floating-box-shadow:

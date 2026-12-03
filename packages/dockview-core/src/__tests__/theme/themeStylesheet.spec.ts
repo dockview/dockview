@@ -203,6 +203,32 @@ describe('theme stylesheet', () => {
         }
     });
 
+    test.each([
+        'dark',
+        'light',
+        'abyss',
+        'nord',
+        'nord-spaced',
+        'monokai',
+        'github-light-spaced',
+    ])('dockview-theme-%s derives the shared colours from its palette', (name) => {
+        const d = declarationsOf(`.dockview-theme-${name}`);
+        // Left to the registry: accent and foreground mixes, not fixed values.
+        for (const token of [
+            '--dv-edge-dock-indicator-color',
+            '--dv-tabs-container-scrollbar-color',
+            '--dv-active-sash-color',
+        ]) {
+            expect(d.has(token)).toBe(false);
+        }
+        // Tab dividers stay opt-in.
+        expect(
+            declarationsOf(`.dockview-theme-${name}`).has(
+                '--dv-tab-divider-color'
+            )
+        ).toBe(true);
+    });
+
     test('the base colours part keeps lines hidden in layouts without them', () => {
         const d = declarationsOf('.dockview-base-colors');
         expect(d.get('--dv-separator-border')).toMatch(
