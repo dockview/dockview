@@ -1078,6 +1078,32 @@ describe('splitview', () => {
         expect(splitview.marginShare).toBe(18);
     });
 
+    test('a size requested by a view under a margin is the size the view gets', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: false,
+            margin: 24,
+        });
+        splitview.layout(924, 500);
+
+        const view1 = new Testview(0, 1000);
+        const view2 = new Testview(0, 1000);
+        const view3 = new Testview(0, 1000);
+        splitview.addView(view1);
+        splitview.addView(view2);
+        splitview.addView(view3);
+
+        view1.fireChangeEvent({ size: 300 });
+        expect(view1.size).toBe(300);
+
+        // asking again for the same size does not shrink the view
+        view1.fireChangeEvent({ size: 300 });
+        expect(view1.size).toBe(300);
+
+        // the views still fill the splitview with their margins
+        expect(view1.size + view2.size + view3.size + 2 * 24).toBe(924);
+    });
+
     test('that margins are applied to view sizing', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,
