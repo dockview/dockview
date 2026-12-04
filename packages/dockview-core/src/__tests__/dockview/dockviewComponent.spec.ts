@@ -17025,6 +17025,14 @@ describe('theme settings and className themes', () => {
         expect(overlay().classList).not.toContain(
             'dv-render-overlay-header-bottom'
         );
+
+        // A peek shows the content under its own title bar: header on top.
+        dv.overlayRenderContainer.repositionPanelOverlay('a', true);
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).not.toContain(
+            'dv-render-overlay-header-left'
+        );
         dv.dispose();
     });
 

@@ -198,6 +198,8 @@ Layout and drag-and-drop settings are read by JavaScript, so they go on the `Doc
 | `tabGroupIndicator`      | `'wrap'`     |
 | `tabAnimation`           | `'default'`  |
 
+The defaults apply to settings a theme object leaves unset. A dock with no `theme` uses `themeAbyss` and its settings, so its tab group indicator is `'none'`.
+
 `gap` sets the space between groups. dockview also sets it on the dock as `--dv-group-gap`, and the spaced and Slate layouts pad the dock by it, so the two stay in step.
 
 ## Theme properties
