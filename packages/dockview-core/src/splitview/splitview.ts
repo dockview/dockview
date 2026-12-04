@@ -796,38 +796,10 @@ export class Splitview {
         }
 
         // the views share what is left once the gaps are taken out
-        let available = this.layoutSize;
+        const available = this.layoutSize;
 
         if (this.proportions) {
-            let total = 0;
-
-            for (let i = 0; i < this.viewItems.length; i++) {
-                const item = this.viewItems[i];
-                const proportion = this.proportions[i];
-
-                if (typeof proportion === 'number') {
-                    total += proportion;
-                } else {
-                    available -= item.size;
-                }
-            }
-
-            for (let i = 0; i < this.viewItems.length; i++) {
-                const item = this.viewItems[i];
-                const proportion = this.proportions[i];
-
-                if (typeof proportion === 'number' && total > 0) {
-                    const target = (proportion * available) / total;
-                    // a layout that leaves a view its room leaves it its size:
-                    // rounding only when the size changes keeps a restored
-                    // layout on the numbers it was saved with
-                    const size =
-                        Math.abs(target - item.size) < 1e-6
-                            ? item.size
-                            : this.roundToExtent(target);
-                    item.size = clamp(size, item.minimumSize, item.maximumSize);
-                }
-            }
+            this.layoutProportionally(this.proportions, available);
         } else {
             const indexes = range(this.viewItems.length);
             const lowPriorityIndexes = indexes.filter(
@@ -848,6 +820,50 @@ export class Splitview {
 
         this.distributeEmptySpace();
         this.layoutViews();
+    }
+
+    /**
+     * Shares `available` out between the views that have a proportion; the
+     * others (hidden views) keep their size and are taken off the top.
+     */
+    private layoutProportionally(
+        proportions: (number | undefined)[],
+        available: number
+    ): void {
+        let total = 0;
+
+        for (let i = 0; i < this.viewItems.length; i++) {
+            const proportion = proportions[i];
+
+            if (typeof proportion === 'number') {
+                total += proportion;
+            } else {
+                available -= this.viewItems[i].size;
+            }
+        }
+
+        if (total <= 0) {
+            return;
+        }
+
+        for (let i = 0; i < this.viewItems.length; i++) {
+            const item = this.viewItems[i];
+            const proportion = proportions[i];
+
+            if (typeof proportion !== 'number') {
+                continue;
+            }
+
+            const target = (proportion * available) / total;
+            // a layout that leaves a view its room leaves it its size:
+            // rounding only when the size changes keeps a restored layout on
+            // the numbers it was saved with
+            const size =
+                Math.abs(target - item.size) < 1e-6
+                    ? item.size
+                    : this.roundToExtent(target);
+            item.size = clamp(size, item.minimumSize, item.maximumSize);
+        }
     }
 
     private relayout(

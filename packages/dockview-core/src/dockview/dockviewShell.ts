@@ -154,9 +154,7 @@ export class EdgeGroupView implements IView {
         // If the caller explicitly provides a minimumSize, respect it.
         // Otherwise fall back to collapsedSize + 50 so the expanded state is
         // visually distinguishable from the collapsed state.
-        return this._baseMinimumSize !== undefined
-            ? this._baseMinimumSize
-            : this._effectiveBaseCollapsed + 50;
+        return this._baseMinimumSize ?? this._effectiveBaseCollapsed + 50;
     }
 
     get maximumSize(): number {
@@ -905,10 +903,6 @@ export class ShellManager implements IDisposable {
     }
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
-        const changes =
-            this._getView(position) !== undefined &&
-            visible !== this.isEdgeGroupVisible(position);
-
         switch (position) {
             case 'left':
                 if (this._leftIndex !== undefined) {
