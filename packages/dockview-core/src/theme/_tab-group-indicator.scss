@@ -1,0 +1,12 @@
+// Tab group indicator 'none' mode - uses a JS-positioned continuous bar
+// (NoneTabGroupIndicator) instead of per-tab box-shadows, so the indicator
+// spans the full tab group width without gaps in spaced themes.
+// The flat bar always sits at the bottom (or left for vertical) edge of
+// the tab bar, so we undo the header-bottom override that moves the
+// wrap indicator's full-height SVG to top: 0.
+.dv-tab-group-indicator-none {
+    .dv-groupview-header-bottom .dv-tab-group-underline {
+        top: auto;
+        bottom: 0;
+    }
+}

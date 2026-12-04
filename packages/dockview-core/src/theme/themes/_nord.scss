@@ -1,0 +1,98 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── Nord ────────────────────────────────────────────────────────────────────
+
+@mixin dockview-palette-nord {
+    --dv-color-nord-polar-0: #2e3440;
+    --dv-color-nord-polar-1: #3b4252;
+    --dv-color-nord-polar-2: #434c5e;
+    --dv-color-nord-polar-3: #4c566a;
+    --dv-color-nord-frost: #88c0d0;
+    --dv-color-nord-frost-2: #81a1c1;
+    --dv-color-nord-snow-0: #eceff4;
+    --dv-color-nord-snow-1: #d8dee9;
+}
+
+@mixin dockview-theme-nord-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-nord-polar-0);
+    --dv-foreground-color: var(--dv-color-nord-snow-0);
+    --dv-accent-color: var(--dv-color-nord-frost);
+
+    @include dockview-palette-nord();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-nord-polar-1
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-nord-polar-2
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-nord-polar-1
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-nord-polar-2
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-nord-snow-1);
+    // Unfocused-group tones are held to ≥3:1 (hidden) / ≥4.5:1 (visible panel)
+    // against their tab backgrounds.
+    --dv-inactivegroup-visiblepanel-tab-color: #a1afcc;
+    --dv-inactivegroup-hiddenpanel-tab-color: #8e9ab0;
+    --dv-separator-border: var(--dv-color-nord-polar-3);
+    --dv-paneview-header-border-color: var(--dv-color-nord-polar-3);
+    --dv-scrollbar-background-color: rgba(76, 86, 106, 0.5);
+    --dv-tab-inactive-hover-background-color: var(--dv-color-nord-polar-3);
+
+    --dv-activegroup-tab-marker-color: var(--dv-color-nord-frost);
+    --dv-inactivegroup-tab-marker-color: var(--dv-color-nord-frost-2);
+}
+
+.dockview-theme-nord {
+    @include dockview-theme-nord-mixin();
+}
+
+.dockview-theme-nord-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-nord-polar-0);
+    --dv-foreground-color: var(--dv-color-nord-snow-0);
+    --dv-accent-color: var(--dv-color-nord-frost);
+
+    @include dockview-palette-nord();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-nord-polar-1
+    );
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-nord-polar-2
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-nord-polar-1
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-nord-polar-2
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-nord-polar-1
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-nord-snow-1);
+    --dv-inactivegroup-visiblepanel-tab-color: #b2bdd5;
+    --dv-inactivegroup-hiddenpanel-tab-color: #818fa7;
+    --dv-paneview-header-border-color: var(--dv-color-nord-polar-3);
+    --dv-scrollbar-background-color: rgba(76, 86, 106, 0.5);
+    --dv-tab-inactive-hover-background-color: var(--dv-color-nord-polar-2);
+
+    --dv-floating-group-border: 2px solid var(--dv-color-nord-polar-0);
+}
