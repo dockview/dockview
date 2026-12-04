@@ -16945,6 +16945,16 @@ describe('theme settings and className themes', () => {
         document.body.innerHTML = '';
     });
 
+    test('with no theme, the settings are those of Abyss, the default theme', () => {
+        const dv = createDockview();
+        dv.layout(1000, 500);
+        expect(dv.themeSettings.tabGroupIndicator).toBe('none');
+        expect(new DockviewApi(dv).themeSettings).toEqual(dv.themeSettings);
+        expect(dv.element.classList).toContain('dv-tab-group-indicator-none');
+
+        dv.dispose();
+    });
+
     test('themeSettings resolves the theme object with defaults', () => {
         const dv = createDockview({ name: 't', className: 't', gap: 4 });
         expect(dv.themeSettings.gap).toBe(4);
