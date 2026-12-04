@@ -166,9 +166,11 @@ export abstract class BaseGrid<T extends IGridPanelView>
         super(document.createElement('div'), options.disableAutoResizing);
         this.element.style.height = '100%';
         this.element.style.width = '100%';
+        // Stable selector for the element carrying the `className` option.
+        this.element.classList.add('dv-component-root');
 
         this._classNames = new Classnames(this.element);
-        this._classNames.setClassNames(options.className ?? '');
+        this._classNames.setClassNames(this.rootClassName(options.className));
 
         // the container is owned by the third-party, do not modify/delete it
         container.appendChild(this.element);
@@ -263,8 +265,15 @@ export abstract class BaseGrid<T extends IGridPanelView>
             this.gridview.margin = options.margin ?? 0;
         }
         if ('className' in options) {
-            this._classNames.setClassNames(options.className ?? '');
+            this._classNames.setClassNames(
+                this.rootClassName(options.className)
+            );
         }
+    }
+
+    /** The classes of the `className` option that go on this element. */
+    protected rootClassName(className: string | undefined): string {
+        return className ?? '';
     }
 
     maximizeGroup(panel: T): void {

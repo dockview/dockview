@@ -1,4 +1,5 @@
 import { forceReflow, toggleClass } from '../../../dom';
+import { effectiveTheme, resolveThemeSettings } from '../../themeSettings';
 import { addDisposableListener } from '../../../events';
 import {
     getPanelData,
@@ -470,8 +471,9 @@ export class TabGroupManager {
     }
 
     private _ensureIndicator(): void {
-        const mode =
-            this._ctx.accessor.options.theme?.tabGroupIndicator ?? 'wrap';
+        const mode = resolveThemeSettings(
+            effectiveTheme(this._ctx.accessor.options.theme)
+        ).tabGroupIndicator;
 
         const Ctor =
             mode === 'none' ? NoneTabGroupIndicator : WrapTabGroupIndicator;
