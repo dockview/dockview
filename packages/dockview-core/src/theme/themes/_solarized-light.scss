@@ -1,0 +1,99 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── Solarized Light ─────────────────────────────────────────────────────────
+
+@mixin dockview-palette-solarized-light {
+    --dv-color-sol-base3: #fdf6e3;
+    --dv-color-sol-base2: #eee8d5;
+    --dv-color-sol-base1: #93a1a1;
+    --dv-color-sol-base00: #657b83;
+    --dv-color-sol-base01: #586e75;
+    --dv-color-sol-blue: #268bd2;
+}
+
+@mixin dockview-theme-solarized-light-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: light;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-sol-base3);
+    --dv-foreground-color: var(--dv-color-sol-base01);
+    --dv-accent-color: var(--dv-color-sol-blue);
+
+    @include dockview-palette-solarized-light();
+
+    --dv-tabs-and-actions-container-background-color: var(--dv-color-sol-base2);
+    --dv-activegroup-hiddenpanel-tab-background-color: #e8e2d0;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: #e8e2d0;
+    // Solarized's base00/base1 sit below AA on the warm tab backgrounds, so
+    // the muted tab tones are darkened steps of the same hues: ≥4.5:1 for any
+    // visible panel's title, ≥3:1 for hidden tabs in an unfocused group.
+    --dv-activegroup-hiddenpanel-tab-color: #55676e;
+    --dv-inactivegroup-visiblepanel-tab-color: #677171;
+    --dv-inactivegroup-hiddenpanel-tab-color: #768181;
+    --dv-separator-border: var(--dv-color-sol-base2);
+    --dv-paneview-header-border-color: var(--dv-color-sol-base2);
+    --dv-scrollbar-background-color: rgba(101, 123, 131, 0.25);
+    --dv-tab-inactive-hover-background-color: #e2dcc8;
+    // Deeper blue for the focus ring: base blue is <3:1 on the warm tab fills.
+    --dv-focus-ring-color: #1f7bbf;
+    // The separator colour equals the strip here, so give the menu its own.
+    --dv-context-menu-border-color: var(--dv-color-sol-base1);
+
+    --dv-activegroup-tab-marker-color: var(--dv-color-sol-blue);
+    --dv-inactivegroup-tab-marker-color: rgba(38, 139, 210, 0.4);
+    --dv-drag-over-background-color: rgba(38, 139, 210, 0.15);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    --dv-floating-border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.dockview-theme-solarized-light {
+    @include dockview-theme-solarized-light-mixin();
+}
+
+.dockview-theme-solarized-light-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: light;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-sol-base2);
+    --dv-foreground-color: var(--dv-color-sol-base01-strong);
+    --dv-accent-color: var(--dv-color-sol-blue);
+
+    @include dockview-palette-solarized-light();
+    // A darker base01 for the selected-tab label: on the spaced backdrop the
+    // stock --dv-color-sol-base01 falls below WCAG AA; this reaches 4.5:1.
+    --dv-color-sol-base01-strong: #41545a;
+
+    --dv-drag-over-background-color: rgba(38, 139, 210, 0.1);
+    --dv-tabs-and-actions-container-background-color: var(--dv-color-sol-base3);
+    --dv-activegroup-visiblepanel-tab-background-color: #e8e2d0;
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-sol-base3
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: #e8e2d0;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-sol-base3
+    );
+    // See the solarized-light mixin: darkened muted tones for AA.
+    --dv-activegroup-hiddenpanel-tab-color: #5f747b;
+    --dv-inactivegroup-visiblepanel-tab-color: #5b6464;
+    --dv-inactivegroup-hiddenpanel-tab-color: #849191;
+    --dv-paneview-header-border-color: var(--dv-color-sol-base2);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    --dv-scrollbar-background-color: rgba(101, 123, 131, 0.25);
+    --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
+    --dv-focus-ring-color: #1f7bbf;
+    --dv-context-menu-border-color: var(--dv-color-sol-base1);
+
+    --dv-floating-group-border: 2px solid rgba(238, 232, 213, 0.5);
+}

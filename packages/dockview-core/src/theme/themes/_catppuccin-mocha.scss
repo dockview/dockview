@@ -1,0 +1,98 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── Catppuccin Mocha ────────────────────────────────────────────────────────
+
+@mixin dockview-palette-catppuccin-mocha {
+    --dv-color-mocha-crust: #11111b;
+    --dv-color-mocha-mantle: #181825;
+    --dv-color-mocha-base: #1e1e2e;
+    --dv-color-mocha-surface0: #313244;
+    --dv-color-mocha-surface1: #45475a;
+    --dv-color-mocha-text: #cdd6f4;
+    --dv-color-mocha-subtext1: #bac2de;
+    --dv-color-mocha-subtext0: #a6adc8;
+    --dv-color-mocha-mauve: #cba6f7;
+    --dv-color-mocha-lavender: #b4befe;
+}
+
+@mixin dockview-theme-catppuccin-mocha-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-mocha-base);
+    --dv-foreground-color: var(--dv-color-mocha-text);
+    --dv-accent-color: var(--dv-color-mocha-mauve);
+
+    @include dockview-palette-catppuccin-mocha();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-mocha-mantle
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-mocha-surface0
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-mocha-mantle
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-mocha-crust
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-mocha-subtext1);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-mocha-subtext0);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(166, 173, 200, 0.55);
+    --dv-separator-border: var(--dv-color-mocha-surface1);
+    --dv-paneview-header-border-color: var(--dv-color-mocha-surface1);
+    --dv-scrollbar-background-color: rgba(49, 50, 68, 0.8);
+    --dv-tab-inactive-hover-background-color: var(--dv-color-mocha-surface1);
+
+    --dv-activegroup-tab-marker-color: var(--dv-color-mocha-mauve);
+    --dv-inactivegroup-tab-marker-color: rgba(180, 190, 254, 0.4);
+}
+
+.dockview-theme-catppuccin-mocha {
+    @include dockview-theme-catppuccin-mocha-mixin();
+}
+
+.dockview-theme-catppuccin-mocha-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-mocha-crust);
+    --dv-foreground-color: var(--dv-color-mocha-text);
+    --dv-accent-color: var(--dv-color-mocha-mauve);
+
+    @include dockview-palette-catppuccin-mocha();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-mocha-mantle
+    );
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-mocha-surface0
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-mocha-mantle
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-mocha-surface0
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-mocha-mantle
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-mocha-subtext1);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-mocha-subtext0);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(166, 173, 200, 0.55);
+    --dv-paneview-header-border-color: var(--dv-color-mocha-surface1);
+    --dv-scrollbar-background-color: rgba(49, 50, 68, 0.8);
+    --dv-tab-inactive-hover-background-color: var(--dv-color-mocha-surface0);
+
+    --dv-floating-group-border: 2px solid var(--dv-color-mocha-crust);
+}

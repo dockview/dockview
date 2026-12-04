@@ -1,0 +1,52 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── Monokai ─────────────────────────────────────────────────────────────────
+
+@mixin dockview-theme-monokai-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-monokai-bg);
+    --dv-foreground-color: var(--dv-color-monokai-fg);
+    --dv-accent-color: var(--dv-color-monokai-green);
+
+    --dv-color-monokai-bg: #272822;
+    --dv-color-monokai-bg-light: #3e3d32;
+    --dv-color-monokai-comment: #75715e;
+    // A lightened comment tone for muted-but-legible text: --dv-color-monokai-comment
+    // on the editor bg is only ~3.0:1, below WCAG AA; this reaches 4.5:1.
+    --dv-color-monokai-comment-bright: #a39d8a;
+    --dv-color-monokai-fg: #f8f8f2;
+    --dv-color-monokai-green: #a6e22e;
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-monokai-bg-light
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: #2d2c25;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: #2d2c25;
+    --dv-activegroup-hiddenpanel-tab-color: var(
+        --dv-color-monokai-comment-bright
+    );
+    --dv-inactivegroup-visiblepanel-tab-color: rgba(248, 248, 242, 0.5);
+    // comment-bright at 70%: the raw comment tone cannot reach 3:1 even opaque.
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(163, 157, 138, 0.7);
+    --dv-separator-border: var(--dv-color-monokai-bg-light);
+    --dv-paneview-header-border-color: var(--dv-color-monokai-bg-light);
+    --dv-scrollbar-background-color: rgba(117, 113, 94, 0.5);
+    --dv-tab-inactive-hover-background-color: #35342a;
+    // The separator colour equals the strip here, so give the menu its own.
+    --dv-context-menu-border-color: var(--dv-color-monokai-comment);
+
+    --dv-activegroup-tab-marker-color: var(--dv-color-monokai-green);
+    --dv-inactivegroup-tab-marker-color: rgba(166, 226, 46, 0.35);
+}
+
+.dockview-theme-monokai {
+    @include dockview-theme-monokai-mixin();
+}

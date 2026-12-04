@@ -184,6 +184,11 @@ describe('popout lifecycle', () => {
      * offering popouts in this host - so the event has to say which.
      */
     describe('onDidOpenPopoutWindowFail says why', () => {
+        // A window that never opened no longer follows theme updates.
+        const livePopouts = () =>
+            (dockview as unknown as { _livePopoutWindows: Set<unknown> })
+                ._livePopoutWindows.size;
+
         test("a blocked window reports 'blocked'", async () => {
             window.open = () => null;
             const failures: PopoutWindowFailure[] = [];
@@ -193,6 +198,7 @@ describe('popout lifecycle', () => {
             expect(await dockview.addPopoutGroup(panel)).toBe(false);
 
             expect(failures).toEqual([{ reason: 'blocked' }]);
+            expect(livePopouts()).toBe(0);
         });
 
         test("a refused URL reports 'url-refused' with the error", async () => {
@@ -209,6 +215,7 @@ describe('popout lifecycle', () => {
             expect(failures).toHaveLength(1);
             expect(failures[0].reason).toBe('url-refused');
             expect(failures[0].error?.message).toMatch(/dockview: popout URL/);
+            expect(livePopouts()).toBe(0);
         });
 
         /**
@@ -240,6 +247,7 @@ describe('popout lifecycle', () => {
                 expect(await opening).toBe(false);
                 expect(failures).toEqual([{ reason: 'closed' }]);
                 expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
+                expect(livePopouts()).toBe(0);
             } finally {
                 jest.useRealTimers();
             }
@@ -266,7 +274,29 @@ describe('popout lifecycle', () => {
             expect(failures[0].error?.name).toBe('SecurityError');
             // the group is left where it was, not lost to the window
             expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
+            expect(livePopouts()).toBe(0);
         });
+    });
+
+    test('a popout whose setup throws stops following theme updates', async () => {
+        const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {
+            // expected: the component logs the failed popout
+        });
+        jest.spyOn(dockview, 'createGroup').mockImplementation(() => {
+            throw new Error('setup failed');
+        });
+        try {
+            expect(await dockview.addPopoutGroup(panel)).toBe(false);
+            expect(
+                (dockview as unknown as { _livePopoutWindows: Set<unknown> })
+                    ._livePopoutWindows.size
+            ).toBe(0);
+        } finally {
+            error.mockRestore();
+            jest.restoreAllMocks();
+        }
     });
 
     test('onDidRemovePopoutGroup does not fire on component disposal', async () => {

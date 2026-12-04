@@ -1,0 +1,65 @@
+@use '../tokens' as dv;
+@use 'connected-tabs' as *;
+
+// ─── "Sheet" layout ──────────────────────────────────────────────────────────
+// Flat canvas between groups, strips and rails; each group's content is a
+// rounded sheet the selected tab merges into. Used by slate / slate-dark.
+@mixin dockview-design-sheet-mixin {
+    --dv-border-radius: 6px;
+    --dv-sash-border-radius: 0px;
+    --dv-dropdown-border-radius: 0px;
+    --dv-tab-border-radius: 10px;
+    --dv-tab-shoulder-size: 10px;
+    // The 3px top inset lets the tab's rounded corners show against the canvas.
+    --dv-tabs-and-actions-container-height: 32px;
+    --dv-tab-margin: 3px 0 0 0;
+    --dv-separator-border: transparent;
+    --_dv-layout-separator: transparent;
+    // Around the layout: the theme object's gap, set by dockview.
+    --dv-spacing-padding: var(--dv-group-gap, 8px);
+    --dv-root-padding: var(--dv-spacing-padding);
+
+    // Nothing else paints the band between the edge rails and the centre, so
+    // paint the root in the canvas colour or the page shows through.
+    --dv-root-background-color: #{dv.ref('group-view-background-color')};
+
+    @include dockview-connected-tabs-mixin();
+
+    // Room for the shoulders, which meet in the gap between two selected-tab
+    // neighbours. Must follow the mixin include to override it.
+    --dv-tab-gap: calc(var(--dv-tab-shoulder-size) + 2px);
+
+    // Shoulder plus sheet radius, so a tab at the strip's start flares into the
+    // sheet's flat edge rather than its rounded corner.
+    --dv-tabs-container-padding: 0
+        calc(var(--dv-tab-shoulder-size) + var(--dv-border-radius));
+
+    --dv-tab-padding-inline: 12px;
+    --dv-tab-font-weight: 500;
+
+    --dv-tab-divider-width: 2px;
+    --dv-tab-divider-length: 0.8em;
+    --dv-tab-divider-radius: 1px;
+
+    // Bottom header (pinned tool window): the tab hangs from the sheet, so the
+    // inset moves to the strip's far edge.
+    --dv-bottom-header-tab-margin: 0 0 3px 0;
+
+    --dv-vertical-tab-margin: 3px 4px;
+    --dv-vertical-tab-border-radius: 6px;
+
+    --dv-content-border-radius: var(--dv-border-radius);
+    --dv-content-background-color: #{dv.ref('activegroup-visiblepanel-tab-background-color')};
+    --dv-content-overflow: hidden;
+
+    // Collapsed rails are part of the canvas, so their tabs are bare labels;
+    // the pill shows only while the rail's group has focus.
+    --dv-collapsed-edge-visiblepanel-tab-background-color: transparent;
+    --dv-collapsed-edge-visiblepanel-tab-color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
+    --dv-collapsed-edge-tab-marker-color: transparent;
+
+    // The peek already reads as a group (canvas frame over the content sheet),
+    // so round it like one and use the floating shadow instead of a border.
+    --dv-edge-peek-border: none;
+    --dv-edge-peek-box-shadow: #{dv.ref('floating-box-shadow')};
+}
