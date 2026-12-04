@@ -2135,10 +2135,12 @@ export class DockviewComponent
             return this.addPopoutGroup(itemToPopout.group, options);
         }
 
-        // The main window's theme classes.
+        // The main window's theme classes, as updateTheme puts on the shell.
         const theme =
-            shellThemeClassName(this._options.theme, this._options.className) ??
-            getDockviewTheme(this.gridview.element);
+            shellThemeClassName(
+                effectiveTheme(this._options.theme),
+                this._options.className
+            ) ?? getDockviewTheme(this.gridview.element);
         const element = this.element;
 
         // Always returns absolute *screen* coordinates. A caller-supplied /

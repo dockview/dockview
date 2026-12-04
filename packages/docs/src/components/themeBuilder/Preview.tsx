@@ -103,9 +103,17 @@ function inspectTargetOf(el: Element): {
     }
     const content = el.closest('.dv-content-container');
     if (content) {
+        // Card and sheet layouts paint the content with its own colour.
+        const ownFill = getComputedStyle(content)
+            .getPropertyValue('--dv-content-background-color')
+            .trim();
         return {
             element: content,
-            target: { token: '--dv-group-view-background-color' },
+            target: {
+                token: ownFill
+                    ? '--dv-content-background-color'
+                    : '--dv-group-view-background-color',
+            },
         };
     }
     const group = el.closest('.dv-groupview');
