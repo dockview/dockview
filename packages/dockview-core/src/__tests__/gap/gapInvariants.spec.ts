@@ -441,6 +441,43 @@ describe('gap invariants: sizes are what is rendered', () => {
         expect(once).toEqual(before);
     });
 
+    // A nested row's extents sum to the rendered size of the column that
+    // holds it, which is what the column is laid out at on load, so nothing
+    // has to be reconciled and the JSON comes back as it went in.
+    test('a nested layout under a gap loads and saves again to the same JSON', () => {
+        const dv = createDockview(GAP);
+        dv.layout(1000, 800);
+        dv.addPanel({ id: 'a', component: 'x' });
+        dv.addPanel({
+            id: 'b',
+            component: 'x',
+            position: { referencePanel: 'a', direction: 'right' },
+        });
+        dv.addPanel({
+            id: 'c',
+            component: 'x',
+            position: { referencePanel: 'b', direction: 'below' },
+        });
+        dv.addPanel({
+            id: 'd',
+            component: 'x',
+            position: { referencePanel: 'c', direction: 'right' },
+        });
+        dv.getGroupPanel('c')!.api.setSize({ width: 300, height: 250 });
+        const saved = clone(dv.toJSON());
+        const sizes = () =>
+            ['a', 'b', 'c', 'd'].map((id) => {
+                const api = dv.getGroupPanel(id)!.group.api;
+                return [round2(api.width), round2(api.height)];
+            });
+        const before = sizes();
+
+        dv.fromJSON(clone(saved));
+        expect(sizes()).toEqual(before);
+        expect(clone(dv.toJSON())).toEqual(saved);
+        dv.dispose();
+    });
+
     // Collapsing a branch back into its parent re-adds the children at their
     // rendered sizes, which is what the parent stores too.
     test('flattening a same-axis branch under a gap keeps the widths', () => {
