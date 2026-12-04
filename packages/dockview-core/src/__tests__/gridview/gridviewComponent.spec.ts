@@ -55,6 +55,41 @@ describe('gridview', () => {
         expect(gridview.element.className).toBe('test-b test-c');
     });
 
+    test('a margin set with updateOptions is laid out at once', () => {
+        const gridview = new GridviewComponent(container, {
+            proportionalLayout: false,
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestGridview(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        gridview.layout(800, 400);
+        gridview.addPanel({ id: 'panel_1', component: 'default' });
+        gridview.addPanel({
+            id: 'panel_2',
+            component: 'default',
+            position: { referencePanel: 'panel_1', direction: 'right' },
+        });
+        const widths = () =>
+            [gridview.getPanel('panel_1')!, gridview.getPanel('panel_2')!].map(
+                (panel) => panel.width
+            );
+        expect(widths()).toEqual([400, 400]);
+
+        gridview.updateOptions({ margin: 10 });
+
+        // the views make room for the gap without waiting for a resize
+        const [a, b] = widths();
+        expect(a + b + 10).toBe(800);
+
+        gridview.dispose();
+    });
+
     test('added views are visible by default', () => {
         const gridview = new GridviewComponent(container, {
             proportionalLayout: false,

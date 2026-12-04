@@ -1042,14 +1042,13 @@ describe('splitview', () => {
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
     });
 
-    test('marginShare is the margin each visible view gives up', () => {
+    test('under a margin a view keeps its size and the gaps come out of the room', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,
             proportionalLayout: false,
             margin: 24,
         });
         splitview.layout(924, 500);
-        expect(splitview.marginShare).toBe(0);
 
         const views = [
             new Testview(0, 1000),
@@ -1058,24 +1057,27 @@ describe('splitview', () => {
             new Testview(0, 1000),
         ];
         splitview.addView(views[0]);
-        expect(splitview.marginShare).toBe(0);
+        expect(views[0].size).toBe(924);
 
         splitview.addView(views[1]);
         splitview.addView(views[2]);
         splitview.addView(views[3]);
-        // four views, three margins
-        expect(splitview.marginShare).toBe(18);
-        expect(views[0].size).toBe(splitview.getViewSize(0) - 18);
+        // four views, three margins: the views share what the margins leave
+        const sizes = () => views.map((v) => v.size);
+        expect(sizes()).toEqual([213, 213, 213, 213]);
+        expect(splitview.getViewSize(0)).toBe(views[0].size);
 
+        // hiding a view takes a margin out; the view before the hidden one's
+        // neighbour at the end picks the room up and the others keep theirs
         splitview.setViewVisible(1, false);
-        // three visible views, two margins
-        expect(splitview.marginShare).toBe(16);
-        expect(views[0].size).toBe(splitview.getViewSize(0) - 16);
-        // a hidden view is laid out at zero, not at minus the share
-        expect(views[1].size).toBe(0);
+        expect(sizes()).toEqual([213, 0, 213, 450]);
 
         splitview.setViewVisible(1, true);
-        expect(splitview.marginShare).toBe(18);
+        expect(sizes()).toEqual([213, 213, 213, 213]);
+
+        // the splitview's own constraints include the gaps the views cannot use
+        expect(splitview.minimumSize).toBe(3 * 24);
+        expect(splitview.maximumSize).toBe(4 * 1000 + 3 * 24);
     });
 
     test('a size requested by a view under a margin is the size the view gets', () => {
@@ -1216,17 +1218,25 @@ describe('splitview', () => {
                 top: e.style.top,
             }));
 
+        // the hidden view's margin goes with it; the other views keep their
+        // sizes and the last one takes the room (213 + 213 + 24 = 450)
         expect(viewQuery).toEqual([
             { left: '0px', top: '', width: '0px', height: '' },
-            { left: '0px', top: '', width: '215px', height: '' },
-            { left: '239px', top: '', width: '215px', height: '' },
-            { left: '478px', top: '', width: '446px', height: '' },
+            { left: '0px', top: '', width: '213px', height: '' },
+            // 213 + 24 = 237
+            { left: '237px', top: '', width: '213px', height: '' },
+            // 237 + 213 + 24 = 474
+            { left: '474px', top: '', width: '450px', height: '' },
+            // 474 + 450 = 924
         ]);
 
         expect(sashQuery).toEqual([
+            // a hidden view's sash sits where the view would start
             { left: '0px', top: '0px' },
-            { left: '225px', top: '0px' },
-            { left: '464px', top: '0px' },
+            // 213 - 4/2 + 24/2 = 223
+            { left: '223px', top: '0px' },
+            // 237 + 213 - 4/2 + 24/2 = 460
+            { left: '460px', top: '0px' },
         ]);
     });
 });

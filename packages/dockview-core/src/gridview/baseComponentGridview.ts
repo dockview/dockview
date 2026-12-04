@@ -261,6 +261,10 @@ export abstract class BaseGrid<T extends IGridPanelView>
         }
         if ('margin' in options) {
             this.gridview.margin = options.margin ?? 0;
+            // the gaps changed, so the views have to make room for them
+            if (this.gridview.width > 0 && this.gridview.height > 0) {
+                this.layout(this.gridview.width, this.gridview.height, true);
+            }
         }
         if ('className' in options) {
             this._classNames.setClassNames(options.className ?? '');

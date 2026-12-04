@@ -140,6 +140,24 @@ Controls how the drop position indicator within a tab strip is drawn while dragg
 - `'line'`: a thin coloured line marks the insertion point.
 - `'fill'`: the target slot is filled with the active accent colour.
 
+### `gap`
+
+The space, in pixels, between neighbouring groups. The spaced themes use `10`;
+the compact themes leave it unset (no gap).
+
+The gap is fixed space that belongs to no group. A group's `api.width` /
+`api.height`, `setSize` and its [constraints](/docs/core/groups/constraints)
+describe the group alone, and the groups of a row or column plus the gaps
+between them fill it. Saved layouts do not depend on the gap, so a layout saved
+under one theme loads under another, gap or not. See
+[Gaps between groups](/docs/core/sizing#gaps-between-groups).
+
+```ts
+import { themeAbyss } from 'dockview-react';
+
+const theme = { ...themeAbyss, gap: 4 };
+```
+
 ### `edgeGroupCollapsedSize`
 
 Per-theme override for the pixel size of an [edge group](/docs/core/groups/edgeGroups) when it is collapsed. The default differs between compact and spaced themes; override this when you need an exact rail size.
