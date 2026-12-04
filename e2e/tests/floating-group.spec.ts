@@ -46,7 +46,7 @@ test.describe('floating groups', () => {
         // `always`-rendered panel (its content lives in the overlay render
         // container) mounted the overlay but dropped it *behind* the floating
         // window's opaque background, so the content was invisible until the
-        // window was dragged (which re-applied the stacking via the aria-level
+        // window was dragged (which re-applied the stacking via the overlay level
         // observer). Existing float tests use the default `onlyWhenVisible`
         // renderer, which mounts content inline and so never exercised this.
         await page.goto('/e2e/fixtures/index.html');
