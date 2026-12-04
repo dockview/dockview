@@ -17080,6 +17080,31 @@ describe('theme settings and className themes', () => {
         dv.dispose();
     });
 
+    test('a popout keeps the default theme when className only adds a layout part', async () => {
+        window.open = () => setupMockWindow();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dv = new DockviewComponent(container, {
+            className: 'dockview-spaced',
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+        dv.layout(1000, 500);
+        dv.addPanel({ id: 'a', component: 'default' });
+        const panel = dv.addPanel({ id: 'b', component: 'default' });
+
+        await dv.addPopoutGroup(panel);
+
+        const popout = Array.from(
+            document.querySelectorAll<HTMLElement>('.dv-popout-window')
+        ).pop();
+        expect(popout?.classList).toContain('dockview-theme-abyss');
+        expect(popout?.classList).toContain('dockview-spaced');
+        dv.dispose();
+        container.remove();
+    });
+
     test('a popout uses a theme applied through className over the theme object', async () => {
         window.open = () => setupMockWindow();
         const container = document.createElement('div');
