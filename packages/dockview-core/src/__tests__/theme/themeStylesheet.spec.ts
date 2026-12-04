@@ -336,11 +336,35 @@ describe('theme root selectors', () => {
             expect(element('app-dockview-theme-picker').matches(selector)).toBe(
                 false
             );
-            // A dock's shell and popout are roots whatever their theme's names.
-            expect(element('dv-shell my-theme').matches(selector)).toBe(true);
-            expect(element('dv-popout-window my-theme').matches(selector)).toBe(
-                true
-            );
+        }
+    });
+
+    test('count a nested shell as a root, whatever its theme names', () => {
+        const roots = selectors.filter((s) => s.includes(') .dv-shell'));
+        expect(roots).toHaveLength(1);
+        const [selector] = roots;
+        const nest = (...classNames: string[]) => {
+            let parent: HTMLElement = document.createElement('div');
+            for (const className of classNames) {
+                const el = document.createElement('div');
+                el.className = className;
+                parent.appendChild(el);
+                parent = el;
+            }
+            return parent;
+        };
+        // A top-level shell inherits what the app sets on its ancestors.
+        expect(nest('app', 'dv-shell my-theme').matches(selector)).toBe(false);
+        expect(nest('dv-popout-window my-theme').matches(selector)).toBe(false);
+        // Nested in another dock, a popout or a themed wrapper, it is a root.
+        for (const host of [
+            'dv-shell host-theme',
+            'dv-popout-window host-theme',
+            'dockview-theme-abyss',
+        ]) {
+            expect(
+                nest(host, 'panel', 'dv-shell my-theme').matches(selector)
+            ).toBe(true);
         }
     });
 });
