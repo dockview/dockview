@@ -351,7 +351,7 @@ describe('overlay', () => {
         cut.dispose();
     });
 
-    test('aria-level attributes and corresponding z-index', () => {
+    test('overlay level attribute and corresponding z-index', () => {
         const container = document.createElement('div');
         const content = document.createElement('div');
 
@@ -372,47 +372,75 @@ describe('overlay', () => {
         const zIndexValue = (delta: number) =>
             `calc(var(--dv-overlay-z-index, 999) + ${delta})`;
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
+        // aria-level is not a valid attribute of role="dialog" and must be >= 1
+        expect(overlay1.element.hasAttribute('aria-level')).toBe(false);
 
         const overlay2 = createOverlay();
         const overlay3 = createOverlay();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('2');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(4));
 
         overlay2.bringToFront();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('2');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('1');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(4));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(2));
 
         overlay1.bringToFront();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('2');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(4));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
 
         overlay2.dispose();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
 
         overlay1.dispose();
 
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
     });
 
