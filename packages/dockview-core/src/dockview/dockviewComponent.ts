@@ -152,12 +152,8 @@ import { IRootDropTargetHost } from './rootDropTargetService';
 import { ILiveRegionHost } from './liveRegionService';
 import { html5Backend, IDragGhostSpec, pointerBackend } from '../dnd/backend';
 import { DropTargetAnchorContainer } from '../dnd/dropTargetAnchorContainer';
-import {
-    DockviewTheme,
-    ResolvedDockviewThemeSettings,
-    themeAbyss,
-} from './theme';
-import { resolveThemeSettings } from './themeSettings';
+import { DockviewTheme, ResolvedDockviewThemeSettings } from './theme';
+import { effectiveTheme, resolveThemeSettings } from './themeSettings';
 import {
     EdgeGroupPosition,
     AddEdgeGroupOptions,
@@ -904,7 +900,7 @@ export class DockviewComponent
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
     get themeSettings(): ResolvedDockviewThemeSettings {
-        return resolveThemeSettings(this._options.theme);
+        return resolveThemeSettings(effectiveTheme(this._options.theme));
     }
 
     /** Theme classes in `className` go on the shell instead; see updateTheme. */
@@ -7156,7 +7152,7 @@ export class DockviewComponent
     }
 
     private updateTheme(): void {
-        const theme = this._options.theme ?? themeAbyss;
+        const theme = effectiveTheme(this._options.theme);
         // Theme classes go only on the shell so edge groups, drop previews and
         // the main grid all inherit its CSS custom properties. Re-declaring
         // them on `.dv-dockview` would block consumer overrides set on the
