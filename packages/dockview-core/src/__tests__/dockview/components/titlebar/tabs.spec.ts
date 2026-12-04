@@ -1553,6 +1553,210 @@ describe('tabs', () => {
         });
     });
 
+    describe('active tab re-reveal (issue #1798)', () => {
+        /**
+         * Capture the `ResizeObserver` callbacks `watchElementResize` installs
+         * (keyed by observed element) and queue `requestAnimationFrame`
+         * callbacks, so a test can fire a resize for one element and flush it.
+         */
+        function setupResizeHarness() {
+            const originalResizeObserver = window.ResizeObserver;
+            const callbacks = new Map<
+                Element,
+                (entries: ResizeObserverEntry[]) => void
+            >();
+            window.ResizeObserver = class {
+                constructor(
+                    private readonly cb: (
+                        entries: ResizeObserverEntry[]
+                    ) => void
+                ) {}
+                observe(element: Element) {
+                    callbacks.set(element, this.cb);
+                }
+                unobserve(element: Element) {
+                    callbacks.delete(element);
+                }
+                disconnect() {
+                    /* noop */
+                }
+            } as unknown as typeof ResizeObserver;
+
+            const frames = new Map<number, FrameRequestCallback>();
+            let nextFrameId = 1;
+            const raf = jest
+                .spyOn(window, 'requestAnimationFrame')
+                .mockImplementation((cb) => {
+                    const id = nextFrameId++;
+                    frames.set(id, cb);
+                    return id;
+                });
+            const caf = jest
+                .spyOn(window, 'cancelAnimationFrame')
+                .mockImplementation((id) => {
+                    frames.delete(id);
+                });
+
+            return {
+                /** Fire a resize of `element` and run the deferred frames. */
+                resize: (element: Element) => {
+                    callbacks.get(element)?.([
+                        { target: element } as unknown as ResizeObserverEntry,
+                    ]);
+                    const pending = [...frames.values()];
+                    frames.clear();
+                    for (const frame of pending) {
+                        frame(0);
+                    }
+                },
+                isObserved: (element: Element) => callbacks.has(element),
+                restore: () => {
+                    raf.mockRestore();
+                    caf.mockRestore();
+                    window.ResizeObserver = originalResizeObserver;
+                },
+            };
+        }
+
+        /**
+         * Three 100px tabs at 0 / 125 / 250 in a strip `listWidth` wide, where
+         * the last tab starts out `initialWidth` wide (a framework tab whose
+         * content has not mounted yet is only its padding wide). `widths` and
+         * `sizes` are live: change them to model a later layout change.
+         */
+        function setupStrip(initialWidth: number, listWidth: number) {
+            const { tabs } = createTabsForDropTest();
+            const panels = [
+                createMockPanel('p0'),
+                createMockPanel('p1'),
+                createMockPanel('p2'),
+            ];
+            for (const panel of panels) {
+                tabs.openPanel(panel);
+            }
+
+            const elements = getTabElements(tabs);
+            const offsets = [0, 125, 250];
+            const widths = [100, 100, initialWidth];
+            elements.forEach((el, i) => {
+                jest.spyOn(el, 'offsetLeft', 'get').mockReturnValue(offsets[i]);
+                jest.spyOn(el, 'offsetWidth', 'get').mockImplementation(
+                    () => widths[i]
+                );
+            });
+
+            const sizes = { listWidth };
+            const tabsList = tabs.tabsList;
+            jest.spyOn(tabsList, 'clientWidth', 'get').mockImplementation(
+                () => sizes.listWidth
+            );
+            tabsList.scrollLeft = 0;
+
+            return { tabs, panels, elements, widths, sizes, tabsList };
+        }
+
+        let harness: ReturnType<typeof setupResizeHarness>;
+
+        beforeEach(() => {
+            harness = setupResizeHarness();
+        });
+
+        afterEach(() => {
+            harness.restore();
+        });
+
+        test('re-reveals the active tab when it grows after activation', () => {
+            const { tabs, panels, elements, widths, tabsList } = setupStrip(
+                10,
+                150
+            );
+
+            tabs.setActivePanel(panels[2]);
+            expect(tabsList.scrollLeft).toBe(250);
+
+            // The browser clamps that scroll against the still-short strip,
+            // then the tab's content mounts and it grows to its full width.
+            tabsList.scrollLeft = 110;
+            widths[2] = 100;
+            harness.resize(elements[2]);
+
+            expect(tabsList.scrollLeft).toBe(250);
+        });
+
+        test('re-reveals the active tab when the strip changes size', () => {
+            // wide enough for every tab, so activation scrolls nowhere
+            const { tabs, panels, sizes, tabsList } = setupStrip(100, 400);
+
+            tabs.setActivePanel(panels[2]);
+            expect(tabsList.scrollLeft).toBe(0);
+
+            // the overflow dropdown button appears a frame later and narrows
+            // the strip, clipping the tab that was just revealed
+            sizes.listWidth = 150;
+            harness.resize(tabsList);
+
+            expect(tabsList.scrollLeft).toBe(250);
+        });
+
+        test('a hidden active tab does not scroll the strip', () => {
+            // a pinned tab's copy in the main strip is display:none in
+            // separate-row mode: it measures as position 0, size 0
+            const { tabs, panels, elements, widths, tabsList } = setupStrip(
+                0,
+                150
+            );
+            jest.spyOn(elements[2], 'offsetLeft', 'get').mockReturnValue(0);
+            tabsList.scrollLeft = 120;
+
+            tabs.setActivePanel(panels[2]);
+            harness.resize(tabsList);
+            expect(tabsList.scrollLeft).toBe(120);
+
+            // once it is rendered it is revealed as usual
+            widths[2] = 100;
+            jest.spyOn(elements[2], 'offsetLeft', 'get').mockReturnValue(250);
+            harness.resize(elements[2]);
+            expect(tabsList.scrollLeft).toBe(250);
+        });
+
+        test('a new activation watches the new active tab only', () => {
+            const { tabs, panels, elements, widths, tabsList } = setupStrip(
+                10,
+                150
+            );
+
+            tabs.setActivePanel(panels[2]);
+            tabs.setActivePanel(panels[0]);
+            expect(tabsList.scrollLeft).toBe(0);
+            expect(harness.isObserved(elements[2])).toBe(false);
+            expect(harness.isObserved(elements[0])).toBe(true);
+
+            widths[2] = 100;
+            harness.resize(elements[2]);
+            expect(tabsList.scrollLeft).toBe(0);
+        });
+
+        test('closing the active tab, deactivating every tab or disposing stops watching', () => {
+            const closed = setupStrip(100, 150);
+            closed.tabs.setActivePanel(closed.panels[2]);
+            closed.tabs.delete('p2');
+            expect(harness.isObserved(closed.elements[2])).toBe(false);
+            closed.tabs.dispose();
+
+            const cleared = setupStrip(100, 150);
+            cleared.tabs.setActivePanel(cleared.panels[2]);
+            cleared.tabs.setActivePanel(undefined);
+            expect(harness.isObserved(cleared.elements[2])).toBe(false);
+            cleared.tabs.dispose();
+
+            const disposed = setupStrip(100, 150);
+            disposed.tabs.setActivePanel(disposed.panels[2]);
+            disposed.tabs.dispose();
+            expect(harness.isObserved(disposed.elements[2])).toBe(false);
+            expect(harness.isObserved(disposed.tabsList)).toBe(false);
+        });
+    });
+
     describe('showTabsOverflowControl', () => {
         test('disabling at runtime disposes the overflow observer', () => {
             const { tabs } = createTabsForDropTest();
