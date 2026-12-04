@@ -398,12 +398,24 @@ const luminance = (hex: string) => {
 };
 
 /**
- * Base colours approximating the theme rendered at `root`: background is its
- * content surface (cards, sheets) or group background; foreground its most
- * contrasting neutral tab text; accent its most saturated accent-like colour.
+ * Base colours for the theme rendered at `root`. A theme that declares them
+ * (the built-in themes before Slate do) gives its own, so deriving keeps its
+ * look, as `dockview-base-colors` alone does. Otherwise they are approximated:
+ * background is its content surface (cards, sheets) or group background;
+ * foreground its most contrasting neutral tab text; accent its most saturated
+ * accent-like colour.
  */
 export function seedColors(root: HTMLElement): Record<string, string> {
     const style = getComputedStyle(root);
+    const outer = root.parentElement ? getComputedStyle(root.parentElement) : undefined;
+    // Declared at the theme root when it differs from what the root inherits.
+    const declared = (name: string) => {
+        const own = style.getPropertyValue(name).trim();
+        const inherited = outer?.getPropertyValue(name).trim() ?? '';
+        if (!own || own === inherited) return undefined;
+        const hex = resolveColor(root, own);
+        return isHexColor(hex) ? hex : undefined;
+    };
     const colors = (...names: string[]) =>
         names
             .map((name) => style.getPropertyValue(name).trim())
@@ -431,8 +443,14 @@ export function seedColors(root: HTMLElement): Record<string, string> {
         '--dv-activegroup-visiblepanel-tab-color'
     ).sort((a, b) => saturation(b) - saturation(a));
     const out: Record<string, string> = {};
-    if (background) out['--dv-background-color'] = background;
-    if (foreground) out['--dv-foreground-color'] = foreground;
-    if (accent) out['--dv-accent-color'] = accent;
+    const seeds = {
+        '--dv-background-color': background,
+        '--dv-foreground-color': foreground,
+        '--dv-accent-color': accent,
+    };
+    for (const [name, guess] of Object.entries(seeds)) {
+        const value = declared(name) ?? guess;
+        if (value) out[name] = value;
+    }
     return out;
 }
