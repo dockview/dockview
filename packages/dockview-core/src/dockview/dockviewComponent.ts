@@ -2247,6 +2247,8 @@ export class DockviewComponent
                         logFailedPopout(failure);
                         this._onDidOpenPopoutWindowFail.fire(failure);
                     }
+                    // A window gone before it opened may never fire onDidClose.
+                    popoutWindowDisposable.dispose();
                     return false;
                 }
 
@@ -2595,6 +2597,8 @@ export class DockviewComponent
             })
             .catch((err) => {
                 this._openingPopoutWindows.delete(popoutWindowDisposable);
+                // Its setup failed part way, so stop updating its theme.
+                this._livePopoutWindows.delete(_window);
                 console.error('dockview: failed to create popout.', err);
                 return false;
             });
