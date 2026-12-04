@@ -17132,6 +17132,55 @@ describe('theme settings and className themes', () => {
         container.remove();
     });
 
+    test('a popout follows a theme change made while it is open', async () => {
+        window.open = () => setupMockWindow();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dv = new DockviewComponent(container, {
+            theme: { name: 'abyss', className: 'dockview-theme-abyss' },
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+        dv.layout(1000, 500);
+        dv.addPanel({ id: 'a', component: 'default' });
+        const panel = dv.addPanel({ id: 'b', component: 'default' });
+
+        await dv.addPopoutGroup(panel);
+        const popout = Array.from(
+            document.querySelectorAll<HTMLElement>('.dv-popout-window')
+        ).pop()!;
+        expect(popout.classList).toContain('dockview-theme-abyss');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('');
+
+        dv.updateOptions({
+            theme: {
+                name: 'spaced',
+                className: 'dockview-theme-light dockview-spaced',
+                gap: 6,
+                dndOverlayBorder: '2px solid red',
+            },
+        });
+        expect(popout.classList).toContain('dockview-theme-light');
+        expect(popout.classList).toContain('dockview-spaced');
+        expect(popout.classList).not.toContain('dockview-theme-abyss');
+        expect(popout.classList).toContain('dv-popout-window');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('6px');
+        expect(popout.style.getPropertyValue('--dv-drag-over-border')).toBe(
+            '2px solid red'
+        );
+
+        dv.updateOptions({
+            theme: { name: 'abyss', className: 'dockview-theme-abyss' },
+        });
+        expect(popout.classList).toContain('dockview-theme-abyss');
+        expect(popout.classList).not.toContain('dockview-spaced');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('');
+        expect(popout.style.getPropertyValue('--dv-drag-over-border')).toBe('');
+        dv.dispose();
+        container.remove();
+    });
+
     test('a detached dockview falls back to the theme object and defaults', () => {
         const dv = new DockviewComponent(document.createElement('div'), {
             theme: { name: 't', className: 't', dndTabIndicator: 'line' },

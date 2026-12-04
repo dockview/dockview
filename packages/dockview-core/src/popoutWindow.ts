@@ -1,4 +1,4 @@
-import { addStyles, CspNonceProvider, isShadowRoot } from './dom';
+import { addStyles, Classnames, CspNonceProvider, isShadowRoot } from './dom';
 import { Emitter, addDisposableListener } from './events';
 import { CompositeDisposable, Disposable, IDisposable } from './lifecycle';
 import { Box } from './types';
@@ -137,12 +137,20 @@ export class PopoutWindow extends CompositeDisposable {
         return this._failure;
     }
 
+    // The theme's classes and inline custom properties, kept so a window
+    // still opening gets the latest when its container is made.
+    private _themeClassName: string;
+    private _themeProperties: Record<string, string | undefined> = {};
+    private _container: HTMLElement | undefined;
+    private _containerClassNames: Classnames | undefined;
+
     constructor(
         private readonly target: string,
-        private readonly className: string,
+        className: string,
         private readonly options: PopoutWindowOptions
     ) {
         super();
+        this._themeClassName = className;
 
         this.addDisposables(this._onWillClose, this._onDidClose);
     }
@@ -241,13 +249,10 @@ export class PopoutWindow extends CompositeDisposable {
         );
 
         const container = this.createPopoutWindowContainer();
-
-        if (this.className) {
-            // A theme's className can combine several classes.
-            container.classList.add(
-                ...this.className.split(/\s+/).filter(Boolean)
-            );
-        }
+        this._container = container;
+        // A theme's className can combine several classes.
+        this._containerClassNames = new Classnames(container);
+        this.applyTheme();
 
         this.options.onDidOpen?.({
             id: this.target,
@@ -389,6 +394,36 @@ export class PopoutWindow extends CompositeDisposable {
         return Disposable.from(() => {
             clearInterval(handle);
         });
+    }
+
+    /**
+     * Follows the main window's theme: its classes, and the custom properties
+     * the dock writes inline on its shell (`undefined` removes one).
+     */
+    updateTheme(
+        className: string,
+        properties: Record<string, string | undefined>
+    ): void {
+        this._themeClassName = className;
+        this._themeProperties = { ...properties };
+        this.applyTheme();
+    }
+
+    private applyTheme(): void {
+        const container = this._container;
+        if (!container) {
+            return;
+        }
+        this._containerClassNames?.setClassNames(
+            this._themeClassName.split(/\s+/).filter(Boolean).join(' ')
+        );
+        for (const [name, value] of Object.entries(this._themeProperties)) {
+            if (value === undefined) {
+                container.style.removeProperty(name);
+            } else {
+                container.style.setProperty(name, value);
+            }
+        }
     }
 
     private createPopoutWindowContainer(): HTMLElement {

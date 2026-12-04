@@ -716,6 +716,9 @@ export class DockviewComponent
     private readonly _pendingLocationChanges = new Map<object, () => void>();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
+    // every popout window not yet closed, opening or open; updateTheme
+    // keeps their themes in step with the main window's
+    private readonly _livePopoutWindows = new Set<PopoutWindow>();
     // Current operation origin. Defaults to `'user'`; the DockviewApi boundary
     // flips it to `'api'` for the duration of a programmatic call via
     // `withOrigin`. Nested operations inherit the outermost origin (tracked by
@@ -2204,10 +2207,16 @@ export class DockviewComponent
             }
         );
 
+        _window.updateTheme(theme ?? '', this.themeStyleProperties());
+        this._livePopoutWindows.add(_window);
+
         const popoutWindowDisposable = new CompositeDisposable(
             _window,
             _window.onDidClose(() => {
                 popoutWindowDisposable.dispose();
+            }),
+            Disposable.from(() => {
+                this._livePopoutWindows.delete(_window);
             })
         );
         this._openingPopoutWindows.add(popoutWindowDisposable);
@@ -7153,15 +7162,31 @@ export class DockviewComponent
             : orthogonal(rootOrientation);
     }
 
+    /** The custom properties the theme object sets inline on the shell. */
+    private themeStyleProperties(): Record<string, string | undefined> {
+        const theme = effectiveTheme(this._options.theme);
+        return {
+            // Lets the spaced layouts pad the dock by the same gap. Left unset
+            // when the theme object has no gap, so their own padding applies.
+            '--dv-group-gap':
+                theme.gap === undefined
+                    ? undefined
+                    : `${resolveThemeSettings(theme).gap}px`,
+            // Deprecated but still honoured. Inline, so it overrides the
+            // theme's CSS; prefer setting `--dv-drag-over-border` in CSS.
+            '--dv-drag-over-border': theme.dndOverlayBorder, // NOSONAR
+        };
+    }
+
     private updateTheme(): void {
         const theme = effectiveTheme(this._options.theme);
         // Theme classes go only on the shell so edge groups, drop previews and
         // the main grid all inherit its CSS custom properties. Re-declaring
         // them on `.dv-dockview` would block consumer overrides set on the
         // shell from reaching the dockview subtree.
-        this._shellThemeClassnames?.setClassNames(
-            shellThemeClassName(theme, this._options.className) ?? ''
-        );
+        const themeClassName =
+            shellThemeClassName(theme, this._options.className) ?? '';
+        this._shellThemeClassnames?.setClassNames(themeClassName);
 
         const shell = this._shellManager?.element;
         const settings = resolveThemeSettings(theme);
@@ -7172,21 +7197,17 @@ export class DockviewComponent
             gridview.margin = gap;
         }
         this._shellManager?.updateTheme(gap, settings.edgeGroupCollapsedSize);
-        // Lets the spaced layouts pad the dock by the same gap. Left unset when
-        // the theme object has no gap, so their own padding applies.
-        if (theme.gap === undefined) {
-            shell?.style.removeProperty('--dv-group-gap');
-        } else {
-            shell?.style.setProperty('--dv-group-gap', `${gap}px`);
+        const properties = this.themeStyleProperties();
+        for (const [name, value] of Object.entries(properties)) {
+            if (value === undefined) {
+                shell?.style.removeProperty(name);
+            } else {
+                shell?.style.setProperty(name, value);
+            }
         }
-
-        // Deprecated but still honoured. Inline, so it overrides the theme's
-        // CSS; prefer setting `--dv-drag-over-border` in CSS.
-        const dropBorder = theme.dndOverlayBorder; // NOSONAR
-        if (dropBorder === undefined) {
-            shell?.style.removeProperty('--dv-drag-over-border');
-        } else {
-            shell?.style.setProperty('--dv-drag-over-border', dropBorder);
+        // Popout windows follow too, including any still opening.
+        for (const popout of this._livePopoutWindows) {
+            popout.updateTheme(themeClassName, properties);
         }
 
         switch (settings.dndOverlayMounting) {
