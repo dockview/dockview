@@ -336,6 +336,11 @@ describe('theme root selectors', () => {
             expect(element('app-dockview-theme-picker').matches(selector)).toBe(
                 false
             );
+            // A dock's shell and popout are roots whatever their theme's names.
+            expect(element('dv-shell my-theme').matches(selector)).toBe(true);
+            expect(element('dv-popout-window my-theme').matches(selector)).toBe(
+                true
+            );
         }
     });
 });

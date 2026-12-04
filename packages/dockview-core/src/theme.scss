@@ -92,8 +92,15 @@
 // theme-specific tokens, such as the tab gap, do inherit), and app code
 // reading var(--dv-*) sees them. Hover and the context menu background fall
 // back where they are used (the keyboard-docking hint tells unset apart).
-// A class starting with `dockview-theme-`, not one merely containing it.
-:where([class^='dockview-theme-'], [class*=' dockview-theme-']) {
+// A theme root is each dock's shell and popout window, whatever its theme's
+// class names, and any element with a class starting `dockview-theme-` (not
+// one merely containing it), such as an app's wrapper.
+:where(
+        .dv-shell,
+        .dv-popout-window,
+        [class^='dockview-theme-'],
+        [class*=' dockview-theme-']
+    ) {
     @include dv.declare-all(
         $except: (
             'tab-inactive-hover-background-color',
