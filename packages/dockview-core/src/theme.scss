@@ -5,9 +5,9 @@
 @mixin dockview-theme-core-mixin {
     --dv-tabs-and-actions-container-font-size: 13px;
     --dv-tabs-and-actions-container-height: 35px;
-    // Tab insertion line, reorder bars and pinned-tab drop bar: the accent,
-    // like the drop preview and edge indicator.
-    --dv-drag-over-border-color: #{dv.ref('accent-color')};
+    // Tab insertion line, reorder bars and pinned-tab drop bar. Must not
+    // default to transparent or they vanish on themes that don't set it.
+    --dv-drag-over-border-color: #{dv.ref('paneview-active-outline-color')};
     // Thickness of the dock-to-edge drop strip shown while dragging.
     --dv-edge-drop-strip-size: 8px;
     --dv-floating-box-shadow:
@@ -256,9 +256,8 @@
     --dv-paneview-active-outline-color: #596f99;
     --dv-tab-inactive-hover-background-color: #1a2440;
 
-    // Drops use the outline blue: the purple accent is under 3:1 on this
-    // background, too faint for the insertion line.
-    --dv-drag-over-border-color: #{dv.ref('paneview-active-outline-color')};
+    // Drops use the outline blue, as the insertion line does: the purple
+    // accent is under 3:1 on this background.
     --dv-edge-dock-indicator-color: #{dv.ref('paneview-active-outline-color')};
     --dv-drag-over-background-color: #{dv.mix(dv.ref('paneview-active-outline-color'), 25%)};
 }
@@ -291,6 +290,8 @@
 
     --dv-paneview-active-outline-color: #6272a4;
     --dv-tab-inactive-hover-background-color: #2b2d3a;
+    // The insertion line takes the accent too, matching the drop preview.
+    --dv-drag-over-border-color: var(--dv-accent-color);
 
     --dv-tab-marker-size: 1px;
     --dv-activegroup-tab-marker-color: #94527e;
@@ -873,9 +874,8 @@
 
     --dv-floating-group-border: 2px solid var(--dv-color-abyss-dark);
 
-    // Drops use the outline blue: the purple accent is under 3:1 on this
-    // background, too faint for the insertion line.
-    --dv-drag-over-border-color: #{dv.ref('paneview-active-outline-color')};
+    // Drops use the outline blue, as the insertion line does: the purple
+    // accent is under 3:1 on this background.
     --dv-edge-dock-indicator-color: #{dv.ref('paneview-active-outline-color')};
 }
 
@@ -1247,7 +1247,6 @@
     --dv-vertical-tab-margin: 2px 4px;
 
     // Fixed values this theme was designed with.
-    --dv-drag-over-border-color: #{dv.ref('paneview-active-outline-color')};
     --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
     --dv-edge-dock-indicator-color: rgba(56, 139, 253, 0.9);
     --dv-icon-hover-background-color: rgba(90, 93, 94, 0.31);

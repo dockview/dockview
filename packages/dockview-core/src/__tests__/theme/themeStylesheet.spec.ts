@@ -225,6 +225,21 @@ describe('theme stylesheet', () => {
         expect(d.has('--dv-tab-divider-color')).toBe(true);
     });
 
+    test('the drop line follows the pane outline, so recolouring it moves both', () => {
+        for (const name of ['dark', 'nord', 'abyss', 'github-light-spaced']) {
+            const d = declarationsOf(`.dockview-theme-${name}`);
+            expect(d.get('--dv-drag-over-border-color')).toMatch(
+                /^var\(--dv-paneview-active-outline-color\b/
+            );
+        }
+        // Dracula's outline is muted; its drop line matches its accent fill.
+        expect(
+            declarationsOf('.dockview-theme-dracula').get(
+                '--dv-drag-over-border-color'
+            )
+        ).toBe('var(--dv-accent-color)');
+    });
+
     test('the base colours part keeps lines hidden in layouts without them', () => {
         const d = declarationsOf('.dockview-base-colors');
         expect(d.get('--dv-separator-border')).toMatch(
