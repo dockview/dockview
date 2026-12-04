@@ -978,6 +978,25 @@ describe('ShellManager', () => {
             shell.dispose();
         });
 
+        test('a saved opposite edge that is not registered does not count towards the gap share', () => {
+            // saved with left and right on the axis under a 10px gap: left's
+            // extent 220 carried a third of the two gaps
+            const saved = {
+                left: { size: 220, visible: true },
+                right: { size: 220, visible: true },
+            };
+
+            const shell = makeShell({ left: { id: 'left' } }, 10);
+            shell.layout(1000, 800);
+            shell.fromJSON(saved);
+
+            // with only the centre beside it, left's extent stands for 220
+            // less half of the one gap
+            expect(sizeOf(shell, 'left')).toBe(215);
+            expect((shell.toJSON() as any).left.size).toBe(220);
+            shell.dispose();
+        });
+
         test('re-shows a hidden panel when the restored state is visible', () => {
             const shell = makeShell({ left: { id: 'left', initialSize: 260 } });
             shell.layout(1000, 800);

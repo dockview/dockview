@@ -219,6 +219,10 @@ export class SplitviewComponent
 
         this._options = { ...this.options, ...options };
 
+        if ('margin' in options) {
+            this.splitview.margin = options.margin ?? 0;
+        }
+
         this.splitview.layout(
             this.splitview.size,
             this.splitview.orthogonalSize
@@ -342,7 +346,7 @@ export class SplitviewComponent
         // the gaps between the visible views, so the sizes sum to the
         // splitview's and do not depend on the theme's gap. A hidden view
         // persists the extent it would take if shown.
-        const margin = this.options.margin ?? 0;
+        const margin = this.splitview.margin;
         const visibleCount = panels.filter((_, i) =>
             this.splitview.isViewVisible(i)
         ).length;

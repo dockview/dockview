@@ -784,21 +784,23 @@ export class ShellManager implements IDisposable {
     /**
      * The number of views visible on `position`'s axis once the group there
      * is visible: the centre, the group itself and, if it is visible, the
-     * group on the opposite edge. `visible` is a saved state for the opposite
-     * edge that wins over its live state. This is the `n` behind the gap
-     * share a persisted edge-group size carries (see `toJSON`).
+     * group on the opposite edge. A saved state for a registered opposite
+     * edge wins over its live state. This is the `n` behind the gap share a
+     * persisted edge-group size carries (see `toJSON`).
      */
     private _axisVisibleCount(
         position: EdgeGroupPosition,
         saved?: SerializedEdgeGroups
     ): number {
         const opposite = OPPOSITE_EDGE[position];
+        if (!this.hasEdgeGroup(opposite)) {
+            return 2;
+        }
         const savedOpposite = saved?.[opposite];
         const oppositeVisible =
             savedOpposite !== undefined
                 ? !!savedOpposite.visible
-                : this.hasEdgeGroup(opposite) &&
-                  this.isEdgeGroupVisible(opposite);
+                : this.isEdgeGroupVisible(opposite);
         return 2 + (oppositeVisible ? 1 : 0);
     }
 

@@ -62,9 +62,9 @@ interface Case {
     build(): unknown;
     load(gap: Gap, layout: unknown): Loaded;
     /**
-     * Gaps under which the generating code's rendering is the reference.
-     * A gap is left out where the generating code is known to be wrong, and
-     * a `known defects` test below states what the rendering should be.
+     * Gaps under which the recording is the reference. A gap is left out
+     * where the recording is known to be wrong, and a test under `what the
+     * recordings get wrong` states what the rendering should be.
      */
     exactUnder: readonly Gap[];
 }
@@ -270,7 +270,7 @@ const CASES: Case[] = [
     {
         name: 'dockview-minimum',
         description:
-            'Three groups saved with a 10px gap; the middle one has a minimum width of 300 and was asked to be smaller. The generating code renders it short of its minimum by the gap share.',
+            'Three groups saved with a 10px gap; the middle one has a minimum width of 300 and was asked to be smaller. The recording has it short of its minimum by the gap share.',
         savedWithGap: 10,
         build: () => {
             const dv = createDockview(10);
@@ -329,9 +329,9 @@ const CASES: Case[] = [
                 dispose: () => sv.dispose(),
             };
         },
-        // the generating code's fromJSON dropped the margin, so under a
-        // margin it rendered no gaps at all; the known-defects tests check
-        // the loaded sizes against the persisted extents instead
+        // the recording under a margin has no gaps at all (its fromJSON
+        // dropped the margin); the test under `what the recordings get wrong`
+        // checks the loaded sizes against the persisted extents instead
         exactUnder: [0],
     },
     {
@@ -393,9 +393,9 @@ if (UPDATE_FIXTURES) {
  * How far a stage may be from the recording. Loading is exact. A resize
  * rounds, so it may be a pixel off. Under a gap, the stages after loading
  * (a view shown, expanded or constrained) may differ by up to a gap: the
- * generating code moved every sibling by the change in its gap share, while
- * the current layout leaves the siblings their sizes and the view at the end
- * of the axis makes the room, which `gapInvariants.spec.ts` asserts exactly.
+ * recording has every sibling moved by the change in its gap share, while
+ * the layout leaves the siblings their sizes and the view at the end of the
+ * axis makes the room, which `gapInvariants.spec.ts` asserts exactly.
  */
 function toleranceFor(gap: Gap, stage: string): number | undefined {
     if (stage === 'loaded') {
@@ -430,10 +430,10 @@ function expectStage(actual: Stage, expected: Stage, tolerance?: number) {
                 visible: e.visible,
                 collapsed: e.collapsed,
             });
-            // The generating code reported a hidden group's expanded size with
-            // the gap share it had when last visible, not the size it shows
-            // at (which the `shown` stage records and checks), so that one
-            // value is not compared.
+            // The recording has a hidden group's expanded size with the gap
+            // share it had when last visible, not the size it shows at (which
+            // the `shown` stage records and checks), so that one value is not
+            // compared.
             const expanded = e.visible
                 ? {
                       [`${position}:expanded`]: {
@@ -581,9 +581,9 @@ if (!UPDATE_FIXTURES)
     });
 
 if (!UPDATE_FIXTURES)
-    describe('gap fixtures: what the generating code got wrong', () => {
-        // The generating code applied a view's minimum to its extent, so under
-        // a gap it rendered short of its minimum by the gap share.
+    describe('gap fixtures: what the recordings get wrong', () => {
+        // The recording has the view short of its minimum by the gap share;
+        // a minimum applies to the size the view renders at.
         test('dockview-minimum: a group constrained to 300 renders at 300 under a gap', () => {
             const c = CASES.find((x) => x.name === 'dockview-minimum')!;
             const { layout } = readFixture<Stages>(c.name);

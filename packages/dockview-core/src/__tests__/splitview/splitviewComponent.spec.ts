@@ -549,6 +549,42 @@ describe('componentSplitview', () => {
         splitview.dispose();
     });
 
+    test('a margin set with updateOptions is laid out and persisted', () => {
+        const container = document.createElement('div');
+        const splitview = new SplitviewComponent(container, {
+            orientation: Orientation.HORIZONTAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestPanel(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        splitview.layout(1000, 500);
+        splitview.addPanel({ id: 'panel1', component: 'default' });
+        splitview.addPanel({ id: 'panel2', component: 'default' });
+        expect(splitview.panels.map((panel) => panel.width)).toEqual([
+            500, 500,
+        ]);
+
+        splitview.updateOptions({ margin: 10 });
+
+        // the views make room for the gap
+        const widths = splitview.panels.map((panel) => panel.width);
+        expect(widths[0] + widths[1] + 10).toBe(1000);
+
+        // and the saved extents carry the gap the layout really has, so they
+        // sum to the width and load back to the same layout
+        const json = splitview.toJSON();
+        expect(json.views[0].size + json.views[1].size).toBeCloseTo(1000);
+        splitview.fromJSON(JSON.parse(JSON.stringify(json)));
+        expect(splitview.panels.map((panel) => panel.width)).toEqual(widths);
+
+        splitview.dispose();
+    });
+
     test('fromJSON treats a missing `visible` flag as visible', () => {
         const splitview = new SplitviewComponent(container, {
             orientation: Orientation.HORIZONTAL,

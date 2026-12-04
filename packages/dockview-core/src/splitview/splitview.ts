@@ -711,6 +711,10 @@ export class Splitview {
             }
         }
 
+        if (flexibleViewItems.length === 0) {
+            return;
+        }
+
         // Share the space the gaps leave once it is known; before the first
         // layout only the views' own sizes say how much there is.
         const available =
@@ -873,8 +877,10 @@ export class Splitview {
 
         // nothing to redistribute — bail before allocating any index bookkeeping
         // (the loop below would no-op anyway). Common on frames where the
-        // content already fills the container exactly.
-        if (emptyDelta === 0) {
+        // content already fills the container exactly; fractional sizes
+        // (a whole extent less its gap share) leave a float residue that is
+        // not worth moving.
+        if (Math.abs(emptyDelta) < 1e-6) {
             return;
         }
 

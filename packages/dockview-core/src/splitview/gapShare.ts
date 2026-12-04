@@ -4,8 +4,8 @@
  * the splitview every size is a view's rendered size and the gaps are not
  * attributed to any view.
  *
- * The persisted formats predate that and store each view's *extent*: its
- * rendered size plus an even share of the gaps, `margin * (n - 1) / n`. An
+ * The persisted formats store each view's *extent* instead: its rendered
+ * size plus an even share of the gaps, `margin * (n - 1) / n`. An
  * extent has two properties worth keeping: a parent's children sum to the
  * parent's size, and the value does not depend on the theme's gap, so a
  * layout saved under one theme loads the same under another. These helpers
