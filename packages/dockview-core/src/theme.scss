@@ -1,7 +1,8 @@
 // The theme stylesheet. Each theme and layout part lives in its own partial
-// under theme/; the order below is the cascade order. Theme classes come
-// before the layout parts (connected tabs, base colours, spaced), so a part
-// added next to a theme overrides it.
+// under theme/; the order below is the cascade order. Base colours and spaced
+// come after every theme, so either added next to a theme overrides it.
+// Connected tabs comes before Slate and Dark Rounded, which build on it and
+// tune their own tabs, so those keep their values when it is added to them.
 @use 'theme/roots';
 @use 'theme/themes/base';
 @use 'theme/themes/dark-light';
