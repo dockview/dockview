@@ -18,13 +18,15 @@ describe('dockview remove sizing', () => {
         instances.splice(0).forEach((dockview) => dockview.dispose());
     });
 
-    // a / b / c sized 700 / 200 / 100 along `direction`
+    // a / b / c sized 700 / 200 / 100 along `direction`; a gap comes out of b
     function createDockview(
         direction: Direction,
-        options: Partial<DockviewComponentOptions> = {}
+        options: Partial<DockviewComponentOptions> = {},
+        gap = 0
     ): DockviewComponent {
         const dockview = new DockviewComponent(document.createElement('div'), {
             createComponent: () => new TestPanel(),
+            theme: { name: 'test', className: 'test', gap },
             ...options,
         });
         instances.push(dockview);
@@ -42,7 +44,7 @@ describe('dockview remove sizing', () => {
         });
         resize(dockview, direction, 'a', 700);
         resize(dockview, direction, 'c', 100);
-        expect(sizes(dockview, direction)).toEqual([700, 200, 100]);
+        expect(sizes(dockview, direction)).toEqual([700, 200 - 2 * gap, 100]);
         return dockview;
     }
 
@@ -159,6 +161,16 @@ describe('dockview remove sizing', () => {
                 );
             remove(dockview, 'b');
             expect(sizes(dockview, direction)).toEqual([750, 250]);
+        });
+
+        test('adjacent gives the freed gap to the neighbour too', () => {
+            const dockview = createDockview(
+                direction,
+                { removeSizing: 'adjacent' },
+                10
+            );
+            remove(dockview, 'b');
+            expect(sizes(dockview, direction)).toEqual([890, 100]);
         });
 
         test('adjacent skips a hidden neighbour', () => {

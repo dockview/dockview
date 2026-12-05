@@ -195,6 +195,25 @@ describe('splitview', () => {
             expect(sizes(splitview)).toEqual([700, 300]);
             splitview.dispose();
         });
+
+        test('under a margin the neighbour also takes the freed gap', () => {
+            const splitview = new Splitview(container, {
+                orientation: Orientation.HORIZONTAL,
+                margin: 10,
+            });
+            splitview.layout(1000, 100);
+            splitview.addView(new Testview(0, 1000));
+            splitview.addView(new Testview(0, 1000));
+            splitview.addView(new Testview(0, 1000));
+            splitview.resizeView(0, 700);
+            splitview.resizeView(2, 100);
+            // three views, two gaps
+            expect(sizes(splitview)).toEqual([700, 180, 100]);
+
+            splitview.removeView(1, Sizing.Adjacent);
+            expect(sizes(splitview)).toEqual([890, 100]);
+            splitview.dispose();
+        });
     });
 
     test('has views and sashes', () => {

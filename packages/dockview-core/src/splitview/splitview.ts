@@ -760,10 +760,12 @@ export class Splitview {
         }
 
         if (sizing?.type === 'adjacent') {
-            // grown before the relayout, which clamps it to its constraints
+            // grown before the relayout, which clamps it to its constraints;
+            // a visible view also takes one gap with it
             const neighbour = this.findAdjacentVisibleView(index);
             if (neighbour) {
-                neighbour.size += viewItem.size;
+                neighbour.size +=
+                    viewItem.size + (viewItem.visible ? this._margin : 0);
             }
         }
 
