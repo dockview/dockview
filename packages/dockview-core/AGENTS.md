@@ -12,7 +12,7 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 - `src/dnd/` - Drag and drop system
 - `src/overlay/` - Overlay/floating group support
 - `src/panel/` - Base panel abstractions
-- `src/theme/` - Theming system and CSS custom properties
+- `src/theme/` - Theme partials: the token registry, theme roots, each theme and the layout parts (see Theming below)
 
 ## Build
 
@@ -39,3 +39,42 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 
 - Must be built before all other packages (NX handles this via dependency graph)
 - SCSS source files are compiled here; other packages copy the resulting CSS via `scripts/copy-css.js`
+
+## Theming
+
+Themes are `--dv-*` custom properties and nothing else; dockview's own stylesheets do all the rendering from them. The rules below keep app overrides working, so follow them when touching theme or component styles.
+
+### Layout
+
+- `src/theme.scss` is an index of partials. Its `@use` order is the cascade order: roots, then themes, then the layout parts (`dockview-tabs-connected`, `dockview-base-colors`, `dockview-spaced`), so a part added next to a theme overrides it.
+- `theme/_tokens.scss` is the token registry: the default of every derived token, as an expression of the five base tokens (`--dv-background-color`, `--dv-foreground-color`, `--dv-accent-color`, `--dv-spacing`, `--dv-border-radius`).
+- `theme/_roots.scss` re-declares the registry at each theme root. `theme/themes/` holds each theme family with its spaced variant; `theme/parts/` holds the layout parts.
+- Only partials (`_*.scss`) belong under `theme/`. The CSS build compiles every non-partial `.scss` under `src/` into `dockview.css`.
+
+### Specificity rules
+
+- **Theme and layout-part rules are a single class and declare only custom properties** (plus `color-scheme`). No descendant selectors, no element styling. An app overrides a theme with one class loaded after `dockview.css`; a heavier theme selector would beat it. `themeStylesheet.spec.ts` enforces this for `theme.scss`.
+- **Defaults have zero specificity.** Registry declarations at theme roots stay inside `:where(...)`, so any theme class wins over them.
+- **Component styles read tokens; they don't set theme tokens.** In component stylesheets (`dockview/*.scss`, `overlay/*.scss` and so on), read a token with `dv.ref('token-name')`, which expands the registry fallback chain. Declare a `--dv-*` value there only when it is scoped to that element (such as `--dv-transition-duration` on a drop target) or is a zero-specificity reset (`:where(...)`), never to restyle a theme's token. Don't key component rules off a theme class (`.dockview-theme-x .dv-tab { ... }`): add a token for what varies and let the theme set it. The guard test does not cover component stylesheets, so this one is on review.
+- **Don't add weight under a theme class.** A rule in core that matches only inside a theme (or ties its specificity to one) can silently stop app overrides from applying.
+
+### Theme roots
+
+- A theme root is any element with a class starting `dockview-theme-`, and any dock's `.dv-shell` nested inside another dock, a popout or a themed wrapper. A top-level dock with an unprefixed custom theme class is deliberately not a root, so values an app sets on `:root` or a wrapper still reach it.
+- The tests in `themeStylesheet.spec.ts` (`theme root selectors`) pin these cases. Change them together with the selector.
+
+### Layout switches
+
+- Private `--_dv-layout-*` variables pass state between layout parts (the spaced and sheet layouts set them; `dockview-base-colors` reads them). Theme roots reset them to `initial` so they don't reach a nested dock. A new layout part that hides separators or tab dividers must set them too.
+
+### Adding or changing a token
+
+1. Add its default to the registry in `theme/_tokens.scss`, and read it with `dv.ref(...)` where it is used.
+2. Document it in `packages/docs/src/config/cssVariable.config.ts`. If the theme builder should edit it, add it to `packages/docs/src/components/themeBuilder/tokens.ts` (mark it `derived` when the registry derives it).
+3. `themeReference.spec.ts` fails if the reference misses a public variable or lists one the stylesheet no longer has, or if the builder's tokens disagree with the registry. A variable dockview writes on single elements belongs in that test's `INTERNAL` list instead.
+
+### Theme settings
+
+- Settings JavaScript reads (`gap`, `edgeGroupCollapsedSize`, the `dnd*` settings, `tabGroupIndicator`, `tabAnimation`) live on the `DockviewTheme` object, never in CSS. Read them through `themeSettings` / `resolveThemeSettings(effectiveTheme(...))`, so the defaults and the Abyss fallback apply. Some older code reads `options.theme?.<setting>` directly; that is only equivalent while Abyss leaves the setting unset, so use the resolver in new code.
+- Inline custom properties the dock writes from the theme object (`--dv-group-gap`, the deprecated `--dv-drag-over-border`) go through `themeStyleProperties()`, which applies them to the shell and to every popout window.
+
