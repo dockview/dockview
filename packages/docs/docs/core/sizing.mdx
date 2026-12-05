@@ -149,6 +149,27 @@ sizes in place at that moment as the proportions to preserve, rather than the
 proportions from before it was disabled. Passing `undefined` restores the
 default.
 
+## Gaps between groups
+
+A theme can leave a [`gap`](/docs/core/theming#gap) between neighbouring groups.
+The gap is fixed space that belongs to no group, so every size you read or set
+is the group's own:
+
+- `api.width` / `api.height` and the dimensions passed to a panel are what the
+  group renders at, and `setSize` lands exactly on the size you ask for.
+- Minimum and maximum [constraints](/docs/core/groups/constraints) apply to the
+  group's rendered size, and a group never renders below its minimum.
+- The groups of a row or column plus the gaps between them fill it exactly.
+
+The gap a group brings with it comes out of the room it is given: splitting a
+group gives each half the same share of what the group had less one gap, and a
+hidden group that is shown again takes its room, gap included, from the group at
+the end of its row or column, so the other groups keep their sizes.
+
+Saved layouts do not depend on the gap. A layout saved under a theme with a gap
+loads the same under one without, and the other way round, and loading a layout
+and saving it again gives back the same JSON.
+
 ## Sizing groups after a drop
 
 By default, dropping a panel or group on another group's edge splits the target
@@ -272,3 +293,4 @@ api.updateOptions({
 
 - [Resizing](/docs/core/panels/resizing): set a panel or group's exact height and width programmatically
 - [Constraints](/docs/core/groups/constraints): set minimum and maximum group sizes
+- [Theming](/docs/core/theming#gap): the `gap` theme property

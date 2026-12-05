@@ -6,6 +6,7 @@ import {
     OverflowObserver,
     removeClasses,
     toggleClass,
+    watchElementResize,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -49,6 +50,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _tabsList: HTMLElement;
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
+    private readonly _activeTabResize = new MutableDisposable();
+    private _activeTab: Tab | undefined;
     private readonly _scrollbar: Scrollbar | null = null;
 
     private _tabs: IValueDisposable<Tab>[] = [];
@@ -498,6 +501,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._onOverflowTabsChange,
             this._observerDisposable,
             this._pointerActivation,
+            this._activeTabResize,
+            watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,
             this._onTabDragStart,
@@ -823,21 +828,46 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     setActivePanel(panel: IDockviewPanel | undefined): void {
-        const isVertical = this._direction === 'vertical';
+        this._activeTab = undefined;
 
         for (const tab of this._tabs) {
             const isActivePanel = panel?.id === tab.value.panel.id;
             tab.value.setActive(isActivePanel);
 
             if (isActivePanel) {
-                this._scrollTabIntoView(tab.value.element, isVertical);
+                this._activeTab = tab.value;
             }
         }
+
+        // The tab is measured again whenever it or the strip changes size: a
+        // framework tab mounts its content after activation, and the overflow
+        // button narrows the strip a frame after it first overflows (#1798).
+        this._activeTabResize.value = this._activeTab
+            ? watchElementResize(this._activeTab.element, () =>
+                  this._revealActiveTab()
+              )
+            : Disposable.NONE;
+        this._revealActiveTab();
 
         // Reposition underlines so the wrap-around follows the new active tab
         if (this._tabGroupManager.groupUnderlines.size > 0) {
             this._tabGroupManager.positionUnderlines();
         }
+    }
+
+    private _revealActiveTab(): void {
+        if (!this._activeTab) {
+            return;
+        }
+        const isVertical = this._direction === 'vertical';
+        const element = this._activeTab.element;
+        // A tab without a size is not rendered (a pinned tab's hidden copy in
+        // separate-row mode, a collapsing drag source): it measures as 0 and
+        // would scroll the strip to its start.
+        if ((isVertical ? element.offsetHeight : element.offsetWidth) === 0) {
+            return;
+        }
+        this._scrollTabIntoView(element, isVertical);
     }
 
     /**
@@ -1193,6 +1223,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         const { value, disposable } = this._tabs.splice(index, 1)[0];
         this._tabMap.delete(id);
+
+        if (this._activeTab === value) {
+            this._activeTab = undefined;
+            this._activeTabResize.value = Disposable.NONE;
+        }
 
         disposable.dispose();
         value.dispose();

@@ -134,16 +134,7 @@ const panel2: IDockviewPanel = api.addPanel({
     id: 'panel_2',
     component: 'default',
     position: {
-        referenceGroup: 'panel_1',
-        direction: 'left',
-    },
-});
-
-api.addPanel({
-    id: 'panel_2',
-    component: 'default',
-    position: {
-        referenceGroup: panel2.group,
+        referenceGroup: 'group_1', // a group id, or the group itself
         direction: 'left',
     },
 });
@@ -153,7 +144,31 @@ api.addPanel({
     component: 'default',
     position: {
         referenceGroup: panel2.group,
+        direction: 'left',
+    },
+});
+
+api.addPanel({
+    id: 'panel_4',
+    component: 'default',
+    position: {
+        referenceGroup: panel2.group,
         index: 2, // optionally specify which index to add the panel at
+    },
+});
+```
+
+#### Into a tab group
+
+Pass `at` to add the panel to one of the group's [tab groups](/docs/core/panels/tabGroups), at `index` among its tabs or at the end. `at` works as it does for [`moveTo`](/docs/core/panels/move#tab-groups), and can't be combined with `index`.
+
+```ts
+api.addPanel({
+    id: 'panel_5',
+    component: 'default',
+    position: {
+        referenceGroup: panel2.group,
+        at: { tabGroup, index: 0 },
     },
 });
 ```
