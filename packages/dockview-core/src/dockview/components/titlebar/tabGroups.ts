@@ -1,5 +1,5 @@
 import { forceReflow, toggleClass } from '../../../dom';
-import { effectiveTheme, resolveThemeSettings } from '../../themeSettings';
+import { themeSettingsOf } from '../../themeSettings';
 import { addDisposableListener } from '../../../events';
 import {
     getPanelData,
@@ -471,8 +471,8 @@ export class TabGroupManager {
     }
 
     private _ensureIndicator(): void {
-        const mode = resolveThemeSettings(
-            effectiveTheme(this._ctx.accessor.options.theme)
+        const mode = themeSettingsOf(
+            this._ctx.accessor.options.theme
         ).tabGroupIndicator;
 
         const Ctor =
@@ -709,8 +709,8 @@ export class TabGroupManager {
                     // is drawn by shifting this chip aside, which marks no
                     // boundary of its own.
                     if (
-                        this._ctx.accessor.options.theme?.tabAnimation ===
-                            'smooth' &&
+                        themeSettingsOf(this._ctx.accessor.options.theme)
+                            .tabAnimation === 'smooth' &&
                         !data.tabGroupId
                     ) {
                         return false;

@@ -36,3 +36,10 @@ export function resolveThemeSettings(
     }
     return resolved;
 }
+
+/** The settings of the theme a dock uses: Abyss's when it has none. */
+export function themeSettingsOf(
+    theme: DockviewTheme | undefined
+): ResolvedDockviewThemeSettings {
+    return resolveThemeSettings(effectiveTheme(theme));
+}

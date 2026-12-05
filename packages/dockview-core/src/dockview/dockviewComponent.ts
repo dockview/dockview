@@ -153,7 +153,11 @@ import { ILiveRegionHost } from './liveRegionService';
 import { html5Backend, IDragGhostSpec, pointerBackend } from '../dnd/backend';
 import { DropTargetAnchorContainer } from '../dnd/dropTargetAnchorContainer';
 import { DockviewTheme, ResolvedDockviewThemeSettings } from './theme';
-import { effectiveTheme, resolveThemeSettings } from './themeSettings';
+import {
+    effectiveTheme,
+    resolveThemeSettings,
+    themeSettingsOf,
+} from './themeSettings';
 import {
     EdgeGroupPosition,
     AddEdgeGroupOptions,
@@ -903,7 +907,7 @@ export class DockviewComponent
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
     get themeSettings(): ResolvedDockviewThemeSettings {
-        return resolveThemeSettings(effectiveTheme(this._options.theme));
+        return themeSettingsOf(this._options.theme);
     }
 
     /** Theme classes in `className` go on the shell instead; see updateTheme. */
@@ -1756,7 +1760,7 @@ export class DockviewComponent
                 : undefined,
             disableAutoResizing: options.disableAutoResizing,
             locked: options.locked,
-            margin: options.theme?.gap ?? 0,
+            margin: themeSettingsOf(options.theme).gap,
             className: options.className,
         });
 
@@ -1818,8 +1822,8 @@ export class DockviewComponent
             container,
             this.element,
             (w, h) => this._layoutFromShell(w, h),
-            options.theme?.gap ?? 0,
-            options.theme?.edgeGroupCollapsedSize
+            themeSettingsOf(options.theme).gap,
+            themeSettingsOf(options.theme).edgeGroupCollapsedSize
         );
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.

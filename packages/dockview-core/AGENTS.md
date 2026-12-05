@@ -75,6 +75,6 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 
 ### Theme settings
 
-- Settings JavaScript reads (`gap`, `edgeGroupCollapsedSize`, the `dnd*` settings, `tabGroupIndicator`, `tabAnimation`) live on the `DockviewTheme` object, never in CSS. Read them through `themeSettings` / `resolveThemeSettings(effectiveTheme(...))`, so the defaults and the Abyss fallback apply. Some older code reads `options.theme?.<setting>` directly; that is only equivalent while Abyss leaves the setting unset, so use the resolver in new code.
+- Settings JavaScript reads (`gap`, `edgeGroupCollapsedSize`, the `dnd*` settings, `tabGroupIndicator`, `tabAnimation`) live on the `DockviewTheme` object, never in CSS. Read them through `themeSettings` on the component, or `themeSettingsOf(accessor.options.theme)` where only the options are at hand (test mocks often lack `themeSettings`), so the defaults and the Abyss fallback apply. Never read `options.theme?.<setting>` directly.
 - Inline custom properties the dock writes from the theme object (`--dv-group-gap`, the deprecated `--dv-drag-over-border`) go through `themeStyleProperties()`, which applies them to the shell and to every popout window.
 

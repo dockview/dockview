@@ -1,3 +1,4 @@
+import { themeSettingsOf } from '../../themeSettings';
 import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {
     addClasses,
@@ -627,8 +628,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     // In non-smooth mode only handle group drags here;
                     // individual tab drops are handled by tab Droptargets.
                     if (
-                        this.accessor.options.theme?.tabAnimation !==
-                            'smooth' &&
+                        themeSettingsOf(this.accessor.options.theme)
+                            .tabAnimation !== 'smooth' &&
                         !this._animState.sourceTabGroupId
                     ) {
                         return;
@@ -929,7 +930,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 // Both HTML5 and pointer drags initialize _animState. Cleanup
                 // is wired in both paths: HTML5 via dragend/drop on _tabsList,
                 // pointer via PointerDragController.onDragEnd subscriptions.
-                if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
                     const tabSize = mainAxisSize(
                         tab.element.getBoundingClientRect(),
                         this._direction
@@ -1097,7 +1101,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 this.resetTabTransforms();
                 this._onDrop.fire({ event: event.nativeEvent, ...drop });
 
-                if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
                     const { sourceIndex } = animState;
                     this.runFlipAnimation(
                         firstPositions,
@@ -1405,7 +1412,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             }
         }
 
-        const smooth = this.accessor.options.theme?.tabAnimation === 'smooth';
+        const smooth =
+            themeSettingsOf(this.accessor.options.theme).tabAnimation ===
+            'smooth';
         this._reorder.beginDrag(
             {
                 sourceTabId: '',

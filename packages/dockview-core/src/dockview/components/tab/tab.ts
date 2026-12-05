@@ -1,3 +1,4 @@
+import { themeSettingsOf } from '../../themeSettings';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import { CompositeDisposable } from '../../../lifecycle';
 import {
@@ -128,7 +129,10 @@ export class Tab extends CompositeDisposable {
             if (this.accessor.id === data?.viewId) {
                 // Smooth-reorder takes over the in-flight visual when active,
                 // so individual tab overlays are suppressed for internal drags.
-                if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
                     return false;
                 }
 
@@ -207,7 +211,8 @@ export class Tab extends CompositeDisposable {
                 if (
                     !event.defaultPrevented &&
                     !(event instanceof PointerEvent) &&
-                    this.accessor.options.theme?.tabAnimation === 'smooth'
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
                 ) {
                     // Delay collapse to next frame so the browser
                     // captures the full drag image first.
@@ -372,7 +377,8 @@ export class Tab extends CompositeDisposable {
         // half-width highlighted area, so we disable the small-boundary path
         // entirely (boundary = 0 ⟹ isSmall always false).
         const smallBoundary =
-            this.accessor.options.theme?.dndTabIndicator === 'line'
+            themeSettingsOf(this.accessor.options.theme).dndTabIndicator ===
+            'line'
                 ? Number.POSITIVE_INFINITY
                 : 0;
         return {
