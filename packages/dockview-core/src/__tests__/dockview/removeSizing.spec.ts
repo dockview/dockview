@@ -185,6 +185,63 @@ describe('dockview remove sizing', () => {
         });
     });
 
+    describe('in a floating window', () => {
+        // a / b / c sized 700 / 200 / 100 across a floating window; `g` stays
+        // in the grid. jsdom gives the window no size, so lay its grid out.
+        function createFloating(
+            options: Partial<DockviewComponentOptions> = {}
+        ): DockviewComponent {
+            const dockview = new DockviewComponent(
+                document.createElement('div'),
+                { createComponent: () => new TestPanel(), ...options }
+            );
+            instances.push(dockview);
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'g', component: 'default' });
+            const a = dockview.addPanel({
+                id: 'a',
+                component: 'default',
+                floating: true,
+            });
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { referencePanel: 'g', direction: 'right' },
+            });
+            const c = dockview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { referencePanel: 'b', direction: 'right' },
+            });
+            dockview.moveGroupOrPanel({
+                from: { groupId: b.group.id },
+                to: { group: a.group, position: 'right' },
+            });
+            dockview.moveGroupOrPanel({
+                from: { groupId: c.group.id },
+                to: { group: b.group, position: 'right' },
+            });
+            dockview.getGridviewForGroup(a.group)!.layout(1000, 300);
+            resize(dockview, 'right', 'a', 700);
+            resize(dockview, 'right', 'c', 100);
+            expect(sizes(dockview, 'right')).toEqual([700, 200, 100]);
+            expect(a.group.api.location.type).toBe('floating');
+            return dockview;
+        }
+
+        test('the default shares the row evenly', () => {
+            const dockview = createFloating();
+            remove(dockview, 'b');
+            expect(sizes(dockview, 'right')).toEqual([500, 500]);
+        });
+
+        test('adjacent gives the space to the group before', () => {
+            const dockview = createFloating({ removeSizing: 'adjacent' });
+            remove(dockview, 'b');
+            expect(sizes(dockview, 'right')).toEqual([900, 100]);
+        });
+    });
+
     test.each([
         'adjacent',
         'distribute',

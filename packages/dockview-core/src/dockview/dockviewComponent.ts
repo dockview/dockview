@@ -6979,11 +6979,10 @@ export class DockviewComponent
         return panel;
     }
 
-    /** `undefined` keeps each gridview's own removal default. */
-    private sizingForRemove(): Sizing | undefined {
+    private sizingForRemove(): Sizing {
         return this.options.removeSizing === 'adjacent'
             ? Sizing.Adjacent
-            : undefined;
+            : Sizing.Distribute;
     }
 
     /**
