@@ -1,0 +1,35 @@
+@use 'tokens' as dv;
+
+// Every theme root re-declares the registry tokens, at zero specificity so the
+// theme's own values win. They resolve per theme, so a dock nested in another
+// theme's panel doesn't inherit the host's colours, radii or padding (other
+// theme-specific tokens, such as the tab gap, do inherit), and app code
+// reading var(--dv-*) sees them. Hover and the context menu background fall
+// back where they are used (the keyboard-docking hint tells unset apart).
+// A theme root is any element with a class starting `dockview-theme-` (not
+// one merely containing it), such as an app's wrapper, and any dock's shell
+// nested inside another dock or theme root, whatever its theme's class names.
+// A top-level shell with other class names is not one, so values an app sets
+// on an ancestor (`:root`, a wrapper) still reach it.
+:where(
+        [class^='dockview-theme-'],
+        [class*=' dockview-theme-'],
+        :is(
+                .dv-shell,
+                .dv-popout-window,
+                [class^='dockview-theme-'],
+                [class*=' dockview-theme-']
+            )
+            .dv-shell
+    ) {
+    @include dv.declare-all(
+        $except: (
+            'tab-inactive-hover-background-color',
+            'context-menu-background-color',
+        )
+    );
+    // Layout switches (set by the spaced and sheet layouts) don't reach a
+    // nested dock.
+    --_dv-layout-separator: initial;
+    --_dv-layout-tab-divider: initial;
+}

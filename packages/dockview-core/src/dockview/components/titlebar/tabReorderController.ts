@@ -1,3 +1,4 @@
+import { themeSettingsOf } from '../../themeSettings';
 import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {
     forceReflow,
@@ -464,7 +465,8 @@ export class TabReorderController extends CompositeDisposable {
      */
     private takesOverExternalDrag(data: PanelTransfer): boolean {
         return (
-            this.accessor.options.theme?.tabAnimation === 'smooth' &&
+            themeSettingsOf(this.accessor.options.theme).tabAnimation ===
+                'smooth' &&
             // A locked group takes no new panels from its header.
             !this.group.locked &&
             (data.panelId !== null || !!data.tabGroupId)
@@ -668,7 +670,8 @@ export class TabReorderController extends CompositeDisposable {
         // Droptargets; only chip drags need tabs-list-level handling so drops on
         // void space still work.
         if (
-            this.accessor.options.theme?.tabAnimation !== 'smooth' &&
+            themeSettingsOf(this.accessor.options.theme).tabAnimation !==
+                'smooth' &&
             !data?.tabGroupId
         ) {
             return false;
@@ -847,7 +850,10 @@ export class TabReorderController extends CompositeDisposable {
         this._animState.currentInsertionIndex = insertionIndex;
         this._animState.targetTabGroupId = targetTabGroupId;
 
-        if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+        if (
+            themeSettingsOf(this.accessor.options.theme).tabAnimation ===
+            'smooth'
+        ) {
             this.applyDragOverTransforms(false, layout);
         }
     }
@@ -1581,7 +1587,10 @@ export class TabReorderController extends CompositeDisposable {
         }
 
         if (isLocal) {
-            if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+            if (
+                themeSettingsOf(this.accessor.options.theme).tabAnimation ===
+                'smooth'
+            ) {
                 this._clearGroupDragClasses(sourceTabGroupId);
                 const firstPositions = this.snapshotTabPositions();
                 this.resetTabTransforms();

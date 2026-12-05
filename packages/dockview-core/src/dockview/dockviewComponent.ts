@@ -152,7 +152,12 @@ import { IRootDropTargetHost } from './rootDropTargetService';
 import { ILiveRegionHost } from './liveRegionService';
 import { html5Backend, IDragGhostSpec, pointerBackend } from '../dnd/backend';
 import { DropTargetAnchorContainer } from '../dnd/dropTargetAnchorContainer';
-import { themeAbyss } from './theme';
+import { DockviewTheme, ResolvedDockviewThemeSettings } from './theme';
+import {
+    effectiveTheme,
+    resolveThemeSettings,
+    themeSettingsOf,
+} from './themeSettings';
 import {
     EdgeGroupPosition,
     AddEdgeGroupOptions,
@@ -454,7 +459,46 @@ export interface PopoutGroup {
     readonly window: Window;
 }
 
+/** A theme class or one of the layout parts that combine with it. */
+function isThemeClass(cls: string): boolean {
+    return (
+        cls.startsWith('dockview-theme-') ||
+        cls === 'dockview-spaced' ||
+        cls === 'dockview-tabs-connected' ||
+        cls === 'dockview-base-colors'
+    );
+}
+
+/**
+ * The theme classes of the `className` option. They go on the shell with the
+ * theme, so edge groups and drop previews (which mount outside the component
+ * root) follow them too.
+ */
+function themeClassesOf(className: string | undefined): string[] {
+    return (className ?? '').split(/\s+/).filter(isThemeClass);
+}
+
+/**
+ * The shell's theme classes: a theme applied through `className` replaces the
+ * theme object's class, and layout parts in `className` add to it.
+ */
+function shellThemeClassName(
+    theme: DockviewTheme | undefined,
+    className: string | undefined
+): string | undefined {
+    const fromClassName = themeClassesOf(className);
+    const replacesTheme = fromClassName.some((cls) =>
+        cls.startsWith('dockview-theme-')
+    );
+    const classes = replacesTheme
+        ? fromClassName
+        : [theme?.className, ...fromClassName];
+    return classes.filter(Boolean).join(' ') || undefined;
+}
+
 export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
+    /** The active theme's settings, with defaults for those it leaves unset. */
+    readonly themeSettings: ResolvedDockviewThemeSettings;
     readonly activePanel: IDockviewPanel | undefined;
     readonly totalPanels: number;
     readonly panels: IDockviewPanel[];
@@ -676,6 +720,9 @@ export class DockviewComponent
     private readonly _pendingLocationChanges = new Map<object, () => void>();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
+    // every popout window not yet closed, opening or open; updateTheme
+    // keeps their themes in step with the main window's
+    private readonly _livePopoutWindows = new Set<PopoutWindow>();
     // Current operation origin. Defaults to `'user'`; the DockviewApi boundary
     // flips it to `'api'` for the duration of a programmatic call via
     // `withOrigin`. Nested operations inherit the outermost origin (tracked by
@@ -858,6 +905,18 @@ export class DockviewComponent
 
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
+
+    get themeSettings(): ResolvedDockviewThemeSettings {
+        return themeSettingsOf(this._options.theme);
+    }
+
+    /** Theme classes in `className` go on the shell instead; see updateTheme. */
+    protected override rootClassName(className: string | undefined): string {
+        return (className ?? '')
+            .split(/\s+/)
+            .filter((cls) => cls && !isThemeClass(cls))
+            .join(' ');
+    }
 
     private readonly _onDidActiveGroupChange = new Emitter<
         DockviewGroupPanel | undefined
@@ -1163,7 +1222,7 @@ export class DockviewComponent
         if (!content) {
             return undefined;
         }
-        return this.options.theme?.dndPanelOverlay === 'group'
+        return this.themeSettings.dndPanelOverlay === 'group'
             ? (content.parentElement ?? content)
             : content;
     }
@@ -1701,7 +1760,7 @@ export class DockviewComponent
                 : undefined,
             disableAutoResizing: options.disableAutoResizing,
             locked: options.locked,
-            margin: options.theme?.gap ?? 0,
+            margin: themeSettingsOf(options.theme).gap,
             className: options.className,
         });
 
@@ -1763,8 +1822,8 @@ export class DockviewComponent
             container,
             this.element,
             (w, h) => this._layoutFromShell(w, h),
-            options.theme?.gap ?? 0,
-            options.theme?.edgeGroupCollapsedSize
+            themeSettingsOf(options.theme).gap,
+            themeSettingsOf(options.theme).edgeGroupCollapsedSize
         );
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
@@ -2083,7 +2142,12 @@ export class DockviewComponent
             return this.addPopoutGroup(itemToPopout.group, options);
         }
 
-        const theme = getDockviewTheme(this.gridview.element);
+        // The main window's theme classes, as updateTheme puts on the shell.
+        const theme =
+            shellThemeClassName(
+                effectiveTheme(this._options.theme),
+                this._options.className
+            ) ?? getDockviewTheme(this.gridview.element);
         const element = this.element;
 
         // Always returns absolute *screen* coordinates. A caller-supplied /
@@ -2147,10 +2211,16 @@ export class DockviewComponent
             }
         );
 
+        _window.updateTheme(theme ?? '', this.themeStyleProperties());
+        this._livePopoutWindows.add(_window);
+
         const popoutWindowDisposable = new CompositeDisposable(
             _window,
             _window.onDidClose(() => {
                 popoutWindowDisposable.dispose();
+            }),
+            Disposable.from(() => {
+                this._livePopoutWindows.delete(_window);
             })
         );
         this._openingPopoutWindows.add(popoutWindowDisposable);
@@ -2181,6 +2251,8 @@ export class DockviewComponent
                         logFailedPopout(failure);
                         this._onDidOpenPopoutWindowFail.fire(failure);
                     }
+                    // A window gone before it opened may never fire onDidClose.
+                    popoutWindowDisposable.dispose();
                     return false;
                 }
 
@@ -2347,7 +2419,9 @@ export class DockviewComponent
                 const anchor = document.createElement('div');
                 const dropTargetContainer = new DropTargetAnchorContainer(
                     anchor,
-                    { disabled: this.rootDropTargetContainer.disabled }
+                    {
+                        disabled: this.rootDropTargetContainer.disabled,
+                    }
                 );
                 popoutContainer.appendChild(anchor);
 
@@ -2527,6 +2601,8 @@ export class DockviewComponent
             })
             .catch((err) => {
                 this._openingPopoutWindows.delete(popoutWindowDisposable);
+                // Its setup failed part way, so stop updating its theme.
+                this._livePopoutWindows.delete(_window);
                 console.error('dockview: failed to create popout.', err);
                 return false;
             });
@@ -3060,7 +3136,7 @@ export class DockviewComponent
                 : undefined,
             orientation,
             this.gridview.locked,
-            this.options.theme?.gap ?? 0
+            this.themeSettings.gap
         );
     }
 
@@ -3270,7 +3346,8 @@ export class DockviewComponent
             }
         }
 
-        if ('theme' in options) {
+        // `className` can apply or remove a theme's drop-preview styling.
+        if ('theme' in options || 'className' in options) {
             this.updateTheme();
         }
 
@@ -7093,41 +7170,55 @@ export class DockviewComponent
             : orthogonal(rootOrientation);
     }
 
-    private updateTheme(): void {
-        const theme = this._options.theme ?? themeAbyss;
-        // Apply the theme class only to the shell so edge groups and the
-        // main grid both inherit its CSS custom properties via the cascade.
-        // Re-declaring it on `.dv-dockview` would block consumer overrides
-        // set on the shell from reaching the dockview subtree.
-        this._shellThemeClassnames?.setClassNames(theme.className);
+    /** The custom properties the theme object sets inline on the shell. */
+    private themeStyleProperties(): Record<string, string | undefined> {
+        const theme = effectiveTheme(this._options.theme);
+        return {
+            // Lets the spaced layouts pad the dock by the same gap. Left unset
+            // when the theme object has no gap, so their own padding applies.
+            '--dv-group-gap':
+                theme.gap === undefined
+                    ? undefined
+                    : `${resolveThemeSettings(theme).gap}px`,
+            // Deprecated but still honoured. Inline, so it overrides the
+            // theme's CSS; prefer setting `--dv-drag-over-border` in CSS.
+            '--dv-drag-over-border': theme.dndOverlayBorder, // NOSONAR
+        };
+    }
 
-        const gap = theme.gap ?? 0;
+    private updateTheme(): void {
+        const theme = effectiveTheme(this._options.theme);
+        // Theme classes go only on the shell so edge groups, drop previews and
+        // the main grid all inherit its CSS custom properties. Re-declaring
+        // them on `.dv-dockview` would block consumer overrides set on the
+        // shell from reaching the dockview subtree.
+        const themeClassName =
+            shellThemeClassName(theme, this._options.className) ?? '';
+        this._shellThemeClassnames?.setClassNames(themeClassName);
+
+        const shell = this._shellManager?.element;
+        const settings = resolveThemeSettings(theme);
+
+        const gap = settings.gap;
         this.gridview.margin = gap;
         for (const gridview of this.nestedGridviews()) {
             gridview.margin = gap;
         }
-        this._shellManager?.updateTheme(
-            gap,
-            theme.edgeGroupCollapsedSize ?? 35
-        );
-
-        if (theme.dndOverlayBorder === undefined) {
-            this.element.style.removeProperty('--dv-drag-over-border');
-            this._shellManager?.element.style.removeProperty(
-                '--dv-drag-over-border'
-            );
-        } else {
-            this.element.style.setProperty(
-                '--dv-drag-over-border',
-                theme.dndOverlayBorder
-            );
-            this._shellManager?.element.style.setProperty(
-                '--dv-drag-over-border',
-                theme.dndOverlayBorder
-            );
+        this._shellManager?.updateTheme(gap, settings.edgeGroupCollapsedSize);
+        const properties = this.themeStyleProperties();
+        for (const [name, value] of Object.entries(properties)) {
+            if (value === undefined) {
+                shell?.style.removeProperty(name);
+            } else {
+                shell?.style.setProperty(name, value);
+            }
+        }
+        // Popout windows follow too, including any still opening.
+        for (const popout of this._livePopoutWindows) {
+            popout.updateTheme(themeClassName, properties);
         }
 
-        switch (theme.dndOverlayMounting) {
+        switch (settings.dndOverlayMounting) {
             case 'absolute':
                 this.rootDropTargetContainer.disabled = false;
                 break;
@@ -7139,7 +7230,7 @@ export class DockviewComponent
 
         // Toggle a CSS class so theme stylesheets can scope pure-CSS
         // tab group indicator rules to the 'none' mode only.
-        const indicatorNone = (theme.tabGroupIndicator ?? 'wrap') === 'none';
+        const indicatorNone = settings.tabGroupIndicator === 'none';
         toggleClass(this.element, 'dv-tab-group-indicator-none', indicatorNone);
         if (this._shellManager) {
             toggleClass(

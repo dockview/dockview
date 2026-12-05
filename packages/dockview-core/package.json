@@ -66,6 +66,18 @@
     "README.md",
     "LICENCE.md"
   ],
+  "nx": {
+    "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/docs/src/config/cssVariable.config.ts",
+          "{workspaceRoot}/packages/docs/src/components/themeBuilder/tokens.ts"
+        ]
+      }
+    }
+  },
   "scripts": {
     "build:bundle": "rolldown -c rolldown.config.mjs",
     "build:cjs": "tsc --build ./tsconfig.json --verbose --extendedDiagnostics",

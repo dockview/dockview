@@ -1,0 +1,97 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── GitHub Dark ─────────────────────────────────────────────────────────────
+
+@mixin dockview-palette-github-dark {
+    --dv-color-gh-canvas-default: #0d1117;
+    --dv-color-gh-canvas-subtle: #161b22;
+    --dv-color-gh-canvas-inset: #010409;
+    --dv-color-gh-border: #30363d;
+    --dv-color-gh-border-muted: #21262d;
+    --dv-color-gh-fg-default: #e6edf3;
+    --dv-color-gh-fg-muted: #8b949e;
+    --dv-color-gh-fg-subtle: #6e7681;
+    --dv-color-gh-accent: #58a6ff;
+}
+
+@mixin dockview-theme-github-dark-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-gh-canvas-default);
+    --dv-foreground-color: var(--dv-color-gh-fg-default);
+    --dv-accent-color: var(--dv-color-gh-accent);
+
+    @include dockview-palette-github-dark();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-gh-fg-muted);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-gh-fg-muted);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(139, 148, 158, 0.7);
+    --dv-separator-border: var(--dv-color-gh-border);
+    --dv-paneview-header-border-color: var(--dv-color-gh-border);
+    --dv-scrollbar-background-color: rgba(48, 54, 61, 0.7);
+    --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.05);
+
+    --dv-activegroup-tab-marker-color: #f78166;
+    --dv-inactivegroup-tab-marker-color: rgba(247, 129, 102, 0.4);
+    --dv-drag-over-background-color: rgba(88, 166, 255, 0.15);
+}
+
+.dockview-theme-github-dark {
+    @include dockview-theme-github-dark-mixin();
+}
+
+.dockview-theme-github-dark-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-gh-canvas-inset);
+    --dv-foreground-color: var(--dv-color-gh-fg-default);
+    --dv-accent-color: var(--dv-color-gh-accent);
+
+    @include dockview-palette-github-dark();
+
+    --dv-drag-over-background-color: rgba(88, 166, 255, 0.1);
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-gh-border
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-gh-border
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-canvas-subtle
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-gh-fg-muted);
+    // The visible-panel tab sits on the lighter `gh-border` pill here.
+    --dv-inactivegroup-visiblepanel-tab-color: #9a9fa7;
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(139, 148, 158, 0.7);
+    --dv-paneview-header-border-color: var(--dv-color-gh-border);
+    --dv-scrollbar-background-color: rgba(48, 54, 61, 0.7);
+    --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.05);
+
+    --dv-floating-group-border: 2px solid var(--dv-color-gh-canvas-inset);
+}

@@ -1,0 +1,164 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+@use '../parts/connected-tabs' as *;
+@use '../parts/sheet' as *;
+
+// ─── Slate ───────────────────────────────────────────────────────────────────
+// Cool-slate theme using connected tabs and the sheet layout. The --dv-* tokens
+// derive from the --dv-color-slate-* ramp, so the dark variant only re-maps it.
+
+@mixin dockview-theme-slate-light-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: light;
+
+    // ── Neutral ramp ─────────────────────────────────────────────────────────
+    // Feeds the semantic tokens below; the dark mixin re-maps the same steps.
+    --dv-color-slate-background: #ffffff; // sheets: content + selected tab
+    --dv-color-slate-1: #ededee; // canvas: gaps, strips, rails
+    --dv-color-slate-2: #e5e7eb; // hairlines
+    --dv-color-slate-3: #d1d5db; // dividers, popup borders
+    --dv-color-slate-4: #9ca3af; // sash highlight
+    --dv-color-slate-5: #4b5563; // muted text
+    --dv-color-slate-accent: #2563eb;
+
+    // ── Structure ────────────────────────────────────────────────────────────
+    @include dockview-design-sheet-mixin();
+    --dv-tab-font-size: 13px;
+
+    --dv-floating-inset: 5px;
+    --dv-floating-frame-color: var(--dv-color-slate-1);
+    --dv-drop-target-border-radius: 4px;
+
+    // ── Derived dockview tokens ──────────────────────────────────────────────
+    --dv-group-view-background-color: var(--dv-color-slate-1);
+    --dv-tabs-and-actions-container-background-color: var(--dv-color-slate-1);
+
+    // Selected tab = sheet colour (the merge); other tabs are bare text.
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-slate-background
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-slate-background
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+
+    --dv-activegroup-visiblepanel-tab-color: var(--dv-color-slate-accent);
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-slate-5);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-slate-5);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(75, 85, 99, 0.7);
+
+    --dv-tab-divider-color: var(--dv-color-slate-3);
+    --dv-paneview-header-border-color: var(--dv-color-slate-2);
+    --dv-paneview-active-outline-color: var(--dv-color-slate-accent);
+    --dv-active-sash-color: var(--dv-color-slate-4);
+    --dv-scrollbar-background-color: rgba(0, 0, 0, 0.18);
+    --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.05);
+
+    // Popups sit on a sheet, not the canvas.
+    --dv-context-menu-background-color: var(--dv-color-slate-background);
+    --dv-context-menu-border-color: var(--dv-color-slate-3);
+
+    --dv-floating-titlebar-handle-color: var(--dv-color-slate-3);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    --dv-floating-border: 1px solid rgba(0, 0, 0, 0.1);
+
+    // Two-colour drop feedback (blue = into group, green = to an edge).
+    --dv-drag-over-background-color: rgba(59, 130, 246, 0.1);
+    --dv-drag-over-border-color: #5f86c4;
+    --dv-drag-over-border: 2px solid #5f86c4;
+    --dv-dnd-compass-color: #5f86c4;
+    --dv-dnd-compass-cell-color: rgba(59, 130, 246, 0.2);
+    --dv-dnd-compass-edge-cell-color: rgba(16, 185, 129, 0.12);
+    --dv-dnd-compass-active-cell-color: rgba(59, 130, 246, 0.45);
+
+    // Fixed values this theme was designed with.
+    --dv-edge-dock-indicator-color: rgba(56, 139, 253, 0.9);
+    --dv-icon-hover-background-color: rgba(90, 93, 94, 0.31);
+    --dv-tabs-container-scrollbar-color: #888;
+}
+
+@mixin dockview-theme-slate-dark-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // ── Neutral ramp (dark re-map of the light mixin's steps) ────────────────
+    --dv-color-slate-background: #000000; // sheets: content + selected tab
+    --dv-color-slate-1: #1c1c1c; // canvas: gaps, strips, rails
+    --dv-color-slate-2: #2a2a2a; // hairlines
+    --dv-color-slate-3: #3a3a3a; // dividers, popup borders
+    --dv-color-slate-4: #525252; // sash highlight
+    --dv-color-slate-5: #8b8b8b; // muted text (≥4.5:1 on the canvas)
+    --dv-color-slate-accent: #3b7de7;
+
+    // ── Structure ────────────────────────────────────────────────────────────
+    @include dockview-design-sheet-mixin();
+    --dv-tab-font-size: 13px;
+
+    --dv-floating-inset: 5px;
+    --dv-floating-frame-color: var(--dv-color-slate-1);
+    --dv-drop-target-border-radius: 4px;
+
+    // ── Derived dockview tokens ──────────────────────────────────────────────
+    --dv-group-view-background-color: var(--dv-color-slate-1);
+    --dv-tabs-and-actions-container-background-color: var(--dv-color-slate-1);
+
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-slate-background
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-slate-background
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+
+    // On the black sheet the selected label is near-white rather than the
+    // accent (which is kept for focus, outlines and drop feedback).
+    --dv-activegroup-visiblepanel-tab-color: #e5e7eb;
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-slate-5);
+    --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-slate-5);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(139, 139, 139, 0.7);
+
+    --dv-tab-divider-color: var(--dv-color-slate-3);
+    --dv-paneview-header-border-color: var(--dv-color-slate-2);
+    --dv-paneview-active-outline-color: var(--dv-color-slate-accent);
+    --dv-active-sash-color: var(--dv-color-slate-4);
+    --dv-scrollbar-background-color: rgba(255, 255, 255, 0.18);
+    --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.06);
+
+    --dv-context-menu-background-color: var(--dv-color-slate-background);
+    --dv-context-menu-border-color: var(--dv-color-slate-3);
+
+    --dv-floating-titlebar-handle-color: var(--dv-color-slate-3);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+    --dv-floating-border: 1px solid rgba(255, 255, 255, 0.1);
+
+    --dv-drag-over-background-color: rgba(59, 130, 246, 0.15);
+    --dv-drag-over-border-color: #5f86c4;
+    --dv-drag-over-border: 2px solid #5f86c4;
+    --dv-dnd-compass-color: #5f86c4;
+    --dv-dnd-compass-cell-color: rgba(59, 130, 246, 0.25);
+    --dv-dnd-compass-edge-cell-color: rgba(16, 185, 129, 0.15);
+    --dv-dnd-compass-active-cell-color: rgba(59, 130, 246, 0.5);
+
+    // Fixed values this theme was designed with.
+    --dv-edge-dock-indicator-color: rgba(56, 139, 253, 0.9);
+    --dv-icon-hover-background-color: rgba(90, 93, 94, 0.31);
+    --dv-tabs-container-scrollbar-color: #888;
+}
+
+.dockview-theme-slate {
+    @include dockview-theme-slate-light-mixin();
+}
+
+.dockview-theme-slate-dark {
+    @include dockview-theme-slate-dark-mixin();
+}
