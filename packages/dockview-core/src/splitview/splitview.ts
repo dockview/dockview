@@ -482,6 +482,10 @@ export class Splitview {
         index: number = this.viewItems.length,
         skipLayout?: boolean
     ): void {
+        if (typeof size !== 'number' && size.type === 'adjacent') {
+            throw new Error('Sizing.Adjacent only applies to removeView');
+        }
+
         const container = document.createElement('div');
         container.className = 'dv-view';
 
@@ -750,6 +754,10 @@ export class Splitview {
         sizing?: Sizing,
         skipLayout = false
     ): IView {
+        if (sizing?.type === 'adjacent' && skipLayout) {
+            throw new Error('Sizing.Adjacent requires a layout');
+        }
+
         const viewItem = this.viewItems.splice(index, 1)[0];
         viewItem.dispose();
 
