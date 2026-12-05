@@ -16,7 +16,9 @@ Popout groups **cannot** be maximized. Calling maximize function on groups in th
 Dockview has built-in support for opening groups in new windows.
 Each popout window hosts its own nested layout, so you can dock multiple groups
 together inside a single popout window, and you can have as many popout windows
-as needed.
+as needed. When a group leaves a window that holds several, the remaining groups
+are resized the same way as in the main grid, following
+[`removeSizing`](/docs/core/sizing#sizing-groups-after-a-removal).
 
 The popout lifecycle is observable: `onDidAddPopoutGroup` /
 `onDidRemovePopoutGroup` fire as windows open and close (or dock back), and

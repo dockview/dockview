@@ -90,7 +90,10 @@ type ViewItemSize = number | { cachedVisibleSize: number };
 export type DistributeSizing = { type: 'distribute' };
 export type SplitSizing = { type: 'split'; index: number };
 export type InvisibleSizing = { type: 'invisible'; cachedVisibleSize: number };
-/** On removal, the freed space goes to the nearest visible neighbour. */
+/**
+ * On removal, the freed space goes to the nearest visible neighbour. Not
+ * valid on add.
+ */
 export type AdjacentSizing = { type: 'adjacent' };
 export type Sizing =
     | DistributeSizing

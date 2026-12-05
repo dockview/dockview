@@ -221,7 +221,9 @@ how programmatic `addPanel` calls size groups.
 By default, a group leaving its row or column shares its space out evenly
 between the groups that remain. This happens when a group's last panel is
 closed, when `removeGroup` is called, and when the only panel in a group is
-dragged elsewhere, whether that destroys the group or moves it.
+dragged elsewhere, whether that destroys the group or moves it. It applies in
+the main grid and inside [floating](/docs/core/groups/floatingGroups) and
+[popout](/docs/core/groups/popoutGroups) windows that hold several groups.
 
 Set `removeSizing` to `'adjacent'` to give the freed space to the group before
 the removed one instead, or to the group after it when the removed group was
@@ -236,8 +238,7 @@ closing that split hands the space back.
 | `'adjacent'` | 90% | | 10% |
 
 Minimum and maximum size constraints still apply: space the adjacent group
-cannot take is shared with the other groups. A hidden group is skipped. The
-same rules apply inside floating and popout windows that hold several groups.
+cannot take is shared with the other groups. A hidden group is skipped.
 
 <FrameworkSpecific framework='JavaScript'>
 ```ts
