@@ -1056,10 +1056,17 @@ export class Gridview implements IDisposable {
 
             let newSiblingSize: number | Sizing = 0;
 
-            const newSiblingCachedVisibleSize =
+            // A hidden leaf keeps its size for when it is shown again. The new
+            // branch holds a visible view, so it takes that size, and the
+            // hidden leaf stays hidden inside it. Its cached size is on the
+            // parent's axis, so inside the branch it gets half of the branch
+            // less the gap instead, as a split of a visible leaf would.
+            const cachedVisibleSize =
                 grandParent.getChildCachedVisibleSize(parentIndex);
-            if (typeof newSiblingCachedVisibleSize === 'number') {
-                newSiblingSize = Sizing.Invisible(newSiblingCachedVisibleSize);
+            if (typeof cachedVisibleSize === 'number') {
+                newSiblingSize = Sizing.Invisible(
+                    Math.max(0, parent.orthogonalSize - this.margin) / 2
+                );
             }
 
             // Replace the leaf with the new branch at the leaf's own size, the
@@ -1067,7 +1074,8 @@ export class Gridview implements IDisposable {
             // re-add at that size, so the siblings never change size.
             // BranchNode.removeChild(index) is a domain method, not the DOM
             // Node.removeChild.
-            const leafSize = grandParent.getChildSize(parentIndex);
+            const leafSize =
+                cachedVisibleSize ?? grandParent.getChildSize(parentIndex);
             const child = grandParent.removeChild(parentIndex, undefined, true);
             child.dispose();
 

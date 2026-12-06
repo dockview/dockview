@@ -204,6 +204,46 @@ describe('gridview', () => {
         restored.dispose();
     });
 
+    test('splitting a hidden view orthogonally gives the new view the hidden slot', () => {
+        const gridview = new Gridview(
+            false,
+            { separatorBorder: '' },
+            Orientation.HORIZONTAL
+        );
+        gridview.margin = 10;
+        gridview.layout(1000, 1000);
+
+        const views = [
+            new MockGridview(),
+            new MockGridview(),
+            new MockGridview(),
+        ];
+        gridview.addView(views[0], Sizing.Distribute, [0]);
+        gridview.addView(views[1], Sizing.Distribute, [1]);
+        gridview.addView(views[2], Sizing.Distribute, [2]);
+
+        const before = views.map((view) => view.width);
+        gridview.setViewVisible([1], false);
+
+        // split the hidden middle leaf vertically, which wraps it in a new branch
+        const added = new MockGridview();
+        gridview.addView(added, Sizing.Distribute, [1, 1]);
+
+        expect(gridview.isViewVisible([1, 0])).toBe(false);
+        expect(added.width).toBeCloseTo(before[1]);
+        expect(added.height).toBe(1000);
+        expect(views[0].width).toBeCloseTo(before[0]);
+        expect(views[2].width).toBeCloseTo(before[2]);
+
+        // showing the hidden leaf again splits the slot with the new view
+        gridview.setViewVisible([1, 0], true);
+        expect(views[1].width).toBeCloseTo(before[1]);
+        expect(views[1].height + added.height + 10).toBe(1000);
+        expect(views[1].height).toBeGreaterThan(0);
+        expect(added.height).toBeGreaterThan(0);
+        gridview.dispose();
+    });
+
     test('a nested branch with all children hidden round-trips hidden, not visible at size 0', () => {
         const gridview = new Gridview(
             false,
