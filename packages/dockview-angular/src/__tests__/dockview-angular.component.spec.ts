@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ApplicationRef, Component, DebugElement } from '@angular/core';
+import { ApplicationRef, Component, DebugElement, input } from '@angular/core';
 import { By } from '@angular/platform-browser';
 
 import { DockviewAngularComponent } from '../lib/dockview/dockview-angular.component';
@@ -278,6 +278,20 @@ class ProbeWatermarkComponent {}
 })
 class ProbeLeftActionsComponent {}
 
+@Component({
+    standalone: true,
+    selector: 'probe-signal-params',
+    template: '<div class="probe-signal-params">{{ params().label }}</div>',
+})
+class ProbeSignalParamsComponent {
+    readonly params = input(
+        { label: '' },
+        {
+            alias: 'panelParams',
+        }
+    );
+}
+
 /**
  * Renderer inputs (`defaultTabComponent`, `watermarkComponent`, the header
  * action inputs) must reach dockview-core both at init and when rebound after
@@ -320,6 +334,30 @@ describe('DockviewAngularComponent renderer inputs', () => {
     afterEach(() => {
         fixture.componentInstance.getDockviewApi()?.dispose();
         fixture.destroy();
+    });
+
+    it('sets signal params on panel creation and update', () => {
+        const api = init({
+            components: { probe: ProbeSignalParamsComponent },
+        });
+
+        const panel = api.addPanel({
+            id: 'p1',
+            component: 'probe',
+            params: { label: 'Initial' },
+        });
+        appRef.tick();
+
+        const renderedLabel = () =>
+            fixture.nativeElement.querySelector('.probe-signal-params')
+                ?.textContent;
+
+        expect(renderedLabel()).toBe('Initial');
+
+        panel.api.updateParameters({ label: 'Updated' });
+        appRef.tick();
+
+        expect(renderedLabel()).toBe('Updated');
     });
 
     describe('defaultTabComponent', () => {

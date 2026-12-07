@@ -7,6 +7,7 @@ import {
     EmbeddedViewRef,
     EnvironmentInjector,
     Injector,
+    reflectComponentType,
     TemplateRef,
     Type,
     ViewChild,
@@ -77,6 +78,7 @@ export class AngularRenderer<T = unknown>
     private viewRef: EmbeddedViewRef<T> | null = null;
     private _element: HTMLElement | null = null;
     private readonly appRef: ApplicationRef;
+    private readonly inputNames = new Map<string, string>();
 
     constructor(private readonly options: AngularRendererOptions<T>) {
         this.appRef = options.injector.get(ApplicationRef);
@@ -113,15 +115,20 @@ export class AngularRenderer<T = unknown>
     }
 
     update(params: Parameters): void {
-        // Only component can have parameters
-        if (!this.componentRef) {
+        const componentRef = this.componentRef;
+        if (!componentRef) {
             return;
         }
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
+        const instance = componentRef.instance as Record<string, unknown>;
 
-        for (const key of Object.keys(params)) {
-            instance[key] = params[key];
+        for (const [key, value] of Object.entries(params)) {
+            const inputName = this.inputNames.get(key);
+            if (inputName !== undefined) {
+                componentRef.setInput(inputName, value);
+            } else {
+                instance[key] = value;
+            }
         }
 
         if (this.viewRef) {
@@ -167,6 +174,10 @@ export class AngularRenderer<T = unknown>
                 environmentInjector,
             }
         );
+
+        for (const input of reflectComponentType(component)?.inputs ?? []) {
+            this.inputNames.set(input.propName, input.templateName);
+        }
 
         // Set initial parameters. NOTE: this runs before `viewRef` is assigned
         // below, so update()'s markForCheck is a no-op here; the initial render
