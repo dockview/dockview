@@ -95,6 +95,17 @@ class AliasedPart implements OnInit {
     }
 }
 
+@Component({
+    selector: 'named-params-part',
+    template: `<i class="part">{{ api().id }}|{{ record() }}|{{ label }}|{{ params().recordId }}|{{ params().api }}|{{ params().panelApi }}</i>`,
+})
+class NamedParamsPart {
+    readonly api = input.required<{ id: string }>({ alias: 'panelApi' });
+    readonly params = input.required<Record<string, string>>();
+    readonly record = input('default', { alias: 'recordId' });
+    @Input() label = 'untouched';
+}
+
 @Component({ selector: 'blank-panel', template: '' })
 class BlankPanel {}
 
@@ -166,6 +177,7 @@ class SignalChip {
     template: `
         <dv-dockview
             [components]="components"
+            [bindPanelParams]="bindPanelParams"
             [tabComponents]="tabComponents"
             [defaultTabComponent]="defaultTabComponent"
             [watermarkComponent]="watermarkComponent"
@@ -178,6 +190,7 @@ class SignalChip {
 })
 class HostComponent {
     components: Record<string, Type<unknown>> = { blank: BlankPanel };
+    bindPanelParams = false;
     tabComponents: Record<string, Type<unknown>> = {};
     defaultTabComponent?: Type<unknown>;
     watermarkComponent?: Type<unknown>;
@@ -239,6 +252,70 @@ describe.each([
             (fixture.nativeElement as HTMLElement).querySelectorAll('.part'),
             (element) => element.textContent
         );
+
+    test('only the whole params object is bound by default', async () => {
+        const api = await mount({ components: { part: NamedParamsPart } });
+        api.addPanel({
+            id: 'p1',
+            component: 'part',
+            params: { recordId: 'one', label: 'custom' },
+        });
+        await settle();
+
+        expect(rendered()).toEqual(['p1|default|untouched|one||']);
+    });
+
+    test('bindPanelParams binds public input names and protects the panel API and its alias', async () => {
+        const api = await mount({
+            bindPanelParams: true,
+            components: { part: NamedParamsPart },
+            whenReady: (api) =>
+                api.addPanel({
+                    id: 'p1',
+                    component: 'part',
+                    params: {
+                        recordId: 'one',
+                        record: 'private',
+                        api: 'custom',
+                        panelApi: 'alias',
+                    },
+                }),
+        });
+
+        expect(rendered()).toEqual(['p1|one|untouched|one|custom|alias']);
+
+        const [panel] = api.panels;
+        panel.api.updateParameters({ recordId: 'two', label: 'updated' });
+        await settle();
+        expect(rendered()).toEqual(['p1|two|updated|two|custom|alias']);
+
+        panel.api.updateParameters({ recordId: undefined });
+        await settle();
+        expect(rendered()).toEqual(['p1||updated||custom|alias']);
+    });
+
+    test('bindPanelParams only binds panel content, including after restore', async () => {
+        const api = await mount({
+            bindPanelParams: true,
+            components: { part: NamedParamsPart },
+            defaultTabComponent: NamedParamsPart,
+        });
+        api.addPanel({
+            id: 'p1',
+            component: 'part',
+            params: { recordId: 'one' },
+        });
+        await settle();
+        const expected = [
+            'p1|default|untouched|one||',
+            'p1|one|untouched|one||',
+        ];
+        expect(rendered().sort()).toEqual(expected);
+
+        api.fromJSON(api.toJSON());
+        await settle();
+        expect(rendered().sort()).toEqual(expected);
+    });
 
     describe.each(PARTS)('%s inputs', (name, part) => {
         test('a panel has its values from the first render', async () => {

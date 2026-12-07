@@ -7,6 +7,7 @@ import {
     EmbeddedViewRef,
     EnvironmentInjector,
     Injector,
+    reflectComponentType,
     TemplateRef,
     Type,
     ViewChild,
@@ -24,6 +25,8 @@ export interface AngularRendererOptions<T = unknown> {
      * {@link FORWARDED_INIT_KEYS} (e.g. `title` for paneview parts).
      */
     extraInputs?: readonly string[];
+    /** Bind individual params to declared panel content inputs. */
+    bindPanelParams?: boolean;
 }
 
 /**
@@ -78,9 +81,29 @@ export class AngularRenderer<T = unknown>
     private viewRef: EmbeddedViewRef<T> | null = null;
     private _element: HTMLElement | null = null;
     private readonly appRef: ApplicationRef;
+    private readonly forwardedInitKeys: readonly string[];
+    // Public input name and whether the previous params supplied a value.
+    private readonly panelParamInputs?: Map<string, boolean>;
 
     constructor(private readonly options: AngularRendererOptions<T>) {
         this.appRef = options.injector.get(ApplicationRef);
+        this.forwardedInitKeys = options.extraInputs
+            ? FORWARDED_INIT_KEYS.concat(options.extraInputs)
+            : FORWARDED_INIT_KEYS;
+
+        const { component, bindPanelParams } = options;
+        if (bindPanelParams && !(component instanceof TemplateRef)) {
+            this.panelParamInputs = new Map();
+            const inputs = reflectComponentType(component)?.inputs ?? [];
+            for (const { propName, templateName } of inputs) {
+                if (
+                    !this.forwardedInitKeys.includes(propName) &&
+                    !this.forwardedInitKeys.includes(templateName)
+                ) {
+                    this.panelParamInputs.set(templateName, false);
+                }
+            }
+        }
     }
 
     get element(): HTMLElement {
@@ -99,8 +122,7 @@ export class AngularRenderer<T = unknown>
 
     init(parameters: Parameters): void {
         const filtered: Record<string, unknown> = {};
-        const keys = FORWARDED_INIT_KEYS.concat(this.options.extraInputs ?? []);
-        for (const key of keys) {
+        for (const key of this.forwardedInitKeys) {
             if (key in parameters) {
                 filtered[key] = parameters[key];
             }
@@ -116,8 +138,29 @@ export class AngularRenderer<T = unknown>
     update(params: Parameters): void {
         // Only component can have parameters
         if (this.componentRef) {
-            setComponentInputs(this.componentRef, params);
+            setComponentInputs(this.componentRef, this.withPanelParams(params));
         }
+    }
+
+    private withPanelParams(inputs: Parameters): Parameters {
+        if (!this.panelParamInputs || !('params' in inputs)) {
+            return inputs;
+        }
+
+        const params = inputs.params ?? {};
+        const values = { ...inputs };
+        for (const [name, wasBound] of this.panelParamInputs) {
+            const present = Object.prototype.propertyIsEnumerable.call(
+                params,
+                name
+            );
+            // Clear removed keys without disturbing defaults on unbound inputs.
+            if (present || wasBound) {
+                values[name] = present ? params[name] : undefined;
+                this.panelParamInputs.set(name, present);
+            }
+        }
+        return values;
     }
 
     private render(parameters: Parameters): void {
