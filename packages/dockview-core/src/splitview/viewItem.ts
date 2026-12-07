@@ -117,6 +117,16 @@ export class ViewItem {
     }
 
     /**
+     * Replaces the size kept for when a hidden view is shown again. A visible
+     * view has no such size and is left alone.
+     */
+    setCachedVisibleSize(size: number): void {
+        if (this._cachedVisibleSize !== undefined) {
+            this._cachedVisibleSize = size;
+        }
+    }
+
+    /**
      * Rescales the size, or the cached size while hidden, by `factor`.
      */
     scale(factor: number): void {

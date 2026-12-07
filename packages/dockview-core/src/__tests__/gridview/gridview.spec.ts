@@ -321,6 +321,114 @@ describe('gridview', () => {
             expect(hidden.width).toBeGreaterThan(0);
         });
 
+        test('splitting a hidden view along its own axis gives the new view half of the hidden slot', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+            const views = [
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+            ];
+            views.forEach((view, index) =>
+                gridview.addView(view, Sizing.Distribute, [index])
+            );
+            const before = views.map((view) => view.width);
+            gridview.setViewVisible([1], false);
+
+            // add to the right of the hidden middle view, in the same row
+            const added = new MockGridview();
+            gridview.addView(added, Sizing.Split(1), [2]);
+
+            expect(gridview.isViewVisible([2])).toBe(true);
+            expect(added.width).toBeGreaterThan(0);
+            expect(added.height).toBe(1000);
+            expect(views[0].width).toBeCloseTo(before[0]);
+
+            // shown again, the hidden view and the new one share its old slot
+            gridview.setViewVisible([1], true);
+            expect(views[1].width).toBeGreaterThan(0);
+            expect(views[1].width + added.width + 10).toBeCloseTo(before[1]);
+            expect(views[0].width).toBeCloseTo(before[0]);
+            expect(views[2].width).toBeCloseTo(before[2]);
+            gridview.dispose();
+        });
+
+        test('adding a visible view to a branch whose views are all hidden shows the branch', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+            const [left, top, bottom] = [
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+            ];
+            gridview.addView(left, Sizing.Distribute, [0]);
+            gridview.addView(top, Sizing.Distribute, [1]);
+            gridview.addView(bottom, Sizing.Distribute, [1, 1]);
+            const columnWidth = top.width;
+
+            gridview.setViewVisible([1, 0], false);
+            gridview.setViewVisible([1, 1], false);
+            expect(gridview.isViewVisible([1])).toBe(false);
+            expect(left.width).toBe(1000);
+
+            const added = new MockGridview();
+            gridview.addView(added, Sizing.Distribute, [1, 2]);
+
+            expect(gridview.isViewVisible([1])).toBe(true);
+            expect(gridview.isViewVisible([1, 0])).toBe(false);
+            expect(gridview.isViewVisible([1, 1])).toBe(false);
+            expect(added.width).toBeCloseTo(columnWidth);
+            expect(added.height).toBe(1000);
+            expect(left.width).toBeCloseTo(columnWidth);
+            gridview.dispose();
+        });
+
+        test('removing the only visible view of a branch hides the branch', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+            const [left, top, middle, bottom] = [
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+            ];
+            gridview.addView(left, Sizing.Distribute, [0]);
+            gridview.addView(top, Sizing.Distribute, [1]);
+            gridview.addView(middle, Sizing.Distribute, [1, 1]);
+            gridview.addView(bottom, Sizing.Distribute, [1, 2]);
+            const columnWidth = top.width;
+
+            gridview.setViewVisible([1, 0], false);
+            gridview.setViewVisible([1, 1], false);
+            gridview.removeView([1, 2]);
+
+            expect(gridview.isViewVisible([1])).toBe(false);
+            expect(left.width).toBe(1000);
+
+            // showing one of the remaining views brings the column back
+            gridview.setViewVisible([1, 0], true);
+            expect(gridview.isViewVisible([1])).toBe(true);
+            expect(top.width).toBeCloseTo(columnWidth);
+            expect(top.height).toBe(1000);
+            expect(left.width).toBeCloseTo(columnWidth);
+            gridview.dispose();
+        });
+
         test('flipping the orientation keeps the cached size of a view nested under a hidden branch', () => {
             const gridview = createGridview();
             const [a, b, c, d] = [

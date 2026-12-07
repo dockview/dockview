@@ -489,13 +489,21 @@ export class Splitview {
             // pair, from the view being split. The pair then fills exactly
             // the space the one view did, so the relayout below has no
             // deficit to claw back from a sibling with slack (#1612) and the
-            // siblings keep their sizes.
+            // siblings keep their sizes. A hidden view is split at the size
+            // it keeps for when it is shown: the new view takes half of that
+            // now, and the hidden view keeps the other half for later.
             const splitTarget = this.viewItems[size.index];
             if (splitTarget) {
-                const room = Math.max(0, splitTarget.size - this._margin);
+                const targetSize =
+                    splitTarget.cachedVisibleSize ?? splitTarget.size;
+                const room = Math.max(0, targetSize - this._margin);
                 const half = Math.floor(room / 2);
                 viewSize = room - half;
-                splitTarget.size = half;
+                if (splitTarget.visible) {
+                    splitTarget.size = half;
+                } else {
+                    splitTarget.setCachedVisibleSize(half);
+                }
             } else {
                 viewSize =
                     Math.max(0, this.getViewSize(size.index) - this._margin) /

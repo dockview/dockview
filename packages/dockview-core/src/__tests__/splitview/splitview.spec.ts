@@ -138,6 +138,35 @@ describe('splitview', () => {
         splitview.dispose();
     });
 
+    test('Sizing.Split of a hidden view halves the size it keeps for when it is shown', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+        splitview.layout(600, 100);
+
+        splitview.addView(new Testview(0, 1000), 400);
+        splitview.addView(new Testview(0, 1000), 200);
+        splitview.setViewVisible(0, false);
+        expect(splitview.getViewSize(1)).toBe(600);
+
+        // Split the hidden view: the newcomer takes half of the size the
+        // hidden view had, and that half is taken back from the view that
+        // grew when it was hidden.
+        splitview.addView(new Testview(0, 1000), Sizing.Split(0), 1);
+
+        expect(splitview.isViewVisible(0)).toBe(false);
+        expect(splitview.getViewSize(1)).toBe(200);
+        expect(splitview.getViewSize(2)).toBe(400);
+
+        // shown again, the pair fills the space the one view had
+        splitview.setViewVisible(0, true);
+        expect(splitview.getViewSize(0)).toBe(200);
+        expect(splitview.getViewSize(1)).toBe(200);
+        expect(splitview.getViewSize(2)).toBe(200);
+
+        splitview.dispose();
+    });
+
     test('has views and sashes', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

@@ -305,12 +305,12 @@ export class BranchNode extends CompositeDisposable implements IView {
             return;
         }
 
-        const wereAllChildrenHidden = this.splitview.contentSize === 0;
+        const wereAllChildrenHidden = !this.hasVisibleChild();
 
         this.splitview.setViewVisible(index, visible);
         // a child's visibility changed, so our aggregate min/max are stale
         this.invalidateCachedSizes();
-        const areAllChildrenHidden = this.splitview.contentSize === 0;
+        const areAllChildrenHidden = !this.hasVisibleChild();
 
         // If all children are hidden then the parent should hide the entire splitview
         // If the entire splitview is hidden then the parent should show the splitview when a child is shown
@@ -377,8 +377,26 @@ export class BranchNode extends CompositeDisposable implements IView {
             throw new Error('Invalid index');
         }
 
+        const wereAllChildrenHidden =
+            this.children.length > 0 && !this.hasVisibleChild();
+
         this.splitview.addView(node, size, index, skipLayout);
         this._addChild(node, index);
+
+        // A visible child added to a branch whose children are all hidden
+        // shows the branch, as showing one of those children would.
+        if (wereAllChildrenHidden && this.hasVisibleChild()) {
+            this._onDidVisibilityChange.fire({ visible: true });
+        }
+    }
+
+    private hasVisibleChild(): boolean {
+        for (let index = 0; index < this.splitview.length; index++) {
+            if (this.splitview.isViewVisible(index)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     getChildCachedVisibleSize(index: number): number | undefined {
@@ -398,8 +416,27 @@ export class BranchNode extends CompositeDisposable implements IView {
             throw new Error('Invalid index');
         }
 
+        const hadVisibleChild = this.hasVisibleChild();
+
         this.splitview.removeView(index, sizing, skipLayout);
-        return this._removeChild(index);
+        const child = this._removeChild(index);
+
+        // Removing the last visible child of a branch that keeps two or more
+        // children hides the branch, as hiding that child would. A branch
+        // left with one child is flattened away by the gridview, which
+        // re-parents that child itself, and a removal that skips the layout
+        // is one step of a move that the caller completes; neither hides
+        // the branch here.
+        if (
+            !skipLayout &&
+            hadVisibleChild &&
+            this.children.length > 1 &&
+            !this.hasVisibleChild()
+        ) {
+            this._onDidVisibilityChange.fire({ visible: false });
+        }
+
+        return child;
     }
 
     private _addChild(node: Node, index: number): void {
