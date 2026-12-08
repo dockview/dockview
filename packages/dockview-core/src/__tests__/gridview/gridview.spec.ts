@@ -2202,6 +2202,56 @@ describe('gridview', () => {
      * leaf two levels down changes the nested branch's minimum, which is a
      * term in every ancestor's aggregate.
      */
+    describe('a branch grows for the minimum its children need', () => {
+        class ConstrainedView extends MockGridview {
+            constructor(id: string, minimumSize: number) {
+                super(id);
+                this.minimumWidth = minimumSize;
+                this.minimumHeight = minimumSize;
+            }
+        }
+
+        /**
+         * root V [ a, [ b, d ], c, e(995) ], then f below b. A tall e
+         * squeezes the rows above it to their minimum of 1px; splitting b
+         * then needs 12px for b, f and the gap between them, so the row
+         * grows to 12px and e gives the room up.
+         */
+        test('splitting inside a row squeezed to its minimum grows the row to fit', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.VERTICAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+
+            const [a, b, c, d, e, f] = ['a', 'b', 'c', 'd', 'e', 'f'].map(
+                (id) => new ConstrainedView(id, 1)
+            );
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+            gridview.addView(c, Sizing.Distribute, [2]);
+            gridview.addView(d, Sizing.Distribute, [1, 1]);
+            gridview.addView(e, 995, [3]);
+
+            expect([a.height, b.height, d.height, c.height, e.height]).toEqual([
+                1, 1, 1, 1, 967,
+            ]);
+
+            gridview.addView(f, Sizing.Distribute, [1, 0, 1]);
+
+            expect([a.height, b.height, f.height, d.height, c.height]).toEqual([
+                1, 1, 1, 12, 1,
+            ]);
+            expect(e.height).toBe(956);
+            expect(b.width).toBe(f.width);
+            expect(b.width + 10 + d.width).toBe(1000);
+
+            gridview.dispose();
+        });
+    });
+
     describe('ancestor size caches follow nested changes', () => {
         class ConstrainedView extends MockGridview {
             private readonly _onDidChange = new Emitter<

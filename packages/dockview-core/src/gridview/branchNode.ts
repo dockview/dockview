@@ -355,6 +355,10 @@ export class BranchNode extends CompositeDisposable implements IView {
         ) {
             this._onDidVisibilityChange.fire({ visible });
         }
+
+        if (visible) {
+            this.relayoutIfOverConstrained();
+        }
     }
 
     moveChild(from: number, to: number): void {
@@ -422,6 +426,29 @@ export class BranchNode extends CompositeDisposable implements IView {
         // shows the branch, as showing one of those children would.
         if (wereAllChildrenHidden && this.hasVisibleChild()) {
             this._onDidVisibilityChange.fire({ visible: true });
+        }
+
+        if (!skipLayout) {
+            this.relayoutIfOverConstrained();
+        }
+    }
+
+    /**
+     * Asks the parent to lay this branch out again when its children now
+     * need more room than it has on either axis, as a split inside a branch
+     * squeezed to its minimum does: the parent clamps the branch to that
+     * minimum and lays its siblings out around it, and each ancestor does
+     * the same in turn. A branch without room on an axis is hidden, or not
+     * laid out yet, and is left alone.
+     */
+    private relayoutIfOverConstrained(): void {
+        const overConstrained =
+            (this.orthogonalSize > 0 &&
+                this.minimumSize > this.orthogonalSize) ||
+            (this.size > 0 && this.minimumOrthogonalSize > this.size);
+
+        if (overConstrained) {
+            this._onDidChange.fire({});
         }
     }
 
@@ -530,6 +557,8 @@ export class BranchNode extends CompositeDisposable implements IView {
         if (hadVisibleChild !== hasVisibleChild) {
             this._onDidVisibilityChange.fire({ visible: hasVisibleChild });
         }
+
+        this.relayoutIfOverConstrained();
 
         return removed;
     }

@@ -256,10 +256,10 @@ describe('gridview invariants', () => {
             expectSound(gridview, margin, true);
         });
 
-        // Open: a branch squeezed to its minimum is not laid out again when a
-        // split inside it raises that minimum, so it is left smaller than its
+        // A split inside a branch squeezed to its minimum raises that
+        // minimum, and the branch asks its ancestors for the room its
         // children and their gap need.
-        test.failing('splitting inside a branch that is squeezed to its minimum', () => {
+        test('splitting inside a branch that is squeezed to its minimum', () => {
             gridview.dispose();
             gridview = new Gridview(
                 false,
@@ -293,9 +293,7 @@ describe('gridview invariants', () => {
     describe('hold through random operation sequences', () => {
         // Views keep a minimum of 1px so that the greedy redistribution on
         // show, which can squeeze a sibling to its minimum, is not reported
-        // as a view without size. A branch squeezed that far and then split
-        // inside is over-constrained (see the expected failure above); its
-        // fill and round trip are not checked, the other invariants are.
+        // as a view without size.
         const MINIMUM_SIZE = 1;
         const SEEDS = 400;
         const OPERATIONS = 40;
@@ -471,24 +469,18 @@ describe('gridview invariants', () => {
                         }
                     }
 
-                    const overConstrained =
-                        findOverConstrainedBranches(gridview).length > 0;
                     const violations = [
-                        ...checkGridviewInvariants(gridview, {
-                            allowOverConstrained: true,
-                        }),
-                        ...(overConstrained
-                            ? []
-                            : checkGridviewRoundTrip(
-                                  gridview,
-                                  () =>
-                                      createGridview(
-                                          margin,
-                                          proportionalLayout,
-                                          visibilityDistribution
-                                      ),
-                                  restoreView
-                              )),
+                        ...checkGridviewInvariants(gridview),
+                        ...checkGridviewRoundTrip(
+                            gridview,
+                            () =>
+                                createGridview(
+                                    margin,
+                                    proportionalLayout,
+                                    visibilityDistribution
+                                ),
+                            restoreView
+                        ),
                     ];
                     if (violations.length > 0) {
                         throw new Error(

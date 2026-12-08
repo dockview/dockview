@@ -35,7 +35,7 @@ translations, and each bug so far is one site getting it wrong.
 | 9 | Remove a view so that a hidden branch becomes the root | the new root kept the size it had as a hidden child, 0, and was never laid out | fixed on this branch |
 | 10 | Split a view, or a hidden view, that is 1px wide | half of 1 is 0: a visible view at 0, or a hidden one with nothing to come back to | fixed on this branch |
 | 11 | Scale a hidden view's kept size (flip, deserialize) when it is tiny | rounding to 0 | fixed on this branch |
-| 12 | Split inside a branch squeezed to its minimum | the split raises the branch's minimum, but no ancestor is laid out again, so the branch is left smaller than its children and their gap need | open; needs 4 |
+| 12 | Split inside a branch squeezed to its minimum | the split raises the branch's minimum, but no ancestor is laid out again, so the branch is left smaller than its children and their gap need | fixed on this branch |
 
 Variations 8 to 12 were found by the randomised test of step 1 (below) in
 its first hour; each is now a deterministic test. 7 without proportional
@@ -65,6 +65,16 @@ takes everything from one sibling.
   there either. One gap fixture's `shown` and `resized` stages were
   re-recorded: its saved extents fall short of the grid width, so loading
   scales the shown views and now scales the hidden one with them.
+- A branch asks its parent for room when a child change leaves it needing
+  more than it has on either axis (variation 12). `BranchNode` fires its
+  `onDidChange` after `addChild`, `replaceChild` and showing a child when its
+  minimum along the parent's axis exceeds its extent there, or its own
+  splitview's minimum exceeds its length. The parent's splitview clamps the
+  branch to that minimum and lays the siblings out around it, and each
+  ancestor does the same in turn, which is how VS Code's gridview behaves on
+  every children change. A branch that fits is left alone, so nothing else
+  changes; a branch without room on an axis is hidden, or not laid out yet,
+  and is left alone too.
 
 ## 3. Plan
 
@@ -86,10 +96,11 @@ without an option.
 then 400 seeded sequences of 40 random operations (add on either axis with
 split, distribute and fixed sizing, remove, hide, show, flip, resize,
 maximize). Views there keep a 1px minimum, so the squeeze policy shows up as
-"at minimum", not as "no size", and a branch squeezed below its own minimum
-(variation 12) is tolerated with everything under it. A failure prints the
-seed, the operations and the tree before and after; `GRIDVIEW_FUZZ_SEED=n`
-replays one seed. 1000 seeds pass; 400 run in about 7 seconds.
+"at minimum", not as "no size". Every invariant, the round trip through
+`serialize`/`deserialize` included, is checked after every operation. A
+failure prints the seed, the operations and the tree before and after;
+`GRIDVIEW_FUZZ_SEED=n` replays one seed. 1000 seeds pass; 400 run in about 7
+seconds.
 
 ### Step 2: one re-parenting primitive (done on this branch)
 
@@ -166,6 +177,6 @@ independent changes:
 2. Step 4 is done on this branch: 4a's rescaling by default, 4b behind
    `visibilityDistribution`.
 3. Step 2 is done on this branch.
-4. Step 3 when a case needs it; variation 6 is the only one so far.
-5. Variation 12 (a branch squeezed to its minimum is not laid out again when
-   a split inside raises that minimum) stays pinned as an expected failure.
+4. Variation 12 is fixed on this branch: a branch whose children come to
+   need more room than it has asks its ancestors for it.
+5. Step 3 when a case needs it; variation 6 is the only one so far.
