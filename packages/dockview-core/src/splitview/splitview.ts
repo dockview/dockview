@@ -505,6 +505,37 @@ export class Splitview {
         this.relayout([...lowPriorityIndexes, index], highPriorityIndexes);
     }
 
+    /**
+     * The size for a view added by splitting the view at `index`, which it
+     * takes from that view, with the gap that now separates the pair: the
+     * pair then fills exactly the space the one view did, so the relayout
+     * that follows has no deficit to claw back from a sibling with slack
+     * (#1612) and the siblings keep their sizes. A hidden view is split at
+     * the size it keeps for when it is shown: the new view takes half of
+     * that now, and the hidden view keeps the other half for later. A view
+     * too small to halve keeps its minimum.
+     */
+    private splitSize(index: number): number {
+        const splitTarget = this.viewItems[index];
+        if (!splitTarget) {
+            return Math.max(0, this.getViewSize(index) - this._margin) / 2;
+        }
+
+        const targetSize = splitTarget.cachedVisibleSize ?? splitTarget.size;
+        const room = Math.max(0, targetSize - this._margin);
+        const half = clamp(
+            Math.floor(room / 2),
+            splitTarget.viewMinimumSize,
+            splitTarget.viewMaximumSize
+        );
+        if (splitTarget.visible) {
+            splitTarget.size = half;
+        } else {
+            splitTarget.setCachedVisibleSize(half);
+        }
+        return Math.max(0, room - half);
+    }
+
     public addView(
         view: IView,
         size: number | Sizing = Sizing.Distribute,
@@ -521,35 +552,7 @@ export class Splitview {
         if (typeof size === 'number') {
             viewSize = size;
         } else if (size.type === 'split') {
-            // Take the new view's room, and the gap that now separates the
-            // pair, from the view being split. The pair then fills exactly
-            // the space the one view did, so the relayout below has no
-            // deficit to claw back from a sibling with slack (#1612) and the
-            // siblings keep their sizes. A hidden view is split at the size
-            // it keeps for when it is shown: the new view takes half of that
-            // now, and the hidden view keeps the other half for later. A
-            // view too small to halve keeps its minimum.
-            const splitTarget = this.viewItems[size.index];
-            if (splitTarget) {
-                const targetSize =
-                    splitTarget.cachedVisibleSize ?? splitTarget.size;
-                const room = Math.max(0, targetSize - this._margin);
-                const half = clamp(
-                    Math.floor(room / 2),
-                    splitTarget.viewMinimumSize,
-                    splitTarget.viewMaximumSize
-                );
-                viewSize = Math.max(0, room - half);
-                if (splitTarget.visible) {
-                    splitTarget.size = half;
-                } else {
-                    splitTarget.setCachedVisibleSize(half);
-                }
-            } else {
-                viewSize =
-                    Math.max(0, this.getViewSize(size.index) - this._margin) /
-                    2;
-            }
+            viewSize = this.splitSize(size.index);
         } else if (size.type === 'invisible') {
             viewSize = { cachedVisibleSize: size.cachedVisibleSize };
         } else {

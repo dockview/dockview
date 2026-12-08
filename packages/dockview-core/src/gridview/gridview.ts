@@ -1106,7 +1106,7 @@ export class Gridview implements IDisposable {
                 this.visibilityDistribution
             );
             grandParent
-                .replaceChild(parentIndex, [
+                .replaceChildWith(parentIndex, [
                     {
                         node: newParent,
                         shownSize: grandParent.getChildShownSize(parentIndex),
@@ -1251,7 +1251,7 @@ export class Gridview implements IDisposable {
 
         // the parent is no longer used and can be disposed of, with the
         // sibling that contained the views
-        grandParent.replaceChild(parentIndex, adopted).dispose();
+        grandParent.replaceChildWith(parentIndex, adopted).dispose();
         sibling.dispose();
 
         return nodeToRemove.view;

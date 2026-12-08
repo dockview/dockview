@@ -67,7 +67,7 @@ takes everything from one sibling.
   scales the shown views and now scales the hidden one with them.
 - A branch asks its parent for room when a child change leaves it needing
   more than it has on either axis (variation 12). `BranchNode` fires its
-  `onDidChange` after `addChild`, `replaceChild` and showing a child when its
+  `onDidChange` after `addChild`, `replaceChildWith` and showing a child when its
   minimum along the parent's axis exceeds its extent there, or its own
   splitview's minimum exceeds its length. The parent's splitview clamps the
   branch to that minimum and lays the siblings out around it, and each
@@ -114,7 +114,7 @@ a hidden view visible and hiding it again. That is now in `BranchNode`:
 - `adoptChild(node, index, shownSize, visible, skipLayout?)`: add a node
   at its shown size, hidden or not; used by `cloneNode`, `flipNode` and the
   orthogonal wrap in `addView`.
-- `replaceChild(index, nodes)`: replace one child with several, each at its
+- `replaceChildWith(index, nodes)`: replace one child with several, each at its
   shown size, hidden or not, with one layout at the end
   (`Splitview.layoutAdoptedViews`, which shares the room per
   `visibilityDistribution` when every adopted node is hidden) and one

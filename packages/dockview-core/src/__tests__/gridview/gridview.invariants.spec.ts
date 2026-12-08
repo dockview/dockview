@@ -503,11 +503,11 @@ describe('gridview invariants', () => {
         test(`${SEEDS} seeded sequences of ${OPERATIONS} operations keep the tree sound`, () => {
             const only = Number(process.env.GRIDVIEW_FUZZ_SEED);
             if (only > 0) {
-                run(only);
+                expect(() => run(only)).not.toThrow();
                 return;
             }
             for (let seed = 1; seed <= SEEDS; seed++) {
-                run(seed);
+                expect(() => run(seed)).not.toThrow();
             }
         });
     });

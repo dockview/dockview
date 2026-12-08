@@ -26,12 +26,11 @@ export interface AdoptedChild {
 }
 
 /**
- * The sizing to add an adopted node with: its shown size, or, hidden, that
- * size kept for when it is shown. A hidden node keeps at least a pixel to
- * come back to.
+ * The sizing to add a node hidden with: `shownSize` kept for when it is
+ * shown, at least a pixel to come back to.
  */
-function adoptedSizing(shownSize: number, visible: boolean): number | Sizing {
-    return visible ? shownSize : Sizing.Invisible(Math.max(1, shownSize));
+function keptSizing(shownSize: number): Sizing {
+    return Sizing.Invisible(Math.max(1, shownSize));
 }
 
 export class BranchNode extends CompositeDisposable implements IView {
@@ -495,7 +494,7 @@ export class BranchNode extends CompositeDisposable implements IView {
     ): void {
         this.addChild(
             node,
-            adoptedSizing(shownSize, visible),
+            visible ? shownSize : keptSizing(shownSize),
             index,
             skipLayout
         );
@@ -516,7 +515,7 @@ export class BranchNode extends CompositeDisposable implements IView {
      * the room of those hidden before it, so left as they are they would
      * claim more than the child's room when shown.
      */
-    replaceChild(index: number, nodes: AdoptedChild[]): Node {
+    replaceChildWith(index: number, nodes: AdoptedChild[]): Node {
         if (nodes.length === 0) {
             throw new Error('Nothing to replace the child with');
         }
@@ -542,7 +541,7 @@ export class BranchNode extends CompositeDisposable implements IView {
             const at = index + i;
             this.splitview.addView(
                 node,
-                adoptedSizing(shownSize * scale, visible),
+                visible ? shownSize * scale : keptSizing(shownSize * scale),
                 at,
                 true
             );
