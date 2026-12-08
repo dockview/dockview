@@ -29,11 +29,19 @@ translations, and each bug so far is one site getting it wrong.
 | 3 | Same-axis split (add right of it in a row, default `dropSizing`) | new group 0 wide, never recovers | fixed on this branch |
 | 4 | Add a visible view into a branch whose views are all hidden | branch stays hidden, new view invisible | fixed on this branch |
 | 5 | Remove the only visible view of a branch with 2+ hidden views | branch stays visible and empty | fixed on this branch |
-| 6 | Orthogonal split of a hidden view inside a hidden branch | hidden view's new cached size is 0 (its `orthogonalSize` is 0 while the branch is hidden) | open; in 1810's code |
+| 6 | Orthogonal split of a hidden view inside a hidden branch | hidden view's new cached size is 0 (its `orthogonalSize` is 0 while the branch is hidden) | fixed on this branch |
 | 7 | Resize the container while a view is hidden, then show it | cached size is not rescaled; showing takes it all from the last sibling, down to 0 or its minimum | open; policy |
+| 8 | Remove the view beside a hidden one when their branch is itself hidden | the hidden view moved up at size 0 (the branch's `orthogonalSize`), then squeezed to 0 by the size restore | fixed on this branch |
+| 9 | Remove a view so that a hidden branch becomes the root | the new root kept the size it had as a hidden child, 0, and was never laid out | fixed on this branch |
+| 10 | Split a view, or a hidden view, that is 1px wide | half of 1 is 0: a visible view at 0, or a hidden one with nothing to come back to | fixed on this branch |
+| 11 | Scale a hidden view's kept size (flip, deserialize) when it is tiny | rounding to 0 | fixed on this branch |
+| 12 | Split inside a branch squeezed to its minimum | the split raises the branch's minimum, but no ancestor is laid out again, so the branch is left smaller than its children and their gap need | open; needs 4 |
 
-Reproductions for 6 and 7 are in the session transcript (probes P6 and P7);
-all seven fail on master and 1 to 5 pass with 1810, 1811 and this branch.
+Variations 8 to 12 were found by the randomised test of step 1 (below) in
+its first hour; each is now a deterministic test. 7 and 12 are pinned as
+expected failures in `gridview.invariants.spec.ts`. Both are the squeeze
+family: cached sizes that outlive the layout they were measured in, and a
+redistribution that takes everything from one sibling.
 
 ## 2. What this branch changes
 
@@ -52,20 +60,25 @@ all seven fail on master and 1 to 5 pass with 1810, 1811 and this branch.
 Ordered so each step pays for itself and none changes documented behaviour
 without an option.
 
-### Step 1: an invariant checker and a randomised test (small, do first)
+### Step 1: an invariant checker and a randomised test (done on this branch)
 
-Add a test helper that walks the tree after every operation and asserts:
+`__test_utils__/gridviewInvariants.ts` walks the live tree and asserts:
 
 - a branch is hidden in its parent iff it has no visible child;
-- every leaf visible along its whole path has size > 0 on both axes;
+- every leaf visible along its whole path has size on both axes, and at
+  least its minimum;
 - per branch, visible child sizes sum to the splitview's layout size;
-- every hidden leaf has a cached size > 0.
+- every hidden leaf has a cached size > 0;
+- a serialize, deserialize, serialize round trip reproduces the tree.
 
-Then a randomised sequence test over add (same axis, orthogonal, split and
-distribute sizing), remove, hide, show, flip, container resize, serialize and
-deserialize, with `MockGridview`, seeded so failures replay. All seven
-variations above violate one of these invariants, so this catches the class,
-not the instance. Cost: one test file, no production change.
+`gridview.invariants.spec.ts` runs the twelve scenarios above against it and
+then 400 seeded sequences of 40 random operations (add on either axis with
+split, distribute and fixed sizing, remove, hide, show, flip, resize,
+maximize). Views there keep a 1px minimum, so the squeeze policy shows up as
+"at minimum", not as "no size", and a branch squeezed below its own minimum
+(variation 12) is tolerated with everything under it. A failure prints the
+seed, the operations and the tree before and after; `GRIDVIEW_FUZZ_SEED=n`
+replays one seed. 1000 seeds pass; 400 run in about 7 seconds.
 
 ### Step 2: one re-parenting primitive
 
@@ -115,7 +128,7 @@ on:
 
 ## 4. Suggested order and size
 
-1. Step 1 now, alongside merging 1810, 1811 and this branch (a day).
+1. Step 1 is done; merge it with 1810, 1811 and the fixes on this branch.
 2. Step 4's rescaling, which is a contained splitview change (half a day).
 3. Step 2, which deletes code in `gridview.ts` and removes the duplicate
    events 1811 introduces (one to two days with the fuzz test as the net).
