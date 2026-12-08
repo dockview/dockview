@@ -8,6 +8,7 @@ import {
     LayoutPriority,
     Orientation,
     Sizing,
+    type VisibilityDistribution,
 } from '../splitview/splitview';
 import { tail } from '../array';
 import { LeafNode } from './leafNode';
@@ -61,7 +62,8 @@ function cloneNode<T extends Node>(
             size,
             orthogonalSize,
             node.disabled,
-            node.margin
+            node.margin,
+            node.visibilityDistribution
         );
 
         for (let i = node.children.length - 1; i >= 0; i--) {
@@ -100,7 +102,8 @@ function flipNode<T extends Node>(
             size,
             orthogonalSize,
             node.disabled,
-            node.margin
+            node.margin,
+            node.visibilityDistribution
         );
 
         let totalSize = 0;
@@ -390,6 +393,7 @@ export class Gridview implements IDisposable {
     private _root: BranchNode | undefined;
     private _locked = false;
     private _margin = 0;
+    private _visibilityDistribution: VisibilityDistribution = 'last';
     private _maximizedNode:
         | { leaf: LeafNode; hiddenOnMaximize: LeafNode[] }
         | undefined = undefined;
@@ -484,6 +488,15 @@ export class Gridview implements IDisposable {
     set margin(value: number) {
         this._margin = value;
         this.root.margin = value;
+    }
+
+    get visibilityDistribution(): VisibilityDistribution {
+        return this._visibilityDistribution;
+    }
+
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this._visibilityDistribution = value;
+        this.root.visibilityDistribution = value;
     }
 
     maximizedView(): IGridView | undefined {
@@ -648,7 +661,8 @@ export class Gridview implements IDisposable {
             this.root.size,
             this.root.orthogonalSize,
             this.locked,
-            this.margin
+            this.margin,
+            this.visibilityDistribution
         );
     }
 
@@ -744,6 +758,7 @@ export class Gridview implements IDisposable {
                 orthogonalSize, // <- size - flips at each depth,
                 this.locked,
                 this.margin,
+                this.visibilityDistribution,
                 children
             );
         } else {
@@ -834,7 +849,8 @@ export class Gridview implements IDisposable {
             this.root.orthogonalSize,
             this.root.size,
             this.locked,
-            this.margin
+            this.margin,
+            this.visibilityDistribution
         );
 
         if (oldRoot.children.length === 0) {
@@ -970,13 +986,15 @@ export class Gridview implements IDisposable {
         readonly styles: ISplitviewStyles | undefined,
         orientation: Orientation,
         locked?: boolean,
-        margin?: number
+        margin?: number,
+        visibilityDistribution?: VisibilityDistribution
     ) {
         this.element = document.createElement('div');
         this.element.className = 'dv-grid-view';
 
         this._locked = locked ?? false;
         this._margin = margin ?? 0;
+        this._visibilityDistribution = visibilityDistribution ?? 'last';
 
         this.root = new BranchNode(
             orientation,
@@ -985,7 +1003,8 @@ export class Gridview implements IDisposable {
             0,
             0,
             this.locked,
-            this.margin
+            this.margin,
+            this.visibilityDistribution
         );
     }
 
@@ -1099,7 +1118,8 @@ export class Gridview implements IDisposable {
                 parent.size,
                 parent.orthogonalSize,
                 this.locked,
-                this.margin
+                this.margin,
+                this.visibilityDistribution
             );
             grandParent.addChild(newParent, leafSize, parentIndex);
 

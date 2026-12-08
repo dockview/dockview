@@ -223,6 +223,11 @@ export class SplitviewComponent
             this.splitview.margin = options.margin ?? 0;
         }
 
+        if ('visibilityDistribution' in options) {
+            this.splitview.visibilityDistribution =
+                options.visibilityDistribution ?? 'last';
+        }
+
         this.splitview.layout(
             this.splitview.size,
             this.splitview.orthogonalSize
@@ -401,6 +406,7 @@ export class SplitviewComponent
             proportionalLayout: this.options.proportionalLayout,
             styles: this.options.styles,
             margin: this.options.margin,
+            visibilityDistribution: this.options.visibilityDistribution,
             descriptor: {
                 size,
                 views: views.map((view) => {

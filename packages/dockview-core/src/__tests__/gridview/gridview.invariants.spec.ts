@@ -6,7 +6,11 @@ import {
     IViewSize,
     getGridLocation,
 } from '../../gridview/gridview';
-import { Orientation, Sizing } from '../../splitview/splitview';
+import {
+    Orientation,
+    Sizing,
+    type VisibilityDistribution,
+} from '../../splitview/splitview';
 import {
     checkGridviewInvariants,
     checkGridviewRoundTrip,
@@ -43,13 +47,19 @@ class MockGridview implements IGridView {
     }
 }
 
-function createGridview(margin: number, proportionalLayout = false): Gridview {
+function createGridview(
+    margin: number,
+    proportionalLayout = false,
+    visibilityDistribution: VisibilityDistribution = 'last'
+): Gridview {
     const gridview = new Gridview(
         proportionalLayout,
         { separatorBorder: '' },
-        Orientation.HORIZONTAL
+        Orientation.HORIZONTAL,
+        false,
+        margin,
+        visibilityDistribution
     );
-    gridview.margin = margin;
     gridview.layout(1000, 1000);
     return gridview;
 }
@@ -194,6 +204,29 @@ describe('gridview invariants', () => {
             expectSound(gridview, margin);
         });
 
+        test('resizing the container while a view is hidden, then showing it, with visibilityDistribution: proportional', () => {
+            gridview.dispose();
+            gridview = createGridview(margin, false, 'proportional');
+            for (const [index, view] of views.entries()) {
+                gridview.addView(view, Sizing.Distribute, [index]);
+            }
+            gridview.setViewVisible([1], false);
+            // without proportional layout the last view absorbs the resize
+            gridview.layout(800, 800);
+            const [before0, , before2] = views.map((view) => view.width);
+            expect(before2).toBeGreaterThan(0);
+            gridview.setViewVisible([1], true);
+            // the shown view keeps the size it was hidden at, so it is wide,
+            // but its siblings give it room in proportion to their sizes
+            // instead of the last one being squeezed to nothing
+            expectSound(gridview, margin, false);
+            expect(views[2].width).toBeGreaterThan(100);
+            const ratio = before0 / before2;
+            expect(
+                Math.abs(views[0].width / views[2].width - ratio) / ratio
+            ).toBeLessThan(0.02);
+        });
+
         test('resizing the container while a view is hidden, then showing it, under proportional layout', () => {
             gridview.dispose();
             gridview = createGridview(margin, true);
@@ -312,7 +345,15 @@ describe('gridview invariants', () => {
 
             const margin = pick([0, 0, 4, 10]);
             const proportionalLayout = pick([false, true]);
-            const gridview = createGridview(margin, proportionalLayout);
+            const visibilityDistribution = pick<VisibilityDistribution>([
+                'last',
+                'proportional',
+            ]);
+            const gridview = createGridview(
+                margin,
+                proportionalLayout,
+                visibilityDistribution
+            );
             const views: MockGridview[] = [];
             const log: string[] = [];
             let nextId = 0;
@@ -443,14 +484,15 @@ describe('gridview invariants', () => {
                                   () =>
                                       createGridview(
                                           margin,
-                                          proportionalLayout
+                                          proportionalLayout,
+                                          visibilityDistribution
                                       ),
                                   restoreView
                               )),
                     ];
                     if (violations.length > 0) {
                         throw new Error(
-                            `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, after step ${step}:\n  ${violations.join(
+                            `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, visibility ${visibilityDistribution}, after step ${step}:\n  ${violations.join(
                                 '\n  '
                             )}\noperations:\n  ${log.join(
                                 '\n  '

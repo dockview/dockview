@@ -675,6 +675,79 @@ describe('splitview', () => {
         splitview.dispose();
     });
 
+    test('visibilityDistribution: proportional shares the room a hidden view frees and takes back', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: false,
+            visibilityDistribution: 'proportional',
+        });
+
+        splitview.layout(900, 500);
+
+        const view1 = new Testview(0, Number.POSITIVE_INFINITY);
+        const view2 = new Testview(0, Number.POSITIVE_INFINITY);
+        const view3 = new Testview(0, Number.POSITIVE_INFINITY);
+
+        splitview.addView(view1, Sizing.Distribute, 0);
+        splitview.addView(view2, Sizing.Distribute, 1);
+        splitview.addView(view3, Sizing.Distribute, 2);
+        splitview.resizeView(1, 200);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 200, 400]);
+
+        // hiding: the 300px go to the others in proportion, 1:2
+        splitview.setViewVisible(0, false);
+        expect([view1.size, view2.size, view3.size]).toEqual([0, 300, 600]);
+
+        // showing takes them back the same way
+        splitview.setViewVisible(0, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 200, 400]);
+
+        // the default keeps the last view paying for it
+        splitview.visibilityDistribution = 'last';
+        splitview.setViewVisible(0, false);
+        expect([view1.size, view2.size, view3.size]).toEqual([0, 200, 700]);
+        splitview.setViewVisible(0, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 200, 400]);
+
+        splitview.dispose();
+    });
+
+    test('visibilityDistribution: proportional respects a sibling at its minimum', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: false,
+            visibilityDistribution: 'proportional',
+        });
+
+        splitview.layout(900, 500);
+
+        // view1 cannot go below 250, so on show it gives only 50 of its
+        // 100 share; the other 50 come from the end of the row
+        const view1 = new Testview(250, Number.POSITIVE_INFINITY);
+        const view2 = new Testview(0, Number.POSITIVE_INFINITY);
+        const view3 = new Testview(0, Number.POSITIVE_INFINITY);
+
+        splitview.addView(view1, Sizing.Distribute, 0);
+        splitview.addView(view2, Sizing.Distribute, 1);
+        splitview.addView(view3, Sizing.Distribute, 2);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
+
+        splitview.setViewVisible(1, false);
+        expect([view1.size, view2.size, view3.size]).toEqual([450, 0, 450]);
+
+        splitview.setViewVisible(1, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
+
+        splitview.resizeView(0, 250);
+        expect([view1.size, view2.size, view3.size]).toEqual([250, 300, 350]);
+        splitview.setViewVisible(1, false);
+        expect([view1.size, view2.size, view3.size]).toEqual([375, 0, 525]);
+        splitview.setViewVisible(1, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([250, 300, 350]);
+
+        splitview.dispose();
+    });
+
     test('high priority', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

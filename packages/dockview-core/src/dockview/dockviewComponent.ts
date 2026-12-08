@@ -1703,6 +1703,7 @@ export class DockviewComponent
             locked: options.locked,
             margin: options.theme?.gap ?? 0,
             className: options.className,
+            visibilityDistribution: options.visibilityDistribution,
         });
 
         this._options = options;
@@ -3060,7 +3061,8 @@ export class DockviewComponent
                 : undefined,
             orientation,
             this.gridview.locked,
-            this.options.theme?.gap ?? 0
+            this.options.theme?.gap ?? 0,
+            this.gridview.visibilityDistribution
         );
     }
 
@@ -3267,6 +3269,13 @@ export class DockviewComponent
             const proportionalLayout = this.gridview.proportionalLayout;
             for (const gridview of this.nestedGridviews()) {
                 gridview.proportionalLayout = proportionalLayout;
+            }
+        }
+
+        if ('visibilityDistribution' in options) {
+            const visibilityDistribution = this.gridview.visibilityDistribution;
+            for (const gridview of this.nestedGridviews()) {
+                gridview.visibilityDistribution = visibilityDistribution;
             }
         }
 

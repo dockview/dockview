@@ -10,6 +10,7 @@ import {
     Sizing,
     LayoutPriority,
     ISplitviewStyles,
+    type VisibilityDistribution,
 } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
@@ -206,6 +207,20 @@ export class BranchNode extends CompositeDisposable implements IView {
         });
     }
 
+    get visibilityDistribution(): VisibilityDistribution {
+        return this.splitview.visibilityDistribution;
+    }
+
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this.splitview.visibilityDistribution = value;
+
+        this.children.forEach((child) => {
+            if (child instanceof BranchNode) {
+                child.visibilityDistribution = value;
+            }
+        });
+    }
+
     get proportionalLayout(): boolean {
         return this.splitview.proportionalLayout;
     }
@@ -228,6 +243,7 @@ export class BranchNode extends CompositeDisposable implements IView {
         orthogonalSize: number,
         disabled: boolean,
         margin: number | undefined,
+        visibilityDistribution: VisibilityDistribution | undefined,
         childDescriptors?: INodeDescriptor[]
     ) {
         super();
@@ -259,6 +275,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 proportionalLayout,
                 styles,
                 margin,
+                visibilityDistribution,
             });
         } else {
             this.splitview = new Splitview(this.element, {
@@ -266,6 +283,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 proportionalLayout,
                 styles,
                 margin,
+                visibilityDistribution,
             });
             this.splitview.layout(this.size, this.orthogonalSize);
         }

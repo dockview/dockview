@@ -30,7 +30,7 @@ translations, and each bug so far is one site getting it wrong.
 | 4 | Add a visible view into a branch whose views are all hidden | branch stays hidden, new view invisible | fixed on this branch |
 | 5 | Remove the only visible view of a branch with 2+ hidden views | branch stays visible and empty | fixed on this branch |
 | 6 | Orthogonal split of a hidden view inside a hidden branch | hidden view's new cached size is 0 (its `orthogonalSize` is 0 while the branch is hidden) | fixed on this branch |
-| 7 | Resize the container while a view is hidden, then show it | cached size is not rescaled; showing takes it all from the last sibling, down to 0 or its minimum | rescaling fixed on this branch (step 4a); the show redistribution is open (4b) |
+| 7 | Resize the container while a view is hidden, then show it | cached size is not rescaled; showing takes it all from the last sibling, down to 0 or its minimum | rescaling fixed on this branch (4a); sharing the room out is behind `visibilityDistribution: 'proportional'` (4b) |
 | 8 | Remove the view beside a hidden one when their branch is itself hidden | the hidden view moved up at size 0 (the branch's `orthogonalSize`), then squeezed to 0 by the size restore | fixed on this branch |
 | 9 | Remove a view so that a hidden branch becomes the root | the new root kept the size it had as a hidden child, 0, and was never laid out | fixed on this branch |
 | 10 | Split a view, or a hidden view, that is 1px wide | half of 1 is 0: a visible view at 0, or a hidden one with nothing to come back to | fixed on this branch |
@@ -135,17 +135,24 @@ independent changes:
   hidden view that comes back at its share of the current container is the
   behaviour proportional layout promises for shown views, and a layout
   loaded at the size it was saved at is unchanged.
-- 4b, open: on show, take the space proportionally from the visible
-  siblings, or from the sibling that received it when the view was hidden.
-  Behind an option per the behaviour rule in AGENTS.md, since the greedy
-  semantics come from VS Code and may be relied on. This is what remains of
-  variation 7 (pinned without proportional layout) and the gap a shown view
-  brings back, which the last sibling still pays for.
+- 4b, done on this branch behind an option, per the behaviour rule in
+  AGENTS.md, since the greedy semantics come from VS Code and may be relied
+  on: `visibilityDistribution: 'last' | 'proportional'` on the splitview,
+  gridview and dockview options (and the React, Vue and Angular wrappers).
+  Under `'proportional'`, `Splitview.setViewVisible` first shares the room
+  the view frees or needs among the other visible views in proportion to
+  their sizes (`distributeProportionally`), and the greedy
+  `distributeEmptySpace` places only what their minimum and maximum sizes
+  and rounding leave over. The default `'last'` is unchanged, so the
+  variation 7 scenario without proportional layout stays pinned as an
+  expected failure under the default. The option is plumbed like `margin`:
+  a positional `BranchNode` constructor argument and a cascading setter.
 
 ## 4. Suggested order and size
 
 1. Step 1 is done; merge it with 1810, 1811 and the fixes on this branch.
-2. Step 4a's rescaling is done on this branch; 4b follows behind an option.
+2. Step 4 is done on this branch: 4a's rescaling by default, 4b behind
+   `visibilityDistribution`.
 3. Step 2, which deletes code in `gridview.ts` and removes the duplicate
    events 1811 introduces (one to two days with the fuzz test as the net).
 4. Step 3 when a case needs it; variation 6 is the only one so far.

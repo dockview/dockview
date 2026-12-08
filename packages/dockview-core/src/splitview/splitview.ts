@@ -31,12 +31,25 @@ export interface ISplitviewStyles {
     separatorBorder: string;
 }
 
+/**
+ * How the space a view frees when hidden, and needs again when shown, is
+ * shared out among the visible views.
+ *
+ * - `'last'`: the last visible view takes it all, moving on to the view
+ *   before it when it reaches its minimum or maximum. The behaviour found
+ *   in VS Code.
+ * - `'proportional'`: every visible view gives or takes a share in
+ *   proportion to its size, so a shown view does not squeeze one sibling.
+ */
+export type VisibilityDistribution = 'last' | 'proportional';
+
 export interface SplitViewOptions {
     orientation?: Orientation;
     descriptor?: ISplitViewDescriptor;
     proportionalLayout?: boolean;
     styles?: ISplitviewStyles;
     margin?: number;
+    visibilityDistribution?: VisibilityDistribution;
 }
 
 export enum LayoutPriority {
@@ -129,6 +142,7 @@ export class Splitview {
      */
     private _hiddenProportions: (number | undefined)[] | undefined = undefined;
     private _proportionalLayout: boolean;
+    private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
@@ -167,6 +181,14 @@ export class Splitview {
 
     public get proportions(): (number | undefined)[] | undefined {
         return this._proportions ? [...this._proportions] : undefined;
+    }
+
+    get visibilityDistribution(): VisibilityDistribution {
+        return this._visibilityDistribution;
+    }
+
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this._visibilityDistribution = value;
     }
 
     get proportionalLayout(): boolean {
@@ -328,6 +350,7 @@ export class Splitview {
             options.proportionalLayout === undefined
                 ? true
                 : !!options.proportionalLayout;
+        this._visibilityDistribution = options.visibilityDistribution ?? 'last';
 
         this.viewContainer = this.createViewContainer();
         this.sashContainer = this.createSashContainer();
@@ -399,6 +422,9 @@ export class Splitview {
 
         viewItem.setVisible(visible, viewItem.size);
 
+        if (this._visibilityDistribution === 'proportional') {
+            this.distributeProportionally(index);
+        }
         this.distributeEmptySpace(index);
         this.layoutViews();
         this.saveProportions();
@@ -932,6 +958,42 @@ export class Splitview {
         this.distributeEmptySpace();
         this.layoutViews();
         this.saveProportions();
+    }
+
+    /**
+     * Shares the space the view at `index` freed by hiding, or took by
+     * showing, among the other visible views in proportion to their sizes.
+     * What their minimum and maximum sizes, and rounding, leave over is for
+     * `distributeEmptySpace` to place.
+     */
+    private distributeProportionally(index: number): void {
+        let contentSize = 0;
+        for (const item of this.viewItems) {
+            contentSize += item.size;
+        }
+        const emptyDelta = this.layoutSize - contentSize;
+
+        if (Math.abs(emptyDelta) < 1e-6) {
+            return;
+        }
+
+        const others = this.viewItems.filter(
+            (item, i) => i !== index && item.visible
+        );
+        const othersSize = others.reduce((total, item) => total + item.size, 0);
+
+        if (othersSize <= 0) {
+            return;
+        }
+
+        for (const item of others) {
+            const target = item.size + (emptyDelta * item.size) / othersSize;
+            item.size = clamp(
+                this.roundToExtent(target),
+                item.minimumSize,
+                item.maximumSize
+            );
+        }
     }
 
     private distributeEmptySpace(lowPriorityIndex?: number): void {
