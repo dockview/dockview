@@ -91,24 +91,36 @@ maximize). Views there keep a 1px minimum, so the squeeze policy shows up as
 seed, the operations and the tree before and after; `GRIDVIEW_FUZZ_SEED=n`
 replays one seed. 1000 seeds pass; 400 run in about 7 seconds.
 
-### Step 2: one re-parenting primitive
+### Step 2: one re-parenting primitive (done on this branch)
 
-Today `Gridview.addView` and `removeView` each remove a node and re-add it,
-computing `Sizing.Invisible(...)` themselves. Replace that with one method,
-for example `BranchNode.adoptChild(node, index, { size, visible })`, that
-adds the node at the size it would have when shown and, when `visible` is
-false, hides it inside the splitview in the same call. That is the technique
-1811 introduces, moved to the one place it belongs. Two details to get right
-there and nowhere else:
+`Gridview.addView` and `removeView` used to remove a node and re-add it,
+computing `Sizing.Invisible(...)` themselves, with 1811's technique of adding
+a hidden view visible and hiding it again. That is now in `BranchNode`:
 
-- do not call `view.setVisible(false)` on a view that was already hidden
-  (1811 currently fires a duplicate `onDidVisibilityChange` and several
-  full-size layouts on hidden panels);
-- apply the hide redistribution to the sizes before layout, so hidden panels
-  are never laid out at a visible size.
+- `getChildShownSize(i)`: the room a child takes along the branch's axis
+  when shown, its size or the size kept while hidden. The one translation
+  of "cached size on the parent's axis" lives here.
+- `adoptChild(node, index, shownSize, visible, skipLayout?)`: add a node
+  at its shown size, hidden or not; used by `cloneNode`, `flipNode` and the
+  orthogonal wrap in `addView`.
+- `replaceChild(index, nodes)`: replace one child with several, each at its
+  shown size, hidden or not, with one layout at the end
+  (`Splitview.layoutAdoptedViews`, which shares the room per
+  `visibilityDistribution` when every adopted node is hidden) and one
+  visibility event if the branch's own hidden state changed. Nodes that are
+  all hidden are scaled to fit, together, the room the replaced child had:
+  the rooms kept by the hidden children of one branch overlap, as each took
+  the room of those hidden before it. `addView` (wrapping a leaf in a new
+  branch) and `removeView` (flattening a single-child parent) call it.
 
-`Gridview.addView`, `removeView`, `flipNode` and `cloneNode` then call it.
-This closes variations 1, 2, 4 and 5 structurally.
+A test pins the two details that motivated the step: flattening a hidden
+branch no longer calls `setVisible(false)` on views that are hidden already
+(1811 did, firing duplicate visibility events), and never lays a hidden view
+out with room on both axes. `gridview.ts` lost about 120 lines; the fuzz
+and the gap fixtures are unchanged. One of 1811's assertions changed: the
+two hidden views that move up out of a hidden branch now split the slot in
+proportion to the room each kept rather than in halves, which 1811's
+resize-everything loop produced by accident.
 
 ### Step 3: keep a hidden leaf's size on both axes
 
@@ -153,6 +165,7 @@ independent changes:
 1. Step 1 is done; merge it with 1810, 1811 and the fixes on this branch.
 2. Step 4 is done on this branch: 4a's rescaling by default, 4b behind
    `visibilityDistribution`.
-3. Step 2, which deletes code in `gridview.ts` and removes the duplicate
-   events 1811 introduces (one to two days with the fuzz test as the net).
+3. Step 2 is done on this branch.
 4. Step 3 when a case needs it; variation 6 is the only one so far.
+5. Variation 12 (a branch squeezed to its minimum is not laid out again when
+   a split inside raises that minimum) stays pinned as an expected failure.

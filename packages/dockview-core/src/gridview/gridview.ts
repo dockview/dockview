@@ -12,7 +12,7 @@ import {
 } from '../splitview/splitview';
 import { tail } from '../array';
 import { LeafNode } from './leafNode';
-import { BranchNode } from './branchNode';
+import { type AdoptedChild, BranchNode } from './branchNode';
 import { Node } from './types';
 import { Emitter, Event } from '../events';
 import { IDisposable, MutableDisposable } from '../lifecycle';
@@ -30,23 +30,6 @@ function findLeaf(candiateNode: Node, last: boolean): LeafNode {
         );
     }
     throw new Error('invalid node');
-}
-
-/**
- * The sizing to re-add a branch's child with, so a hidden child stays hidden
- * (with its cached size) instead of coming back visible at size 0.
- */
-function childSizing(
-    node: BranchNode,
-    index: number,
-    size: number,
-    scale = 1
-): number | Sizing {
-    const cachedVisibleSize = node.getChildCachedVisibleSize(index);
-    // a hidden view keeps at least a pixel to come back to
-    return cachedVisibleSize === undefined
-        ? size
-        : Sizing.Invisible(Math.max(1, Math.round(cachedVisibleSize * scale)));
 }
 
 function cloneNode<T extends Node>(
@@ -69,16 +52,11 @@ function cloneNode<T extends Node>(
         for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
 
-            // A branch's `size` is its own-axis extent; its extent along the
-            // parent axis is `orthogonalSize`. Leaves store the parent-axis
-            // extent in `size`.
-            const childSize =
-                child instanceof BranchNode ? child.orthogonalSize : child.size;
-
-            result.addChild(
+            result.adoptChild(
                 cloneNode(child, child.size, child.orthogonalSize),
-                childSizing(node, i, childSize),
                 0,
+                Math.round(node.getChildShownSize(i)),
+                node.isChildVisible(i),
                 true
             );
         }
@@ -115,8 +93,8 @@ function flipNode<T extends Node>(
 
         for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
-            const childSize =
-                child instanceof BranchNode ? child.orthogonalSize : child.size;
+            const visible = node.isChildVisible(i);
+            const childSize = node.getChildSize(i);
 
             let newSize =
                 node.size === 0
@@ -129,10 +107,13 @@ function flipNode<T extends Node>(
                 newSize += size - totalSize;
             }
 
-            result.addChild(
+            result.adoptChild(
                 flipNode(child, orthogonalSize, newSize),
-                childSizing(node, i, newSize, cachedSizeScale),
                 0,
+                visible
+                    ? newSize
+                    : Math.round(node.getChildShownSize(i) * cachedSizeScale),
+                visible,
                 true
             );
         }
@@ -1074,7 +1055,7 @@ export class Gridview implements IDisposable {
             const [grandParent, ..._] = [...pathToParent].reverse();
             const [parentIndex, ...__] = [...rest].reverse();
 
-            let newSiblingSize: number | Sizing = 0;
+            let newSiblingSize = 0;
 
             // A hidden leaf keeps its size for when it is shown again. The new
             // branch holds a visible view, so it takes that size, and the
@@ -1095,22 +1076,13 @@ export class Gridview implements IDisposable {
                         : (greatGrandParent.getChildCachedVisibleSize(
                               grandParentIndex
                           ) ?? greatGrandParent.getChildSize(grandParentIndex));
-                // a hidden view keeps at least a pixel to come back to
-                newSiblingSize = Sizing.Invisible(
-                    Math.max(1, (branchLength - this.margin) / 2)
-                );
+                newSiblingSize = (branchLength - this.margin) / 2;
             }
 
-            // Replace the leaf with the new branch at the leaf's own size, the
-            // way Splitview.moveView does: remove without a relayout and
-            // re-add at that size, so the siblings never change size.
-            // BranchNode.removeChild(index) is a domain method, not the DOM
-            // Node.removeChild.
-            const leafSize =
-                cachedVisibleSize ?? grandParent.getChildSize(parentIndex);
-            const child = grandParent.removeChild(parentIndex, undefined, true);
-            child.dispose();
-
+            // Replace the leaf with the new branch at the room the leaf has,
+            // or keeps for when it is shown, so the siblings never change
+            // size. The branch holds the new, shown view, so it is shown
+            // whether or not the leaf was.
             const newParent = new BranchNode(
                 parent.orientation,
                 this.proportionalLayout,
@@ -1121,14 +1093,27 @@ export class Gridview implements IDisposable {
                 this.margin,
                 this.visibilityDistribution
             );
-            grandParent.addChild(newParent, leafSize, parentIndex);
+            grandParent
+                .replaceChild(parentIndex, [
+                    {
+                        node: newParent,
+                        shownSize: grandParent.getChildShownSize(parentIndex),
+                        visible: true,
+                    },
+                ])
+                .dispose();
 
             const newSibling = new LeafNode(
                 parent.view,
                 grandParent.orientation,
                 parent.size
             );
-            newParent.addChild(newSibling, newSiblingSize, 0);
+            newParent.adoptChild(
+                newSibling,
+                0,
+                newSiblingSize,
+                cachedVisibleSize === undefined
+            );
 
             if (typeof size !== 'number' && size.type === 'split') {
                 size = { type: 'split', index: 0 };
@@ -1210,122 +1195,56 @@ export class Gridview implements IDisposable {
         const [grandParent, ..._] = [...pathToParent].reverse();
         const [parentIndex, ...__] = [...rest].reverse();
 
+        // What moves up into the parent's place is shown only if the parent
+        // is, and the sibling within it. A parent hidden in the grandparent
+        // has no room to share out: what moves up stays hidden, keeping the
+        // room the parent kept for when it is shown.
         const isSiblingVisible = parent.isChildVisible(0);
-
-        // A parent hidden in the grandparent has no slot to share out. What
-        // moves up out of it stays hidden, keeping the size the parent kept
-        // for when it is shown.
         const isParentVisible = grandParent.isChildVisible(parentIndex);
-        const parentCachedSize =
-            grandParent.getChildCachedVisibleSize(parentIndex);
+        const parentShownSize = grandParent.getChildShownSize(parentIndex);
 
         // either way we need to remove the sibling from it's existing tree
         parent.removeChild(0, sizing);
 
-        // note the sizes of all of the grandparents children
-        const sizes = grandParent.children.map((_size, i) =>
-            grandParent.getChildSize(i)
-        );
-
-        // remove the parent from the grandparent since we are moving the sibling to take the parents place
-        // this parent is no longer used and can be disposed of
-        grandParent.removeChild(parentIndex, sizing).dispose();
-
-        // A hidden sibling leaves the parent's slot empty. Its views are added
-        // visible at the sizes they had when shown and hidden again once
-        // every size is restored, so that space is shared out the way hiding
-        // them would share it.
-        const toHide: number[] = [];
+        let adopted: AdoptedChild[];
 
         if (sibling instanceof BranchNode) {
-            // A child's extent along the sibling's axis (which is also the
-            // grandparent's axis) is `size` for a leaf but `orthogonalSize`
-            // for a branch, whose `size` is its own-axis extent.
-            const childSizes = sibling.children.map((c, i) => {
-                const size =
-                    c instanceof BranchNode ? c.orthogonalSize : c.size;
-                return isSiblingVisible
-                    ? size
-                    : (sibling.getChildCachedVisibleSize(i) ?? size);
-            });
+            // The sibling's axis is the grandparent's, so its children take
+            // their place in the grandparent at the room they have, or keep,
+            // along it: together, less the gaps between them, the parent's.
+            adopted = sibling.children.map((node, i) => ({
+                node,
+                shownSize: sibling.getChildShownSize(i),
+                visible:
+                    isParentVisible &&
+                    isSiblingVisible &&
+                    sibling.isChildVisible(i),
+            }));
 
-            // replace the parent with the siblings children
-            sizes.splice(
-                parentIndex,
-                1,
-                ...(isParentVisible ? childSizes : childSizes.map(() => 0))
-            );
-
-            // and add those siblings to the grandparent. If the sibling branch
-            // itself was hidden its children must stay hidden too, otherwise
-            // they come back visible once the branch is flattened away.
-            for (let i = 0; i < sibling.children.length; i++) {
-                const child = sibling.children[i];
-                if (isSiblingVisible) {
-                    grandParent.addChild(
-                        child,
-                        childSizing(sibling, i, childSizes[i]),
-                        parentIndex + i
-                    );
-                } else if (isParentVisible) {
-                    grandParent.addChild(child, childSizes[i], parentIndex + i);
-                    toHide.push(parentIndex + i);
-                } else {
-                    grandParent.addChild(
-                        child,
-                        Sizing.Invisible(childSizes[i]),
-                        parentIndex + i
-                    );
-                }
-            }
-
-            /**
-             * clean down the branch node since we need to dipose of it and
-             * when .dispose() it called on a branch it will dispose of any
-             * views it is holding onto.
-             */
+            // The sibling is disposed of below, and disposing a branch
+            // disposes of the views it holds, so take them out first.
             while (sibling.children.length > 0) {
-                sibling.removeChild(0);
+                sibling.removeChild(0, undefined, true);
             }
         } else {
-            // otherwise create a new leaf node and add that to the grandparent
-
-            const newSibling = new LeafNode(
-                sibling.view,
-                orthogonal(sibling.orientation),
-                sibling.size
-            );
-            if (isParentVisible) {
-                grandParent.addChild(
-                    newSibling,
-                    sibling.orthogonalSize,
-                    parentIndex
-                );
-                if (!isSiblingVisible) {
-                    toHide.push(parentIndex);
-                }
-            } else {
-                grandParent.addChild(
-                    newSibling,
-                    Sizing.Invisible(
-                        parentCachedSize ?? sibling.orthogonalSize
+            // a leaf takes the parent's place at the parent's room
+            adopted = [
+                {
+                    node: new LeafNode(
+                        sibling.view,
+                        orthogonal(sibling.orientation),
+                        sibling.size
                     ),
-                    parentIndex
-                );
-            }
+                    shownSize: parentShownSize,
+                    visible: isParentVisible && isSiblingVisible,
+                },
+            ];
         }
 
-        // the containing node of the sibling is no longer required and can be disposed of
+        // the parent is no longer used and can be disposed of, with the
+        // sibling that contained the views
+        grandParent.replaceChild(parentIndex, adopted).dispose();
         sibling.dispose();
-
-        // resize everything
-        for (let i = 0; i < sizes.length; i++) {
-            grandParent.resizeChild(i, sizes[i]);
-        }
-
-        for (const index of toHide) {
-            grandParent.setChildVisible(index, false);
-        }
 
         return nodeToRemove.view;
     }

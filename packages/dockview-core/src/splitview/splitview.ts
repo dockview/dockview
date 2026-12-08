@@ -942,6 +942,22 @@ export class Splitview {
         );
     }
 
+    /**
+     * Lays the views out from their sizes after views were added at
+     * `indexes` with `skipLayout`, in place of a view that was removed the
+     * same way. Room the views do not fill goes to the views other than
+     * those, the last first. When `hidden`, the views at `indexes` were
+     * adopted hidden, and the room is shared out as hiding a view there
+     * would share it: under `visibilityDistribution: 'proportional'` every
+     * visible view takes a share in proportion to its size.
+     */
+    public layoutAdoptedViews(indexes: number[], hidden: boolean): void {
+        if (hidden && this._visibilityDistribution === 'proportional') {
+            this.distributeProportionally(indexes[0]);
+        }
+        this.relayout(indexes);
+    }
+
     private relayout(
         lowPriorityIndexes?: number[],
         highPriorityIndexes?: number[]

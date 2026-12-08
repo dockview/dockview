@@ -441,9 +441,13 @@ describe('gridview', () => {
             gridview.setViewVisible([2], true);
             expect(views[0].width).toBeCloseTo(before[0]);
             expect(views[2].width).toBeCloseTo(before[2]);
-            // the two views split the middle slot
+            // the two views split the middle slot, each in proportion to the
+            // room it kept: views[1] kept half the slot less the gap, and
+            // `right`, which took that room when views[1] was hidden first,
+            // kept the whole slot
             expect(views[1].width + right.width + 10).toBeCloseTo(before[1]);
-            expect(Math.abs(views[1].width - right.width)).toBeLessThanOrEqual(
+            expect(right.width / views[1].width).toBeCloseTo(
+                before[1] / ((before[1] - 10) / 2),
                 1
             );
             gridview.dispose();
@@ -597,6 +601,53 @@ describe('gridview', () => {
 
             expect(c.width).toBeGreaterThan(0);
             expect(c.height).toBeGreaterThan(0);
+        });
+
+        test('flattening a hidden branch neither hides its hidden views again nor lays them out at a shown size', () => {
+            let recording = false;
+            class RecordingGridview extends MockGridview {
+                readonly calls: string[] = [];
+                setVisible(visible: boolean): void {
+                    if (recording) {
+                        this.calls.push(`setVisible(${visible})`);
+                    }
+                }
+                override layout(width: number, height: number): void {
+                    super.layout(width, height);
+                    if (recording) {
+                        this.calls.push(`layout(${width}, ${height})`);
+                    }
+                }
+            }
+
+            const gridview = createGridview();
+            const [a, removed] = [new MockGridview(), new MockGridview()];
+            const [x, y] = [new RecordingGridview(), new RecordingGridview()];
+            // root(H) -> [a, P(V) -> [removed, S(H) -> [x, y]]]
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(removed, Sizing.Distribute, [1]);
+            gridview.addView(x, Sizing.Distribute, [1, 1]);
+            gridview.addView(y, Sizing.Distribute, [1, 1, 1]);
+
+            gridview.setViewVisible([1, 1], false);
+            recording = true;
+
+            gridview.removeView(getGridLocation(removed.element));
+
+            // S is flattened into the root with x and y still hidden: a view
+            // that is hidden already is not told again, and a hidden view
+            // is never laid out at the size it would have when shown (a
+            // hidden view has no room on one axis or the other)
+            for (const view of [x, y]) {
+                expect(
+                    view.calls.filter((c) => c.startsWith('setVisible'))
+                ).toEqual([]);
+                expect(
+                    view.calls.filter((c) => /^layout\([1-9]\d*, [1-9]/.test(c))
+                ).toEqual([]);
+            }
+            expect(isVisible(gridview, x)).toBe(false);
+            expect(isVisible(gridview, y)).toBe(false);
         });
 
         test('removing a view keeps the children of a hidden sibling branch hidden when merged into the grandparent', () => {

@@ -17,6 +17,23 @@ import { INodeDescriptor } from './gridview';
 import { Node } from './types';
 import { CompositeDisposable, IDisposable, Disposable } from '../lifecycle';
 
+/** A node to adopt into a branch: see {@link BranchNode.replaceChild}. */
+export interface AdoptedChild {
+    readonly node: Node;
+    /** The room the node takes along the branch's axis when it is shown. */
+    readonly shownSize: number;
+    readonly visible: boolean;
+}
+
+/**
+ * The sizing to add an adopted node with: its shown size, or, hidden, that
+ * size kept for when it is shown. A hidden node keeps at least a pixel to
+ * come back to.
+ */
+function adoptedSizing(shownSize: number, visible: boolean): number | Sizing {
+    return visible ? shownSize : Sizing.Invisible(Math.max(1, shownSize));
+}
+
 export class BranchNode extends CompositeDisposable implements IView {
     readonly element: HTMLElement;
     private readonly splitview: Splitview;
@@ -423,6 +440,98 @@ export class BranchNode extends CompositeDisposable implements IView {
         }
 
         return this.splitview.getViewCachedVisibleSize(index);
+    }
+
+    /**
+     * The room the child at `index` takes along this branch's axis when it
+     * is shown: its size, or, while it is hidden, the size kept for when it
+     * is shown again.
+     */
+    getChildShownSize(index: number): number {
+        return (
+            this.getChildCachedVisibleSize(index) ?? this.getChildSize(index)
+        );
+    }
+
+    /**
+     * Adds `node` at `index` with `shownSize` along this branch's axis,
+     * hidden unless `visible`. A node adopted hidden keeps `shownSize`, at
+     * least a pixel, for when it is shown. With `skipLayout` nothing is laid
+     * out: for building a branch that its parent lays out afterwards.
+     */
+    adoptChild(
+        node: Node,
+        index: number,
+        shownSize: number,
+        visible: boolean,
+        skipLayout?: boolean
+    ): void {
+        this.addChild(
+            node,
+            adoptedSizing(shownSize, visible),
+            index,
+            skipLayout
+        );
+    }
+
+    /**
+     * Replaces the child at `index` with `nodes`, each with the room it
+     * takes along this branch's axis when shown, and returns the child. The
+     * room the child had goes to the nodes that are shown; when none is, it
+     * is shared out as hiding the child would share it, and the branch hides
+     * when no shown child is left, or shows when one arrives. Nothing is
+     * laid out until the replacement is complete, so a node adopted hidden
+     * is never laid out at a shown size.
+     *
+     * Nodes that are all hidden keep, together, the room the child had, less
+     * the gaps between them, each in proportion to the room it kept: the
+     * rooms kept by the hidden children of one branch overlap, as each took
+     * the room of those hidden before it, so left as they are they would
+     * claim more than the child's room when shown.
+     */
+    replaceChild(index: number, nodes: AdoptedChild[]): Node {
+        if (nodes.length === 0) {
+            throw new Error('Nothing to replace the child with');
+        }
+
+        const hadVisibleChild = this.hasVisibleChild();
+        const allHidden = nodes.every(({ visible }) => !visible);
+
+        let scale = 1;
+        if (allHidden) {
+            const room =
+                this.getChildShownSize(index) -
+                this.margin * (nodes.length - 1);
+            const kept = nodes.reduce((total, n) => total + n.shownSize, 0);
+            if (room > 0 && kept > 0) {
+                scale = room / kept;
+            }
+        }
+
+        const removed = this.removeChild(index, undefined, true);
+
+        const indexes: number[] = [];
+        nodes.forEach(({ node, shownSize, visible }, i) => {
+            const at = index + i;
+            this.splitview.addView(
+                node,
+                adoptedSizing(shownSize * scale, visible),
+                at,
+                true
+            );
+            this._addChild(node, at);
+            indexes.push(at);
+        });
+
+        this.splitview.layoutAdoptedViews(indexes, allHidden);
+        this.invalidateCachedSizes();
+
+        const hasVisibleChild = this.hasVisibleChild();
+        if (hadVisibleChild !== hasVisibleChild) {
+            this._onDidVisibilityChange.fire({ visible: hasVisibleChild });
+        }
+
+        return removed;
     }
 
     public removeChild(
