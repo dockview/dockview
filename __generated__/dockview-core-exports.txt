@@ -317,6 +317,7 @@ TabPartInitParameters
 TabStripTarget
 TitleEvent
 ViewFactoryData
+VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
 applyTabGroupAccent
