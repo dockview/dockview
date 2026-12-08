@@ -17,7 +17,7 @@ import { INodeDescriptor } from './gridview';
 import { Node } from './types';
 import { CompositeDisposable, IDisposable, Disposable } from '../lifecycle';
 
-/** A node to adopt into a branch: see {@link BranchNode.replaceChild}. */
+/** A node to adopt into a branch: see {@link BranchNode.replaceChildWith}. */
 export interface AdoptedChild {
     readonly node: Node;
     /** The room the node takes along the branch's axis when it is shown. */
