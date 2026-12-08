@@ -42,9 +42,10 @@ function childSizing(
     scale = 1
 ): number | Sizing {
     const cachedVisibleSize = node.getChildCachedVisibleSize(index);
+    // a hidden view keeps at least a pixel to come back to
     return cachedVisibleSize === undefined
         ? size
-        : Sizing.Invisible(Math.round(cachedVisibleSize * scale));
+        : Sizing.Invisible(Math.max(1, Math.round(cachedVisibleSize * scale)));
 }
 
 function cloneNode<T extends Node>(
@@ -1060,12 +1061,24 @@ export class Gridview implements IDisposable {
             // branch holds a visible view, so it takes that size, and the
             // hidden leaf stays hidden inside it. Its cached size is on the
             // parent's axis, so inside the branch it gets half of the branch
-            // less the gap instead, as a split of a visible leaf would.
+            // less the gap instead, as a split of a visible leaf would. The
+            // branch is as long as the leaf's orthogonal size, which is 0
+            // while an ancestor is hidden; the grandparent's size in its own
+            // parent, kept while hidden, is that length then.
             const cachedVisibleSize =
                 grandParent.getChildCachedVisibleSize(parentIndex);
             if (typeof cachedVisibleSize === 'number') {
+                const greatGrandParent = pathToParent[pathToParent.length - 2];
+                const grandParentIndex = rest[rest.length - 2];
+                const branchLength =
+                    parent.orthogonalSize > 0 || !greatGrandParent
+                        ? parent.orthogonalSize
+                        : (greatGrandParent.getChildCachedVisibleSize(
+                              grandParentIndex
+                          ) ?? greatGrandParent.getChildSize(grandParentIndex));
+                // a hidden view keeps at least a pixel to come back to
                 newSiblingSize = Sizing.Invisible(
-                    Math.max(0, parent.orthogonalSize - this.margin) / 2
+                    Math.max(1, (branchLength - this.margin) / 2)
                 );
             }
 
@@ -1160,10 +1173,14 @@ export class Gridview implements IDisposable {
             // which is a branch node we can just set this branch node to be the new root node
 
             // for good housekeeping we'll removing the sibling from it's existing tree
+            const { size, orthogonalSize } = parent;
             parent.removeChild(0, sizing);
 
-            // and set that sibling node to be root
+            // and set that sibling node to be root. It was laid out as a
+            // child, with no size at all if it was hidden; as the root it
+            // fills the container.
             this.root = sibling;
+            this.root.layout(size, orthogonalSize);
 
             return nodeToRemove.view;
         }
@@ -1174,6 +1191,13 @@ export class Gridview implements IDisposable {
         const [parentIndex, ...__] = [...rest].reverse();
 
         const isSiblingVisible = parent.isChildVisible(0);
+
+        // A parent hidden in the grandparent has no slot to share out. What
+        // moves up out of it stays hidden, keeping the size the parent kept
+        // for when it is shown.
+        const isParentVisible = grandParent.isChildVisible(parentIndex);
+        const parentCachedSize =
+            grandParent.getChildCachedVisibleSize(parentIndex);
 
         // either way we need to remove the sibling from it's existing tree
         parent.removeChild(0, sizing);
@@ -1206,7 +1230,11 @@ export class Gridview implements IDisposable {
             });
 
             // replace the parent with the siblings children
-            sizes.splice(parentIndex, 1, ...childSizes);
+            sizes.splice(
+                parentIndex,
+                1,
+                ...(isParentVisible ? childSizes : childSizes.map(() => 0))
+            );
 
             // and add those siblings to the grandparent. If the sibling branch
             // itself was hidden its children must stay hidden too, otherwise
@@ -1219,9 +1247,15 @@ export class Gridview implements IDisposable {
                         childSizing(sibling, i, childSizes[i]),
                         parentIndex + i
                     );
-                } else {
+                } else if (isParentVisible) {
                     grandParent.addChild(child, childSizes[i], parentIndex + i);
                     toHide.push(parentIndex + i);
+                } else {
+                    grandParent.addChild(
+                        child,
+                        Sizing.Invisible(childSizes[i]),
+                        parentIndex + i
+                    );
                 }
             }
 
@@ -1241,13 +1275,23 @@ export class Gridview implements IDisposable {
                 orthogonal(sibling.orientation),
                 sibling.size
             );
-            grandParent.addChild(
-                newSibling,
-                sibling.orthogonalSize,
-                parentIndex
-            );
-            if (!isSiblingVisible) {
-                toHide.push(parentIndex);
+            if (isParentVisible) {
+                grandParent.addChild(
+                    newSibling,
+                    sibling.orthogonalSize,
+                    parentIndex
+                );
+                if (!isSiblingVisible) {
+                    toHide.push(parentIndex);
+                }
+            } else {
+                grandParent.addChild(
+                    newSibling,
+                    Sizing.Invisible(
+                        parentCachedSize ?? sibling.orthogonalSize
+                    ),
+                    parentIndex
+                );
             }
         }
 

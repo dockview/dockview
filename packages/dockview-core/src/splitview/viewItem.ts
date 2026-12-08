@@ -131,8 +131,10 @@ export class ViewItem {
      */
     scale(factor: number): void {
         if (this._cachedVisibleSize !== undefined) {
-            this._cachedVisibleSize = Math.round(
-                this._cachedVisibleSize * factor
+            // a hidden view keeps at least a pixel to come back to
+            this._cachedVisibleSize = Math.max(
+                1,
+                Math.round(this._cachedVisibleSize * factor)
             );
             return;
         }

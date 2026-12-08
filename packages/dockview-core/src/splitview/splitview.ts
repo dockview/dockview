@@ -491,14 +491,19 @@ export class Splitview {
             // deficit to claw back from a sibling with slack (#1612) and the
             // siblings keep their sizes. A hidden view is split at the size
             // it keeps for when it is shown: the new view takes half of that
-            // now, and the hidden view keeps the other half for later.
+            // now, and the hidden view keeps the other half for later. A
+            // view too small to halve keeps its minimum.
             const splitTarget = this.viewItems[size.index];
             if (splitTarget) {
                 const targetSize =
                     splitTarget.cachedVisibleSize ?? splitTarget.size;
                 const room = Math.max(0, targetSize - this._margin);
-                const half = Math.floor(room / 2);
-                viewSize = room - half;
+                const half = clamp(
+                    Math.floor(room / 2),
+                    splitTarget.viewMinimumSize,
+                    splitTarget.viewMaximumSize
+                );
+                viewSize = Math.max(0, room - half);
                 if (splitTarget.visible) {
                     splitTarget.size = half;
                 } else {
