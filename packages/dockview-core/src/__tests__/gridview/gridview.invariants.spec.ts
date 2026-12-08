@@ -43,9 +43,9 @@ class MockGridview implements IGridView {
     }
 }
 
-function createGridview(margin: number): Gridview {
+function createGridview(margin: number, proportionalLayout = false): Gridview {
     const gridview = new Gridview(
-        false,
+        proportionalLayout,
         { separatorBorder: '' },
         Orientation.HORIZONTAL
     );
@@ -59,12 +59,16 @@ function restoreView(json: ISerializedLeafNode): IGridView {
     return new MockGridview(data.id, data.minimumSize);
 }
 
-function expectSound(gridview: Gridview, margin: number): void {
+function expectSound(
+    gridview: Gridview,
+    margin: number,
+    proportionalLayout = false
+): void {
     expect(checkGridviewInvariants(gridview)).toEqual([]);
     expect(
         checkGridviewRoundTrip(
             gridview,
-            () => createGridview(margin),
+            () => createGridview(margin, proportionalLayout),
             restoreView
         )
     ).toEqual([]);
@@ -180,13 +184,43 @@ describe('gridview invariants', () => {
             expectSound(gridview, margin);
         });
 
-        // Open: a hidden view's kept size is not rescaled with the container,
-        // and showing it takes the whole difference from the last sibling.
+        // Open without proportional layout: a hidden view's kept size is not
+        // rescaled with the container, and showing it takes the whole
+        // difference from the last sibling.
         test.failing('resizing the container while a view is hidden, then showing it', () => {
             gridview.setViewVisible([1], false);
             gridview.layout(500, 500);
             gridview.setViewVisible([1], true);
             expectSound(gridview, margin);
+        });
+
+        test('resizing the container while a view is hidden, then showing it, under proportional layout', () => {
+            gridview.dispose();
+            gridview = createGridview(margin, true);
+            for (const [index, view] of views.entries()) {
+                gridview.addView(view, Sizing.Distribute, [index]);
+            }
+            gridview.setViewVisible([1], false);
+            gridview.layout(500, 500);
+            gridview.setViewVisible([1], true);
+            expectSound(gridview, margin, true);
+            // the shown view comes back at its third of the row, to within
+            // the rounding of its extent; the gap it brings back is paid by
+            // the last sibling for now
+            const third = (500 - 2 * margin) / 3;
+            expect(Math.abs(views[1].width - third)).toBeLessThanOrEqual(2);
+            for (const view of views) {
+                expect(Math.abs(view.width - third)).toBeLessThanOrEqual(
+                    margin
+                );
+            }
+
+            // the same holds for a view hidden inside a nested branch
+            gridview.addView(new MockGridview('n'), Sizing.Distribute, [1, 1]);
+            gridview.setViewVisible([1, 1], false);
+            gridview.layout(1000, 1000);
+            gridview.setViewVisible([1, 1], true);
+            expectSound(gridview, margin, true);
         });
 
         // Open: a branch squeezed to its minimum is not laid out again when a
@@ -277,7 +311,8 @@ describe('gridview invariants', () => {
                 min + Math.floor(random() * (max - min + 1));
 
             const margin = pick([0, 0, 4, 10]);
-            const gridview = createGridview(margin);
+            const proportionalLayout = pick([false, true]);
+            const gridview = createGridview(margin, proportionalLayout);
             const views: MockGridview[] = [];
             const log: string[] = [];
             let nextId = 0;
@@ -405,13 +440,17 @@ describe('gridview invariants', () => {
                             ? []
                             : checkGridviewRoundTrip(
                                   gridview,
-                                  () => createGridview(margin),
+                                  () =>
+                                      createGridview(
+                                          margin,
+                                          proportionalLayout
+                                      ),
                                   restoreView
                               )),
                     ];
                     if (violations.length > 0) {
                         throw new Error(
-                            `seed ${seed}, margin ${margin}, after step ${step}:\n  ${violations.join(
+                            `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, after step ${step}:\n  ${violations.join(
                                 '\n  '
                             )}\noperations:\n  ${log.join(
                                 '\n  '

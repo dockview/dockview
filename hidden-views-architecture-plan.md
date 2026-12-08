@@ -30,7 +30,7 @@ translations, and each bug so far is one site getting it wrong.
 | 4 | Add a visible view into a branch whose views are all hidden | branch stays hidden, new view invisible | fixed on this branch |
 | 5 | Remove the only visible view of a branch with 2+ hidden views | branch stays visible and empty | fixed on this branch |
 | 6 | Orthogonal split of a hidden view inside a hidden branch | hidden view's new cached size is 0 (its `orthogonalSize` is 0 while the branch is hidden) | fixed on this branch |
-| 7 | Resize the container while a view is hidden, then show it | cached size is not rescaled; showing takes it all from the last sibling, down to 0 or its minimum | open; policy |
+| 7 | Resize the container while a view is hidden, then show it | cached size is not rescaled; showing takes it all from the last sibling, down to 0 or its minimum | rescaling fixed on this branch (step 4a); the show redistribution is open (4b) |
 | 8 | Remove the view beside a hidden one when their branch is itself hidden | the hidden view moved up at size 0 (the branch's `orthogonalSize`), then squeezed to 0 by the size restore | fixed on this branch |
 | 9 | Remove a view so that a hidden branch becomes the root | the new root kept the size it had as a hidden child, 0, and was never laid out | fixed on this branch |
 | 10 | Split a view, or a hidden view, that is 1px wide | half of 1 is 0: a visible view at 0, or a hidden one with nothing to come back to | fixed on this branch |
@@ -38,10 +38,11 @@ translations, and each bug so far is one site getting it wrong.
 | 12 | Split inside a branch squeezed to its minimum | the split raises the branch's minimum, but no ancestor is laid out again, so the branch is left smaller than its children and their gap need | open; needs 4 |
 
 Variations 8 to 12 were found by the randomised test of step 1 (below) in
-its first hour; each is now a deterministic test. 7 and 12 are pinned as
-expected failures in `gridview.invariants.spec.ts`. Both are the squeeze
-family: cached sizes that outlive the layout they were measured in, and a
-redistribution that takes everything from one sibling.
+its first hour; each is now a deterministic test. 7 without proportional
+layout, and 12, are pinned as expected failures in
+`gridview.invariants.spec.ts`. Both are the squeeze family: cached sizes
+that outlive the layout they were measured in, and a redistribution that
+takes everything from one sibling.
 
 ## 2. What this branch changes
 
@@ -54,6 +55,16 @@ redistribution that takes everything from one sibling.
 - `Splitview.addView` with `Sizing.Split(i)` on a hidden view splits the size
   the view keeps for when it is shown: the new view takes half now, the hidden
   view keeps the other half (`ViewItem.setCachedVisibleSize`).
+- Under proportional layout (the default), a hidden view's kept size follows
+  the container (step 4a). `saveProportions` records a hidden view's share of
+  the content beside the shown views' proportions, and `layoutProportionally`
+  sets the kept size from that share on every layout, rounded on the extent
+  it would persist with, so that a layout saved under one gap loads the same
+  under another and repeated small resizes do not round it away. Without
+  proportional layout nothing changes: the shown views are not rescaled
+  there either. One gap fixture's `shown` and `resized` stages were
+  re-recorded: its saved extents fall short of the grid width, so loading
+  scales the shown views and now scales the hidden one with them.
 
 ## 3. Plan
 
@@ -115,21 +126,26 @@ becomes visible, as it now does.
 
 `distributeEmptySpace(index)` hands all space freed by hiding to the last
 visible sibling and takes it all back from the last sibling on show, and
-`layoutProportionally` never rescales cached sizes. That is why variation 7
+`layoutProportionally` never rescaled cached sizes. That is why variation 7
 squeezes a sibling to 0 (or to a group's 100px minimum in dockview). Two
-independent changes, both behind options per the behaviour rule in
-AGENTS.md, since the current semantics come from VS Code and may be relied
-on:
+independent changes:
 
-- scale cached sizes in `layoutProportionally` / `rescaleViews`
-  (`ViewItem.scale` already exists for this);
-- on show, take the space proportionally from the visible siblings, or from
-  the sibling that received it when the view was hidden.
+- 4a, done on this branch: scale cached sizes with the container under
+  proportional layout (section 2). This changes the default, as agreed: a
+  hidden view that comes back at its share of the current container is the
+  behaviour proportional layout promises for shown views, and a layout
+  loaded at the size it was saved at is unchanged.
+- 4b, open: on show, take the space proportionally from the visible
+  siblings, or from the sibling that received it when the view was hidden.
+  Behind an option per the behaviour rule in AGENTS.md, since the greedy
+  semantics come from VS Code and may be relied on. This is what remains of
+  variation 7 (pinned without proportional layout) and the gap a shown view
+  brings back, which the last sibling still pays for.
 
 ## 4. Suggested order and size
 
 1. Step 1 is done; merge it with 1810, 1811 and the fixes on this branch.
-2. Step 4's rescaling, which is a contained splitview change (half a day).
+2. Step 4a's rescaling is done on this branch; 4b follows behind an option.
 3. Step 2, which deletes code in `gridview.ts` and removes the duplicate
    events 1811 introduces (one to two days with the fuzz test as the net).
 4. Step 3 when a case needs it; variation 6 is the only one so far.

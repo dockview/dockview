@@ -634,6 +634,47 @@ describe('splitview', () => {
         splitview.dispose();
     });
 
+    test('a hidden view keeps its share of the container under proportional layout', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+
+        splitview.layout(900, 500);
+
+        const view1 = new Testview(20, Number.POSITIVE_INFINITY);
+        const view2 = new Testview(20, Number.POSITIVE_INFINITY);
+        const view3 = new Testview(20, Number.POSITIVE_INFINITY);
+
+        splitview.addView(view1, Sizing.Distribute, 0);
+        splitview.addView(view2, Sizing.Distribute, 1);
+        splitview.addView(view3, Sizing.Distribute, 2);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
+
+        // hiding hands the freed space to the last view
+        splitview.setViewVisible(1, false);
+        expect(splitview.getViewCachedVisibleSize(1)).toBe(300);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 0, 600]);
+
+        // the hidden view's kept size follows the container like the shown
+        // ones, so showing it again restores its share rather than its old
+        // pixel size
+        splitview.layout(450, 500);
+        expect([view1.size, view2.size, view3.size]).toEqual([150, 0, 300]);
+        expect(splitview.getViewCachedVisibleSize(1)).toBe(150);
+
+        splitview.setViewVisible(1, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([150, 150, 150]);
+
+        // and growing scales it back up
+        splitview.setViewVisible(1, false);
+        splitview.layout(900, 500);
+        expect(splitview.getViewCachedVisibleSize(1)).toBe(300);
+        splitview.setViewVisible(1, true);
+        expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
+
+        splitview.dispose();
+    });
+
     test('high priority', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

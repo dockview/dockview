@@ -223,6 +223,12 @@ const edgeStages = (dv: DockviewComponent, stages: Stages) => {
 };
 
 const CASES: Case[] = [
+    // The `shown` and `resized` stages were re-recorded when a hidden view's
+    // kept size started following the container under proportional layout:
+    // the saved extents fall 20px short of the grid width, so the loader
+    // scales the shown views up and now scales the hidden one with them,
+    // instead of showing it at the saved pixel size. The `loaded` stage is
+    // the original recording.
     {
         name: 'dockview-gap-hidden',
         description:

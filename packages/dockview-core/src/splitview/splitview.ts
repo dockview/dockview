@@ -122,6 +122,12 @@ export class Splitview {
     private _orthogonalSize = 0;
     private _contentSize = 0;
     private _proportions: (number | undefined)[] | undefined = undefined;
+    /**
+     * The share of the content a hidden view had when it was hidden, kept
+     * beside `_proportions` so that its stored size follows the container
+     * while it is hidden and it comes back at the same share.
+     */
+    private _hiddenProportions: (number | undefined)[] | undefined = undefined;
     private _proportionalLayout: boolean;
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
@@ -181,6 +187,7 @@ export class Splitview {
             this.saveProportions();
         } else {
             this._proportions = undefined;
+            this._hiddenProportions = undefined;
         }
     }
 
@@ -864,6 +871,7 @@ export class Splitview {
             const proportion = proportions[i];
 
             if (typeof proportion !== 'number') {
+                this.rescaleHiddenView(i, available / total);
                 continue;
             }
 
@@ -877,6 +885,35 @@ export class Splitview {
                     : this.roundToExtent(target);
             item.size = clamp(size, item.minimumSize, item.maximumSize);
         }
+    }
+
+    /**
+     * Sets a hidden view's stored size to its saved share of `content`, the
+     * space the proportioned views are laid out in, so that it shrinks and
+     * grows with the container while hidden. Each layout starts from the
+     * saved share rather than the last stored size, so repeated small
+     * resizes do not round it away. Like a shown view's size, it is rounded
+     * on the extent it would persist with: its size plus the gap share it
+     * would take among the shown views.
+     */
+    private rescaleHiddenView(index: number, content: number): void {
+        const item = this.viewItems[index];
+        const proportion = this._hiddenProportions?.[index];
+
+        if (item.visible || typeof proportion !== 'number') {
+            return;
+        }
+
+        const target = proportion * content;
+        if (Math.abs(target - (item.cachedVisibleSize ?? 0)) < 1e-6) {
+            return;
+        }
+
+        const n = this.visibleViewCount + 1;
+        const share = this.gapsSize(n) / n;
+        item.setCachedVisibleSize(
+            Math.max(1, Math.round(target + share) - share)
+        );
     }
 
     private relayout(
@@ -999,6 +1036,11 @@ export class Splitview {
         if (contentSize > 0) {
             this._proportions = this.viewItems.map((i) =>
                 i.visible ? i.size / contentSize : undefined
+            );
+            this._hiddenProportions = this.viewItems.map((i) =>
+                i.visible || i.cachedVisibleSize === undefined
+                    ? undefined
+                    : i.cachedVisibleSize / contentSize
             );
         }
     }
