@@ -490,6 +490,74 @@ describe('gridview', () => {
             gridview.dispose();
         });
 
+        test('splitting a hidden view orthogonally with Sizing.Split gives it half of the new branch when shown', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+            const views = [
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+            ];
+            views.forEach((view, index) =>
+                gridview.addView(view, Sizing.Distribute, [index])
+            );
+            gridview.setViewVisible([1], false);
+
+            // add below the hidden middle view, as a drop onto it does
+            const added = new MockGridview();
+            gridview.addView(added, Sizing.Split(1), [1, 1]);
+            expect(added.height).toBe(1000);
+
+            // shown again, the pair halves the column as splitting a shown
+            // view does
+            gridview.setViewVisible([1, 0], true);
+            expect(views[1].height).toBe(495);
+            expect(added.height).toBe(495);
+            gridview.dispose();
+        });
+
+        test('normalize keeps fractional sizes under a gap', () => {
+            const gridview = new Gridview(
+                true,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.margin = 10;
+            gridview.layout(1000, 1000);
+            const views = [
+                new MockGridview(),
+                new MockGridview(),
+                new MockGridview(),
+            ];
+            gridview.addView(views[0], Sizing.Distribute, [0]);
+            gridview.addView(views[1], Sizing.Distribute, [0, 1]);
+            gridview.addView(views[2], Sizing.Distribute, [0, 2]);
+            // a resize scales the column's views to fractional sizes
+            gridview.layout(1000, 1001);
+            const heights = views.map((view) => view.height);
+            expect(heights.map((height) => height % 1 !== 0)).toEqual([
+                true,
+                true,
+                true,
+            ]);
+
+            // the column becomes the root with its views at the same sizes,
+            // so a layout saved now has the same whole extents as before
+            gridview.normalize();
+
+            expect(views.map((view) => view.height)).toEqual(heights);
+            const leaves = gridview.serialize().root.data as {
+                size?: number;
+            }[];
+            expect(leaves.map((leaf) => leaf.size)).toEqual([333, 333, 335]);
+            gridview.dispose();
+        });
+
         test('adding a visible view to a branch whose views are all hidden shows the branch', () => {
             const gridview = new Gridview(
                 false,

@@ -162,7 +162,9 @@ its minimum or maximum. This is how VS Code behaves, and the default.
 
 Set `visibilityDistribution="proportional"` to have every visible group in the
 row or column give or take a share in proportion to its size instead, so that
-showing a group does not squeeze one neighbour.
+showing a group does not squeeze one neighbour. A group's layout priority does
+not change its share; it decides where whatever the minimums, maximums and
+rounding leave over goes.
 
 ```tsx
 visibilityDistribution="proportional"

@@ -634,6 +634,29 @@ describe('splitview', () => {
         splitview.dispose();
     });
 
+    test('splitting a view at its minimum gives the new view its minimum from the other views', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+
+        splitview.layout(1000, 500);
+
+        const view1 = new Testview(100, Number.POSITIVE_INFINITY);
+        const view2 = new Testview(20, Number.POSITIVE_INFINITY);
+
+        splitview.addView(view1, 100, 0);
+        splitview.addView(view2, 900, 1);
+        expect([view1.size, view2.size]).toEqual([100, 900]);
+
+        // half of 100 is below both minimums, so the pair takes what it
+        // needs from the view beside it
+        const view3 = new Testview(100, Number.POSITIVE_INFINITY);
+        splitview.addView(view3, Sizing.Split(0), 1);
+        expect([view1.size, view3.size, view2.size]).toEqual([100, 100, 800]);
+
+        splitview.dispose();
+    });
+
     test('a hidden view keeps its share of the container under proportional layout', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

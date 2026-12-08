@@ -550,7 +550,7 @@ export class BranchNode extends CompositeDisposable implements IView {
             indexes.push(at);
         });
 
-        this.splitview.layoutAdoptedViews(indexes, allHidden);
+        this.splitview.layoutAdoptedViews(indexes);
         this.invalidateCachedSizes();
 
         const hasVisibleChild = this.hasVisibleChild();

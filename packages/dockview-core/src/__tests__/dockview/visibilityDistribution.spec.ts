@@ -106,6 +106,29 @@ describe('dockview visibilityDistribution option', () => {
         dockview.dispose();
     });
 
+    test('a panel dropped onto a hidden group takes its room from every neighbour by size', () => {
+        const dockview = createDockview('proportional');
+
+        group(dockview, 'panel_2').api.setVisible(false);
+        expect(widths(dockview)).toEqual([450, 0, 450]);
+
+        // the new group fills the hidden group's column at the width it
+        // kept, taken from both neighbours; the default would take it all
+        // from panel_3
+        dockview.addPanel({
+            id: 'panel_4',
+            component: 'default',
+            position: { referencePanel: 'panel_2', direction: 'above' },
+        });
+        expect(
+            ['panel_1', 'panel_4', 'panel_3'].map(
+                (id) => group(dockview, id).api.width
+            )
+        ).toEqual([300, 300, 300]);
+
+        dockview.dispose();
+    });
+
     test('updateOptions changes the behaviour at runtime, and undefined restores the default', () => {
         const dockview = createDockview(undefined);
 

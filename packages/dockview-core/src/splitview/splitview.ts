@@ -40,6 +40,9 @@ export interface ISplitviewStyles {
  *   in VS Code.
  * - `'proportional'`: every visible view gives or takes a share in
  *   proportion to its size, so a shown view does not squeeze one sibling.
+ *   A view's `LayoutPriority` plays no part in the share it gives or takes;
+ *   it decides where what the minimums, maximums and rounding leave over
+ *   goes.
  */
 export type VisibilityDistribution = 'last' | 'proportional';
 
@@ -945,14 +948,14 @@ export class Splitview {
     /**
      * Lays the views out from their sizes after views were added at
      * `indexes` with `skipLayout`, in place of a view that was removed the
-     * same way. Room the views do not fill goes to the views other than
-     * those, the last first. When `hidden`, the views at `indexes` were
-     * adopted hidden, and the room is shared out as hiding a view there
-     * would share it: under `visibilityDistribution: 'proportional'` every
-     * visible view takes a share in proportion to its size.
+     * same way. Room the views leave, when they were adopted hidden, or
+     * need, when a shown view replaces a hidden one, is shared out as hiding
+     * or showing a view there would share it: by the views other than
+     * those, the last first, or under `visibilityDistribution:
+     * 'proportional'` by every visible view in proportion to its size.
      */
-    public layoutAdoptedViews(indexes: number[], hidden: boolean): void {
-        if (hidden && this._visibilityDistribution === 'proportional') {
+    public layoutAdoptedViews(indexes: number[]): void {
+        if (this._visibilityDistribution === 'proportional') {
             this.distributeProportionally(indexes[0]);
         }
         this.relayout(indexes);

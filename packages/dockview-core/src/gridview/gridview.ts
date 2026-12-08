@@ -51,12 +51,17 @@ function cloneNode<T extends Node>(
 
         for (let i = node.children.length - 1; i >= 0; i--) {
             const child = node.children[i];
+            const visible = node.isChildVisible(i);
 
+            // a shown child keeps its size, fractional under a gap; a hidden
+            // one keeps whole pixels
             result.adoptChild(
                 cloneNode(child, child.size, child.orthogonalSize),
                 0,
-                Math.round(node.getChildShownSize(i)),
-                node.isChildVisible(i),
+                visible
+                    ? node.getChildSize(i)
+                    : Math.round(node.getChildShownSize(i)),
+                visible,
                 true
             );
         }
@@ -1061,10 +1066,12 @@ export class Gridview implements IDisposable {
             // branch holds a visible view, so it takes that size, and the
             // hidden leaf stays hidden inside it. Its cached size is on the
             // parent's axis, so inside the branch it gets half of the branch
-            // less the gap instead, as a split of a visible leaf would. The
-            // branch is as long as the leaf's orthogonal size, which is 0
-            // while an ancestor is hidden; the grandparent's size in its own
-            // parent, kept while hidden, is that length then.
+            // less the gap instead, as a split of a visible leaf would, and a
+            // split gives the new view the other half rather than splitting
+            // the hidden leaf's half again. The branch is as long as the
+            // leaf's orthogonal size, which is 0 while an ancestor is hidden;
+            // the grandparent's size in its own parent, kept while hidden, is
+            // that length then.
             const cachedVisibleSize =
                 grandParent.getChildCachedVisibleSize(parentIndex);
             if (typeof cachedVisibleSize === 'number') {
@@ -1077,6 +1084,11 @@ export class Gridview implements IDisposable {
                               grandParentIndex
                           ) ?? greatGrandParent.getChildSize(grandParentIndex));
                 newSiblingSize = (branchLength - this.margin) / 2;
+                if (typeof size !== 'number' && size.type === 'split') {
+                    size = branchLength - this.margin - newSiblingSize;
+                }
+            } else if (typeof size !== 'number' && size.type === 'split') {
+                size = { type: 'split', index: 0 };
             }
 
             // Replace the leaf with the new branch at the room the leaf has,
@@ -1114,10 +1126,6 @@ export class Gridview implements IDisposable {
                 newSiblingSize,
                 cachedVisibleSize === undefined
             );
-
-            if (typeof size !== 'number' && size.type === 'split') {
-                size = { type: 'split', index: 0 };
-            }
 
             const node = new LeafNode(
                 view,
