@@ -17,7 +17,7 @@ use orchestrator::drag_sessions::DragSessions;
 use orchestrator::history_sequencer::HistorySequencer;
 use orchestrator::workspace_registry::{Geometry, WorkspaceRegistry, WorkspaceState};
 use persistence::{workspace_path, FileStore, Persistence, SAVE_DEBOUNCE};
-use transport::{broadcast_history, history, perform_redo, perform_undo, workspace};
+use transport::{broadcast_history, drags, history, perform_redo, perform_undo, workspace};
 
 /// Nothing panics while holding an orchestrator lock, so a poisoned one is still consistent.
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -413,6 +413,7 @@ pub fn run() {
                 WindowEvent::Destroyed => {
                     let persistence = app.state::<Persistence>();
                     if label != "main" && !persistence.exiting.load(Ordering::Relaxed) {
+                        drags(app).forget_window(&label);
                         workspace(app).remove_window(&label);
                         history(app).forget_window(&label);
                         persistence.mark_dirty();

@@ -1,5 +1,6 @@
 //! Mirrors `historySequencer.ts` in `dockview-enterprise`.
 
+use std::collections::VecDeque;
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -11,6 +12,9 @@ pub const DEPTH: usize = 25;
 
 /// A move still missing a half after this never completes.
 pub const ABANDONED_MOVE: Duration = Duration::from_secs(10);
+
+/// How many dropped moves are remembered, so their late halves are ignored.
+const MAX_DROPPED_MOVES: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -143,6 +147,8 @@ impl std::error::Error for HistoryError {}
 pub struct HistorySequencer {
     undo: Vec<Entry>,
     redo: Vec<Entry>,
+    /// Moves dropped before both halves arrived.
+    dropped: VecDeque<String>,
     abandon_after: Duration,
 }
 
@@ -151,6 +157,7 @@ impl Default for HistorySequencer {
         HistorySequencer {
             undo: Vec::new(),
             redo: Vec::new(),
+            dropped: VecDeque::new(),
             abandon_after: ABANDONED_MOVE,
         }
     }
@@ -165,6 +172,9 @@ impl HistorySequencer {
 
     /// The two halves of a move arrive in either order.
     pub fn record_move(&mut self, session: &str, panels: &[String], role: Role, half: Half) {
+        if self.dropped.iter().any(|dropped| dropped == session) {
+            return;
+        }
         let existing = self.undo.iter_mut().find(
             |entry| matches!(entry, Entry::Move { session: recorded, .. } if recorded == session),
         );
@@ -202,7 +212,8 @@ impl HistorySequencer {
             if (from.is_none() || to.is_none()) && opened.elapsed() >= self.abandon_after {
                 // The steps before it restore layouts from before the move.
                 let session = session.clone();
-                self.undo.clear();
+                let dropped: Vec<Entry> = self.undo.drain(..).collect();
+                self.drop_moves(&dropped);
                 return Err(HistoryError::Abandoned(session));
             }
         }
@@ -301,26 +312,48 @@ impl HistorySequencer {
                 _ => true,
             },
         };
+        let mut dropped = Vec::new();
         // Oldest first in both stacks.
         for stack in [&mut self.undo, &mut self.redo] {
             let cut = stack
                 .iter()
                 .rposition(|entry| matches!(entry, Entry::Move { .. }) && involves(entry))
                 .map_or(0, |index| index + 1);
-            let kept: Vec<Entry> = stack
-                .drain(..)
-                .skip(cut)
-                .filter(|entry| !involves(entry))
-                .collect();
+            let mut kept = Vec::new();
+            for (index, entry) in stack.drain(..).enumerate() {
+                if index >= cut && !involves(&entry) {
+                    kept.push(entry);
+                } else {
+                    dropped.push(entry);
+                }
+            }
             *stack = kept;
         }
+        self.drop_moves(&dropped);
     }
 
     fn push(&mut self, entry: Entry) {
         self.undo.push(entry);
         self.redo.clear();
         if self.undo.len() > DEPTH {
-            self.undo.remove(0);
+            let oldest = self.undo.remove(0);
+            self.drop_moves(std::slice::from_ref(&oldest));
+        }
+    }
+
+    fn drop_moves(&mut self, entries: &[Entry]) {
+        for entry in entries {
+            if let Entry::Move {
+                session, from, to, ..
+            } = entry
+            {
+                if from.is_none() || to.is_none() {
+                    self.dropped.push_back(session.clone());
+                }
+            }
+        }
+        while self.dropped.len() > MAX_DROPPED_MOVES {
+            self.dropped.pop_front();
         }
     }
 }
@@ -606,5 +639,29 @@ mod tests {
 
         assert_eq!(history.undo(), Err(HistoryError::Abandoned("s1".into())));
         assert_eq!(history.info().undo_count, 0);
+    }
+
+    #[test]
+    fn a_half_that_arrives_after_its_move_was_dropped_is_ignored() {
+        let mut history = HistorySequencer {
+            abandon_after: Duration::ZERO,
+            ..HistorySequencer::default()
+        };
+        history.record_move("s1", &["p".into()], Role::To, half("dock-2", "B0", "B1"));
+        assert_eq!(history.undo(), Err(HistoryError::Abandoned("s1".into())));
+
+        history.push_local("main");
+        history.push_local("main");
+        // The source's half finally arrives.
+        history.record_move("s1", &["p".into()], Role::From, half("main", "A0", "A1"));
+
+        assert_eq!(history.info().undo_count, 2);
+        assert_eq!(
+            history.undo().unwrap().actions,
+            vec![Action {
+                window: "main".into(),
+                request: Request::Undo,
+            }]
+        );
     }
 }

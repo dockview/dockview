@@ -137,6 +137,13 @@ impl DragSessions {
         }
     }
 
+    /// A closed window's drags can no longer be taken, nor its parked payload.
+    pub fn forget_window(&mut self, window_id: &str) {
+        self.sessions
+            .retain(|_, tracked| tracked.drag.from != window_id);
+        self.detached.remove(window_id);
+    }
+
     pub fn take_detached_drag(&mut self, window_id: &str) -> Option<Value> {
         self.detached.remove(window_id)
     }
@@ -283,5 +290,20 @@ mod tests {
     fn a_window_with_nothing_parked_gets_none() {
         let mut drags = DragSessions::default();
         assert_eq!(drags.take_detached_drag("main"), None);
+    }
+
+    #[test]
+    fn a_closed_windows_drags_and_parked_payload_are_dropped() {
+        let mut drags = DragSessions::default();
+        drags.start("s1".into(), drag("main"));
+        drags.start("s2".into(), drag("dock-2"));
+        drags.end("s2", true);
+        drags.expire("s2", || "dock-detached-0".into());
+
+        drags.forget_window("main");
+        drags.forget_window("dock-detached-0");
+
+        assert_eq!(drags.peek("s1"), Err(DragError::NotInFlight("s1".into())));
+        assert_eq!(drags.take_detached_drag("dock-detached-0"), None);
     }
 }

@@ -271,6 +271,7 @@ pub fn end_drag(app: AppHandle, session: String, detach: bool) {
             } => {
                 let handle = app.clone();
                 let panels = payload_panels(&payload);
+                let parked = label.clone();
                 let result = app.run_on_main_thread(move || {
                     match crate::build_dock_window(
                         &handle,
@@ -299,10 +300,15 @@ pub fn end_drag(app: AppHandle, session: String, detach: bool) {
                             }
                             broadcast_history(&handle);
                         }
-                        Err(err) => eprintln!("detach: could not open {label}: {err}"),
+                        Err(err) => {
+                            // The source keeps the panels: it is never released.
+                            drags(&handle).take_detached_drag(&label);
+                            eprintln!("detach: could not open {label}: {err}");
+                        }
                     }
                 });
                 if let Err(err) = result {
+                    drags(&app).take_detached_drag(&parked);
                     eprintln!("detach: {err}");
                 }
             }
