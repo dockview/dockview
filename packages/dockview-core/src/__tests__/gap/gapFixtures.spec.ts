@@ -223,6 +223,11 @@ const edgeStages = (dv: DockviewComponent, stages: Stages) => {
 };
 
 const CASES: Case[] = [
+    // The saved extents fall 20px short of the grid width, so loading
+    // scales the shown views up. Under proportional layout a hidden view's
+    // kept size follows the container too, so the `shown` and `resized`
+    // stages have it scaled like its neighbours, not at its saved pixel
+    // size.
     {
         name: 'dockview-gap-hidden',
         description:

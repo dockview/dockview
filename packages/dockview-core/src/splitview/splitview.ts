@@ -31,12 +31,28 @@ export interface ISplitviewStyles {
     separatorBorder: string;
 }
 
+/**
+ * How the space a view frees when hidden, and needs again when shown, is
+ * shared out among the visible views.
+ *
+ * - `'last'`: the last visible view takes it all, moving on to the view
+ *   before it when it reaches its minimum or maximum. The behaviour found
+ *   in VS Code.
+ * - `'proportional'`: every visible view gives or takes a share in
+ *   proportion to its size, so a shown view does not squeeze one sibling.
+ *   A view's `LayoutPriority` plays no part in the share it gives or takes;
+ *   it decides where what the minimums, maximums and rounding leave over
+ *   goes.
+ */
+export type VisibilityDistribution = 'last' | 'proportional';
+
 export interface SplitViewOptions {
     orientation?: Orientation;
     descriptor?: ISplitViewDescriptor;
     proportionalLayout?: boolean;
     styles?: ISplitviewStyles;
     margin?: number;
+    visibilityDistribution?: VisibilityDistribution;
 }
 
 export enum LayoutPriority {
@@ -122,7 +138,14 @@ export class Splitview {
     private _orthogonalSize = 0;
     private _contentSize = 0;
     private _proportions: (number | undefined)[] | undefined = undefined;
+    /**
+     * The share of the content a hidden view had when it was hidden, kept
+     * beside `_proportions` so that its stored size follows the container
+     * while it is hidden and it comes back at the same share.
+     */
+    private _hiddenProportions: (number | undefined)[] | undefined = undefined;
     private _proportionalLayout: boolean;
+    private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
@@ -163,6 +186,14 @@ export class Splitview {
         return this._proportions ? [...this._proportions] : undefined;
     }
 
+    get visibilityDistribution(): VisibilityDistribution {
+        return this._visibilityDistribution;
+    }
+
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this._visibilityDistribution = value;
+    }
+
     get proportionalLayout(): boolean {
         return this._proportionalLayout;
     }
@@ -181,6 +212,7 @@ export class Splitview {
             this.saveProportions();
         } else {
             this._proportions = undefined;
+            this._hiddenProportions = undefined;
         }
     }
 
@@ -321,6 +353,7 @@ export class Splitview {
             options.proportionalLayout === undefined
                 ? true
                 : !!options.proportionalLayout;
+        this._visibilityDistribution = options.visibilityDistribution ?? 'last';
 
         this.viewContainer = this.createViewContainer();
         this.sashContainer = this.createSashContainer();
@@ -392,6 +425,9 @@ export class Splitview {
 
         viewItem.setVisible(visible, viewItem.size);
 
+        if (this._visibilityDistribution === 'proportional') {
+            this.distributeProportionally(index);
+        }
         this.distributeEmptySpace(index);
         this.layoutViews();
         this.saveProportions();
@@ -469,6 +505,37 @@ export class Splitview {
         this.relayout([...lowPriorityIndexes, index], highPriorityIndexes);
     }
 
+    /**
+     * The size for a view added by splitting the view at `index`, which it
+     * takes from that view, with the gap that now separates the pair: the
+     * pair then fills exactly the space the one view did, so the relayout
+     * that follows has no deficit to claw back from a sibling with slack
+     * (#1612) and the siblings keep their sizes. A hidden view is split at
+     * the size it keeps for when it is shown: the new view takes half of
+     * that now, and the hidden view keeps the other half for later. A view
+     * too small to halve keeps its minimum.
+     */
+    private splitSize(index: number): number {
+        const splitTarget = this.viewItems[index];
+        if (!splitTarget) {
+            return Math.max(0, this.getViewSize(index) - this._margin) / 2;
+        }
+
+        const targetSize = splitTarget.cachedVisibleSize ?? splitTarget.size;
+        const room = Math.max(0, targetSize - this._margin);
+        const half = clamp(
+            Math.floor(room / 2),
+            splitTarget.viewMinimumSize,
+            splitTarget.viewMaximumSize
+        );
+        if (splitTarget.visible) {
+            splitTarget.size = half;
+        } else {
+            splitTarget.setCachedVisibleSize(half);
+        }
+        return Math.max(0, room - half);
+    }
+
     public addView(
         view: IView,
         size: number | Sizing = Sizing.Distribute,
@@ -485,22 +552,7 @@ export class Splitview {
         if (typeof size === 'number') {
             viewSize = size;
         } else if (size.type === 'split') {
-            // Take the new view's room, and the gap that now separates the
-            // pair, from the view being split. The pair then fills exactly
-            // the space the one view did, so the relayout below has no
-            // deficit to claw back from a sibling with slack (#1612) and the
-            // siblings keep their sizes.
-            const splitTarget = this.viewItems[size.index];
-            if (splitTarget) {
-                const room = Math.max(0, splitTarget.size - this._margin);
-                const half = Math.floor(room / 2);
-                viewSize = room - half;
-                splitTarget.size = half;
-            } else {
-                viewSize =
-                    Math.max(0, this.getViewSize(size.index) - this._margin) /
-                    2;
-            }
+            viewSize = this.splitSize(size.index);
         } else if (size.type === 'invisible') {
             viewSize = { cachedVisibleSize: size.cachedVisibleSize };
         } else {
@@ -851,6 +903,7 @@ export class Splitview {
             const proportion = proportions[i];
 
             if (typeof proportion !== 'number') {
+                this.rescaleHiddenView(i, available / total);
                 continue;
             }
 
@@ -864,6 +917,51 @@ export class Splitview {
                     : this.roundToExtent(target);
             item.size = clamp(size, item.minimumSize, item.maximumSize);
         }
+    }
+
+    /**
+     * Sets a hidden view's stored size to its saved share of `content`, the
+     * space the proportioned views are laid out in, so that it shrinks and
+     * grows with the container while hidden. Each layout starts from the
+     * saved share rather than the last stored size, so repeated small
+     * resizes do not round it away. Like a shown view's size, it is rounded
+     * on the extent it would persist with: its size plus the gap share it
+     * would take among the shown views.
+     */
+    private rescaleHiddenView(index: number, content: number): void {
+        const item = this.viewItems[index];
+        const proportion = this._hiddenProportions?.[index];
+
+        if (item.visible || typeof proportion !== 'number') {
+            return;
+        }
+
+        const target = proportion * content;
+        if (Math.abs(target - (item.cachedVisibleSize ?? 0)) < 1e-6) {
+            return;
+        }
+
+        const n = this.visibleViewCount + 1;
+        const share = this.gapsSize(n) / n;
+        item.setCachedVisibleSize(
+            Math.max(1, Math.round(target + share) - share)
+        );
+    }
+
+    /**
+     * Lays the views out from their sizes after views were added at
+     * `indexes` with `skipLayout`, in place of a view that was removed the
+     * same way. Room the views leave, when they were adopted hidden, or
+     * need, when a shown view replaces a hidden one, is shared out as hiding
+     * or showing a view there would share it: by the views other than
+     * those, the last first, or under `visibilityDistribution:
+     * 'proportional'` by every visible view in proportion to its size.
+     */
+    public layoutAdoptedViews(indexes: number[]): void {
+        if (this._visibilityDistribution === 'proportional') {
+            this.distributeProportionally(indexes[0]);
+        }
+        this.relayout(indexes);
     }
 
     private relayout(
@@ -882,6 +980,42 @@ export class Splitview {
         this.distributeEmptySpace();
         this.layoutViews();
         this.saveProportions();
+    }
+
+    /**
+     * Shares the space the view at `index` freed by hiding, or took by
+     * showing, among the other visible views in proportion to their sizes.
+     * What their minimum and maximum sizes, and rounding, leave over is for
+     * `distributeEmptySpace` to place.
+     */
+    private distributeProportionally(index: number): void {
+        let contentSize = 0;
+        for (const item of this.viewItems) {
+            contentSize += item.size;
+        }
+        const emptyDelta = this.layoutSize - contentSize;
+
+        if (Math.abs(emptyDelta) < 1e-6) {
+            return;
+        }
+
+        const others = this.viewItems.filter(
+            (item, i) => i !== index && item.visible
+        );
+        const othersSize = others.reduce((total, item) => total + item.size, 0);
+
+        if (othersSize <= 0) {
+            return;
+        }
+
+        for (const item of others) {
+            const target = item.size + (emptyDelta * item.size) / othersSize;
+            item.size = clamp(
+                this.roundToExtent(target),
+                item.minimumSize,
+                item.maximumSize
+            );
+        }
     }
 
     private distributeEmptySpace(lowPriorityIndex?: number): void {
@@ -986,6 +1120,11 @@ export class Splitview {
         if (contentSize > 0) {
             this._proportions = this.viewItems.map((i) =>
                 i.visible ? i.size / contentSize : undefined
+            );
+            this._hiddenProportions = this.viewItems.map((i) =>
+                i.visible || i.cachedVisibleSize === undefined
+                    ? undefined
+                    : i.cachedVisibleSize / contentSize
             );
         }
     }
