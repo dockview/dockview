@@ -1,0 +1,36 @@
+@use '../tokens' as dv;
+
+.dockview-base-colors {
+    @include dv.declare(dv.$color-tokens);
+    // Layouts without lines (spaced, sheet) keep them hidden.
+    --dv-separator-border: var(--_dv-layout-separator, #{dv.default('separator-border')});
+    --dv-tab-divider-color: var(--_dv-layout-tab-divider, #{dv.default('tab-divider-color')});
+}
+
+.dockview-theme-slate:where(.dockview-base-colors),
+.dockview-theme-slate-dark:where(.dockview-base-colors) {
+    // The sheets (selected tab and content) are the background colour; the
+    // canvas around them is a tint of it.
+    --dv-group-view-background-color: #{dv.step(10%)};
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-group-view-background-color
+    );
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-background-color
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-background-color
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-group-view-background-color
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-group-view-background-color
+    );
+}
+
+// These spaced themes show drops as a border only.
+.dockview-theme-abyss-spaced:where(.dockview-base-colors),
+.dockview-theme-light-spaced:where(.dockview-base-colors) {
+    --dv-drag-over-background-color: transparent;
+}

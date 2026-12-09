@@ -1,0 +1,33 @@
+// ─── Connected "folder" tabs ─────────────────────────────────────────────────
+// Token-only (rendering is in tabs.scss). Enable with
+// `.dockview-tabs-connected` or include in a theme, setting
+// --dv-tab-shoulder-size and --dv-tab-border-radius alongside it.
+@mixin dockview-connected-tabs-mixin {
+    // Shoulder plus clearance, so the selected tab's flares sit in the gutter.
+    --dv-tab-gap: calc(var(--dv-tab-shoulder-size) + 4px);
+    --dv-tabs-container-padding: 0 var(--dv-tab-shoulder-size);
+    --dv-tab-padding-block: 0px;
+    --dv-tab-padding-inline: 10px;
+
+    // Only the header-side corners round; the base merges into the content.
+    --dv-tab-content-side-border-radius: 0px;
+
+    // Short separators, hidden beside the selected tab (its shoulders fill
+    // that gap) and on vertical rails (the rail margin separates the pills).
+    --dv-tab-divider-length: 14px;
+    --dv-active-tab-divider-color: transparent;
+    --dv-vertical-tab-divider-color: transparent;
+
+    // Rail pills: a stacking gap along the rail and a cross-axis inset.
+    --dv-vertical-tab-margin: calc(var(--dv-tab-gap) / 2)
+        calc(var(--dv-tab-shoulder-size) / 2);
+
+    --dv-tab-transition-duration: 0.1s;
+}
+
+// Opt any theme into connected tabs; override the tokens after this class.
+.dockview-tabs-connected {
+    --dv-tab-border-radius: 10px;
+    --dv-tab-shoulder-size: 8px;
+    @include dockview-connected-tabs-mixin();
+}

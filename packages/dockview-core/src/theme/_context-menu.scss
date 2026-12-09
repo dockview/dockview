@@ -1,0 +1,102 @@
+@use 'tokens' as dv;
+
+// ─── Context menu ─────────────────────────────────────────────────────────────
+
+.dv-context-menu {
+    min-width: 160px;
+    overflow: hidden;
+    // Strip colour rather than the hidden-tab background, which is transparent
+    // on themes with text-only tabs.
+    background: #{dv.ref('context-menu-background-color')};
+    color: var(
+        --dv-context-menu-color,
+        #{dv.ref('activegroup-visiblepanel-tab-color')}
+    );
+    border: 1px solid
+        #{dv.ref('context-menu-border-color')};
+    border-radius: #{dv.ref('dropdown-border-radius')};
+    box-shadow: #{dv.ref('floating-box-shadow')};
+    padding: 4px 0;
+}
+
+.dv-context-menu-item {
+    height: 25px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: #{dv.ref('tabs-and-actions-container-font-size')};
+    white-space: nowrap;
+    user-select: none;
+
+    &:hover {
+        background: #{dv.ref('icon-hover-background-color')};
+    }
+
+    &.dv-context-menu-item--disabled {
+        opacity: 0.4;
+        cursor: default;
+        pointer-events: none;
+    }
+}
+
+.dv-context-menu-separator {
+    height: 1px;
+    background: #{dv.ref('context-menu-border-color')};
+    margin: 4px 0;
+}
+
+.dv-context-menu-rename {
+    padding: 8px 12px 4px;
+}
+
+.dv-context-menu-rename-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid
+        #{dv.ref('context-menu-border-color')};
+    border-radius: #{dv.ref('dropdown-border-radius')};
+    background: inherit;
+    color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+    font-size: #{dv.ref('tabs-and-actions-container-font-size')};
+    outline: none;
+
+    &:focus {
+        border-color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+    }
+
+    &::placeholder {
+        color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
+    }
+}
+
+.dv-context-menu-color-picker {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    padding: 8px 12px;
+    align-items: center;
+}
+
+.dv-context-menu-color-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    flex-shrink: 0;
+    // Each swatch sets `--dv-tab-group-color` inline; this rule reads it
+    // here so `var(...)` references resolve in the CSS engine at use time
+    // instead of at JS-IDL parse time.
+    background-color: var(--dv-tab-group-color);
+
+    &:hover {
+        opacity: 0.85;
+    }
+
+    &.dv-context-menu-color-swatch--selected {
+        outline: 2px solid #{dv.ref('activegroup-visiblepanel-tab-color')};
+        outline-offset: 2px;
+    }
+}

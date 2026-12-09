@@ -1,0 +1,44 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+@mixin dockview-theme-dracula-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: #282a36;
+    --dv-foreground-color: rgb(248, 248, 242);
+    --dv-accent-color: #bd93f9;
+
+    --dv-tabs-and-actions-container-background-color: #191a21;
+    //
+    --dv-activegroup-hiddenpanel-tab-background-color: #21222c;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: #21222c;
+    --dv-tab-divider-color: #191a21;
+    //
+    // The Dracula "comment" tone lifted until it clears 4.5:1 on the hidden-tab
+    // background; the unfocused variant is the same tone at 75%.
+    --dv-activegroup-hiddenpanel-tab-color: #7b89b3;
+    --dv-inactivegroup-visiblepanel-tab-color: rgba(248, 248, 242, 0.5);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(123, 137, 179, 0.75);
+    //
+    --dv-separator-border: #bd93f9;
+    --dv-paneview-header-border-color: #bd93f9;
+
+    --dv-paneview-active-outline-color: #6272a4;
+    --dv-tab-inactive-hover-background-color: #2b2d3a;
+    // The insertion line takes the accent too, matching the drop preview.
+    --dv-drag-over-border-color: var(--dv-accent-color);
+
+    --dv-tab-marker-size: 1px;
+    --dv-activegroup-tab-marker-color: #94527e;
+    --dv-inactivegroup-tab-marker-color: #5e3d5a;
+}
+
+.dockview-theme-dracula {
+    @include dockview-theme-dracula-mixin();
+}

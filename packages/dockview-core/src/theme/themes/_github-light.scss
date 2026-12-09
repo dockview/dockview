@@ -1,0 +1,103 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// ─── GitHub Light ─────────────────────────────────────────────────────────────
+
+@mixin dockview-palette-github-light {
+    --dv-color-gh-light-canvas-default: #ffffff;
+    --dv-color-gh-light-canvas-subtle: #f6f8fa;
+    --dv-color-gh-light-canvas-inset: #f0f6ff;
+    --dv-color-gh-light-border: #d0d7de;
+    --dv-color-gh-light-fg-default: #1f2328;
+    --dv-color-gh-light-fg-muted: #656d76;
+    --dv-color-gh-light-fg-subtle: #6e7781;
+    --dv-color-gh-light-accent: #0969da;
+}
+
+@mixin dockview-theme-github-light-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: light;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-gh-light-canvas-default);
+    --dv-foreground-color: var(--dv-color-gh-light-fg-default);
+    --dv-accent-color: var(--dv-color-gh-light-accent);
+
+    @include dockview-palette-github-light();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-gh-light-canvas-subtle
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-light-canvas-subtle
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-light-canvas-subtle
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-gh-light-fg-muted);
+    --dv-inactivegroup-visiblepanel-tab-color: var(
+        --dv-color-gh-light-fg-subtle
+    );
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(110, 118, 129, 0.8);
+    --dv-separator-border: var(--dv-color-gh-light-border);
+    --dv-paneview-header-border-color: var(--dv-color-gh-light-border);
+    --dv-scrollbar-background-color: rgba(208, 215, 222, 0.5);
+    --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
+
+    --dv-activegroup-tab-marker-color: #f78166;
+    --dv-inactivegroup-tab-marker-color: rgba(247, 129, 102, 0.4);
+    --dv-drag-over-background-color: rgba(9, 105, 218, 0.1);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    --dv-floating-border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.dockview-theme-github-light {
+    @include dockview-theme-github-light-mixin();
+}
+
+.dockview-theme-github-light-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: light;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-gh-light-canvas-subtle);
+    --dv-foreground-color: var(--dv-color-gh-light-fg-default);
+    --dv-accent-color: var(--dv-color-gh-light-accent);
+
+    @include dockview-palette-github-light();
+
+    --dv-drag-over-background-color: rgba(9, 105, 218, 0.08);
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-gh-light-canvas-default
+    );
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-gh-light-border
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-light-canvas-default
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-gh-light-border
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-gh-light-canvas-default
+    );
+    --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-gh-light-fg-muted);
+    // The visible-panel tab sits on the `gh-light-border` pill here.
+    --dv-inactivegroup-visiblepanel-tab-color: #565d65;
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(110, 118, 129, 0.8);
+    --dv-paneview-header-border-color: var(--dv-color-gh-light-border);
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
+    --dv-scrollbar-background-color: rgba(208, 215, 222, 0.5);
+    --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
+
+    --dv-floating-group-border: 2px solid rgba(208, 215, 222, 0.5);
+}

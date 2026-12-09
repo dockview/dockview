@@ -1,5 +1,9 @@
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
+    NoneTabGroupIndicator,
+    WrapTabGroupIndicator,
+} from '../../../../dockview/components/titlebar/tabGroupIndicator';
+import {
     TabGroupManager,
     TabGroupManagerCallbacks,
     TabGroupManagerContext,
@@ -574,6 +578,23 @@ describe('TabGroupManager', () => {
             } finally {
                 raf.mockRestore();
             }
+        });
+
+        test('with no theme the indicator follows Abyss, the default theme', () => {
+            const indicatorOf = (theme?: object) => {
+                const { manager } = createManager({
+                    tabs: [createTab('p1')],
+                    tabGroups: [makeGroup('g1', ['p1'], { color: 'blue' })],
+                    options: theme ? { theme } : {},
+                });
+                manager.update();
+                return (manager as unknown as { _indicator: unknown })
+                    ._indicator;
+            };
+            expect(indicatorOf()).toBeInstanceOf(NoneTabGroupIndicator);
+            expect(indicatorOf({ tabGroupIndicator: 'wrap' })).toBeInstanceOf(
+                WrapTabGroupIndicator
+            );
         });
 
         test('switching the indicator strategy at runtime recreates the indicator', () => {

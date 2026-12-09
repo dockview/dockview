@@ -1,0 +1,13 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+// Every token declared from the base tokens, so a theme only has to set
+// --dv-background-color, --dv-foreground-color, --dv-accent-color, --dv-spacing
+// and --dv-border-radius. Before the part classes so they override it.
+.dockview-theme-base {
+    @include dockview-theme-core-mixin();
+    @include dv.declare-all();
+    color-scheme: dark;
+}

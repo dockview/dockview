@@ -1,0 +1,87 @@
+@use 'tokens' as dv;
+
+// Shared by every built-in theme: the values that are not derived from the
+// base tokens.
+@mixin dockview-theme-core-mixin {
+    --dv-tabs-and-actions-container-font-size: 13px;
+    --dv-tabs-and-actions-container-height: 35px;
+    // Tab insertion line, reorder bars and pinned-tab drop bar. Must not
+    // default to transparent or they vanish on themes that don't set it.
+    --dv-drag-over-border-color: #{dv.ref('paneview-active-outline-color')};
+    // Thickness of the dock-to-edge drop strip shown while dragging.
+    --dv-edge-drop-strip-size: 8px;
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.25);
+    --dv-overlay-z-index: 999;
+    //
+
+    --dv-tab-font-size: inherit;
+    --dv-border-radius: 0px;
+    @include dv.declare(dv.$radius-tokens);
+    --dv-tab-margin: 0;
+    // Tab dividers are opt-in. Also the context-menu / overflow-list border;
+    // declared, not left unset, so `var()` consumers without a fallback stay
+    // valid.
+    --dv-tab-divider-color: transparent;
+    --dv-paneview-header-border-color: #{dv.ref('separator-border')};
+    // Active-tab marker on the tab edge facing the content (drawn in
+    // dockviewComponent.scss). Transparent by default; a theme opts in.
+    --dv-tab-marker-size: 2px;
+    --dv-activegroup-tab-marker-color: transparent;
+    --dv-inactivegroup-tab-marker-color: transparent;
+    // Override per theme if the accent lacks 3:1 against tab and strip fills.
+    --dv-focus-ring-color: #{dv.ref('paneview-active-outline-color')};
+    --dv-focus-ring-width: 2px;
+    --dv-sash-color: transparent;
+    --dv-active-sash-transition-duration: 0.1s;
+    --dv-active-sash-transition-delay: 0.5s;
+
+    // spacing variables - overridden by dockview-design-space-mixin / .dockview-spaced
+    --dv-spacing-padding: 0px;
+    --dv-tab-close-icon-size: 11px;
+    --dv-floating-group-border: none;
+    --dv-drag-over-border: none;
+    --dv-floating-group-dragging-opacity: 0.5;
+
+    // Dedicated floating-group drag handle ("title bar"). The bar itself is
+    // contentless; these variables control its appearance.
+    --dv-floating-titlebar-height: 22px;
+    --dv-floating-titlebar-background-color: #{dv.ref('tabs-and-actions-container-background-color')};
+    --dv-floating-titlebar-border-bottom: #{dv.ref('floating-border')};
+    // Dotted grip in the floating title bar; transparent (hidden) by default.
+    --dv-floating-titlebar-handle-color: transparent;
+    --dv-floating-titlebar-cursor: grab;
+    --dv-floating-titlebar-handle-size: 15px;
+
+    // ── Opt-in structural tokens ────────────────────────────────────────────
+    // Inert by default; a theme enables a feature by setting them. Structural
+    // tokens not declared here default via `var()` fallbacks in core.
+
+    // Floating-group frame (see overlay.scss).
+    --dv-floating-inset: 0px;
+    --dv-floating-frame-color: #{dv.ref('group-view-background-color')};
+
+    // Connected tabs (tabs.scss). A shoulder size of 0 disables them.
+    --dv-tab-shoulder-size: 0px;
+
+
+    // Tab group color palette
+    --dv-tab-group-color-grey: #5f6368;
+    --dv-tab-group-color-blue: #1a73e8;
+    --dv-tab-group-color-red: #d93025;
+    --dv-tab-group-color-yellow: #f9ab00;
+    --dv-tab-group-color-green: #188038;
+    --dv-tab-group-color-pink: #d01884;
+    --dv-tab-group-color-purple: #a142f4;
+    --dv-tab-group-color-cyan: #007b83;
+    --dv-tab-group-color-orange: #e8710a;
+
+    // Tab group chip dimensions
+    --dv-tab-group-chip-padding: 4px 8px;
+    --dv-tab-group-chip-border-radius: 6px;
+    --dv-tab-group-chip-font-size: 11px;
+
+    // Tab group underline/overline
+    --dv-tab-group-line-height: 2px;
+    --dv-tab-group-line-opacity: 0.6;
+}

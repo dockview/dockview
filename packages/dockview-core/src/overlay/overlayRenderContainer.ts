@@ -545,6 +545,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     'dv-render-overlay-float',
                     panel.group.api.location.type === 'floating'
                 );
+                // Rounds the corners away from the group's header. A peek shows
+                // the content under its own title bar, so it counts as on top.
+                const header = forceVisible
+                    ? 'top'
+                    : (panel.group.api.getHeaderPosition?.() ?? 'top');
+                for (const side of ['bottom', 'left', 'right'] as const) {
+                    toggleClass(
+                        focusContainer,
+                        `dv-render-overlay-header-${side}`,
+                        header === side
+                    );
+                }
             });
 
             if (scheduling.pendingUpdate === SCHEDULED) {

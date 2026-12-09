@@ -1,0 +1,105 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../drop-target-static-mixin' as *;
+@use '../space-mixin' as *;
+
+@mixin dockview-palette-abyss {
+    --dv-color-abyss-dark: #000c18;
+    --dv-color-abyss: #10192c;
+    --dv-color-abyss-light: #1c1c2a;
+    --dv-color-abyss-lighter: #2b2b4a;
+    --dv-color-abyss-accent: rgb(91, 30, 207);
+    --dv-color-abyss-primary-text: white;
+    --dv-color-abyss-secondary-text: rgb(148, 151, 169);
+}
+
+@mixin dockview-theme-abyss-mixin {
+    @include dockview-theme-core-mixin();
+    @include dockview-drop-target-no-travel();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-abyss-dark);
+    --dv-foreground-color: white;
+    --dv-accent-color: var(--dv-color-abyss-accent);
+
+    @include dockview-palette-abyss();
+
+    --dv-tabs-and-actions-container-background-color: var(
+        --dv-color-abyss-light
+    );
+    //
+    --dv-activegroup-hiddenpanel-tab-background-color: var(--dv-color-abyss);
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(--dv-color-abyss);
+    --dv-tab-divider-color: var(--dv-color-abyss-lighter);
+    //
+    --dv-activegroup-hiddenpanel-tab-color: rgba(255, 255, 255, 0.5);
+    --dv-inactivegroup-visiblepanel-tab-color: rgba(255, 255, 255, 0.5);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(255, 255, 255, 0.35);
+    //
+    --dv-separator-border: var(--dv-color-abyss-lighter);
+    --dv-paneview-header-border-color: var(--dv-color-abyss-lighter);
+
+    --dv-paneview-active-outline-color: #596f99;
+    --dv-tab-inactive-hover-background-color: #1a2440;
+
+    // Drops use the outline blue, as the insertion line does: the purple
+    // accent is under 3:1 on this background.
+    --dv-edge-dock-indicator-color: #{dv.ref('paneview-active-outline-color')};
+    --dv-drag-over-background-color: #{dv.mix(dv.ref('paneview-active-outline-color'), 25%)};
+}
+
+.dockview-theme-abyss {
+    @include dockview-theme-abyss-mixin();
+}
+
+.dockview-theme-abyss-spaced {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-space-mixin();
+
+    color-scheme: dark;
+
+    // Base tokens: unset colours derive from these.
+    --dv-background-color: var(--dv-color-abyss-dark);
+    --dv-foreground-color: var(--dv-color-abyss-primary-text);
+    --dv-accent-color: var(--dv-color-abyss-accent);
+
+    @include dockview-palette-abyss();
+
+    // Spaced themes show drops as a border only.
+    --dv-drag-over-background-color: transparent;
+
+    --dv-tabs-and-actions-container-background-color: var(--dv-color-abyss);
+
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --dv-color-abyss-lighter
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-abyss-light
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --dv-color-abyss-lighter
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --dv-color-abyss-light
+    );
+
+    --dv-activegroup-hiddenpanel-tab-color: var(
+        --dv-color-abyss-secondary-text
+    );
+    --dv-inactivegroup-visiblepanel-tab-color: rgba(255, 255, 255, 0.6);
+    --dv-inactivegroup-hiddenpanel-tab-color: rgba(148, 151, 169, 0.7);
+
+    --dv-paneview-header-border-color: var(--dv-color-abyss-lighter);
+    // A lighter step of the Abyss outline blue: #596f99 is only 2.7:1 on the
+    // lighter active pill, so the focus ring would vanish there.
+    --dv-paneview-active-outline-color: #7f95c4;
+    --dv-tab-inactive-hover-background-color: #242438;
+
+    --dv-floating-group-border: 2px solid var(--dv-color-abyss-dark);
+
+    // Drops use the outline blue, as the insertion line does: the purple
+    // accent is under 3:1 on this background.
+    --dv-edge-dock-indicator-color: #{dv.ref('paneview-active-outline-color')};
+}
