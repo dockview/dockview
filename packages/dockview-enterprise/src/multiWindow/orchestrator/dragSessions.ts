@@ -84,6 +84,16 @@ export class DragSessions {
         };
     }
 
+    /** A closed window's drags can no longer be taken, nor its parked payload. */
+    forgetWindow(windowId: string): void {
+        for (const [session, tracked] of this._sessions) {
+            if (tracked.from === windowId) {
+                this._sessions.delete(session);
+            }
+        }
+        this._detached.delete(windowId);
+    }
+
     takeDetachedDrag(windowId: string): MultiWindowDragPayload | null {
         const payload = this._detached.get(windowId) ?? null;
         this._detached.delete(windowId);
