@@ -1703,6 +1703,7 @@ export class DockviewComponent
             locked: options.locked,
             margin: options.theme?.gap ?? 0,
             className: options.className,
+            visibilityDistribution: options.visibilityDistribution,
         });
 
         this._options = options;
@@ -3060,7 +3061,8 @@ export class DockviewComponent
                 : undefined,
             orientation,
             this.gridview.locked,
-            this.options.theme?.gap ?? 0
+            this.options.theme?.gap ?? 0,
+            this.gridview.visibilityDistribution
         );
     }
 
@@ -3236,6 +3238,28 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Passes the layout options that `super.updateOptions` has set on the
+     * main grid on to the nested grids.
+     */
+    private updateNestedGridviews(
+        options: Partial<DockviewComponentOptions>
+    ): void {
+        if ('proportionalLayout' in options) {
+            const proportionalLayout = this.gridview.proportionalLayout;
+            for (const gridview of this.nestedGridviews()) {
+                gridview.proportionalLayout = proportionalLayout;
+            }
+        }
+
+        if ('visibilityDistribution' in options) {
+            const visibilityDistribution = this.gridview.visibilityDistribution;
+            for (const gridview of this.nestedGridviews()) {
+                gridview.visibilityDistribution = visibilityDistribution;
+            }
+        }
+    }
+
     override updateOptions(options: Partial<DockviewComponentOptions>): void {
         super.updateOptions(options);
 
@@ -3262,13 +3286,7 @@ export class DockviewComponent
             this.updateDragAndDropState();
         }
 
-        if ('proportionalLayout' in options) {
-            // super.updateOptions has already updated the main grid
-            const proportionalLayout = this.gridview.proportionalLayout;
-            for (const gridview of this.nestedGridviews()) {
-                gridview.proportionalLayout = proportionalLayout;
-            }
-        }
+        this.updateNestedGridviews(options);
 
         if ('theme' in options) {
             this.updateTheme();

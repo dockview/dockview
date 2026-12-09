@@ -10,11 +10,28 @@ import {
     Sizing,
     LayoutPriority,
     ISplitviewStyles,
+    type VisibilityDistribution,
 } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
 import { Node } from './types';
 import { CompositeDisposable, IDisposable, Disposable } from '../lifecycle';
+
+/** A node to adopt into a branch: see {@link BranchNode.replaceChildWith}. */
+export interface AdoptedChild {
+    readonly node: Node;
+    /** The room the node takes along the branch's axis when it is shown. */
+    readonly shownSize: number;
+    readonly visible: boolean;
+}
+
+/**
+ * The sizing to add a node hidden with: `shownSize` kept for when it is
+ * shown, at least a pixel to come back to.
+ */
+function keptSizing(shownSize: number): Sizing {
+    return Sizing.Invisible(Math.max(1, shownSize));
+}
 
 export class BranchNode extends CompositeDisposable implements IView {
     readonly element: HTMLElement;
@@ -206,6 +223,20 @@ export class BranchNode extends CompositeDisposable implements IView {
         });
     }
 
+    get visibilityDistribution(): VisibilityDistribution {
+        return this.splitview.visibilityDistribution;
+    }
+
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this.splitview.visibilityDistribution = value;
+
+        this.children.forEach((child) => {
+            if (child instanceof BranchNode) {
+                child.visibilityDistribution = value;
+            }
+        });
+    }
+
     get proportionalLayout(): boolean {
         return this.splitview.proportionalLayout;
     }
@@ -228,6 +259,7 @@ export class BranchNode extends CompositeDisposable implements IView {
         orthogonalSize: number,
         disabled: boolean,
         margin: number | undefined,
+        visibilityDistribution: VisibilityDistribution | undefined,
         childDescriptors?: INodeDescriptor[]
     ) {
         super();
@@ -259,6 +291,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 proportionalLayout,
                 styles,
                 margin,
+                visibilityDistribution,
             });
         } else {
             this.splitview = new Splitview(this.element, {
@@ -266,6 +299,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 proportionalLayout,
                 styles,
                 margin,
+                visibilityDistribution,
             });
             this.splitview.layout(this.size, this.orthogonalSize);
         }
@@ -305,12 +339,12 @@ export class BranchNode extends CompositeDisposable implements IView {
             return;
         }
 
-        const wereAllChildrenHidden = this.splitview.contentSize === 0;
+        const wereAllChildrenHidden = !this.hasVisibleChild();
 
         this.splitview.setViewVisible(index, visible);
         // a child's visibility changed, so our aggregate min/max are stale
         this.invalidateCachedSizes();
-        const areAllChildrenHidden = this.splitview.contentSize === 0;
+        const areAllChildrenHidden = !this.hasVisibleChild();
 
         // If all children are hidden then the parent should hide the entire splitview
         // If the entire splitview is hidden then the parent should show the splitview when a child is shown
@@ -319,6 +353,10 @@ export class BranchNode extends CompositeDisposable implements IView {
             (!visible && areAllChildrenHidden)
         ) {
             this._onDidVisibilityChange.fire({ visible });
+        }
+
+        if (visible) {
+            this.relayoutIfOverConstrained();
         }
     }
 
@@ -377,8 +415,49 @@ export class BranchNode extends CompositeDisposable implements IView {
             throw new Error('Invalid index');
         }
 
+        const wereAllChildrenHidden =
+            this.children.length > 0 && !this.hasVisibleChild();
+
         this.splitview.addView(node, size, index, skipLayout);
         this._addChild(node, index);
+
+        // A visible child added to a branch whose children are all hidden
+        // shows the branch, as showing one of those children would.
+        if (wereAllChildrenHidden && this.hasVisibleChild()) {
+            this._onDidVisibilityChange.fire({ visible: true });
+        }
+
+        if (!skipLayout) {
+            this.relayoutIfOverConstrained();
+        }
+    }
+
+    /**
+     * Asks the parent to lay this branch out again when its children now
+     * need more room than it has on either axis, as a split inside a branch
+     * squeezed to its minimum does: the parent clamps the branch to that
+     * minimum and lays its siblings out around it, and each ancestor does
+     * the same in turn. A branch without room on an axis is hidden, or not
+     * laid out yet, and is left alone.
+     */
+    private relayoutIfOverConstrained(): void {
+        const overConstrained =
+            (this.orthogonalSize > 0 &&
+                this.minimumSize > this.orthogonalSize) ||
+            (this.size > 0 && this.minimumOrthogonalSize > this.size);
+
+        if (overConstrained) {
+            this._onDidChange.fire({});
+        }
+    }
+
+    private hasVisibleChild(): boolean {
+        for (let index = 0; index < this.splitview.length; index++) {
+            if (this.splitview.isViewVisible(index)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     getChildCachedVisibleSize(index: number): number | undefined {
@@ -387,6 +466,100 @@ export class BranchNode extends CompositeDisposable implements IView {
         }
 
         return this.splitview.getViewCachedVisibleSize(index);
+    }
+
+    /**
+     * The room the child at `index` takes along this branch's axis when it
+     * is shown: its size, or, while it is hidden, the size kept for when it
+     * is shown again.
+     */
+    getChildShownSize(index: number): number {
+        return (
+            this.getChildCachedVisibleSize(index) ?? this.getChildSize(index)
+        );
+    }
+
+    /**
+     * Adds `node` at `index` with `shownSize` along this branch's axis,
+     * hidden unless `visible`. A node adopted hidden keeps `shownSize`, at
+     * least a pixel, for when it is shown. With `skipLayout` nothing is laid
+     * out: for building a branch that its parent lays out afterwards.
+     */
+    adoptChild(
+        node: Node,
+        index: number,
+        shownSize: number,
+        visible: boolean,
+        skipLayout?: boolean
+    ): void {
+        this.addChild(
+            node,
+            visible ? shownSize : keptSizing(shownSize),
+            index,
+            skipLayout
+        );
+    }
+
+    /**
+     * Replaces the child at `index` with `nodes`, each with the room it
+     * takes along this branch's axis when shown, and returns the child. The
+     * room the child had goes to the nodes that are shown; when none is, it
+     * is shared out as hiding the child would share it, and the branch hides
+     * when no shown child is left, or shows when one arrives. Nothing is
+     * laid out until the replacement is complete, so a node adopted hidden
+     * is never laid out at a shown size.
+     *
+     * Nodes that are all hidden keep, together, the room the child had, less
+     * the gaps between them, each in proportion to the room it kept: the
+     * rooms kept by the hidden children of one branch overlap, as each took
+     * the room of those hidden before it, so left as they are they would
+     * claim more than the child's room when shown.
+     */
+    replaceChildWith(index: number, nodes: AdoptedChild[]): Node {
+        if (nodes.length === 0) {
+            throw new Error('Nothing to replace the child with');
+        }
+
+        const hadVisibleChild = this.hasVisibleChild();
+        const allHidden = nodes.every(({ visible }) => !visible);
+
+        let scale = 1;
+        if (allHidden) {
+            const room =
+                this.getChildShownSize(index) -
+                this.margin * (nodes.length - 1);
+            const kept = nodes.reduce((total, n) => total + n.shownSize, 0);
+            if (room > 0 && kept > 0) {
+                scale = room / kept;
+            }
+        }
+
+        const removed = this.removeChild(index, undefined, true);
+
+        const indexes: number[] = [];
+        nodes.forEach(({ node, shownSize, visible }, i) => {
+            const at = index + i;
+            this.splitview.addView(
+                node,
+                visible ? shownSize * scale : keptSizing(shownSize * scale),
+                at,
+                true
+            );
+            this._addChild(node, at);
+            indexes.push(at);
+        });
+
+        this.splitview.layoutAdoptedViews(indexes);
+        this.invalidateCachedSizes();
+
+        const hasVisibleChild = this.hasVisibleChild();
+        if (hadVisibleChild !== hasVisibleChild) {
+            this._onDidVisibilityChange.fire({ visible: hasVisibleChild });
+        }
+
+        this.relayoutIfOverConstrained();
+
+        return removed;
     }
 
     public removeChild(
@@ -398,8 +571,27 @@ export class BranchNode extends CompositeDisposable implements IView {
             throw new Error('Invalid index');
         }
 
+        const hadVisibleChild = this.hasVisibleChild();
+
         this.splitview.removeView(index, sizing, skipLayout);
-        return this._removeChild(index);
+        const child = this._removeChild(index);
+
+        // Removing the last visible child of a branch that keeps two or more
+        // children hides the branch, as hiding that child would. A branch
+        // left with one child is flattened away by the gridview, which
+        // re-parents that child itself, and a removal that skips the layout
+        // is one step of a move that the caller completes; neither hides
+        // the branch here.
+        if (
+            !skipLayout &&
+            hadVisibleChild &&
+            this.children.length > 1 &&
+            !this.hasVisibleChild()
+        ) {
+            this._onDidVisibilityChange.fire({ visible: false });
+        }
+
+        return child;
     }
 
     private _addChild(node: Node, index: number): void {

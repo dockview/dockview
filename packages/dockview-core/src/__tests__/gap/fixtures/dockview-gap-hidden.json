@@ -115,11 +115,11 @@
                         "height": 800
                     },
                     "3": {
-                        "width": 254.5,
+                        "width": 249,
                         "height": 800
                     },
                     "4": {
-                        "width": 292.5,
+                        "width": 298,
                         "height": 800
                     }
                 }
@@ -135,11 +135,11 @@
                         "height": 600
                     },
                     "3": {
-                        "width": 305,
+                        "width": 299,
                         "height": 600
                     },
                     "4": {
-                        "width": 351,
+                        "width": 357,
                         "height": 600
                     }
                 }
@@ -169,19 +169,19 @@
             "shown": {
                 "groups": {
                     "1": {
-                        "width": 240.5,
+                        "width": 241.33333333333334,
                         "height": 800
                     },
                     "2": {
-                        "width": 197.5,
+                        "width": 198.33333333333334,
                         "height": 800
                     },
                     "3": {
-                        "width": 247,
+                        "width": 239.83333333333337,
                         "height": 800
                     },
                     "4": {
-                        "width": 285,
+                        "width": 290.5,
                         "height": 800
                     }
                 }
@@ -189,19 +189,19 @@
             "resized": {
                 "groups": {
                     "1": {
-                        "width": 290.5,
+                        "width": 291.5,
                         "height": 600
                     },
                     "2": {
-                        "width": 238.5,
+                        "width": 239.5,
                         "height": 600
                     },
                     "3": {
-                        "width": 297.5,
+                        "width": 289.5,
                         "height": 600
                     },
                     "4": {
-                        "width": 343.5,
+                        "width": 349.5,
                         "height": 600
                     }
                 }
