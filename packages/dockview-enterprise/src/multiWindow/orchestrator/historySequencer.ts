@@ -13,6 +13,9 @@ export const DEFAULT_HISTORY_DEPTH = 25;
 /** A move still missing a half after this never completes. */
 export const ABANDONED_MOVE_MS = 10_000;
 
+/** How many dropped moves are remembered, so their late halves are ignored. */
+const MAX_DROPPED_MOVES = 64;
+
 export interface MoveHalf {
     readonly window: string;
     readonly before: SerializedDockview;
@@ -46,6 +49,8 @@ export interface HistoryStep {
 export class HistorySequencer {
     private readonly _undo: HistoryEntry[] = [];
     private readonly _redo: HistoryEntry[] = [];
+    /** Moves dropped before both halves arrived. */
+    private readonly _dropped = new Set<string>();
     private readonly _depth: number;
     private readonly _now: () => number;
 
@@ -65,6 +70,9 @@ export class HistorySequencer {
         role: MoveRole,
         half: MoveHalf
     ): void {
+        if (this._dropped.has(session)) {
+            return;
+        }
         const existing = this._undo.find(
             (entry): entry is MoveEntry =>
                 entry.type === 'move' && entry.session === session
@@ -94,7 +102,7 @@ export class HistorySequencer {
             this._now() - entry.opened >= ABANDONED_MOVE_MS
         ) {
             // The steps before it restore layouts from before the move.
-            this._undo.length = 0;
+            this._drop(this._undo.splice(0));
             throw new Error(
                 `move ${entry.session} was never completed; the history before it is dropped`
             );
@@ -191,6 +199,7 @@ export class HistorySequencer {
             const kept = stack.filter(
                 (entry, index) => index > cut && !involves(entry)
             );
+            this._drop(stack.filter((entry) => !kept.includes(entry)));
             stack.splice(0, stack.length, ...kept);
         }
     }
@@ -198,8 +207,20 @@ export class HistorySequencer {
     private _push(entry: HistoryEntry): void {
         this._undo.push(entry);
         this._redo.length = 0;
-        while (this._undo.length > this._depth) {
-            this._undo.shift();
+        if (this._undo.length > this._depth) {
+            this._drop(this._undo.splice(0, this._undo.length - this._depth));
+        }
+    }
+
+    private _drop(entries: HistoryEntry[]): void {
+        for (const entry of entries) {
+            if (entry.type === 'move' && (!entry.from || !entry.to)) {
+                this._dropped.add(entry.session);
+            }
+        }
+        while (this._dropped.size > MAX_DROPPED_MOVES) {
+            const [oldest] = this._dropped;
+            this._dropped.delete(oldest);
         }
     }
 }

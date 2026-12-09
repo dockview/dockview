@@ -280,7 +280,7 @@ In both cases the transport must keep to this contract.
 | `peekDrag(session)` | Resolve the payload. Reject if the session is unknown or already accepted. |
 | `acceptDrag(session)` | The first accept wins; a later one rejects. On success: forget the session, tell the workspace a move of the payload's panels from the source to this window is under way, deliver `onDidRelease` to the source with reason `'drop'`, and broadcast `onDidMove` with reason `'drop'`. |
 | `endDrag(session, detach)` | Resolve at once; the session stays acceptable for a grace period (1.5 s, which the windows assume as an upper bound), because the source's `dragend` fires before the destination's accept arrives. When it expires unaccepted: discard it, or, if `detach` and the host can open windows, choose a new window id, park the payload under it, open the window, announce the move to the workspace, deliver `onDidRelease` with reason `'detach'` and broadcast `onDidMove` with reason `'detach'`. |
-| `takeDetachedDrag()` | The payload parked for this window by a detach, once; `null` otherwise. Every window calls this at start. |
+| `takeDetachedDrag()` | The payload parked for this window by a detach, once; `null` otherwise. A window calls this at start when it has no stored layout (with the workspace off, always). Drop the payload if the window never opens or closes first. |
 | `reportMove(session, role, panels, before, after)` | This window's half of a move. The history entry is complete when both halves have arrived, in either order. |
 | `loadLayout()` | The layout stored for this window, or `null` to let it build its defaults. |
 | `reportLayout(layout)` | Store it. Reject, with a message, when it names a panel another window's stored layout holds, unless an announced move explains that. A source reporting without the panel completes the move. |
@@ -411,6 +411,11 @@ keeps three rules:
   it drops.
 - A move still missing a half 10 s after its first arrived will never
   complete; undo drops it and the entries before it rather than block.
+- Remember the moves dropped before both halves arrived, and ignore a half
+  that arrives for one later.
+
+When a window closes, also drop the drags it started that are still in
+flight and any payload parked for it.
 
 The orchestrator also owns what no window can: creating and placing windows,
 and persisting the workspace. Record a window's frame when the host moves it,

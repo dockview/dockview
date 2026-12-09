@@ -149,6 +149,7 @@ export class MultiWindowOrchestrator extends CompositeDisposable {
             channel.dispose();
             this._channels.delete(windowId);
         }
+        this._drags.forgetWindow(windowId);
         this._workspace.removeWindow(windowId);
         this._history.forgetWindow(windowId);
         this._workspaceDidChange();
@@ -206,7 +207,17 @@ export class MultiWindowOrchestrator extends CompositeDisposable {
             this._drags.takeDetachedDrag(ended.windowId);
             return;
         }
-        this._createWindow(ended.windowId, ended.payload);
+        try {
+            this._createWindow(ended.windowId, ended.payload);
+        } catch (err: unknown) {
+            // The source keeps the panels: it is never released.
+            this._drags.takeDetachedDrag(ended.windowId);
+            console.error(
+                'dockview: could not open a window for a detached drag.',
+                err
+            );
+            return;
+        }
         this._moved(
             ended.release.from,
             ended.windowId,

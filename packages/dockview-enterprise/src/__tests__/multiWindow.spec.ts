@@ -167,6 +167,20 @@ describe('multi-window: DragSessions', () => {
         });
         expect(sessions.end('s3', true)).toBe(false);
     });
+
+    test("a closed window's drags and parked payload are dropped", () => {
+        const sessions = new DragSessions();
+        sessions.start('s1', { from: 'main', payload: panelPayload('p') });
+        sessions.start('s2', { from: 'dock-2', payload: panelPayload('q') });
+        sessions.end('s2', true);
+        sessions.expire('s2', () => 'detached-1');
+
+        sessions.forgetWindow('main');
+        sessions.forgetWindow('detached-1');
+
+        expect(() => sessions.peek('s1')).toThrow('not in flight');
+        expect(sessions.takeDetachedDrag('detached-1')).toBeNull();
+    });
 });
 
 describe('multi-window: WorkspaceRegistry', () => {
@@ -345,6 +359,26 @@ describe('multi-window: HistorySequencer', () => {
         expect(history.info().undoCount).toBe(0);
     });
 
+    test('a half that arrives after its move was dropped is ignored', () => {
+        let now = 1000;
+        const history = new HistorySequencer(undefined, () => now);
+        history.recordMove('s1', ['p'], 'to', half('dock-2', [], ['p']));
+        now += 10_000;
+        expect(() => history.undo()).toThrow('was never completed');
+
+        history.pushLocal('main');
+        history.pushLocal('main');
+        // The source's half finally arrives.
+        history.recordMove('s1', ['p'], 'from', half('main', ['p'], []));
+
+        expect(history.info().undoCount).toBe(2);
+        now += 10_000;
+        expect(history.undo().actions).toEqual([
+            { window: 'main', request: { type: 'undo' } },
+        ]);
+        expect(history.info().undoCount).toBe(1);
+    });
+
     test('a dropped move takes the steps beyond it, which assume it is undone first', () => {
         const history = new HistorySequencer();
         // dock-3 closes a tab while it holds p, then p moves to dock-2.
@@ -393,6 +427,7 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         options: {
             buildDefaults?: () => void;
             detach?: boolean;
+            transport?: (inner: MultiWindowTransport) => MultiWindowTransport;
             layoutHistory?: {
                 depth?: number;
                 clearOnFromJSON?: boolean;
@@ -416,11 +451,16 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         });
         dockview.layout(800, 600);
         const api = new DockviewApi(dockview);
-        const mw = installMultiWindow(api, orchestrator.connect(label), {
-            detach: options.detach,
-            debounceMs: 0,
-            buildDefaults: options.buildDefaults,
-        });
+        const transport = orchestrator.connect(label);
+        const mw = installMultiWindow(
+            api,
+            options.transport?.(transport) ?? transport,
+            {
+                detach: options.detach,
+                debounceMs: 0,
+                buildDefaults: options.buildDefaults,
+            }
+        );
         const window: Window = {
             label,
             dockview,
@@ -1236,5 +1276,92 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
             reportedMatching(/popout groups are not supported/)
         ).toHaveLength(1);
         open_.mockRestore();
+    });
+
+    test('a release that arrives long after the drag ended still removes the source copy', async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        const held: (() => void)[] = [];
+        const main = open(orchestrator, 'main', {
+            transport: (inner) => ({
+                ...inner,
+                onDidRelease: (listener) =>
+                    inner.onDidRelease((event) =>
+                        held.push(() => listener(event))
+                    ),
+            }),
+        });
+        const other = open(orchestrator, 'other');
+        await flush();
+        main.api.addPanel({ id: 'a', component: 'default' });
+        main.api.addPanel({ id: 'b', component: 'default' });
+        other.api.addPanel({ id: 'x', component: 'default' });
+
+        const dataTransfer = fakeDataTransfer();
+        const tab = main.api.getPanel('b')?.view.tab.element as HTMLElement;
+        const onto = sized(
+            other.dockview.element.querySelector(
+                '.dv-content-container'
+            ) as HTMLElement
+        );
+        const at = { clientX: 50, clientY: 50 };
+        fireEvent.dragStart(tab, { dataTransfer });
+        await flush();
+        fireDrag('dragEnter', onto, dataTransfer, at);
+        fireDrag('dragOver', onto, dataTransfer, at);
+        fireDrag('drop', onto, dataTransfer, at);
+        await flush();
+        await flush();
+        expect(held).toHaveLength(1);
+
+        // The release is slow to arrive: well past the drag's end.
+        jest.useFakeTimers();
+        try {
+            dataTransfer.dropEffect = 'move';
+            fireEvent.dragEnd(tab, { dataTransfer });
+            await jest.advanceTimersByTimeAsync(10 * DRAG_END_GRACE_MS);
+        } finally {
+            jest.useRealTimers();
+        }
+        held.splice(0).forEach((deliver) => deliver());
+        await flush();
+
+        expect(ids(main)).toEqual(['a']);
+        expect(ids(other)).toEqual(['b', 'x']);
+    });
+
+    test('a window the host cannot open for a detach is reported, and the tab stays', async () => {
+        const orchestrator = new MultiWindowOrchestrator({
+            createWindow: () => {
+                throw new Error('no more windows');
+            },
+        });
+        const main = open(orchestrator, 'main', { detach: true });
+        await flush();
+        main.api.addPanel({ id: 'a', component: 'default' });
+        main.api.addPanel({ id: 'b', component: 'default' });
+
+        const dataTransfer = fakeDataTransfer();
+        const tab = main.api.getPanel('b')?.view.tab.element as HTMLElement;
+        fireEvent.dragStart(tab, { dataTransfer });
+        await flush();
+        await endUnaccepted(tab, dataTransfer);
+
+        expect(reportedMatching(/could not open a window/)).toHaveLength(1);
+        expect(ids(main)).toEqual(['a', 'b']);
+        await expect(
+            orchestrator.connect('detached-1').takeDetachedDrag()
+        ).resolves.toBeNull();
+    });
+
+    test("a closed window's drag in flight can no longer be accepted", async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        const main = orchestrator.connect('main');
+        const other = orchestrator.connect('other');
+        await main.startDrag('s1', panelPayload('p'));
+
+        orchestrator.disconnect('main');
+
+        await expect(other.peekDrag('s1')).rejects.toThrow('not in flight');
+        await expect(other.acceptDrag('s1')).rejects.toThrow('not in flight');
     });
 });

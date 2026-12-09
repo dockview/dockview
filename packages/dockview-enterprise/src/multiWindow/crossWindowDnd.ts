@@ -10,7 +10,6 @@ import {
     type SerializedDockview,
 } from 'dockview';
 import {
-    DRAG_END_GRACE_MS,
     type MultiWindowDragPayload,
     type MultiWindowMoveEvent,
     type MoveRole,
@@ -23,8 +22,11 @@ import {
 /** Carries the drag's session id; only the type is readable before the drop. */
 export const MULTI_WINDOW_DRAG_TYPE = 'application/x-dockview-multi-window';
 
-/** Outlasts the orchestrator's grace period, so a late accept is honoured. */
-const LOCAL_SESSION_TTL_MS = 2 * DRAG_END_GRACE_MS;
+/**
+ * A release can arrive any time after the drag ends, so drags are kept until
+ * then; past this many, the oldest is forgotten.
+ */
+const MAX_LOCAL_SESSIONS = 64;
 
 interface LocalSession {
     readonly kind: MultiWindowDragPayload['kind'];
@@ -120,6 +122,10 @@ export class CrossWindowDnd extends CompositeDisposable {
         const session = randomSessionId();
         nativeEvent.dataTransfer.setData(MULTI_WINDOW_DRAG_TYPE, session);
         this._local.set(session, { kind: payload.kind, id });
+        if (this._local.size > MAX_LOCAL_SESSIONS) {
+            const [oldest] = this._local.keys();
+            this._local.delete(oldest);
+        }
         this._transport.startDrag(session, payload).catch((err: unknown) => {
             console.error('dockview: could not announce a drag.', err);
         });
@@ -130,10 +136,6 @@ export class CrossWindowDnd extends CompositeDisposable {
                 const dropEffect =
                     (end as DragEvent).dataTransfer?.dropEffect ?? 'none';
                 this._endDrag(session, this.detach && dropEffect === 'none');
-                setTimeout(
-                    () => this._local.delete(session),
-                    LOCAL_SESSION_TTL_MS
-                );
             },
             { once: true }
         );
