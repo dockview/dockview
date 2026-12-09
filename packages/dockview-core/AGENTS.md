@@ -25,6 +25,7 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 ## Testing
 
 - `test` - Jest with `@swc/jest`, jsdom environment (not type-checked at run time; types are checked in the build via `tsc`)
+- `src/__tests__/gridview/gridview.fuzz.<n>.spec.ts` - 400 seeded random gridview operation sequences checked against the tree invariants (`__test_utils__/gridviewFuzz.ts`), split across files so jest can run them in parallel. A failure names its seed; replay it alone with `GRIDVIEW_FUZZ_SEED=<seed>`.
 - Config: `jest.config.ts` (project name: `dockview-core`)
 
 ## Config Files

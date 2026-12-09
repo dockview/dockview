@@ -1,0 +1,40 @@
+name: Set up Node and dependencies
+description: >
+    Node 24 and the workspace's dependencies. node_modules (the root's and
+    every package's) is cached on yarn.lock; on an exact hit `yarn` is skipped.
+    Otherwise yarn's own download cache is restored first, so the install only
+    fetches what the lockfile changed.
+
+runs:
+    using: composite
+    steps:
+        - uses: actions/setup-node@v4
+          with:
+              node-version: '24.x'
+
+        # Caching only the root node_modules is not enough: yarn finds
+        # packages/*/node_modules missing and fetches every package again.
+        - id: modules
+          uses: actions/cache@v4
+          with:
+              path: |
+                  node_modules
+                  packages/*/node_modules
+              key: ${{ runner.os }}-modules-v2-${{ hashFiles('yarn.lock') }}
+
+        - id: yarn-cache-dir
+          if: steps.modules.outputs.cache-hit != 'true'
+          shell: bash
+          run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
+
+        - if: steps.modules.outputs.cache-hit != 'true'
+          uses: actions/cache@v4
+          with:
+              path: ${{ steps.yarn-cache-dir.outputs.dir }}
+              key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+              restore-keys: |
+                  ${{ runner.os }}-yarn-
+
+        - if: steps.modules.outputs.cache-hit != 'true'
+          shell: bash
+          run: yarn
