@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ApplicationRef, Component, DebugElement } from '@angular/core';
+import { ApplicationRef, Component, DebugElement, input } from '@angular/core';
 import { By } from '@angular/platform-browser';
 
 import { DockviewAngularComponent } from '../lib/dockview/dockview-angular.component';
@@ -278,6 +278,34 @@ class ProbeWatermarkComponent {}
 })
 class ProbeLeftActionsComponent {}
 
+@Component({
+    standalone: true,
+    selector: 'probe-signal-params',
+    template: '<div class="probe-signal-params">{{ params().label }}</div>',
+})
+class ProbeSignalParamsComponent {
+    readonly params = input(
+        { label: '' },
+        {
+            alias: 'panelParams',
+        }
+    );
+}
+
+@Component({
+    standalone: true,
+    selector: 'probe-named-params',
+    template:
+        '<div class="probe-named-params">record={{ recordId() }}|api={{ api()?.id }}|param-api={{ params().api }}|param-alias={{ params().panelApi }}</div>',
+})
+class ProbeNamedParamsComponent {
+    readonly recordId = input<string>();
+    readonly api = input<{ id: string } | undefined>(undefined, {
+        alias: 'panelApi',
+    });
+    readonly params = input<Record<string, string>>({});
+}
+
 /**
  * Renderer inputs (`defaultTabComponent`, `watermarkComponent`, the header
  * action inputs) must reach dockview-core both at init and when rebound after
@@ -320,6 +348,85 @@ describe('DockviewAngularComponent renderer inputs', () => {
     afterEach(() => {
         fixture.componentInstance.getDockviewApi()?.dispose();
         fixture.destroy();
+    });
+
+    it('sets signal params on panel creation and update', () => {
+        const api = init({
+            components: { probe: ProbeSignalParamsComponent },
+        });
+
+        const panel = api.addPanel({
+            id: 'p1',
+            component: 'probe',
+            params: { label: 'Initial' },
+        });
+        appRef.tick();
+
+        const renderedLabel = () =>
+            fixture.nativeElement.querySelector('.probe-signal-params')
+                ?.textContent;
+
+        expect(renderedLabel()).toBe('Initial');
+
+        panel.api.updateParameters({ label: 'Updated' });
+        appRef.tick();
+
+        expect(renderedLabel()).toBe('Updated');
+    });
+
+    it('forwards only the whole params object by default', () => {
+        const api = init({
+            components: { probe: ProbeNamedParamsComponent },
+        });
+        api.addPanel({
+            id: 'p1',
+            component: 'probe',
+            params: { recordId: 'record-a', api: 'custom' },
+        });
+        appRef.tick();
+
+        expect(
+            fixture.nativeElement.querySelector('.probe-named-params')
+                ?.textContent
+        ).toBe('record=|api=p1|param-api=custom|param-alias=');
+    });
+
+    it('binds named params to panel signal inputs while preserving the panel API', () => {
+        const api = init({
+            components: { probe: ProbeNamedParamsComponent },
+            bindPanelParams: true,
+        });
+        const panel = api.addPanel({
+            id: 'p1',
+            component: 'probe',
+            params: { recordId: 'record-a', api: 'custom', panelApi: 'alias' },
+            renderer: 'always',
+        });
+        appRef.tick();
+
+        const renderedParams = () =>
+            fixture.nativeElement.querySelector('.probe-named-params')
+                ?.textContent;
+
+        expect(renderedParams()).toBe(
+            'record=record-a|api=p1|param-api=custom|param-alias=alias'
+        );
+
+        panel.api.updateParameters({
+            recordId: 'record-b',
+            api: 'updated',
+            panelApi: 'new-alias',
+        });
+        appRef.tick();
+        expect(renderedParams()).toBe(
+            'record=record-b|api=p1|param-api=updated|param-alias=new-alias'
+        );
+
+        panel.api.updateParameters({ recordId: undefined });
+        appRef.tick();
+        expect(renderedParams()).toBe(
+            'record=|api=p1|param-api=updated|param-alias=new-alias'
+        );
     });
 
     describe('defaultTabComponent', () => {

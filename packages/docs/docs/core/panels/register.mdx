@@ -164,6 +164,12 @@ receives the entire object passed to `api.addPanel({ params: ... })`, and is
 updated in place when you call `panel.api.updateParameters(...)`. `api`,
 `group`, and `containerApi` are always provided.
 
+Set `[bindPanelParams]="true"` on `<dv-dockview>` to bind individual params
+to declared inputs on newly created panels. For example, passing
+`params: { recordId: '123' }` to `addPanel()` sets a signal declared as
+`recordId = input<string>()`. If the input has an alias, use its public name as
+the param key. Dockview reserves its own input names, including `api`.
+
 ```tsx
 @Component({
     selector: 'panel-component-1',

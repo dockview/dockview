@@ -7,6 +7,7 @@ import {
     EmbeddedViewRef,
     EnvironmentInjector,
     Injector,
+    reflectComponentType,
     TemplateRef,
     Type,
     ViewChild,
@@ -23,6 +24,11 @@ export interface AngularRendererOptions<T = unknown> {
      * {@link FORWARDED_INIT_KEYS} (e.g. `title` for paneview parts).
      */
     extraInputs?: readonly string[];
+    /**
+     * Bind entries in panel params to declared content component inputs.
+     * @internal
+     */
+    bindPanelParams?: boolean;
 }
 
 /**
@@ -77,9 +83,16 @@ export class AngularRenderer<T = unknown>
     private viewRef: EmbeddedViewRef<T> | null = null;
     private _element: HTMLElement | null = null;
     private readonly appRef: ApplicationRef;
+    private readonly inputNames = new Map<string, string>();
+    private readonly forwardedInitKeys: ReadonlySet<string>;
+    // Track whether each eligible input has received a value from panel params.
+    private readonly panelParamInputs = new Map<string, boolean>();
 
     constructor(private readonly options: AngularRendererOptions<T>) {
         this.appRef = options.injector.get(ApplicationRef);
+        this.forwardedInitKeys = new Set(
+            FORWARDED_INIT_KEYS.concat(options.extraInputs ?? [])
+        );
     }
 
     get element(): HTMLElement {
@@ -98,8 +111,7 @@ export class AngularRenderer<T = unknown>
 
     init(parameters: Parameters): void {
         const filtered: Record<string, unknown> = {};
-        const keys = FORWARDED_INIT_KEYS.concat(this.options.extraInputs ?? []);
-        for (const key of keys) {
+        for (const key of this.forwardedInitKeys) {
             if (key in parameters) {
                 filtered[key] = parameters[key];
             }
@@ -113,19 +125,49 @@ export class AngularRenderer<T = unknown>
     }
 
     update(params: Parameters): void {
-        // Only component can have parameters
-        if (!this.componentRef) {
+        const componentRef = this.componentRef;
+        if (!componentRef) {
             return;
         }
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
+        const instance = componentRef.instance as Record<string, unknown>;
 
-        for (const key of Object.keys(params)) {
-            instance[key] = params[key];
+        for (const [key, value] of Object.entries(params)) {
+            if (key === 'params' && this.panelParamInputs.size > 0) {
+                this.updatePanelParamInputs(componentRef, value);
+            }
+            const inputName = this.inputNames.get(key);
+            if (inputName !== undefined) {
+                componentRef.setInput(inputName, value);
+            } else {
+                instance[key] = value;
+            }
         }
 
         if (this.viewRef) {
             this.viewRef.markForCheck();
+        }
+    }
+
+    private updatePanelParamInputs(
+        componentRef: ComponentRef<T>,
+        params: unknown
+    ): void {
+        const values =
+            params !== null && typeof params === 'object'
+                ? (params as Record<string, unknown>)
+                : {};
+
+        for (const [name, wasBound] of this.panelParamInputs) {
+            const descriptor = Object.getOwnPropertyDescriptor(values, name);
+            const hasValue = descriptor?.enumerable ?? false;
+            if (hasValue || wasBound) {
+                componentRef.setInput(
+                    name,
+                    hasValue ? values[name] : undefined
+                );
+                this.panelParamInputs.set(name, hasValue);
+            }
         }
     }
 
@@ -167,6 +209,18 @@ export class AngularRenderer<T = unknown>
                 environmentInjector,
             }
         );
+
+        const inputs = reflectComponentType(component)?.inputs ?? [];
+        for (const { propName, templateName } of inputs) {
+            this.inputNames.set(propName, templateName);
+            if (
+                this.options.bindPanelParams &&
+                !this.forwardedInitKeys.has(propName) &&
+                !this.forwardedInitKeys.has(templateName)
+            ) {
+                this.panelParamInputs.set(templateName, false);
+            }
+        }
 
         // Set initial parameters. NOTE: this runs before `viewRef` is assigned
         // below, so update()'s markForCheck is a no-op here; the initial render
