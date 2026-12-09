@@ -8,6 +8,7 @@ import {
 } from '../splitview/splitview';
 import { isInDocument, watchElementResize } from '../dom';
 import { DockviewHeaderPosition } from './options';
+import { fromExtent, toExtent } from '../splitview/gapShare';
 
 export type EdgeGroupPosition = 'top' | 'bottom' | 'left' | 'right';
 
@@ -18,21 +19,26 @@ const EDGE_POSITIONS: readonly EdgeGroupPosition[] = [
     'bottom',
 ];
 
+/** The edge group sharing an axis with each position. */
+const OPPOSITE_EDGE: Record<EdgeGroupPosition, EdgeGroupPosition> = {
+    left: 'right',
+    right: 'left',
+    top: 'bottom',
+    bottom: 'top',
+};
+
 export function isHorizontal(position: EdgeGroupPosition): boolean {
     return position === 'left' || position === 'right';
 }
 
 /** What an edge view reads live from the splitview it sits in. */
 export interface IEdgeGroupAxis {
-    /** The size each visible view gives up to the margins between them. */
-    readonly marginShare: number;
     /** The splitview's extent along the axis; zero until it is laid out. */
     readonly size: number;
 }
 
-/** A view outside a shell: no gap, and every layout is real. */
+/** A view outside a shell: every layout is real. */
 const UNBOUNDED_AXIS: IEdgeGroupAxis = {
-    marginShare: 0,
     size: Number.POSITIVE_INFINITY,
 };
 
@@ -116,9 +122,8 @@ export class EdgeGroupView implements IView {
     private _isVisible = true;
     private _lastExpandedSize: number;
 
-    // Sizing is stored as pre-gap "base" values; the gap share is read live
-    // from the owning splitview, so the effective sizes follow the theme gap,
-    // the views visible on the axis and the measured tab-strip size.
+    // The configured sizing; the collapsed size follows the measured
+    // tab-strip size once there is one.
     private _baseCollapsedSize: number;
     private _baseMinimumSize: number | undefined;
     private readonly _axis: IEdgeGroupAxis;
@@ -134,7 +139,7 @@ export class EdgeGroupView implements IView {
     private readonly _tabSizeDisposables = new CompositeDisposable();
 
     /**
-     * The effective (pre-gap) collapsed size: the measured tab-strip size when
+     * The effective collapsed size: the measured tab-strip size when
      * available, otherwise the configured/theme base.
      */
     private get _effectiveBaseCollapsed(): number {
@@ -149,9 +154,7 @@ export class EdgeGroupView implements IView {
         // If the caller explicitly provides a minimumSize, respect it.
         // Otherwise fall back to collapsedSize + 50 so the expanded state is
         // visually distinguishable from the collapsed state.
-        return this._baseMinimumSize !== undefined
-            ? this._baseMinimumSize + this._axis.marginShare
-            : this._effectiveBaseCollapsed + 50 + this._axis.marginShare;
+        return this._baseMinimumSize ?? this._effectiveBaseCollapsed + 50;
     }
 
     get maximumSize(): number {
@@ -169,24 +172,19 @@ export class EdgeGroupView implements IView {
         return this._isCollapsed;
     }
 
-    /** Includes the gap share, as expanding restores a slot size. */
+    /** The size the group renders at when expanded, and comes back to. */
     get lastExpandedSize(): number {
         return this._lastExpandedSize;
     }
 
-    /** Without the gap share. */
-    get lastExpandedContentSize(): number {
-        return this._lastExpandedSize - this._axis.marginShare;
-    }
-
     get collapsedSize(): number {
-        return this._effectiveBaseCollapsed + this._axis.marginShare;
+        return this._effectiveBaseCollapsed;
     }
 
-    /** The user-configured (pre-gap) geometry constraints, for serialization.
-     *  These are the raw values passed to `addEdgeGroup`, unlike the effective
+    /** The user-configured geometry constraints, for serialization. These are
+     *  the raw values passed to `addEdgeGroup`, unlike the effective
      *  `minimumSize`/`maximumSize`/`collapsedSize` getters, which fold in the
-     *  theme gap and collapse-locking. */
+     *  measured tab strip and collapse-locking. */
     get configuredMinimumSize(): number | undefined {
         return this._baseMinimumSize;
     }
@@ -275,12 +273,11 @@ export class EdgeGroupView implements IView {
     }
 
     layout(size: number, orthogonalSize: number): void {
-        // Track the expanded size through sash drags. `size` excludes the gap
-        // share; the restored slot includes it. A hidden view is laid out at
-        // zero, and one in a splitview with no extent yet at its minimum;
-        // neither is a size to come back to.
+        // Track the expanded size through sash drags. A hidden view is laid
+        // out at zero, and one in a splitview with no extent yet at its
+        // minimum; neither is a size to come back to.
         if (!this._isCollapsed && this._isVisible && this._axis.size > 0) {
-            this._lastExpandedSize = size + this._axis.marginShare;
+            this._lastExpandedSize = size;
         }
 
         // horizontal (left/right): size=width, orthogonalSize=height → layout(width, height)
@@ -316,9 +313,9 @@ export class EdgeGroupView implements IView {
     }
 
     /**
-     * Apply a new base (pre-gap) collapsed size and base minimum size after a
-     * theme change. Base values come from the original config. A live measured
-     * tab size (if any) continues to win over the base collapsed size.
+     * Apply a new base collapsed size and base minimum size after a theme
+     * change. Base values come from the original config. A live measured tab
+     * size (if any) continues to win over the base collapsed size.
      */
     updateSizing(
         baseCollapsedSize: number,
@@ -501,7 +498,7 @@ class MiddleColumnView implements IView, IDisposable {
     }
 
     /** The inner splitview, as the axis its edge views read. */
-    get axis(): IEdgeGroupAxis {
+    get axis(): Splitview {
         return this._splitview;
     }
 
@@ -551,7 +548,6 @@ export class ShellManager implements IDisposable {
     private readonly _pendingSizes = new Map<EdgeGroupPosition, number>();
     private _currentWidth = 0;
     private _currentHeight = 0;
-    private _gap: number;
     private _defaultCollapsedSize: number;
 
     constructor(
@@ -561,7 +557,6 @@ export class ShellManager implements IDisposable {
         gap = 0,
         defaultCollapsedSize = 35
     ) {
-        this._gap = gap;
         this._defaultCollapsedSize = defaultCollapsedSize;
 
         this._shellElement = document.createElement('div');
@@ -674,8 +669,7 @@ export class ShellManager implements IDisposable {
             this._axisFor(position)
         );
 
-        // A collapsed view's strip is its locked min and max, which read the
-        // axis share once it is in, so the add clamps it to the right strip.
+        // A collapsed view's strip is its locked min and max.
         const initialSize = view.isCollapsed
             ? view.collapsedSize
             : view.lastExpandedSize;
@@ -718,8 +712,8 @@ export class ShellManager implements IDisposable {
             this._pendingSizes.set(position, initialSize);
         }
 
-        // The axis has one more visible view, so its other collapsed strips
-        // move with the gap share.
+        // The axis has one more visible view and one more gap to make room
+        // for.
         this._relayout();
 
         return view;
@@ -768,7 +762,6 @@ export class ShellManager implements IDisposable {
      * and tab-strip dimensions.
      */
     updateTheme(gap: number, defaultCollapsedSize: number): void {
-        this._gap = gap;
         this._defaultCollapsedSize = defaultCollapsedSize;
 
         // Update splitview margins.
@@ -779,18 +772,34 @@ export class ShellManager implements IDisposable {
         this._relayout();
     }
 
-    /** Whether the other edge of `position`'s axis holds a view. */
-    private _hasSiblingOn(position: EdgeGroupPosition): boolean {
-        return isHorizontal(position)
-            ? this._leftView !== undefined && this._rightView !== undefined
-            : this._topView !== undefined && this._bottomView !== undefined;
-    }
-
-    /** The splitview `position`'s view sits in, as its edge axis. */
-    private _axisFor(position: EdgeGroupPosition): IEdgeGroupAxis {
+    /** The splitview `position`'s view sits in. */
+    private _axisFor(position: EdgeGroupPosition): Splitview {
         return isHorizontal(position)
             ? this._outerSplitview
             : this._middleColumn.axis;
+    }
+
+    /**
+     * The number of views visible on `position`'s axis once the group there
+     * is visible: the centre, the group itself and, if it is visible, the
+     * group on the opposite edge. A saved state for a registered opposite
+     * edge wins over its live state. This is the `n` behind the gap share a
+     * persisted edge-group size carries (see `toJSON`).
+     */
+    private _axisVisibleCount(
+        position: EdgeGroupPosition,
+        saved?: SerializedEdgeGroups
+    ): number {
+        const opposite = OPPOSITE_EDGE[position];
+        if (!this.hasEdgeGroup(opposite)) {
+            return 2;
+        }
+        const savedOpposite = saved?.[opposite];
+        const oppositeVisible =
+            savedOpposite !== undefined
+                ? !!savedOpposite.visible
+                : this.isEdgeGroupVisible(opposite);
+        return 2 + (oppositeVisible ? 1 : 0);
     }
 
     /** Re-derive every edge view's base sizing from its original config and
@@ -810,8 +819,8 @@ export class ShellManager implements IDisposable {
 
     /**
      * Lay the shell out again at its current size, once it has one. The
-     * splitviews clamp every view to its current constraints, which is how a
-     * collapsed strip or a group at its minimum follows a moved gap share.
+     * splitviews clamp every view to its current constraints and make room
+     * for the gaps between the views now visible.
      */
     private _relayout(): void {
         if (this._currentWidth > 0 && this._currentHeight > 0) {
@@ -819,8 +828,8 @@ export class ShellManager implements IDisposable {
         }
     }
 
-    /** The view's slot in its splitview: its laid-out size plus the gap share. */
-    private _slotSize(position: EdgeGroupPosition): number {
+    /** The size the view is laid out at in its splitview. */
+    private _viewSize(position: EdgeGroupPosition): number {
         switch (position) {
             case 'left':
                 return this._leftIndex === undefined
@@ -876,8 +885,7 @@ export class ShellManager implements IDisposable {
         this._viewConfigs.delete(position);
         this._pendingSizes.delete(position);
 
-        // The axis has one fewer visible view, so its collapsed strips move
-        // with the gap share.
+        // The axis has one fewer visible view, and one fewer gap to hold.
         this._relayout();
     }
 
@@ -895,10 +903,6 @@ export class ShellManager implements IDisposable {
     }
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
-        const changes =
-            this._getView(position) !== undefined &&
-            visible !== this.isEdgeGroupVisible(position);
-
         switch (position) {
             case 'left':
                 if (this._leftIndex !== undefined) {
@@ -920,13 +924,6 @@ export class ShellManager implements IDisposable {
             case 'bottom':
                 this._middleColumn.setViewVisible(position, visible);
                 break;
-        }
-
-        if (changes && this._gap > 0 && this._hasSiblingOn(position)) {
-            // The visible count on the axis moved, and the gap share with it.
-            // The toggle clamped only the view itself; a sibling at its
-            // collapsed or minimum size has to follow.
-            this._relayout();
         }
 
         if (visible) {
@@ -985,7 +982,7 @@ export class ShellManager implements IDisposable {
             return;
         }
 
-        const target = Math.round(size);
+        const target = size;
         if (target <= 0) {
             return;
         }
@@ -1054,7 +1051,7 @@ export class ShellManager implements IDisposable {
     /** The size an edge group expands to (its pre-collapse size), used to size
      *  the auto-hide peek overlay. */
     getEdgeGroupExpandedSize(position: EdgeGroupPosition): number {
-        return this._getView(position)?.lastExpandedContentSize ?? 0;
+        return this._getView(position)?.lastExpandedSize ?? 0;
     }
 
     private _getView(position: EdgeGroupPosition): EdgeGroupView | undefined {
@@ -1078,8 +1075,17 @@ export class ShellManager implements IDisposable {
                 continue;
             }
             const visible = this.isEdgeGroupVisible(position);
+            // The persisted size is the group's extent on its axis: the size
+            // it renders at when expanded plus an even share of the gaps
+            // between the views visible there. It sums with its neighbours to
+            // the axis and does not depend on the theme's gap, so a layout
+            // saved under one theme loads the same under another.
             edgeGroups[position] = {
-                size: this._expandedSize(view, position, visible),
+                size: toExtent(
+                    this._expandedSize(view, position, visible),
+                    this._axisFor(position).margin,
+                    this._axisVisibleCount(position)
+                ),
                 visible,
                 collapsed: view.isCollapsed || undefined,
                 // The user-configured constraints, so the auto-create fromJSON
@@ -1096,7 +1102,7 @@ export class ShellManager implements IDisposable {
     }
 
     /** The size to restore the group to. An expanded-but-hidden group has a
-     *  slot of 0, so fall back to its cached visible size (then
+     *  size of 0, so fall back to its cached visible size (then
      *  lastExpandedSize); otherwise re-showing snaps to minimumSize. */
     private _expandedSize(
         view: EdgeGroupView,
@@ -1115,10 +1121,10 @@ export class ShellManager implements IDisposable {
         if (!visible) {
             return this._cachedVisibleSize(position) ?? view.lastExpandedSize;
         }
-        return this._slotSize(position);
+        return this._viewSize(position);
     }
 
-    /** The slot a hidden view had when it was last visible. */
+    /** The size a hidden view had when it was last visible. */
     private _cachedVisibleSize(
         position: EdgeGroupPosition
     ): number | undefined {
@@ -1149,10 +1155,18 @@ export class ShellManager implements IDisposable {
                 continue;
             }
 
+            // the persisted size is an extent (see `toJSON`); take the gap
+            // share back out to get the size the group expands to
+            const size = fromExtent(
+                state.size,
+                this._axisFor(position).margin,
+                this._axisVisibleCount(position, data)
+            );
+
             // Always restore the expanded size first. toJSON always records the
             // expanded size (even when collapsed), so it must be applied before
             // setCollapsed locks min/max to collapsedSize.
-            view.restoreExpandedSize(state.size);
+            view.restoreExpandedSize(size);
             view.setCollapsed(state.collapsed ?? false);
 
             if (state.collapsed) {
@@ -1161,7 +1175,7 @@ export class ShellManager implements IDisposable {
             } else {
                 // via resizeEdgeGroup so a restore onto a shell with no extent
                 // yet is held for the first layout rather than clamped away
-                this.resizeEdgeGroup(position, state.size);
+                this.resizeEdgeGroup(position, size);
             }
 
             // both ways: showing also flushes the size restored above

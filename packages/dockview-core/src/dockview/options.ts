@@ -1,6 +1,7 @@
 import { DockviewApi } from '../api/component.api';
 import { Direction } from '../gridview/baseComponentGridview';
 import { IGridView } from '../gridview/gridview';
+import type { VisibilityDistribution } from '../splitview/splitview';
 import { IContentRenderer, ITabRenderer, IWatermarkRenderer } from './types';
 import { Parameters } from '../panel/types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -366,6 +367,21 @@ export interface DockviewOptions {
      * with `updateOptions`; `undefined` restores the default. Default: `true`.
      */
     proportionalLayout?: boolean;
+    /**
+     * How the room a group frees when hidden, and needs again when shown,
+     * is shared out among the visible groups of its row or column.
+     *
+     * `'last'` gives it to, and takes it back from, the last group, moving on
+     * to the group before it when that one reaches its minimum or maximum -
+     * the behaviour found in VS Code. `'proportional'` has every visible
+     * group give or take a share in proportion to its size, so showing a
+     * group does not squeeze one neighbour.
+     *
+     * Applies to floating and popout windows too, and can be changed at
+     * runtime with `updateOptions`; `undefined` restores the default.
+     * Default: `'last'`.
+     */
+    visibilityDistribution?: VisibilityDistribution;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
     disableFloatingGroups?: boolean;
@@ -813,6 +829,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
     const properties: Record<keyof DockviewOptions, undefined> = {
         disableAutoResizing: undefined,
         proportionalLayout: undefined,
+        visibilityDistribution: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,

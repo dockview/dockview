@@ -124,6 +124,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() locked?: boolean;
     @Input() disableAutoResizing?: boolean;
     @Input() proportionalLayout?: boolean;
+    @Input() visibilityDistribution?: 'last' | 'proportional';
     @Input() singleTabMode?: 'fullwidth' | 'default';
     @Input() theme?: DockviewTheme;
     @Input() scrollbars?: 'native' | 'custom';

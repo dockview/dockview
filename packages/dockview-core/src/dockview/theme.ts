@@ -16,7 +16,11 @@ export interface DockviewTheme {
      */
     colorScheme?: 'light' | 'dark';
     /**
-     * The gap between the groups
+     * The gap (in px) between neighbouring groups. The gap is fixed space
+     * that belongs to no group: a group's reported size, `setSize` and its
+     * constraints are the group's own, and the groups of a row or column
+     * plus the gaps between them fill it. Saved layouts do not depend on
+     * the gap, so a layout saved under one theme loads under another.
      */
     gap?: number;
     /**
