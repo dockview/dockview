@@ -71,7 +71,7 @@
   ],
   "scripts": {
     "build:bundle": "rolldown -c rolldown.config.mjs",
-    "build:cjs": "tsc --build ./tsconfig.json --verbose --extendedDiagnostics",
+    "build:cjs": "node ../../scripts/tsc7.js --build ./tsconfig.json --verbose --extendedDiagnostics",
     "build:css": "node scripts/copy-css.js",
     "build": "npm run build:cjs && npm run build:css",
     "clean": "rimraf dist/ .build/ .rollup.cache/",
@@ -90,5 +90,8 @@
   "peerDependencies": {
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
     "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "typescript7": "npm:typescript@~7.0.2"
   }
 }

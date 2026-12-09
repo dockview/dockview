@@ -41,6 +41,14 @@ import {
 import DockviewPortals from '../dockviewPortals.vue';
 import { undefinedDefaults } from '../props';
 import type { DockviewVueSlots, IDockviewVueProps, VueEvents } from './types';
+// Not referenced here: vue-tsc expands the emits type into this component's
+// .d.ts, and with these in scope it names them from 'dockview' (a dependency)
+// rather than 'dockview-core' (only a dependency of 'dockview').
+import type {
+    DockviewReadyEvent,
+    DockviewDidDropEvent,
+    DockviewWillDropEvent,
+} from 'dockview';
 
 const DEFAULT_VUE_TAB = 'props.defaultTabComponent';
 

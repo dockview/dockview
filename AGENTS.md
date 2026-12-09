@@ -113,7 +113,10 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 
 -   **NX** for monorepo orchestration (package-based, `useInferencePlugins: false`)
 -   **Yarn v1** for package management and workspaces
--   **TypeScript** (`tsc`) for CJS + ESM compilation
+-   **TypeScript**, two versions side by side:
+    -   **7.x** (the native Go compiler, ~5x faster) for the `.d.ts` builds of dockview-core, dockview, dockview-react and dockview-enterprise. It is each of those packages' `typescript7` devDependency (an alias of `typescript@7`) and runs through `scripts/tsc7.js`; inside those packages `tsc` means 7.x.
+    -   **6.x** as the root `typescript` dependency, for everything that needs TypeScript's JavaScript compiler API, which 7.x does not ship: Angular's compiler and ng-packagr, `vue-tsc`, typedoc and `jest-preset-angular`/ts-jest. Move these to 7.x as they gain support.
+    -   `typescript7` must not become a root dependency: its `tsc` bin would then replace 6.x's in the root `node_modules/.bin`.
 -   **Gulp** for SCSS processing (dockview-core only)
 -   **Rollup** for UMD bundles (dockview-core, dockview, dockview-react)
 -   **Vite** for Vue package builds

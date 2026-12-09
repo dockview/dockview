@@ -68,7 +68,7 @@
   ],
   "scripts": {
     "build:bundle": "rolldown -c rolldown.config.mjs",
-    "build:cjs": "tsc --build ./tsconfig.json --verbose --extendedDiagnostics",
+    "build:cjs": "node ../../scripts/tsc7.js --build ./tsconfig.json --verbose --extendedDiagnostics",
     "build:css": "node scripts/build-css.js",
     "build": "npm run build:cjs && npm run build:css",
     "clean": "rimraf dist/ .build/ .rollup.cache/",
@@ -80,5 +80,8 @@
     "lint:fix": "biome lint --write src",
     "format": "biome format --write src",
     "format:check": "biome format src"
+  },
+  "devDependencies": {
+    "typescript7": "npm:typescript@~7.0.2"
   }
 }

@@ -1,7 +1,10 @@
 // tsconfig.build-types.json
 {
     "compilerOptions": {
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "rootDir": "./src",
+        // TypeScript 6 turned `strict` on by default; this build never used it.
+        "strict": false
     },
     "include": ["src/**/*"],
     "exclude": [

@@ -9,6 +9,10 @@ import { undefinedDefaults } from '../props';
 import { VuePaneviewPanelView } from './view';
 import DockviewPortals from '../dockviewPortals.vue';
 import type { IPaneviewVueProps, PaneviewVueEvents } from './types';
+// Not referenced here: vue-tsc expands the emits type into this component's
+// .d.ts, and with these in scope it names them from 'dockview' (a dependency)
+// rather than 'dockview-core' (only a dependency of 'dockview').
+import type { PaneviewDidDropEvent } from 'dockview';
 
 function extractCoreOptions(props: IPaneviewVueProps): PaneviewOptions {
     const coreOptions = (

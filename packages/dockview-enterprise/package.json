@@ -44,7 +44,7 @@
   ],
   "scripts": {
     "build:bundle": "rolldown -c rolldown.config.mjs",
-    "build:cjs": "tsc --build ./tsconfig.json --verbose --extendedDiagnostics",
+    "build:cjs": "node ../../scripts/tsc7.js --build ./tsconfig.json --verbose --extendedDiagnostics",
     "build:css": "node scripts/copy-css.js",
     "build": "npm run build:cjs && npm run build:css",
     "clean": "rimraf dist/ .build/ .rollup.cache/",
@@ -59,5 +59,8 @@
   },
   "dependencies": {
     "dockview": "^8.11.1"
+  },
+  "devDependencies": {
+    "typescript7": "npm:typescript@~7.0.2"
   }
 }

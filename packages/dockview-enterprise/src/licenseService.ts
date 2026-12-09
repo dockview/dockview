@@ -13,6 +13,7 @@
  */
 
 import { defineModule, DockviewIDisposable as IDisposable } from 'dockview';
+import type { DockviewModule } from 'dockview';
 import {
     LicenseState,
     isValidLicense,
@@ -200,7 +201,10 @@ export class LicenseService implements ILicenseService {
     }
 }
 
-export const LicenseModule = defineModule<'licenseService', ILicenseHost>({
+export const LicenseModule: DockviewModule<ILicenseHost> = defineModule<
+    'licenseService',
+    ILicenseHost
+>({
     name: 'License',
     serviceKey: 'licenseService',
     // No dependsOn: license must not require any feature module.

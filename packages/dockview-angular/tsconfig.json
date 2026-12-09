@@ -1,11 +1,10 @@
 {
     "compilerOptions": {
-        "baseUrl": ".",
         "rootDir": "src",
         "forceConsistentCasingInFileNames": true,
         "target": "es2022",
         "module": "commonjs",
-        "moduleResolution": "node",
+        "moduleResolution": "bundler",
         "lib": ["es2022", "dom"],
         "declaration": true,
         "skipLibCheck": true,

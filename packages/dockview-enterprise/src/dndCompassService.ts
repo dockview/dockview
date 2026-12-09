@@ -12,6 +12,7 @@ import {
     IDndCompassService,
     AdvancedDnDModule,
 } from 'dockview';
+import type { DockviewModule } from 'dockview';
 
 /** Size (px) of each compass cell + the gap between them. */
 const CELL = 38;
@@ -561,7 +562,7 @@ export class DndCompassService
     }
 }
 
-export const DndCompassModule = defineModule<
+export const DndCompassModule: DockviewModule<IDndCompassHost> = defineModule<
     'dndCompassService',
     IDndCompassHost
 >({

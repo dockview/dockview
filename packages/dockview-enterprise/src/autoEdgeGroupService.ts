@@ -16,6 +16,7 @@ import {
     IAutoEdgeGroupHost,
     IAutoEdgeGroupService,
 } from 'dockview';
+import type { DockviewModule } from 'dockview';
 
 /**
  * Distance (px) from the content-area edge within which a drop docks as an
@@ -443,13 +444,11 @@ export class AutoEdgeGroupService
     }
 }
 
-export const AutoEdgeGroupModule = defineModule<
-    'autoEdgeGroupService',
-    IAutoEdgeGroupHost
->({
-    name: 'AutoEdgeGroup',
-    options: ['dockToEdgeGroups'],
-    serviceKey: 'autoEdgeGroupService',
-    dependsOn: [EdgeGroupModule],
-    create: (host) => new AutoEdgeGroupService(host),
-});
+export const AutoEdgeGroupModule: DockviewModule<IAutoEdgeGroupHost> =
+    defineModule<'autoEdgeGroupService', IAutoEdgeGroupHost>({
+        name: 'AutoEdgeGroup',
+        options: ['dockToEdgeGroups'],
+        serviceKey: 'autoEdgeGroupService',
+        dependsOn: [EdgeGroupModule],
+        create: (host) => new AutoEdgeGroupService(host),
+    });

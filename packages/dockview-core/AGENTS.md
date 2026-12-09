@@ -16,7 +16,7 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 
 ## Build
 
-- `build:cjs` - Type declarations via `tsc` (`emitDeclarationOnly`, `tsconfig.json` → `dist/cjs/**/*.d.ts`). The runtime JS ships as the rolldown bundles (`build:bundle`), so this pass emits only the `.d.ts`.
+- `build:cjs` - Type declarations via TypeScript 7 (`scripts/tsc7.js`) (`emitDeclarationOnly`, `tsconfig.json` → `dist/cjs/**/*.d.ts`). The runtime JS ships as the rolldown bundles (`build:bundle`), so this pass emits only the `.d.ts`.
 - `build:css` - SCSS to CSS compilation (`node scripts/build-css.js`, using `sass-embedded`)
 - `build` - `build:cjs` + `build:css`
 - `build:bundle` - rolldown bundles: the CJS/ESM package entries (`dist/package`) and the UMD/CDN bundles (`rolldown -c rolldown.config.mjs`)

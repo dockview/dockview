@@ -83,7 +83,7 @@
         "ts-node": "^10.9.2",
         "tslib": "^2.6.2",
         "typedoc": "^0.28.19",
-        "typescript": "~5.9.0",
+        "typescript": "~6.0.3",
         "vite": "^7.3.3",
         "vitest": "^4.1.6",
         "vue": "^3.5.34",

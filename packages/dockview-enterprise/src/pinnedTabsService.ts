@@ -12,6 +12,7 @@ import {
     PanelTransfer,
     TabDropResolution,
 } from 'dockview';
+import type { DockviewModule } from 'dockview';
 
 /**
  * The pinned second row's window into its owner (the `PinnedTabsService`): the
@@ -735,7 +736,7 @@ export class PinnedTabsService
     }
 }
 
-export const PinnedTabsModule = defineModule<
+export const PinnedTabsModule: DockviewModule<IPinnedTabsHost> = defineModule<
     'pinnedTabsService',
     IPinnedTabsHost
 >({

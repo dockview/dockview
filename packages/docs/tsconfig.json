@@ -3,6 +3,12 @@
     "extends": "@tsconfig/docusaurus/tsconfig.json",
     "compilerOptions": {
         "baseUrl": ".",
+        // TypeScript 6 deprecated `baseUrl` (the extended config sets it too) and
+        // turned on `strict` and `noUncheckedSideEffectImports` by default; keep
+        // the TypeScript 5 behaviour.
+        "ignoreDeprecations": "6.0",
+        "strict": false,
+        "noUncheckedSideEffectImports": false,
         "resolveJsonModule": true,
         "paths": {
             "dockview-core": ["../dockview-core/src/index.ts"],

@@ -48,7 +48,7 @@ calls `registerModules(Modules)` at import (a side effect — hence
 
 ## Build / Test
 
-- `build` - `tsc` declarations only (`emitDeclarationOnly`; no CSS, styles live
+- `build` - TypeScript 7 (`scripts/tsc7.js`) declarations only (`emitDeclarationOnly`; no CSS, styles live
   in core). The runtime JS ships as the rolldown bundles.
 - `build:bundle` - rolldown; externalizes `dockview`. Emits the CJS/ESM package
   entries (`dist/package`) and UMD bundle, and stamps the build date into

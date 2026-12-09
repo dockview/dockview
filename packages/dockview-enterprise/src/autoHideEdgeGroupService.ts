@@ -15,6 +15,7 @@ import {
     IAutoHideEdgeGroupHost,
     IAutoHideEdgeGroupService,
 } from 'dockview';
+import type { DockviewModule } from 'dockview';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
  *  so nothing paints under the bar. The title bar's own height is set inline to
@@ -765,13 +766,11 @@ export class AutoHideEdgeGroupService
     }
 }
 
-export const AutoHideEdgeGroupModule = defineModule<
-    'autoHideEdgeGroupService',
-    IAutoHideEdgeGroupHost
->({
-    name: 'AutoHideEdgeGroup',
-    options: ['autoHideEdgeGroups'],
-    serviceKey: 'autoHideEdgeGroupService',
-    dependsOn: [EdgeGroupModule],
-    create: (host) => new AutoHideEdgeGroupService(host),
-});
+export const AutoHideEdgeGroupModule: DockviewModule<IAutoHideEdgeGroupHost> =
+    defineModule<'autoHideEdgeGroupService', IAutoHideEdgeGroupHost>({
+        name: 'AutoHideEdgeGroup',
+        options: ['autoHideEdgeGroups'],
+        serviceKey: 'autoHideEdgeGroupService',
+        dependsOn: [EdgeGroupModule],
+        create: (host) => new AutoHideEdgeGroupService(host),
+    });

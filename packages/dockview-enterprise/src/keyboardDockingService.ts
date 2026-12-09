@@ -11,6 +11,7 @@ import {
     IKeyboardNavigationHost,
     IKeyboardDockingService,
 } from 'dockview';
+import type { DockviewModule } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
     matchesBinding,
@@ -470,12 +471,10 @@ export class KeyboardDockingService
     }
 }
 
-export const KeyboardDockingModule = defineModule<
-    'keyboardDockingService',
-    IKeyboardNavigationHost
->({
-    name: 'KeyboardDocking',
-    serviceKey: 'keyboardDockingService',
-    create: (host) => new KeyboardDockingService(host),
-    dependsOn: [AdvancedDnDModule, LiveRegionModule],
-});
+export const KeyboardDockingModule: DockviewModule<IKeyboardNavigationHost> =
+    defineModule<'keyboardDockingService', IKeyboardNavigationHost>({
+        name: 'KeyboardDocking',
+        serviceKey: 'keyboardDockingService',
+        create: (host) => new KeyboardDockingService(host),
+        dependsOn: [AdvancedDnDModule, LiveRegionModule],
+    });
