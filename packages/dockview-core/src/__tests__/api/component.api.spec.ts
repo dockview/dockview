@@ -830,7 +830,9 @@ describe('component.api', () => {
                 dissolveTabGroup: jest.fn(),
                 addPanelToTabGroup: jest.fn(),
                 removePanelFromTabGroup: jest.fn(),
-                getTabGroups: jest.fn().mockReturnValue([{ id: 'tg' }]),
+                getTabGroupsInTabOrder: jest
+                    .fn()
+                    .mockReturnValue([{ id: 'tg' }]),
                 getTabGroupForPanel: jest.fn().mockReturnValue({ id: 'tg' }),
                 moveTabGroup: jest.fn(),
             };
@@ -902,14 +904,14 @@ describe('component.api', () => {
             expect(model.removePanelFromTabGroup).toHaveBeenCalledWith('p1');
         });
 
-        test('getTabGroups delegates to the model', () => {
+        test('getTabGroups delegates to the model, in tab order', () => {
             const model = createModel();
             const cut = new DockviewApi(
                 <DockviewComponent>createComponent(model)
             );
 
             expect(cut.getTabGroups({ groupId: 'g1' })).toEqual([{ id: 'tg' }]);
-            expect(model.getTabGroups).toHaveBeenCalledTimes(1);
+            expect(model.getTabGroupsInTabOrder).toHaveBeenCalledTimes(1);
         });
 
         test('getTabGroupForPanel delegates to the model', () => {

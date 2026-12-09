@@ -55,6 +55,17 @@ function stickyOffset(tabs: Tabs, id: string): string | undefined {
     return el.style.getPropertyValue('--dv-pinned-sticky-left');
 }
 
+/** Pin the tabs `pinned` picks, as `panel.api.isPinned` reports them. */
+function pinTabs(tabs: Tabs, pinned: (id: string) => boolean): void {
+    for (const tab of tabs.tabs) {
+        (tab.panel as any).api = {
+            ...tab.panel.api,
+            isPinned: pinned(tab.panel.id),
+        };
+    }
+    tabs.refreshOverflow();
+}
+
 describe('tabs: sticky pinned tabs', () => {
     test('setPinnedSticky freezes pinned tabs at their natural offsets', () => {
         const tabs = createTabs();
@@ -64,7 +75,7 @@ describe('tabs: sticky pinned tabs', () => {
 
         // a + b are pinned; give them natural positions (b sits after a, so its
         // offset carries a's width + any theme margins for free).
-        tabs.setOverflowExclude((id) => id === 'a' || id === 'b');
+        pinTabs(tabs, (id) => id === 'a' || id === 'b');
         giveOffset(tabs, 'a', 0);
         giveOffset(tabs, 'b', 108);
 
@@ -80,7 +91,7 @@ describe('tabs: sticky pinned tabs', () => {
     test('disabling clears the sticky styling', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
         giveOffset(tabs, 'a', 0);
         tabs.setPinnedSticky(true);
         expect(stickyOffset(tabs, 'a')).toBe('0px');
@@ -96,7 +107,7 @@ describe('tabs: sticky pinned tabs', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
-        tabs.setOverflowExclude((id) => id === 'a' || id === 'b');
+        pinTabs(tabs, (id) => id === 'a' || id === 'b');
         giveOffset(tabs, 'a', 0);
         giveOffset(tabs, 'b', 108);
         tabs.setPinnedSticky(true);
@@ -105,7 +116,7 @@ describe('tabs: sticky pinned tabs', () => {
         // 'a' is unpinned and (in the real strip) 'b' shifts left to the front;
         // the predicate change fires a recompute that reads b's new offset.
         giveOffset(tabs, 'b', 0);
-        tabs.setOverflowExclude((id) => id === 'b');
+        pinTabs(tabs, (id) => id === 'b');
         expect(stickyOffset(tabs, 'a')).toBeUndefined();
         expect(stickyOffset(tabs, 'b')).toBe('0px');
         tabs.element.remove();
@@ -115,7 +126,7 @@ describe('tabs: sticky pinned tabs', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
 
         // Model the browser: while the tab carries `position: sticky` with a
         // non-zero left it is frozen away from the edge, so `offsetLeft` reports
@@ -134,7 +145,7 @@ describe('tabs: sticky pinned tabs', () => {
         // A second recompute (resize / scroll self-heal / pinned-set refresh)
         // must still resolve to the natural 0; reading the stuck 324 would
         // compound the offset and push the pinned tab off to the right edge.
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
         expect(stickyOffset(tabs, 'a')).toBe('0px');
 
         tabs.element.remove();
@@ -143,7 +154,7 @@ describe('tabs: sticky pinned tabs', () => {
     test('stays inert while disabled even with excluded tabs', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
         giveOffset(tabs, 'a', 0);
 
         // Never enabled, so no sticky styling appears.

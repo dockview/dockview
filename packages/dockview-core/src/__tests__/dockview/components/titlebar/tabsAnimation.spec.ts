@@ -1543,7 +1543,7 @@ describe('tabs - animation', () => {
                 label: 'Feature',
                 color: 'blue',
             });
-            tabGroup.addPanel(panelIds[0]);
+            tabGroup.insertMember(panelIds[0]);
 
             (group.model as any).getTabGroups = () => [tabGroup];
             (group.model as any).getTabGroupForPanel = (pid: string) =>
@@ -2019,8 +2019,8 @@ describe('tabs - animation', () => {
                 label: 'Other',
                 color: 'purple',
             });
-            otherGroup.addPanel('panel-b');
-            otherGroup.addPanel('panel-c');
+            otherGroup.insertMember('panel-b');
+            otherGroup.insertMember('panel-c');
             (group.model as any).getTabGroups = () => [tabGroup, otherGroup];
             (group.model as any).getTabGroupForPanel = (pid: string) =>
                 tabGroup.containsPanel(pid)
