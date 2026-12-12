@@ -10,8 +10,13 @@ jobs:
             contents: write
         steps:
             - name: Checkout 🛎️
-              uses: actions/checkout@v4
+              uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            # No cache: this job can push to the repository.
             - uses: ./.github/actions/setup
+              with:
+                  cache: 'false'
             - run: npx nx run-many -t build,build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npm run build
               working-directory: packages/docs
@@ -20,7 +25,7 @@ jobs:
             - run: node scripts/package-docs.js
               working-directory: .
             - name: Deploy 🚀
-              uses: JamesIves/github-pages-deploy-action@3.7.1
+              uses: JamesIves/github-pages-deploy-action@132898c54c57c7cc6b80eb3a89968de8fc283505 # 3.7.1
               with:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   BRANCH: gh-pages # The branch the action should deploy to.

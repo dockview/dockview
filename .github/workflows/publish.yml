@@ -19,14 +19,16 @@ jobs:
             contents: read
             id-token: write
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
             # No cache: what is published must not depend on another run's.
             - uses: ./.github/actions/setup
               with:
                   cache: 'false'
-            - run: npm install -g npm@latest
+            # Pinned: an npm release is not trusted until reviewed here.
+            - run: npm install -g npm@12.2.3
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - name: Publish to npm
@@ -42,14 +44,16 @@ jobs:
             contents: read
             id-token: write
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
             # No cache: what is published must not depend on another run's.
             - uses: ./.github/actions/setup
               with:
                   cache: 'false'
-            - run: npm install -g npm@latest
+            # Pinned: an npm release is not trusted until reviewed here.
+            - run: npm install -g npm@12.2.3
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx release version 0.0.0-experimental-$(git rev-parse --short HEAD)-$(date +%Y%m%d) --git-commit=false --git-tag=false

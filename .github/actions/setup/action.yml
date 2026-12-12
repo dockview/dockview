@@ -6,17 +6,23 @@ description: >
     fetches what the lockfile changed. Pass `cache: 'false'` to install without
     reading or writing any cache.
 
+    The install never changes yarn.lock (`--frozen-lockfile`) and runs no
+    dependency install scripts (`--ignore-scripts`): the build, tests, docs
+    and packaging need none, and a compromised dependency's install script is
+    a common supply-chain attack.
+
 inputs:
     cache:
         description: >
-            Use the dependency caches. Turn off for jobs that publish or push,
-            so no artifact depends on what another workflow run cached.
+            Use the dependency caches. Turn off for jobs that hold write access
+            or secrets (publishing, releasing, deploying), so that nothing a
+            lower-privileged run wrote to the cache executes with them.
         default: 'true'
 
 runs:
     using: composite
     steps:
-        - uses: actions/setup-node@v4
+        - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
           with:
               node-version: '24.x'
 
@@ -24,12 +30,12 @@ runs:
         # packages/*/node_modules missing and fetches every package again.
         - id: modules
           if: inputs.cache == 'true'
-          uses: actions/cache@v4
+          uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
           with:
               path: |
                   node_modules
                   packages/*/node_modules
-              key: ${{ runner.os }}-modules-v2-${{ hashFiles('yarn.lock') }}
+              key: ${{ runner.os }}-modules-v3-${{ hashFiles('yarn.lock') }}
 
         - id: yarn-cache-dir
           if: inputs.cache == 'true' && steps.modules.outputs.cache-hit != 'true'
@@ -37,7 +43,7 @@ runs:
           run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
         - if: inputs.cache == 'true' && steps.modules.outputs.cache-hit != 'true'
-          uses: actions/cache@v4
+          uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
           with:
               path: ${{ steps.yarn-cache-dir.outputs.dir }}
               key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
@@ -46,4 +52,4 @@ runs:
 
         - if: steps.modules.outputs.cache-hit != 'true'
           shell: bash
-          run: yarn
+          run: yarn install --frozen-lockfile --ignore-scripts

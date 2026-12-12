@@ -1,0 +1,19 @@
+# Keeps the GitHub Actions in the workflows and the setup action up to date.
+# They are pinned to commit SHAs (with the version in a comment), so a moved or
+# compromised tag cannot change what runs; Dependabot proposes the new SHA.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directories:
+          - /
+          - /.github/actions/setup
+      schedule:
+          interval: weekly
+      # Wait a week after a release before proposing it, so a compromised
+      # release is more likely to have been caught and pulled first.
+      cooldown:
+          default-days: 7
+      groups:
+          github-actions:
+              patterns:
+                  - '*'
