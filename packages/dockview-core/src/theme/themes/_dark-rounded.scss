@@ -74,6 +74,10 @@
     // Flush tabs so the shoulders overlap the neighbours' bases. Must follow
     // the mixin include to override its gap.
     --dv-tab-gap: 0px;
+    // The first tab sits flush with the group's edge, as editor tabs do: no
+    // inset before it, since there is no strip for its outer shoulder to merge
+    // into there. The end keeps room for the last tab's shoulder.
+    --dv-tabs-container-padding: 0 var(--dv-tab-shoulder-size) 0 0;
 
     --dv-vertical-tab-margin: 2px 4px;
 
