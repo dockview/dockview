@@ -138,7 +138,7 @@ function lineSpan(
     const leading = edge === 'left' || edge === 'top';
 
     const placesLines = overlayModel?.edgeLineOffset !== undefined;
-    const offset = overlayModel?.edgeLineOffset?.(edge);
+    const offset = overlayModel?.edgeLineOffset?.(edge, { width, height });
     if (offset === undefined || !Number.isFinite(offset)) {
         // Just inside the edge, in the same stroke as the target's other
         // lines when it places them (a tab with no neighbour on that side).

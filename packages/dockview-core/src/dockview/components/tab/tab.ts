@@ -399,7 +399,7 @@ export class Tab extends CompositeDisposable {
         model: DroptargetOverlayModel
     ): DroptargetOverlayModel {
         return {
-            edgeLineOffset: (edge) => this._lineOffsetAt(edge),
+            edgeLineOffset: (edge, size) => this._lineOffsetAt(edge, size),
             ...model,
         };
     }
@@ -410,29 +410,32 @@ export class Tab extends CompositeDisposable {
      * gap snap the same midpoint, so they draw the line on exactly the same
      * pixels rather than a fraction apart.
      */
-    private _lineOffsetAt(edge: Position): number | undefined {
+    private _lineOffsetAt(
+        edge: Position,
+        size: { width: number; height: number }
+    ): number | undefined {
         const half = this._halfGapAt(edge);
         if (half === undefined) {
             return undefined;
         }
         const box = this._element.getBoundingClientRect();
         const leading = edge === 'left' || edge === 'top';
-        // The overlay is laid out from the tab's left/top over its
-        // offsetWidth/offsetHeight (whole pixels), so measure trailing edges
-        // the same way or the line lands a fraction off its neighbour's.
+        // Trailing edges are measured from the box the overlay is laid out
+        // over, not the exact rendered size, or the line lands a fraction off
+        // its neighbour's.
         let edgeAt: number;
         switch (edge) {
             case 'left':
                 edgeAt = box.left;
                 break;
             case 'right':
-                edgeAt = box.left + this._element.offsetWidth;
+                edgeAt = box.left + size.width;
                 break;
             case 'top':
                 edgeAt = box.top;
                 break;
             default:
-                edgeAt = box.top + this._element.offsetHeight;
+                edgeAt = box.top + size.height;
         }
         const outward = leading ? -1 : 1;
         const scale =

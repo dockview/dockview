@@ -163,9 +163,17 @@ export type DroptargetOverlayModel = {
      * outwards. Return `undefined` to keep the line just inside the edge (the
      * default). Tabs use it to centre the line in the gap to their neighbour,
      * so the two halves either side of a gap, which drop into the same slot,
-     * draw one line in one place.
+     * draw one line in one place. A target that supplies it draws all its
+     * lines in the same stroke, wherever they sit.
+     *
+     * `size` is the box the overlay is laid out over, from the target's
+     * left/top: measure the right and bottom edges from it (it can differ
+     * from the target's exact rendered size by a fraction of a pixel).
      */
-    edgeLineOffset?: (edge: Position) => number | undefined;
+    edgeLineOffset?: (
+        edge: Position,
+        size: { width: number; height: number }
+    ) => number | undefined;
 };
 
 const DEFAULT_ACTIVATION_SIZE: MeasuredValue = {

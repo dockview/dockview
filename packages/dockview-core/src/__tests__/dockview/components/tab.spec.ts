@@ -805,6 +805,19 @@ describe('tab', () => {
                 }
             )._buildOverlayModel();
 
+        // As a renderer calls it: with the box it lays the overlay out over,
+        // the target's size rounded to whole pixels like offsetWidth.
+        const lineOffset = (
+            tab: Tab,
+            edge: 'left' | 'right' | 'top' | 'bottom'
+        ) => {
+            const r = tab.element.getBoundingClientRect();
+            return modelOf(tab).edgeLineOffset?.(edge, {
+                width: Math.round(r.width),
+                height: Math.round(r.height),
+            });
+        };
+
         test('the halves either side of a gap draw one line in one place', () => {
             const list = document.createElement('div');
             const a = createTab();
@@ -814,8 +827,8 @@ describe('tab', () => {
             a.element.getBoundingClientRect = () => box(0, 100);
             b.element.getBoundingClientRect = () => box(112, 80);
 
-            expect(modelOf(a).edgeLineOffset?.('right')).toBe(6);
-            expect(modelOf(b).edgeLineOffset?.('left')).toBe(6);
+            expect(lineOffset(a, 'right')).toBe(6);
+            expect(lineOffset(b, 'left')).toBe(6);
 
             const aRight = document.createElement('div');
             renderInPlaceOverlay(aRight, 'right', 100, 30, modelOf(a));
@@ -834,15 +847,11 @@ describe('tab', () => {
             list.append(a.element, b.element);
             a.element.getBoundingClientRect = () => box(24, 68.67);
             b.element.getBoundingClientRect = () => box(104.63, 70);
-            // The overlay is laid out over the rounded width, as browsers
-            // report it, so the right edge it draws against is 24 + 69.
-            jest.spyOn(a.element, 'offsetWidth', 'get').mockReturnValue(69);
-            jest.spyOn(b.element, 'offsetWidth', 'get').mockReturnValue(70);
+            // The overlay is laid out over the rounded width (69), so the
+            // right edge it draws against is 24 + 69.
 
-            const centreOfA =
-                24 + 69 + (modelOf(a).edgeLineOffset?.('right') ?? 0);
-            const centreOfB =
-                104.63 - (modelOf(b).edgeLineOffset?.('left') ?? 0);
+            const centreOfA = 24 + 69 + (lineOffset(a, 'right') ?? 0);
+            const centreOfB = 104.63 - (lineOffset(b, 'left') ?? 0);
             expect(centreOfA).toBeCloseTo(99, 6);
             expect(centreOfB).toBeCloseTo(99, 6);
         });
@@ -855,8 +864,8 @@ describe('tab', () => {
             a.element.getBoundingClientRect = () => box(0, 100);
             b.element.getBoundingClientRect = () => box(112, 80);
 
-            expect(modelOf(a).edgeLineOffset?.('left')).toBeUndefined();
-            expect(modelOf(b).edgeLineOffset?.('right')).toBeUndefined();
+            expect(lineOffset(a, 'left')).toBeUndefined();
+            expect(lineOffset(b, 'right')).toBeUndefined();
         });
 
         test('a neighbour on another row is not next to the tab', () => {
@@ -868,7 +877,7 @@ describe('tab', () => {
             a.element.getBoundingClientRect = () => box(400, 100);
             b.element.getBoundingClientRect = () => box(0, 80, 34);
 
-            expect(modelOf(a).edgeLineOffset?.('right')).toBeUndefined();
+            expect(lineOffset(a, 'right')).toBeUndefined();
         });
 
         test('follows the layout when right-to-left', () => {
@@ -880,8 +889,8 @@ describe('tab', () => {
             a.element.getBoundingClientRect = () => box(200, 100);
             b.element.getBoundingClientRect = () => box(108, 80);
 
-            expect(modelOf(a).edgeLineOffset?.('left')).toBe(6);
-            expect(modelOf(a).edgeLineOffset?.('right')).toBeUndefined();
+            expect(lineOffset(a, 'left')).toBe(6);
+            expect(lineOffset(a, 'right')).toBeUndefined();
         });
 
         test('vertical strips measure along their column', () => {
@@ -892,8 +901,8 @@ describe('tab', () => {
             a.element.getBoundingClientRect = () => box(0, 30, 0, 100);
             b.element.getBoundingClientRect = () => box(0, 30, 104, 80);
 
-            expect(modelOf(a).edgeLineOffset?.('bottom')).toBe(2);
-            expect(modelOf(b).edgeLineOffset?.('top')).toBe(2);
+            expect(lineOffset(a, 'bottom')).toBe(2);
+            expect(lineOffset(b, 'top')).toBe(2);
         });
 
         test("an app's own line placement wins", () => {
@@ -909,7 +918,7 @@ describe('tab', () => {
                 accessor,
                 fromPartial<DockviewGroupPanel>({})
             );
-            expect(modelOf(tab).edgeLineOffset?.('right')).toBe(42);
+            expect(lineOffset(tab, 'right')).toBe(42);
         });
     });
 
