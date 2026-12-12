@@ -104,7 +104,15 @@ interface ISashDragSnapState {
 type ViewItemSize = number | { cachedVisibleSize: number };
 
 export type DistributeSizing = { type: 'distribute' };
+/**
+ * On add, the new view takes half of the view at `index`. Not valid on
+ * removal.
+ */
 export type SplitSizing = { type: 'split'; index: number };
+/**
+ * On add, the new view starts hidden at this kept size. Not valid on
+ * removal.
+ */
 export type InvisibleSizing = { type: 'invisible'; cachedVisibleSize: number };
 /**
  * On removal, the freed space goes to the nearest visible neighbour. Not
@@ -809,6 +817,9 @@ export class Splitview {
         sizing?: Sizing,
         skipLayout = false
     ): IView {
+        if (sizing?.type === 'split' || sizing?.type === 'invisible') {
+            throw new Error(`Sizing.${sizing.type} only applies to addView`);
+        }
         if (sizing?.type === 'adjacent' && skipLayout) {
             throw new Error('Sizing.Adjacent requires a layout');
         }

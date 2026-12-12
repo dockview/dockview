@@ -209,6 +209,18 @@ describe('splitview', () => {
             splitview.dispose();
         });
 
+        test('add-only sizings are rejected by removeView', () => {
+            const splitview = create();
+            expect(() => splitview.removeView(1, Sizing.Split(0))).toThrow(
+                'Sizing.split only applies to addView'
+            );
+            expect(() =>
+                splitview.removeView(1, Sizing.Invisible(100))
+            ).toThrow('Sizing.invisible only applies to addView');
+            expect(sizes(splitview)).toEqual([700, 200, 100]);
+            splitview.dispose();
+        });
+
         test('under a margin the neighbour also takes the freed gap', () => {
             const splitview = new Splitview(container, {
                 orientation: Orientation.HORIZONTAL,
