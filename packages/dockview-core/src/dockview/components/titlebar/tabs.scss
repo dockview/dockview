@@ -448,6 +448,20 @@
     margin: var(--dv-vertical-tab-margin, #{dv.ref('tab-margin')});
 }
 
+// Rails follow the strip's model: the corners facing the dock take
+// `--dv-vertical-tab-content-side-border-radius` (a pill unless a theme sets
+// it), so a connected theme can square them off as its strip tabs are.
+$rail-outer: var(--dv-vertical-tab-border-radius, #{dv.ref('tab-border-radius')});
+$rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
+
+.dv-groupview-header-left .dv-tabs-container.dv-vertical > .dv-tab {
+    border-radius: $rail-outer $rail-inner $rail-inner $rail-outer;
+}
+
+.dv-groupview-header-right .dv-tabs-container.dv-vertical > .dv-tab {
+    border-radius: $rail-inner $rail-outer $rail-outer $rail-inner;
+}
+
 // A tab collapsed out of a horizontal strip (dragged away, or folded into a
 // collapsed tab group) also gives back its share of the tab gap.
 .dv-tabs-container.dv-horizontal > .dv-tab.dv-tab--dragging,

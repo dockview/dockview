@@ -79,7 +79,10 @@
     // into there. The end keeps room for the last tab's shoulder.
     --dv-tabs-container-padding: 0 var(--dv-tab-shoulder-size) 0 0;
 
-    --dv-vertical-tab-margin: 2px 4px;
+    // Rails match the strip: flush tabs filling the rail, rounded on the outer
+    // side and square where they face the dock.
+    --dv-vertical-tab-margin: 0;
+    --dv-vertical-tab-content-side-border-radius: 0px;
 
     // Fixed values this theme was designed with.
     --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);

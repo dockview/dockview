@@ -150,7 +150,11 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-vertical-tab-border-radius',
-            text: 'Corner radius of tabs on vertical rails; defaults to `--dv-tab-border-radius`.',
+            text: 'Corner radius of tabs on vertical rails, on the rail’s outer side (all corners unless `--dv-vertical-tab-content-side-border-radius` differs); defaults to `--dv-tab-border-radius`.',
+        },
+        {
+            key: '--dv-vertical-tab-content-side-border-radius',
+            text: 'Radius of a rail tab’s corners facing the dock; defaults to `--dv-vertical-tab-border-radius` (a pill). Dark Rounded sets `0` so rail tabs match its strip.',
         },
         { key: '--dv-sash-border-radius', text: 'Corner radius of the resize sashes.' },
         {
