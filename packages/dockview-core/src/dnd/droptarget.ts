@@ -157,6 +157,15 @@ export type DroptargetOverlayModel = {
      * always show the half-height overlay regardless of element size.
      */
     smallHeightBoundary?: number;
+    /**
+     * Where a small target draws its insertion line: for the given edge, the
+     * distance in pixels from that edge to the centre of the line, measured
+     * outwards. Return `undefined` to keep the line just inside the edge (the
+     * default). Tabs use it to centre the line in the gap to their neighbour,
+     * so the two halves either side of a gap, which drop into the same slot,
+     * draw one line in one place.
+     */
+    edgeLineOffset?: (edge: Position) => number | undefined;
 };
 
 const DEFAULT_ACTIVATION_SIZE: MeasuredValue = {

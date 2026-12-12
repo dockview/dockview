@@ -370,7 +370,7 @@ export class Tab extends CompositeDisposable {
             this.group
         );
         if (custom) {
-            return custom;
+            return this._withEdgeLines(custom);
         }
         // 'line' themes render a 4px insertion strip at the tab edge via the
         // anchor container's small-boundary path.  'fill' themes render a
@@ -381,11 +381,71 @@ export class Tab extends CompositeDisposable {
             'line'
                 ? Number.POSITIVE_INFINITY
                 : 0;
-        return {
+        return this._withEdgeLines({
             activationSize: { value: 50, type: 'percentage' as const },
             smallWidthBoundary: smallBoundary,
             smallHeightBoundary: smallBoundary,
+        });
+    }
+
+    /**
+     * The right half of one tab and the left half of the next drop into the
+     * same slot, so their insertion lines are centred in the gap between the
+     * two and draw as one. A model that places its own lines keeps them.
+     */
+    private _withEdgeLines(
+        model: DroptargetOverlayModel
+    ): DroptargetOverlayModel {
+        return {
+            edgeLineOffset: (edge) => this._halfGapAt(edge),
+            ...model,
         };
+    }
+
+    /**
+     * Half the gap between this tab's `edge` and the tab (or chip) next to it
+     * on that side, or `undefined` when nothing is next to that edge in the
+     * same row or column. Measured, so it follows the theme's tab gap and
+     * margins, either writing direction and vertical strips.
+     */
+    private _halfGapAt(edge: Position): number | undefined {
+        const box = this._element.getBoundingClientRect();
+        const acrossX = edge === 'left' || edge === 'right';
+        for (const sibling of [
+            this._element.previousElementSibling,
+            this._element.nextElementSibling,
+        ]) {
+            if (!(sibling instanceof HTMLElement)) {
+                continue;
+            }
+            const other = sibling.getBoundingClientRect();
+            const sameLine = acrossX
+                ? other.top < box.bottom && other.bottom > box.top
+                : other.left < box.right && other.right > box.left;
+            if (!sameLine) {
+                continue;
+            }
+            let gap: number;
+            switch (edge) {
+                case 'right':
+                    gap = other.left - box.right;
+                    break;
+                case 'left':
+                    gap = box.left - other.right;
+                    break;
+                case 'bottom':
+                    gap = other.top - box.bottom;
+                    break;
+                default:
+                    gap = box.top - other.bottom;
+            }
+            // A neighbour on the other side has a negative gap; allow a
+            // sub-pixel overlap from rounding.
+            if (gap > -1) {
+                return Math.max(0, gap) / 2;
+            }
+        }
+        return undefined;
     }
 
     public setDirection(direction: DockviewHeaderDirection): void {

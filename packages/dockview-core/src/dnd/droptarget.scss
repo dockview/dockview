@@ -54,6 +54,32 @@
                     border-right: 1px solid #{dv.ref('drag-over-border-color')};
                 }
             }
+
+            // A line centred between two targets (tabs either side of a gap)
+            // strokes its middle rather than one side, so whichever neighbour
+            // draws it, it looks the same.
+            &.dv-drop-target-line-centred {
+                background-image: linear-gradient(
+                    #{dv.ref('drag-over-border-color')},
+                    #{dv.ref('drag-over-border-color')}
+                );
+                background-repeat: no-repeat;
+                background-position: center;
+
+                &.dv-drop-target-left,
+                &.dv-drop-target-right {
+                    border-left: var(--dv-drag-over-border);
+                    border-right: var(--dv-drag-over-border);
+                    background-size: 1px 100%;
+                }
+
+                &.dv-drop-target-top,
+                &.dv-drop-target-bottom {
+                    border-top: var(--dv-drag-over-border);
+                    border-bottom: var(--dv-drag-over-border);
+                    background-size: 100% 1px;
+                }
+            }
         }
     }
 }
