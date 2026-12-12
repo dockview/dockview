@@ -55,9 +55,10 @@
                 }
             }
 
-            // A line centred between two targets (tabs either side of a gap)
-            // strokes its middle rather than one side, so whichever neighbour
-            // draws it, it looks the same.
+            // A line drawn by a target that places its lines (tabs, centred
+            // in the gap to a neighbour or just inside an edge with none)
+            // strokes its middle rather than one side, so every such line,
+            // whichever tab draws it, looks the same.
             &.dv-drop-target-line-centred {
                 background-image: linear-gradient(
                     #{dv.ref('drag-over-border-color')},

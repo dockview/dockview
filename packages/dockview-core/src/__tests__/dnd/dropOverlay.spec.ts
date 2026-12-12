@@ -84,14 +84,13 @@ describe('dropOverlay', () => {
             ]);
         });
 
-        test('an undefined edge offset falls back to inside the edge', () => {
+        test('an undefined edge offset falls back to inside the edge, in the same stroke', () => {
             const model = { ...lineModel, edgeLineOffset: () => undefined };
             const right = document.createElement('div');
             renderInPlaceOverlay(right, 'right', 100, 30, model);
             expect(right.style.left).toBe('96px');
-            expect(right.classList).not.toContain(
-                'dv-drop-target-line-centred'
-            );
+            // A target that places its lines draws them all alike.
+            expect(right.classList).toContain('dv-drop-target-line-centred');
         });
 
         test('a fresh overlay is placed without a transition, later moves keep it', () => {

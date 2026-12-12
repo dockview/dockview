@@ -100,7 +100,11 @@ interface LineSpan {
     axis: 'x' | 'y';
     /** Where the line starts on that axis, relative to the target's box. */
     start: number;
-    /** Placed by the model's `edgeLineOffset`, centred on that point. */
+    /**
+     * Drawn by a target whose model places its lines (`edgeLineOffset`), so
+     * it uses one stroke wherever it sits: centred in a gap, or just inside
+     * an edge with nothing beyond it.
+     */
     centred: boolean;
 }
 
@@ -133,13 +137,15 @@ function lineSpan(
     const extent = axis === 'x' ? width : height;
     const leading = edge === 'left' || edge === 'top';
 
+    const placesLines = overlayModel?.edgeLineOffset !== undefined;
     const offset = overlayModel?.edgeLineOffset?.(edge);
     if (offset === undefined || !Number.isFinite(offset)) {
-        // Just inside the edge.
+        // Just inside the edge, in the same stroke as the target's other
+        // lines when it places them (a tab with no neighbour on that side).
         return {
             axis,
             start: leading ? 0 : extent - LINE_SIZE,
-            centred: false,
+            centred: placesLines,
         };
     }
     const centre = leading ? -offset : extent + offset;
