@@ -191,8 +191,13 @@ export interface DropTargetTargetModel {
      * slide between adjacent targets, but never clearing leaves the overlay
      * behind when the drag leaves to somewhere that doesn't re-render here.
      * Optional so lightweight/mocked target models need not implement it.
+     *
+     * Given the leaving target's `outline`, it schedules nothing once the
+     * overlay has been rendered for another outline: the browser fires
+     * `dragenter` on the next target (which draws there) before `dragleave`
+     * on this one, and that drawing is not this target's to clear.
      */
-    scheduleClear?(): void;
+    scheduleClear?(outline?: HTMLElement): void;
 }
 
 export interface DroptargetOptions {
@@ -268,6 +273,128 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
         this._disabled = value;
     }
 
+    /**
+     * Resolve the pointer to a position and draw (or clear) the overlay for
+     * it. Runs on `dragover`, and on `dragenter` too: the browser fires
+     * `dragenter` on the new target and `dragleave` on the old one together,
+     * but the next `dragover` can be a frame or more away, so a target that
+     * drew only on `dragover` left a frame with no overlay at all whenever the
+     * pointer crossed from one target to the next.
+     */
+    private handleDragOver(e: DragEvent): void {
+        if (this._disabled) {
+            this.clearOwnOverlay();
+            return;
+        }
+
+        Droptarget.ACTUAL_TARGET = this;
+
+        const overrideTarget = this.options.getOverrideTarget?.();
+
+        if (this._acceptedTargetZonesSet.size === 0) {
+            this.clearOwnOverlay();
+            return;
+        }
+
+        const target = this.options.getOverlayOutline?.() ?? this.element;
+
+        const width = target.offsetWidth;
+        const height = target.offsetHeight;
+
+        if (width === 0 || height === 0) {
+            return; // avoid div!0
+        }
+
+        // Measure the pointer against the same box `width`/`height`
+        // describe. `e.currentTarget` is always the listener element,
+        // so when `getOverlayOutline` widens the frame (themes with
+        // `dndPanelOverlay: 'group'` outline the whole group, not just
+        // the content) the two disagree by the header + spacing offset
+        // and every resolved position is shifted by it. The pointer
+        // backend already measures the outline; match it.
+        const rect = target.getBoundingClientRect();
+        const x = (e.clientX ?? 0) - rect.left;
+        const y = (e.clientY ?? 0) - rect.top;
+
+        const resolved = this.resolvePosition(x, y, width, height, e);
+
+        /**
+         * If the event has already been used by another DropTarget instance
+         * then don't show a second drop target, only one target should be
+         * active at any one time. The anchored overlay belongs to whichever
+         * target claimed the event, so leave it alone here.
+         */
+        if (this.isAlreadyUsed(e)) {
+            this.removeDropTarget();
+            return;
+        }
+
+        if (resolved === null) {
+            // The resolver declined this point: no drop target should be
+            // displayed.
+            this.clearOwnOverlay();
+            return;
+        }
+
+        const quadrant = resolved.position;
+
+        if (!this.options.canDisplayOverlay(e, quadrant)) {
+            this.clearOwnOverlay();
+            return;
+        }
+
+        const willShowOverlayEvent = new WillShowOverlayEvent({
+            nativeEvent: e,
+            position: quadrant,
+            edge: resolved.edge,
+            edgeGroup: resolved.edgeGroup,
+        });
+
+        /**
+         * Provide an opportunity to prevent the overlay appearing and in turn
+         * any dnd behaviours
+         */
+        this._onWillShowOverlay.fire(willShowOverlayEvent);
+
+        if (willShowOverlayEvent.defaultPrevented) {
+            this.clearOwnOverlay();
+            return;
+        }
+
+        this.markAsUsed(e);
+
+        // An `edge` cell reports its position but renders nothing. The
+        // consumer (e.g. the layout-edge dock) owns the preview + commit.
+        // The anchored overlay from the previous frame (the inner cell
+        // crossed on the way out) has to go, or it double-highlights
+        // alongside the consumer's own whole-layout-edge preview.
+        if (resolved.edge) {
+            this.clearOwnOverlay();
+            this._state = quadrant;
+            this._edge = true;
+            this._edgeGroup = resolved.edgeGroup;
+            return;
+        }
+        this._edge = false;
+        this._edgeGroup = false;
+
+        if (overrideTarget) {
+            //
+        } else if (!this.targetElement) {
+            const els = createOverlayElements();
+            this.targetElement = els.dropzone;
+            this.overlayElement = els.selection;
+            this._state = 'center';
+
+            target.classList.add('dv-drop-target');
+            target.append(this.targetElement);
+        }
+
+        this.toggleClasses(quadrant, width, height);
+
+        this._state = quadrant;
+    }
+
     get state(): Position | undefined {
         return this._state;
     }
@@ -286,122 +413,12 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
         );
 
         this.dnd = new DragAndDropObserver(this.element, {
-            onDragEnter: () => {
+            onDragEnter: (e) => {
                 this.options.getOverrideTarget?.()?.getElements();
+                this.handleDragOver(e);
             },
             onDragOver: (e) => {
-                if (this._disabled) {
-                    this.clearOwnOverlay();
-                    return;
-                }
-
-                Droptarget.ACTUAL_TARGET = this;
-
-                const overrideTarget = this.options.getOverrideTarget?.();
-
-                if (this._acceptedTargetZonesSet.size === 0) {
-                    this.clearOwnOverlay();
-                    return;
-                }
-
-                const target =
-                    this.options.getOverlayOutline?.() ?? this.element;
-
-                const width = target.offsetWidth;
-                const height = target.offsetHeight;
-
-                if (width === 0 || height === 0) {
-                    return; // avoid div!0
-                }
-
-                // Measure the pointer against the same box `width`/`height`
-                // describe. `e.currentTarget` is always the listener element,
-                // so when `getOverlayOutline` widens the frame (themes with
-                // `dndPanelOverlay: 'group'` outline the whole group, not just
-                // the content) the two disagree by the header + spacing offset
-                // and every resolved position is shifted by it. The pointer
-                // backend already measures the outline; match it.
-                const rect = target.getBoundingClientRect();
-                const x = (e.clientX ?? 0) - rect.left;
-                const y = (e.clientY ?? 0) - rect.top;
-
-                const resolved = this.resolvePosition(x, y, width, height, e);
-
-                /**
-                 * If the event has already been used by another DropTarget instance
-                 * then don't show a second drop target, only one target should be
-                 * active at any one time. The anchored overlay belongs to whichever
-                 * target claimed the event, so leave it alone here.
-                 */
-                if (this.isAlreadyUsed(e)) {
-                    this.removeDropTarget();
-                    return;
-                }
-
-                if (resolved === null) {
-                    // The resolver declined this point: no drop target should be
-                    // displayed.
-                    this.clearOwnOverlay();
-                    return;
-                }
-
-                const quadrant = resolved.position;
-
-                if (!this.options.canDisplayOverlay(e, quadrant)) {
-                    this.clearOwnOverlay();
-                    return;
-                }
-
-                const willShowOverlayEvent = new WillShowOverlayEvent({
-                    nativeEvent: e,
-                    position: quadrant,
-                    edge: resolved.edge,
-                    edgeGroup: resolved.edgeGroup,
-                });
-
-                /**
-                 * Provide an opportunity to prevent the overlay appearing and in turn
-                 * any dnd behaviours
-                 */
-                this._onWillShowOverlay.fire(willShowOverlayEvent);
-
-                if (willShowOverlayEvent.defaultPrevented) {
-                    this.clearOwnOverlay();
-                    return;
-                }
-
-                this.markAsUsed(e);
-
-                // An `edge` cell reports its position but renders nothing. The
-                // consumer (e.g. the layout-edge dock) owns the preview + commit.
-                // The anchored overlay from the previous frame (the inner cell
-                // crossed on the way out) has to go, or it double-highlights
-                // alongside the consumer's own whole-layout-edge preview.
-                if (resolved.edge) {
-                    this.clearOwnOverlay();
-                    this._state = quadrant;
-                    this._edge = true;
-                    this._edgeGroup = resolved.edgeGroup;
-                    return;
-                }
-                this._edge = false;
-                this._edgeGroup = false;
-
-                if (overrideTarget) {
-                    //
-                } else if (!this.targetElement) {
-                    const els = createOverlayElements();
-                    this.targetElement = els.dropzone;
-                    this.overlayElement = els.selection;
-                    this._state = 'center';
-
-                    target.classList.add('dv-drop-target');
-                    target.append(this.targetElement);
-                }
-
-                this.toggleClasses(quadrant, width, height);
-
-                this._state = quadrant;
+                this.handleDragOver(e);
             },
             onDragLeave: () => {
                 const target = this.options.getOverrideTarget?.();
@@ -426,7 +443,9 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
                     this._state = undefined;
                     this._edge = false;
                     this._edgeGroup = false;
-                    target.scheduleClear?.();
+                    target.scheduleClear?.(
+                        this.options.getOverlayOutline?.() ?? this.element
+                    );
                     return;
                 }
 

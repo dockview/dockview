@@ -298,7 +298,8 @@ describe('tab', () => {
         fireEvent.dragEnter(cut.element);
         fireEvent.dragOver(cut.element);
 
-        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(1);
+        // consulted on dragenter and again on dragover
+        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(2);
 
         expect(
             cut.element.getElementsByClassName('dv-drop-target-dropzone')
@@ -350,7 +351,8 @@ describe('tab', () => {
         fireEvent.dragEnter(cut.element);
         fireEvent.dragOver(cut.element);
 
-        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(1);
+        // consulted on dragenter and again on dragover
+        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(2);
 
         expect(
             cut.element.getElementsByClassName('dv-drop-target-dropzone')
@@ -823,6 +825,26 @@ describe('tab', () => {
             // both lines span 104-108 in the strip's coordinates
             expect(0 + parseFloat(aRight.style.left)).toBe(104);
             expect(112 + parseFloat(bLeft.style.left)).toBe(104);
+        });
+
+        test('fractional tab positions still put both lines on the same whole pixel', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            a.element.getBoundingClientRect = () => box(24, 68.67);
+            b.element.getBoundingClientRect = () => box(104.63, 70);
+            // The overlay is laid out over the rounded width, as browsers
+            // report it, so the right edge it draws against is 24 + 69.
+            jest.spyOn(a.element, 'offsetWidth', 'get').mockReturnValue(69);
+            jest.spyOn(b.element, 'offsetWidth', 'get').mockReturnValue(70);
+
+            const centreOfA =
+                24 + 69 + (modelOf(a).edgeLineOffset?.('right') ?? 0);
+            const centreOfB =
+                104.63 - (modelOf(b).edgeLineOffset?.('left') ?? 0);
+            expect(centreOfA).toBeCloseTo(99, 6);
+            expect(centreOfB).toBeCloseTo(99, 6);
         });
 
         test('an edge with nothing next to it keeps the line inside the tab', () => {

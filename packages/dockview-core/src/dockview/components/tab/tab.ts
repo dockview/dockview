@@ -399,9 +399,40 @@ export class Tab extends CompositeDisposable {
         model: DroptargetOverlayModel
     ): DroptargetOverlayModel {
         return {
-            edgeLineOffset: (edge) => this._halfGapAt(edge),
+            edgeLineOffset: (edge) => this._lineOffsetAt(edge),
             ...model,
         };
+    }
+
+    /**
+     * How far outside `edge` the insertion line's centre sits: half the gap
+     * to the neighbour, snapped to a device pixel. Both tabs either side of a
+     * gap snap the same midpoint, so they draw the line on exactly the same
+     * pixels rather than a fraction apart.
+     */
+    private _lineOffsetAt(edge: Position): number | undefined {
+        const half = this._halfGapAt(edge);
+        if (half === undefined) {
+            return undefined;
+        }
+        const box = this._element.getBoundingClientRect();
+        const leading = edge === 'left' || edge === 'top';
+        // The overlay is laid out from the tab's left/top over its
+        // offsetWidth/offsetHeight (whole pixels), so measure trailing edges
+        // the same way or the line lands a fraction off its neighbour's.
+        const edgeAt =
+            edge === 'left'
+                ? box.left
+                : edge === 'right'
+                  ? box.left + this._element.offsetWidth
+                  : edge === 'top'
+                    ? box.top
+                    : box.top + this._element.offsetHeight;
+        const outward = leading ? -1 : 1;
+        const scale =
+            this._element.ownerDocument.defaultView?.devicePixelRatio || 1;
+        const centre = Math.round((edgeAt + outward * half) * scale) / scale;
+        return (centre - edgeAt) * outward;
     }
 
     /**
