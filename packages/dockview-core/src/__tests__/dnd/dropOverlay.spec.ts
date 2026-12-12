@@ -94,6 +94,36 @@ describe('dropOverlay', () => {
             );
         });
 
+        test('a fresh overlay is placed without a transition, later moves keep it', () => {
+            const overlay = document.createElement('div');
+            const transitions: string[] = [];
+            const style = overlay.style;
+            const setTop = Object.getOwnPropertyDescriptor(
+                CSSStyleDeclaration.prototype,
+                'top'
+            );
+            // Record the transition in force when the box is written.
+            Object.defineProperty(style, 'top', {
+                configurable: true,
+                set(value: string) {
+                    transitions.push(style.transition);
+                    setTop?.set?.call(style, value);
+                },
+                get() {
+                    return setTop?.get?.call(style);
+                },
+            });
+            const model = { ...lineModel, edgeLineOffset: () => 6 };
+
+            renderInPlaceOverlay(overlay, 'right', 100, 30, model);
+            expect(transitions).toEqual(['none']);
+            // transitions are back on once placed
+            expect(style.transition).toBe('');
+
+            renderInPlaceOverlay(overlay, 'left', 100, 30, model);
+            expect(transitions).toEqual(['none', '']);
+        });
+
         test('the anchored path places the line in the same place', () => {
             const root = document.createElement('div');
             const overlay = document.createElement('div');

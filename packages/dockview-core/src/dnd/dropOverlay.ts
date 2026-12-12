@@ -155,6 +155,12 @@ export function renderInPlaceOverlay(
 ): void {
     const shape = computeOverlayShape(quadrant, width, height, overlayModel);
     const { rightClass, leftClass, topClass, bottomClass, size } = shape;
+    // Placing the line may measure the page (a model's `edgeLineOffset`
+    // does), which gives a newly inserted overlay a computed full-size box
+    // to transition from. Its first placement is not a move, so it skips the
+    // transition and appears where it belongs.
+    const firstPlacement = overlay.style.visibility === '';
+    const line = lineSpan(shape, width, height, overlayModel);
 
     const box = { top: '0px', left: '0px', width: '100%', height: '100%' };
 
@@ -170,7 +176,6 @@ export function renderInPlaceOverlay(
         box.height = `${100 * size}%`;
     }
 
-    const line = lineSpan(shape, width, height, overlayModel);
     if (line?.axis === 'x') {
         box.left = `${line.start}px`;
         box.width = `${LINE_SIZE}px`;
@@ -179,6 +184,9 @@ export function renderInPlaceOverlay(
         box.height = `${LINE_SIZE}px`;
     }
 
+    if (firstPlacement) {
+        overlay.style.transition = 'none';
+    }
     overlay.style.top = box.top;
     overlay.style.left = box.left;
     overlay.style.width = box.width;
@@ -197,6 +205,12 @@ export function renderInPlaceOverlay(
     toggleClass(overlay, 'dv-drop-target-top', shape.isTop);
     toggleClass(overlay, 'dv-drop-target-bottom', shape.isBottom);
     toggleClass(overlay, 'dv-drop-target-center', quadrant === 'center');
+
+    if (firstPlacement) {
+        // Commit the placement before transitions come back on.
+        void overlay.offsetWidth;
+        overlay.style.transition = '';
+    }
 }
 
 interface AnchoredBounds {
