@@ -420,14 +420,20 @@ export class Tab extends CompositeDisposable {
         // The overlay is laid out from the tab's left/top over its
         // offsetWidth/offsetHeight (whole pixels), so measure trailing edges
         // the same way or the line lands a fraction off its neighbour's.
-        const edgeAt =
-            edge === 'left'
-                ? box.left
-                : edge === 'right'
-                  ? box.left + this._element.offsetWidth
-                  : edge === 'top'
-                    ? box.top
-                    : box.top + this._element.offsetHeight;
+        let edgeAt: number;
+        switch (edge) {
+            case 'left':
+                edgeAt = box.left;
+                break;
+            case 'right':
+                edgeAt = box.left + this._element.offsetWidth;
+                break;
+            case 'top':
+                edgeAt = box.top;
+                break;
+            default:
+                edgeAt = box.top + this._element.offsetHeight;
+        }
         const outward = leading ? -1 : 1;
         const scale =
             this._element.ownerDocument.defaultView?.devicePixelRatio || 1;
