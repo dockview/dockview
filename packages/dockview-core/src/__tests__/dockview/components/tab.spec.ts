@@ -890,4 +890,77 @@ describe('tab', () => {
             expect(modelOf(tab).edgeLineOffset?.('right')).toBe(42);
         });
     });
+
+    describe('drop area across the gaps', () => {
+        const box = (left: number, width: number) =>
+            ({
+                left,
+                right: left + width,
+                top: 0,
+                bottom: 30,
+                width,
+                height: 30,
+            }) as DOMRect;
+
+        function createTab(): Tab {
+            const accessor = fromPartial<DockviewComponent>({
+                onDidOptionsChange: jest
+                    .fn()
+                    .mockReturnValue({ dispose: jest.fn() }),
+                options: {},
+            });
+            return new Tab(
+                { id: 'panel' } as IDockviewPanel,
+                accessor,
+                fromPartial<DockviewGroupPanel>({})
+            );
+        }
+
+        const bands = (tab: Tab) =>
+            Array.from(
+                tab.element.querySelectorAll<HTMLElement>('.dv-tab-drop-area')
+            ).map((b) => ({
+                left: b.style.left,
+                right: b.style.right,
+                width: b.style.width,
+            }));
+
+        test('covers half the gap on each side that has a neighbour, and goes when the drag does', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            const c = createTab();
+            list.append(a.element, b.element, c.element);
+            a.element.getBoundingClientRect = () => box(0, 100);
+            b.element.getBoundingClientRect = () => box(112, 80);
+            c.element.getBoundingClientRect = () => box(200, 80);
+
+            b.setDropAreaReach(true);
+            expect(bands(b)).toEqual([
+                { left: '-6px', right: '', width: '6px' },
+                { left: '', right: '-4px', width: '4px' },
+            ]);
+
+            // nothing to the left of the first tab
+            a.setDropAreaReach(true);
+            expect(bands(a)).toEqual([
+                { left: '', right: '-6px', width: '6px' },
+            ]);
+
+            b.setDropAreaReach(false);
+            expect(bands(b)).toEqual([]);
+        });
+
+        test('touching tabs need no band', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            a.element.getBoundingClientRect = () => box(0, 100);
+            b.element.getBoundingClientRect = () => box(100, 80);
+
+            a.setDropAreaReach(true);
+            expect(bands(a)).toEqual([]);
+        });
+    });
 });

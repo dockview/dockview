@@ -10,6 +10,7 @@ import { IDockviewPanel } from '../../../../dockview/dockviewPanel';
 import { ITabRenderer } from '../../../../dockview/types';
 import { IDockviewPanelModel } from '../../../../dockview/dockviewPanelModel';
 import { fireEvent } from '@testing-library/dom';
+import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
 import { createOffsetDragOverEvent } from '../../../__test_utils__/utils';
 import { TabDropIndexEvent } from '../../../../dockview/components/titlebar/tabsContainer';
 
@@ -1770,6 +1771,76 @@ describe('tabs', () => {
             // turning it back off must tear down the observer/scroll listener
             tabs.showTabsOverflowControl = false;
             expect((tabs as any)._observerDisposable.value).toBeUndefined();
+        });
+    });
+
+    describe('tab drop areas across the gaps', () => {
+        function setup() {
+            const { tabs } = createTabsForDropTest();
+            tabs.openPanel(createMockPanel('a'));
+            tabs.openPanel(createMockPanel('b'));
+            const reach = (tabs as any)._tabs.map((t: any) =>
+                jest.spyOn(t.value, 'setDropAreaReach')
+            );
+            const list: HTMLElement = (tabs as any)._tabsList;
+            const child = (tabs as any)._tabs[0].value.element as HTMLElement;
+            const lastCall = () =>
+                reach.map((r: jest.SpyInstance) => r.mock.calls.at(-1)?.[0]);
+            return { tabs, list, child, lastCall };
+        }
+
+        test('reach while an HTML5 drag is over the strip, across its children', () => {
+            const { tabs, list, child, lastCall } = setup();
+            fireEvent.dragEnter(list);
+            expect(lastCall()).toEqual([true, true]);
+
+            // moving onto a tab: the tab is entered before the strip is left
+            fireEvent.dragEnter(child);
+            fireEvent.dragLeave(list);
+            expect(lastCall()).toEqual([true, true]);
+
+            fireEvent.dragLeave(child);
+            expect(lastCall()).toEqual([false, false]);
+            tabs.dispose();
+        });
+
+        test('a drop or drag end anywhere takes them back', () => {
+            const { tabs, list, lastCall } = setup();
+            fireEvent.dragEnter(list);
+            fireEvent.dragEnter(list);
+            fireEvent(window, new Event('dragend'));
+            expect(lastCall()).toEqual([false, false]);
+
+            fireEvent.dragEnter(list);
+            fireEvent.drop(list);
+            expect(lastCall()).toEqual([false, false]);
+            tabs.dispose();
+        });
+
+        test('reach for the length of a pointer drag', () => {
+            // Capture this strip's own subscriptions to the shared controller.
+            const controller = PointerDragController.getInstance() as any;
+            const listeners: Record<string, () => void> = {};
+            const original = {
+                onDragStart: controller.onDragStart,
+                onDragEnd: controller.onDragEnd,
+            };
+            for (const name of ['onDragStart', 'onDragEnd'] as const) {
+                controller[name] = (cb: () => void) => {
+                    listeners[name] = cb;
+                    return { dispose: () => undefined };
+                };
+            }
+            try {
+                const { tabs, lastCall } = setup();
+                listeners.onDragStart();
+                expect(lastCall()).toEqual([true, true]);
+                listeners.onDragEnd();
+                expect(lastCall()).toEqual([false, false]);
+                tabs.dispose();
+            } finally {
+                Object.assign(controller, original);
+            }
         });
     });
 });

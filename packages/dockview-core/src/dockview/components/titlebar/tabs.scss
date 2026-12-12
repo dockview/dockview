@@ -281,6 +281,12 @@
     }
 }
 
+// A tab's drop area across the gaps to its neighbours, present only during a
+// drag (see Tab.setDropAreaReach). Invisible; it only catches the pointer.
+.dv-tab-drop-area {
+    position: absolute;
+}
+
 .dv-tab {
     // Tabs aren't `draggable`; suppress text selection on mousedown+move.
     user-select: none;
