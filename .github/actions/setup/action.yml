@@ -3,7 +3,15 @@ description: >
     Node 24 and the workspace's dependencies. node_modules (the root's and
     every package's) is cached on yarn.lock; on an exact hit `yarn` is skipped.
     Otherwise yarn's own download cache is restored first, so the install only
-    fetches what the lockfile changed.
+    fetches what the lockfile changed. Pass `cache: 'false'` to install without
+    reading or writing any cache.
+
+inputs:
+    cache:
+        description: >
+            Use the dependency caches. Turn off for jobs that publish or push,
+            so no artifact depends on what another workflow run cached.
+        default: 'true'
 
 runs:
     using: composite
@@ -15,6 +23,7 @@ runs:
         # Caching only the root node_modules is not enough: yarn finds
         # packages/*/node_modules missing and fetches every package again.
         - id: modules
+          if: inputs.cache == 'true'
           uses: actions/cache@v4
           with:
               path: |
@@ -23,11 +32,11 @@ runs:
               key: ${{ runner.os }}-modules-v2-${{ hashFiles('yarn.lock') }}
 
         - id: yarn-cache-dir
-          if: steps.modules.outputs.cache-hit != 'true'
+          if: inputs.cache == 'true' && steps.modules.outputs.cache-hit != 'true'
           shell: bash
           run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
-        - if: steps.modules.outputs.cache-hit != 'true'
+        - if: inputs.cache == 'true' && steps.modules.outputs.cache-hit != 'true'
           uses: actions/cache@v4
           with:
               path: ${{ steps.yarn-cache-dir.outputs.dir }}

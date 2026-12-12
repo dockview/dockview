@@ -11,19 +11,7 @@ jobs:
         steps:
             - name: Checkout 🛎️
               uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
-              with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: ~/.npm
-                  key: ${{ runner.os }}-node-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-node-
-
-            - run: yarn install
+            - uses: ./.github/actions/setup
             - run: npx nx run-many -t build,build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npm run build
               working-directory: packages/docs

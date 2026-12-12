@@ -22,12 +22,11 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   fetch-depth: 0
-            - uses: actions/setup-node@v4
+            # No cache: what is published must not depend on another run's.
+            - uses: ./.github/actions/setup
               with:
-                  node-version: '24.x'
+                  cache: 'false'
             - run: npm install -g npm@latest
-
-            - run: yarn
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - name: Publish to npm
@@ -46,12 +45,11 @@ jobs:
             - uses: actions/checkout@v4
               with:
                   fetch-depth: 0
-            - uses: actions/setup-node@v4
+            # No cache: what is published must not depend on another run's.
+            - uses: ./.github/actions/setup
               with:
-                  node-version: '24.x'
+                  cache: 'false'
             - run: npm install -g npm@latest
-
-            - run: yarn
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx release version 0.0.0-experimental-$(git rev-parse --short HEAD)-$(date +%Y%m%d) --git-commit=false --git-tag=false
