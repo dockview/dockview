@@ -39,20 +39,11 @@ jobs:
                   fetch-tags: true
                   token: ${{ steps.app-token.outputs.token }}
 
-            - uses: actions/setup-node@v4
+            # No cache: the release commit and tag must not depend on another
+            # run's cache.
+            - uses: ./.github/actions/setup
               with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: release-${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      release-${{ runner.os }}-modules-
-
-            - run: yarn
+                  cache: 'false'
 
             - name: Capture baseline HEAD
               id: head
