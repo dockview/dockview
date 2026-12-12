@@ -245,17 +245,32 @@
         }
     }
     &.dv-vertical {
+        // The strip's divider, turned across the rail: the same length (full
+        // width unless a theme sets one) and width, centred, and hidden beside
+        // the selected tab by the same `--dv-active-tab-divider-color`.
         .dv-tab {
             &:not(:first-child)::before {
                 top: 0;
-                left: 0;
-                width: 100%;
-                height: 1px;
+                left: 50%;
+                transform: translateX(-50%);
+                width: var(--dv-tab-divider-length, 100%);
+                height: var(--dv-tab-divider-width, 1px);
                 background-color: var(
                     --dv-vertical-tab-divider-color,
                     #{dv.ref('tab-divider-color')}
                 );
             }
+        }
+
+        > .dv-tab.dv-active-tab::before,
+        > .dv-tab.dv-active-tab + .dv-tab::before {
+            background-color: var(
+                --dv-active-tab-divider-color,
+                var(
+                    --dv-vertical-tab-divider-color,
+                    #{dv.ref('tab-divider-color')}
+                )
+            );
         }
     }
 
