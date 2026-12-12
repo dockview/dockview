@@ -180,6 +180,7 @@ function bindUndoKeys(multiWindow: MultiWindow): void {
         if (
             !(event.ctrlKey || event.metaKey) ||
             event.altKey ||
+            event.defaultPrevented ||
             target.closest?.('input, textarea, select, [contenteditable]')
         ) {
             return;

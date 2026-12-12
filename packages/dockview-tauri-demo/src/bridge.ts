@@ -6,8 +6,6 @@
 
 import { isTauri } from './host';
 
-export const LAYOUT_EVENT = 'dockview:layout';
-
 export interface NativeHostInfo {
     tauriVersion: string;
     webviewVersion: string;
@@ -18,11 +16,6 @@ export interface NativeHostInfo {
      * builds. Where it does not, dockview's popout guard rejects the URL.
      */
     httpOrigin: boolean;
-}
-
-export interface LayoutBroadcast {
-    from: string;
-    layout: unknown;
 }
 
 export async function windowLabel(): Promise<string> {
@@ -52,31 +45,6 @@ export async function openNativeWindow(label: string): Promise<void> {
     }
     const { invoke } = await import('@tauri-apps/api/core');
     await invoke('open_dock_window', { label });
-}
-
-export async function broadcastLayout(
-    from: string,
-    layout: unknown
-): Promise<void> {
-    if (!isTauri()) {
-        throw new Error('broadcasting requires the Tauri shell');
-    }
-    const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('broadcast_layout', { from, layout });
-}
-
-export async function onLayoutBroadcast(
-    handler: (payload: LayoutBroadcast) => void
-): Promise<() => void> {
-    if (!isTauri()) {
-        return () => {
-            /* nothing subscribed */
-        };
-    }
-    const { listen } = await import('@tauri-apps/api/event');
-    return listen<LayoutBroadcast>(LAYOUT_EVENT, (event) =>
-        handler(event.payload)
-    );
 }
 
 /** The label the shell injects into every window it creates for `window.open`. */

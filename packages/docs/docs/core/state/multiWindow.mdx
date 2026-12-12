@@ -156,7 +156,9 @@ document.addEventListener('keydown', (event) => {
     if (
         !(event.ctrlKey || event.metaKey) ||
         event.key.toLowerCase() !== 'z' ||
-        // Text undo in an input or editor belongs to it.
+        // A panel that handled the key, or text undo in an input or editor,
+        // keeps it.
+        event.defaultPrevented ||
         target.closest?.('input, textarea, select, [contenteditable]')
     ) {
         return;

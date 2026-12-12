@@ -425,7 +425,7 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         orchestrator: MultiWindowOrchestrator,
         label: string,
         options: {
-            buildDefaults?: () => void;
+            buildDefaults?: () => void | Promise<void>;
             detach?: boolean;
             transport?: (inner: MultiWindowTransport) => MultiWindowTransport;
             layoutHistory?: {
@@ -1351,6 +1351,33 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         await expect(
             orchestrator.connect('detached-1').takeDetachedDrag()
         ).resolves.toBeNull();
+    });
+
+    test('ready waits for a buildDefaults that returns a promise', async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        let finish = () => undefined as void;
+        const main = open(orchestrator, 'main', {
+            buildDefaults: () =>
+                new Promise<void>((resolve) => {
+                    finish = () => {
+                        main.api.addPanel({ id: 'a', component: 'default' });
+                        resolve();
+                    };
+                }),
+        });
+        let ready = false;
+        void main.mw.ready.then(() => {
+            ready = true;
+        });
+        await flush();
+        await flush();
+        expect(ready).toBe(false);
+
+        finish();
+        await flush();
+
+        expect(ready).toBe(true);
+        expect(ids(main)).toEqual(['a']);
     });
 
     test("a closed window's drag in flight can no longer be accepted", async () => {

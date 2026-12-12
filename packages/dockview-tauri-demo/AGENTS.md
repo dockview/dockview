@@ -10,7 +10,7 @@ not a published package and not a supported example.
   framework binding so the probes sit directly on the layer that popouts and
   window handling live in. `dockview-enterprise` is imported for its features.
 - `src-tauri/` — the Rust shell. Commands: `host_info`, `open_dock_window`,
-  `broadcast_layout`, `close_popout`, `workspace_info`, `autotest_report`,
+  `close_popout`, `workspace_info`, `autotest_report`,
   and one per `MultiWindowTransport` call, named after it (`start_drag`,
   `peek_drag`, `accept_drag`, `end_drag`, `take_detached_drag`,
   `report_move`, `load_layout`, `report_layout`, `report_local_step`,

@@ -87,7 +87,7 @@ pub fn broadcast_history(app: &AppHandle) {
     }
 }
 
-fn carry_out(app: &AppHandle, step: Step, reason: &'static str) -> Result<(), String> {
+fn carry_out(app: &AppHandle, step: Step, reason: &'static str) {
     // Stored first and under one lock, so neither the window's own report
     // nor a stale one is checked against half a step.
     {
@@ -99,18 +99,20 @@ fn carry_out(app: &AppHandle, step: Step, reason: &'static str) -> Result<(), St
             }
         }
     }
+    // The step is already taken, so one window failing must not stop the rest.
     for action in step.actions {
         // A listener for "any" target hears every window's events, so the
         // payload names its window too.
-        app.emit_to(
+        if let Err(err) = app.emit_to(
             &action.window,
             HISTORY_REQUEST_EVENT,
             serde_json::json!({ "window": action.window, "request": action.request }),
-        )
-        .map_err(|err| err.to_string())?;
+        ) {
+            eprintln!("history: could not reach {}: {err}", action.window);
+        }
     }
     if let Some(moved) = step.moved {
-        app.emit(
+        if let Err(err) = app.emit(
             MOVED_EVENT,
             MovedNotice {
                 session: moved.session,
@@ -119,21 +121,23 @@ fn carry_out(app: &AppHandle, step: Step, reason: &'static str) -> Result<(), St
                 to: moved.to,
                 reason,
             },
-        )
-        .map_err(|err| err.to_string())?;
+        ) {
+            eprintln!("history: could not announce the move: {err}");
+        }
     }
     broadcast_history(app);
-    Ok(())
 }
 
 pub fn perform_undo(app: &AppHandle) -> Result<(), String> {
     let step = history(app).undo().map_err(|err| err.to_string())?;
-    carry_out(app, step, "undo")
+    carry_out(app, step, "undo");
+    Ok(())
 }
 
 pub fn perform_redo(app: &AppHandle) -> Result<(), String> {
     let step = history(app).redo().map_err(|err| err.to_string())?;
-    carry_out(app, step, "redo")
+    carry_out(app, step, "redo");
+    Ok(())
 }
 
 #[tauri::command]

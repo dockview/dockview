@@ -10,8 +10,9 @@
 > them, and this demo drives it through the shell to drag a group between
 > native windows,
 > which the UX consequence under sub-question 4 said could not exist: the OS
-> drag carries a session id, the shell carries the state. The measurements
-> and the reasoning below are kept as written.
+> drag carries a session id, the shell carries the state. The Layout sync
+> panel below has since been removed in favour of it. The measurements and
+> the reasoning below are kept as written.
 
 A design note. It asks what dockview would need so an application can run a
 group in a window whose JavaScript context the opener cannot reach, answers

@@ -1,7 +1,7 @@
 //! Where the workspace lives between runs: the file, and when it is written.
 
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -104,7 +104,10 @@ impl FileStore {
         let text = serde_json::to_string_pretty(state)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
         let staging = self.path.with_extension("json.tmp");
-        fs::write(&staging, text)?;
+        let mut file = File::create(&staging)?;
+        file.write_all(text.as_bytes())?;
+        // On disk before the rename, so a power loss cannot leave it empty.
+        file.sync_all()?;
         fs::rename(&staging, &self.path)
     }
 }

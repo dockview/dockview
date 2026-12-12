@@ -15,7 +15,7 @@ import { WindowWorkspace } from './windowWorkspace';
 
 export interface MultiWindowOptions {
     /** Builds the layout of a window the orchestrator has none for. */
-    buildDefaults?(windowId: string): void;
+    buildDefaults?(windowId: string): void | Promise<void>;
     /** Restore and report this window's layout. Default true. */
     workspace?: boolean;
     /** Default 300 ms. */
@@ -142,7 +142,7 @@ export function installMultiWindow(
         workspace = new WindowWorkspace(api, transport, {
             buildDefaults: async (windowId) => {
                 if (!(await dnd.placeDetachedDrag())) {
-                    options.buildDefaults?.(windowId);
+                    await options.buildDefaults?.(windowId);
                 }
             },
             debounceMs: options.debounceMs,

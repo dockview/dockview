@@ -80,12 +80,6 @@ the most recent step wherever it happened, a tab that crossed to another
 window included, and the panel logs every move between windows. See
 [Undo across windows](#undo-across-windows).
 
-**Layout sync** — serializes the layout and fans it out over Tauri's event bus,
-so windows on either side of the process boundary converge on the same
-arrangement without sharing a DOM. What that whole-layout resync costs, and
-what dockview would need for a group to run in a window it cannot script, is
-measured in [docs/unscriptable-windows.md](docs/unscriptable-windows.md).
-
 The frontend degrades in a plain browser: the Tauri-only panels report that the
 shell is missing instead of failing.
 
@@ -107,7 +101,7 @@ stop being free:
 2. **The opened window must be script-accessible.** That depends on how the
    window was created. Windows built through Tauri's `WebviewWindow` API are
    separate webviews with separate JavaScript contexts, which is the point of
-   the Native windows panel and the reason the Layout sync panel moves
+   the Native windows panel and the reason the multi-window install moves
    serialized state rather than DOM. A window that the page opens with
    `window.open` is scriptable only if the host answers the request with a
    webview *related* to the opener: the same web process on WebKitGTK, the
@@ -402,8 +396,8 @@ the popout closed with `wmctrl -c`): the opener's handle reported `closed`, and
 the group was back in the main window a tick later, with every panel intact.
 Windows created through Tauri's own API remain
 separate contexts; sharing layout state across those over IPC is still the
-route for them, which is what the Native windows and Layout sync panels are
-for.
+route for them, which is what the Native windows panel and the multi-window
+install are for.
 
 Enterprise features are governed by a licence key; set one with
 `LicenseManager.setLicenseKey()` in `src/main.ts` when exercising them. See

@@ -3,13 +3,10 @@ import type {
     DockviewGroupPanel,
     GroupPanelPartInitParameters,
     IContentRenderer,
-    SerializedDockview,
 } from 'dockview';
 import type { MultiWindowHistoryStep, MultiWindow } from 'dockview-enterprise';
 import {
-    broadcastLayout,
     nativeHostInfo,
-    onLayoutBroadcast,
     openNativeWindow,
     windowLabel,
     workspaceInfo,
@@ -353,59 +350,6 @@ export class NativeWindowPanel extends DemoPanel {
                     'p',
                     { class: 'demo-note' },
                     'The second window runs a separate webview with its own dockview instance, so no DOM can move between the two. Tabs and groups can still be dragged across: the Cross-window drag panel explains how.'
-                ),
-                log.element
-            )
-        );
-    }
-}
-
-/** Moves layout state, rather than DOM, across the process boundary. */
-export class LayoutSyncPanel extends DemoPanel {
-    init(parameters: GroupPanelPartInitParameters): void {
-        const log = new LogView();
-        const api = parameters.containerApi;
-        let label = 'browser';
-
-        void windowLabel().then((value) => {
-            label = value;
-        });
-
-        void onLayoutBroadcast((payload) => {
-            if (payload.from === label) {
-                return;
-            }
-
-            try {
-                api.fromJSON(payload.layout as SerializedDockview);
-                log.append(`applied layout from ${payload.from}`);
-            } catch (err: unknown) {
-                log.append(`could not apply layout — ${describe(err)}`);
-            }
-        }).then((unlisten) => {
-            this.onDispose(unlisten);
-        });
-
-        this.root.append(
-            section(
-                'Cross-window layout sync',
-                el(
-                    'p',
-                    { class: 'demo-note' },
-                    'Serialized layout travels over Tauri’s event bus, so every native window can converge on the same arrangement without sharing a DOM.'
-                ),
-                el(
-                    'div',
-                    { class: 'demo-buttons' },
-                    button('Broadcast this layout', () => {
-                        broadcastLayout(label, api.toJSON()).then(
-                            () => log.append('layout broadcast'),
-                            (err: unknown) =>
-                                log.append(
-                                    `broadcast failed — ${describe(err)}`
-                                )
-                        );
-                    })
                 ),
                 log.element
             )

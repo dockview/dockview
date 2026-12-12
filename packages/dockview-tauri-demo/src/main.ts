@@ -13,7 +13,6 @@ import {
     CrossWindowDragPanel,
     HistoryPanel,
     HostPanel,
-    LayoutSyncPanel,
     NativeWindowPanel,
     PopoutPanel,
     ScratchPanel,
@@ -41,7 +40,6 @@ const renderers: Record<string, () => IContentRenderer> = {
     host: () => new HostPanel(),
     popout: () => new PopoutPanel(),
     native: () => new NativeWindowPanel(),
-    sync: () => new LayoutSyncPanel(),
     crossWindowDrag: () => new CrossWindowDragPanel(multiWindow),
     workspace: () => new WorkspacePanel(),
     history: () => new HistoryPanel(multiWindow),
@@ -111,14 +109,6 @@ function buildDefaults(label: string): void {
         title: 'Native windows',
         position: { referencePanel: id('popout'), direction: 'below' },
         initialHeight: height(0.45),
-    });
-
-    api.addPanel({
-        id: id('sync'),
-        component: 'sync',
-        title: 'Layout sync',
-        position: { referencePanel: id('native'), direction: 'within' },
-        inactive: true,
     });
 
     api.addPanel({

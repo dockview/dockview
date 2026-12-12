@@ -24,9 +24,6 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Event carrying a serialized dockview layout between native windows.
-const LAYOUT_EVENT: &str = "dockview:layout";
-
 /// Runs the measurement harness, `scripts/measure-cross-window-drag.py`.
 const AUTOTEST_ENV: &str = "DOCKVIEW_DEMO_AUTOTEST";
 
@@ -114,12 +111,6 @@ struct HostInfo {
     /// Whether release builds on this platform serve the app over http(s).
     /// Where they do not, the app is served from `tauri://localhost`.
     http_origin: bool,
-}
-
-#[derive(Serialize, Clone)]
-struct LayoutBroadcast {
-    from: String,
-    layout: serde_json::Value,
 }
 
 #[tauri::command]
@@ -291,14 +282,6 @@ async fn open_dock_window(app: AppHandle, label: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Fans a serialized layout out to every window, including the sender, which
-/// filters itself out by label.
-#[tauri::command]
-fn broadcast_layout(app: AppHandle, from: String, layout: serde_json::Value) -> Result<(), String> {
-    app.emit(LAYOUT_EVENT, LayoutBroadcast { from, layout })
-        .map_err(|err| err.to_string())
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -426,7 +409,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             host_info,
             open_dock_window,
-            broadcast_layout,
             close_popout,
             transport::start_drag,
             transport::peek_drag,
