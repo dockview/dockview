@@ -98,7 +98,11 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-vertical-tab-margin',
-            text: 'Tab margin on vertical rails (physical, under the rail’s vertical writing mode); defaults to `--dv-tab-margin`.',
+            text: 'Tab margin on vertical rails (physical, under the rail’s vertical writing mode), for insetting tabs from the rail’s sides; defaults to `--dv-tab-margin`. Space tabs along the rail with `--dv-vertical-tab-gap`.',
+        },
+        {
+            key: '--dv-vertical-tab-gap',
+            text: 'Space between tabs on vertical rails, with half of it at each end; rail dividers are centred in it, as `--dv-tab-gap` does for the strip. Default `0px`.',
         },
         {
             key: '--dv-tab-padding-block',
@@ -259,7 +263,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-tab-divider-length',
-            text: 'Length of the divider, centred across the strip. Default `100%`.',
+            text: 'Length of the divider, centred across the strip (and across a rail). Default `100%`.',
         },
         {
             key: '--dv-tab-divider-radius',
@@ -267,7 +271,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-active-tab-divider-color',
-            text: 'Divider colour either side of the visible panel’s tab; defaults to `--dv-tab-divider-color`.',
+            text: 'Divider colour either side of the visible panel’s tab, on the strip and on rails; defaults to `--dv-tab-divider-color` (or `--dv-vertical-tab-divider-color` on a rail).',
         },
         {
             key: '--dv-vertical-tab-divider-color',

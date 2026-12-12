@@ -45,7 +45,9 @@
     // inset moves to the strip's far edge.
     --dv-bottom-header-tab-margin: 0 0 3px 0;
 
-    --dv-vertical-tab-margin: 3px 4px;
+    // Rail pills 6px apart, inset 4px from the rail's sides.
+    --dv-vertical-tab-gap: 6px;
+    --dv-vertical-tab-margin: 0 4px;
     --dv-vertical-tab-border-radius: 6px;
 
     --dv-content-border-radius: var(--dv-border-radius);

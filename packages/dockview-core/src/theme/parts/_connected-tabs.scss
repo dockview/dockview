@@ -13,14 +13,14 @@
     --dv-tab-content-side-border-radius: 0px;
 
     // Short separators, hidden beside the selected tab (its shoulders fill
-    // that gap) and on vertical rails (the rail margin separates the pills).
+    // that gap). Rails show them too, between their labels.
     --dv-tab-divider-length: 14px;
     --dv-active-tab-divider-color: transparent;
-    --dv-vertical-tab-divider-color: transparent;
 
-    // Rail pills: a stacking gap along the rail and a cross-axis inset.
-    --dv-vertical-tab-margin: calc(var(--dv-tab-gap) / 2)
-        calc(var(--dv-tab-shoulder-size) / 2);
+    // Rail pills: the strip's gap along the rail (dividers sit in it) and an
+    // inset from the rail's sides.
+    --dv-vertical-tab-gap: var(--dv-tab-gap);
+    --dv-vertical-tab-margin: 0 calc(var(--dv-tab-shoulder-size) / 2);
 
     --dv-tab-transition-duration: 0.1s;
 }

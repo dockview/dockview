@@ -83,9 +83,6 @@
     // side and square where they face the dock.
     --dv-vertical-tab-margin: 0;
     --dv-vertical-tab-content-side-border-radius: 0px;
-    // Flush rail tabs are separated as the strip's are (connected tabs turn
-    // rail dividers off for pills).
-    --dv-vertical-tab-divider-color: #{dv.ref('tab-divider-color')};
 
     // Fixed values this theme was designed with.
     --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);
