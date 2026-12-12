@@ -3,7 +3,7 @@
     "compilerOptions": {
         "skipLibCheck": true,
         "rootDir": "./src",
-        // TypeScript 6 turned `strict` on by default; this build never used it.
+        // This build is not strict-checked.
         "strict": false
     },
     "include": ["src/**/*"],

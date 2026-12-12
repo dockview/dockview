@@ -9,9 +9,13 @@ const { spawnSync } = require('child_process');
 
 const path = require('path');
 
-// `exports` hides bin/, but package.json is exported.
+// Resolved from the package being built (the working directory), so a version
+// installed under that package wins over a hoisted one. `exports` hides bin/,
+// but package.json is exported.
 const bin = path.join(
-    path.dirname(require.resolve('typescript7/package.json')),
+    path.dirname(
+        require.resolve('typescript7/package.json', { paths: [process.cwd()] })
+    ),
     'bin',
     'tsc'
 );

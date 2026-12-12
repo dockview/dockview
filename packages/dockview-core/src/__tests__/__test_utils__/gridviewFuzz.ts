@@ -272,34 +272,38 @@ export function runGridviewFuzz(seed: number): void {
 }
 
 /**
- * Registers the seeds of one shard of the random operation sequences. The
- * seeds are split across several spec files (`gridview.fuzz.<n>.spec.ts`)
- * because jest runs one file on one worker: as a single file they set the
- * floor of the whole suite's run time. Shard `n` of `shards` takes every
- * `shards`th seed from `n`.
+ * The seeds of one shard of the random operation sequences. The seeds are
+ * split across several spec files (`gridview.fuzz.<n>.spec.ts`) because jest
+ * runs one file on one worker: as a single file they set the floor of the
+ * whole suite's run time. Shard `n` of `shards` takes every `shards`th seed
+ * from `n`.
  *
  * Replay one seed with GRIDVIEW_FUZZ_SEED=<seed>: only the shard holding it
- * runs it, the others skip.
+ * runs it, the others run nothing.
  */
-export function describeGridviewFuzzShard(shard: number, shards: number): void {
+export function gridviewFuzzShard(
+    shard: number,
+    shards: number
+): { title: string; seeds: number[] } {
+    const only = Number(process.env.GRIDVIEW_FUZZ_SEED);
+    if (Number.isInteger(only) && only > 0) {
+        const home = ((only - 1) % shards) + 1;
+        return home === shard
+            ? { title: `seed ${only}`, seeds: [only] }
+            : { title: `seed ${only} runs in shard ${home}`, seeds: [] };
+    }
     const seeds: number[] = [];
     for (let seed = shard; seed <= GRIDVIEW_FUZZ_SEEDS; seed += shards) {
         seeds.push(seed);
     }
-    const only = Number(process.env.GRIDVIEW_FUZZ_SEED);
-    const replay = only > 0;
-    const replayHere = replay && (only - 1) % shards === shard - 1;
+    return {
+        title: `seeds ${shard} to ${GRIDVIEW_FUZZ_SEEDS} step ${shards}: ${OPERATIONS} operations each keep the tree sound`,
+        seeds,
+    };
+}
 
-    describe('gridview invariants hold through random operation sequences', () => {
-        (replay && !replayHere ? test.skip : test)(
-            replay
-                ? `seed ${only}`
-                : `seeds ${shard} to ${GRIDVIEW_FUZZ_SEEDS} step ${shards}: ${OPERATIONS} operations each keep the tree sound`,
-            () => {
-                for (const seed of replay ? [only] : seeds) {
-                    expect(() => runGridviewFuzz(seed)).not.toThrow();
-                }
-            }
-        );
-    });
+export function expectGridviewFuzzSound(seeds: number[]): void {
+    for (const seed of seeds) {
+        expect(() => runGridviewFuzz(seed)).not.toThrow();
+    }
 }

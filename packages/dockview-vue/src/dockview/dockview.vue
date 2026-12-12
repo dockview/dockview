@@ -6,6 +6,9 @@ import {
     PROPERTY_KEYS_DOCKVIEW,
     type DockviewFrameworkOptions,
     type DockviewIDisposable,
+    type DockviewReadyEvent,
+    type DockviewDidDropEvent,
+    type DockviewWillDropEvent,
     createDockview,
 } from 'dockview';
 import {
@@ -41,14 +44,6 @@ import {
 import DockviewPortals from '../dockviewPortals.vue';
 import { undefinedDefaults } from '../props';
 import type { DockviewVueSlots, IDockviewVueProps, VueEvents } from './types';
-// Not referenced here: vue-tsc expands the emits type into this component's
-// .d.ts, and with these in scope it names them from 'dockview' (a dependency)
-// rather than 'dockview-core' (only a dependency of 'dockview').
-import type {
-    DockviewReadyEvent,
-    DockviewDidDropEvent,
-    DockviewWillDropEvent,
-} from 'dockview';
 
 const DEFAULT_VUE_TAB = 'props.defaultTabComponent';
 
@@ -502,11 +497,16 @@ onMounted(() => {
     instance.value = markRaw(api);
 
     eventDisposables.push(
-        api.onDidDrop((event) => emit('didDrop', event)),
-        api.onWillDrop((event) => emit('willDrop', event))
+        api.onDidDrop((event: DockviewDidDropEvent) => emit('didDrop', event)),
+        api.onWillDrop((event: DockviewWillDropEvent) =>
+            emit('willDrop', event)
+        )
     );
 
-    emit('ready', { api });
+    // The event types are named from 'dockview' so that the emitted .d.ts
+    // references 'dockview', not 'dockview-core'.
+    const ready: DockviewReadyEvent = { api };
+    emit('ready', ready);
 });
 
 onBeforeUnmount(() => {

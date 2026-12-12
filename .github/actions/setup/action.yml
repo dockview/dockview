@@ -1,7 +1,7 @@
 name: Set up Node and dependencies
 description: >
     Node 24 and the workspace's dependencies. node_modules (the root's and
-    every package's) is cached on yarn.lock; on an exact hit `yarn` is skipped.
+    every package's) is cached on yarn.lock and the package.json files; on an exact hit `yarn` is skipped.
     Otherwise yarn's own download cache is restored first, so the install only
     fetches what the lockfile changed. Pass `cache: 'false'` to install without
     reading or writing any cache.
@@ -35,7 +35,10 @@ runs:
               path: |
                   node_modules
                   packages/*/node_modules
-              key: ${{ runner.os }}-modules-v3-${{ hashFiles('yarn.lock') }}
+              # yarn.lock does not list the workspace packages, so their
+              # manifests are in the key too: a new or renamed package must
+              # not restore a node_modules without its link.
+              key: ${{ runner.os }}-modules-v3-${{ hashFiles('yarn.lock', 'package.json', 'packages/*/package.json') }}
 
         - id: yarn-cache-dir
           if: inputs.cache == 'true' && steps.modules.outputs.cache-hit != 'true'

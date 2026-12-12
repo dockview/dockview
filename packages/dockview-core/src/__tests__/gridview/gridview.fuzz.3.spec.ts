@@ -1,3 +1,10 @@
-import { describeGridviewFuzzShard } from '../__test_utils__/gridviewFuzz';
+import {
+    expectGridviewFuzzSound,
+    gridviewFuzzShard,
+} from '../__test_utils__/gridviewFuzz';
 
-describeGridviewFuzzShard(3, 4);
+const { title, seeds } = gridviewFuzzShard(3, 4);
+
+describe('gridview invariants hold through random operation sequences', () => {
+    test(title, () => expectGridviewFuzzSound(seeds));
+});

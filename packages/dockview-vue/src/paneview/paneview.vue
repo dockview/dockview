@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     type PaneviewOptions,
+    type PaneviewDidDropEvent,
     PROPERTY_KEYS_PANEVIEW,
     createPaneview,
 } from 'dockview';
@@ -9,10 +10,6 @@ import { undefinedDefaults } from '../props';
 import { VuePaneviewPanelView } from './view';
 import DockviewPortals from '../dockviewPortals.vue';
 import type { IPaneviewVueProps, PaneviewVueEvents } from './types';
-// Not referenced here: vue-tsc expands the emits type into this component's
-// .d.ts, and with these in scope it names them from 'dockview' (a dependency)
-// rather than 'dockview-core' (only a dependency of 'dockview').
-import type { PaneviewDidDropEvent } from 'dockview';
 
 function extractCoreOptions(props: IPaneviewVueProps): PaneviewOptions {
     const coreOptions = (
@@ -52,7 +49,11 @@ const { el, registry } = useViewComponent(
             new VuePaneviewPanelView(id, component, instance, registry),
         extractCoreOptions,
         onApiCreated: (api) => [
-            api.onDidDrop((event) => emit('didDrop', event)),
+            // Named from 'dockview' so that the emitted .d.ts references
+            // 'dockview', not 'dockview-core'.
+            api.onDidDrop((event: PaneviewDidDropEvent) =>
+                emit('didDrop', event)
+            ),
         ],
     },
     props,
