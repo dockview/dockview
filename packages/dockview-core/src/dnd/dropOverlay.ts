@@ -1,7 +1,7 @@
 // Two render paths: in-place (dropzone appended to drop element) and
 // anchored (overlay rendered into an external anchor container).
 
-import { toggleClass } from '../dom';
+import { forceReflow, toggleClass } from '../dom';
 import { clamp } from '../math';
 import {
     DropTargetTargetModel,
@@ -208,7 +208,7 @@ export function renderInPlaceOverlay(
 
     if (firstPlacement) {
         // Commit the placement before transitions come back on.
-        void overlay.offsetWidth;
+        forceReflow(overlay);
         overlay.style.transition = '';
     }
 }
