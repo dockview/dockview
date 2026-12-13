@@ -42,6 +42,9 @@
     --dv-tab-margin: var(--dv-tab-margin-block, 0px) 0 0 0;
     --dv-bottom-header-tab-margin: 0 0 var(--dv-tab-margin-block, 0px) 0;
     --_dv-layout-wrap-row-inset: var(--dv-tab-margin-block, 0px);
+    // The folder tab marks the active tab; an accent under the strip (Visual
+    // Studio's) would sit between it and the content.
+    --dv-tabs-and-actions-container-border-bottom-width: 0px;
 }
 
 // Graphite's tabs are labels on a band a step off the content. Connected, the
@@ -50,11 +53,4 @@
 .dockview-theme-graphite-dark:where(.dockview-tabs-connected) {
     --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
-}
-
-// Visual Studio draws a 2px accent under its strip, which would sit between
-// the folder tab and the content; connected, the folder tab marks the active
-// tab instead.
-.dockview-theme-vs:where(.dockview-tabs-connected) {
-    --dv-tabs-and-actions-container-border-bottom-width: 0px;
 }

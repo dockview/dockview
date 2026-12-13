@@ -1,11 +1,24 @@
 @use '../tokens' as dv;
-@use '../space-mixin' as *;
 
 .dockview-base-colors {
     @include dv.declare(dv.$color-tokens);
     // Layouts without lines (spaced, sheet) keep them hidden.
     --dv-separator-border: var(--_dv-layout-separator, #{dv.default('separator-border')});
     --dv-tab-divider-color: var(--_dv-layout-tab-divider, #{dv.default('tab-divider-color')});
+    // Layouts with their own tab look (the spaced themes: only the selected
+    // tab a pill, tinted with the accent) keep it.
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --_dv-layout-selected-tab-background,
+        #{dv.default('activegroup-visiblepanel-tab-background-color')}
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --_dv-layout-unselected-tab-background,
+        #{dv.default('activegroup-hiddenpanel-tab-background-color')}
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --_dv-layout-unselected-tab-background,
+        #{dv.default('inactivegroup-hiddenpanel-tab-background-color')}
+    );
 }
 
 .dockview-theme-slate:where(.dockview-base-colors),
@@ -37,18 +50,6 @@
     --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
     --dv-activegroup-hiddenpanel-tab-background-color: transparent;
     --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
-}
-
-// The spaced themes keep their tab look: only the selected tab is a pill,
-// tinted with the (re-derived) accent.
-.dockview-theme-abyss-spaced:where(.dockview-base-colors),
-.dockview-theme-light-spaced:where(.dockview-base-colors),
-.dockview-theme-nord-spaced:where(.dockview-base-colors),
-.dockview-theme-catppuccin-mocha-spaced:where(.dockview-base-colors),
-.dockview-theme-solarized-light-spaced:where(.dockview-base-colors),
-.dockview-theme-github-dark-spaced:where(.dockview-base-colors),
-.dockview-theme-github-light-spaced:where(.dockview-base-colors) {
-    @include dockview-spaced-tab-colors();
 }
 
 // These spaced themes show drops as a border only.

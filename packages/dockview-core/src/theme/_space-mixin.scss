@@ -69,11 +69,15 @@
 // Not part of `dockview-spaced`, which stays layout only. Include it after the
 // theme's own tab colours.
 @mixin dockview-spaced-tab-colors {
-    --dv-activegroup-visiblepanel-tab-background-color: #{dv.mix(
+    // The `--_dv-layout-*` switches carry the look to `.dockview-base-colors`,
+    // which re-declares the tab colours after every theme.
+    --_dv-layout-selected-tab-background: #{dv.mix(
             dv.ref('accent-color'),
             20%,
             dv.ref('tabs-and-actions-container-background-color')
         )};
-    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+    --_dv-layout-unselected-tab-background: transparent;
+    --dv-activegroup-visiblepanel-tab-background-color: var(--_dv-layout-selected-tab-background);
+    --dv-activegroup-hiddenpanel-tab-background-color: var(--_dv-layout-unselected-tab-background);
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(--_dv-layout-unselected-tab-background);
 }

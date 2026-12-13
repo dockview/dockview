@@ -315,22 +315,25 @@ describe('theme stylesheet', () => {
     test('the spaced themes tint the selected tab with the accent', () => {
         for (const className of spaced.slice(1)) {
             const d = declarationsOf(className);
+            expect(d.get('--_dv-layout-selected-tab-background')).toMatch(
+                /^color-mix\(in srgb, var\(--dv-accent-color\b/
+            );
+            expect(d.get('--_dv-layout-unselected-tab-background')).toBe(
+                'transparent'
+            );
             expect(
                 d.get('--dv-activegroup-visiblepanel-tab-background-color')
-            ).toMatch(/^color-mix\(in srgb, var\(--dv-accent-color\b/);
-            expect(
-                d.get('--dv-activegroup-hiddenpanel-tab-background-color')
-            ).toBe('transparent');
+            ).toBe('var(--_dv-layout-selected-tab-background)');
         }
-        // ...and keep it under `.dockview-base-colors`, which re-declares the
-        // colour tokens after every theme.
-        for (const className of spaced.slice(1)) {
-            expect(
-                declarationsOf(`${className}:where(.dockview-base-colors)`).get(
-                    '--dv-activegroup-hiddenpanel-tab-background-color'
-                )
-            ).toBe('transparent');
-        }
+        // `.dockview-base-colors`, which re-declares the colour tokens after
+        // every theme, keeps the look through the same switches.
+        const base = declarationsOf('.dockview-base-colors');
+        expect(
+            base.get('--dv-activegroup-visiblepanel-tab-background-color')
+        ).toMatch(/^var\(\s*--_dv-layout-selected-tab-background\b/);
+        expect(
+            base.get('--dv-activegroup-hiddenpanel-tab-background-color')
+        ).toMatch(/^var\(\s*--_dv-layout-unselected-tab-background\b/);
         // The layout part alone leaves a theme's tab colours alone.
         expect(
             declarationsOf('.dockview-spaced').has(
@@ -364,12 +367,10 @@ describe('theme stylesheet', () => {
                 '--_dv-layout-wrap-row-inset'
             )
         ).toBe('initial');
-        // Visual Studio's accent under the strip would part the folder tab
-        // from the content.
+        // An accent under the strip (Visual Studio's) would part the folder
+        // tab from the content.
         expect(
-            declarationsOf(
-                '.dockview-theme-vs:where(.dockview-tabs-connected)'
-            ).get('--dv-tabs-and-actions-container-border-bottom-width')
+            d.get('--dv-tabs-and-actions-container-border-bottom-width')
         ).toBe('0px');
         // A wrapped rail column loses the rail tabs' side margins.
         expect(
