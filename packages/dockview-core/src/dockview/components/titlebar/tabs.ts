@@ -522,11 +522,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 this._setDropAreas(false);
             }),
             // Tabs reach their drop areas across the gaps while a drag is
-            // over the strip (HTML5) or under way (pointer), so the gap where
-            // a line-mode insertion line is drawn is droppable too.
-            PointerDragController.getInstance().onDragStart(() => {
-                this._setDropAreas(true);
-            }),
+            // over the strip, so the gap where a line-mode insertion line is
+            // drawn is droppable too. The HTML5 listeners below track that
+            // with enter/leave; the pointer backend checks each move.
             addDisposableListener(
                 this._tabsList,
                 'dragenter',
@@ -575,6 +573,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // for touch drags in `'auto'`.
             PointerDragController.getInstance().onDragMove((e) => {
                 this._reorder.handlePointerDragMove(e.clientX, e.clientY);
+                this._setDropAreas(this._containsPoint(e.clientX, e.clientY));
             }),
             addDisposableListener(this.element, 'pointerdown', (event) => {
                 if (event.defaultPrevented) {
@@ -888,14 +887,44 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._setDropAreas(false);
     }
 
+    /**
+     * The tabs changed: a drag in progress measures the strip again, for the
+     * smooth reorder and for the drop areas across the gaps.
+     */
+    private _remeasureForDrag(): void {
+        this._reorder.remeasure();
+        if (this._dropAreasActive) {
+            this._measureDropAreas();
+        }
+    }
+
+    /** Whether a viewport point is over the tab list. */
+    private _containsPoint(x: number, y: number): boolean {
+        const rect = this._tabsList.getBoundingClientRect();
+        return (
+            x >= rect.left &&
+            x <= rect.right &&
+            y >= rect.top &&
+            y <= rect.bottom
+        );
+    }
+
     /** Reach every tab's drop area across its gaps, or take it back. */
     private _setDropAreas(active: boolean): void {
         if (this._dropAreasActive === active) {
             return;
         }
         this._dropAreasActive = active;
+        this._measureDropAreas();
+    }
+
+    /**
+     * Lay every tab's drop areas out for the current gaps. The gaps change
+     * when a tab is added or removed, so those re-measure during a drag.
+     */
+    private _measureDropAreas(): void {
         for (const tab of this._tabs) {
-            tab.value.setDropAreaReach(active);
+            tab.value.setDropAreaReach(this._dropAreasActive);
         }
     }
 
@@ -1240,8 +1269,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // A new tab may sit between a chip and its tab group's first tab.
         this._tabGroupManager.render();
 
-        // A drag in progress measures the strip again.
-        this._reorder.remeasure();
+        this._remeasureForDrag();
     }
 
     /**
@@ -1281,7 +1309,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this._tabGroupManager.render();
         this._scheduleOverflowRefresh();
-        this._reorder.remeasure();
+        this._remeasureForDrag();
     }
 
     delete(id: string): void {
@@ -1312,8 +1340,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         value.element.remove();
         this._scheduleOverflowRefresh();
 
-        // A drag in progress measures the strip again.
-        this._reorder.remeasure();
+        this._remeasureForDrag();
     }
 
     private addTab(

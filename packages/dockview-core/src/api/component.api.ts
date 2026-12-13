@@ -800,6 +800,10 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      *
      * Calling `event.preventDefault()` will prevent the overlay being shown and prevent
      * the any subsequent drop event.
+     *
+     * Fires on every `dragenter` and `dragover` over a drop target (and on
+     * each pointer move with the pointer backend), so expect it many times
+     * per drag; `event.nativeEvent.type` says which.
      */
     get onWillShowOverlay(): Event<DockviewWillShowOverlayLocationEvent> {
         return this.component.onWillShowOverlay;
@@ -824,6 +828,12 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         return this.component.onWillDragPanel;
     }
 
+    /**
+     * Invoked when a drag that dockview does not recognise (such as one from
+     * outside the page) is over a drop target. Call `event.accept()` to allow
+     * the drop. Like `onWillShowOverlay`, it fires on `dragenter` as well as
+     * on each `dragover`.
+     */
     get onUnhandledDragOver(): Event<DockviewDndOverlayEvent> {
         return this.component.onUnhandledDragOver;
     }

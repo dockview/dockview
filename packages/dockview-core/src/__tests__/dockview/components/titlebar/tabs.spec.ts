@@ -10,6 +10,7 @@ import { IDockviewPanel } from '../../../../dockview/dockviewPanel';
 import { ITabRenderer } from '../../../../dockview/types';
 import { IDockviewPanelModel } from '../../../../dockview/dockviewPanelModel';
 import { fireEvent } from '@testing-library/dom';
+import { Tab } from '../../../../dockview/components/tab/tab';
 import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
 import { createOffsetDragOverEvent } from '../../../__test_utils__/utils';
 import { TabDropIndexEvent } from '../../../../dockview/components/titlebar/tabsContainer';
@@ -1817,30 +1818,74 @@ describe('tabs', () => {
             tabs.dispose();
         });
 
-        test('reach for the length of a pointer drag', () => {
+        test('reach while a pointer drag is over the strip', () => {
             // Capture this strip's own subscriptions to the shared controller.
             const controller = PointerDragController.getInstance() as any;
-            const listeners: Record<string, () => void> = {};
+            const listeners: Record<string, (e?: any) => void> = {};
             const original = {
-                onDragStart: controller.onDragStart,
+                onDragMove: controller.onDragMove,
                 onDragEnd: controller.onDragEnd,
             };
-            for (const name of ['onDragStart', 'onDragEnd'] as const) {
-                controller[name] = (cb: () => void) => {
+            for (const name of ['onDragMove', 'onDragEnd'] as const) {
+                controller[name] = (cb: (e?: any) => void) => {
                     listeners[name] = cb;
                     return { dispose: () => undefined };
                 };
             }
             try {
-                const { tabs, lastCall } = setup();
-                listeners.onDragStart();
+                const { tabs, list, lastCall } = setup();
+                jest.spyOn(list, 'getBoundingClientRect').mockReturnValue({
+                    left: 0,
+                    top: 0,
+                    right: 200,
+                    bottom: 30,
+                } as DOMRect);
+
+                // a drag elsewhere on the page leaves this strip alone
+                listeners.onDragMove({ clientX: 300, clientY: 10 });
+                expect(lastCall()).toEqual([undefined, undefined]);
+
+                listeners.onDragMove({ clientX: 100, clientY: 10 });
                 expect(lastCall()).toEqual([true, true]);
+                listeners.onDragMove({ clientX: 100, clientY: 80 });
+                expect(lastCall()).toEqual([false, false]);
+
+                listeners.onDragMove({ clientX: 100, clientY: 10 });
                 listeners.onDragEnd();
                 expect(lastCall()).toEqual([false, false]);
                 tabs.dispose();
             } finally {
                 Object.assign(controller, original);
             }
+        });
+
+        test('a tab added or removed mid-drag lays the drop areas out again', () => {
+            const reach = jest.spyOn(Tab.prototype, 'setDropAreaReach');
+            const { tabs } = createTabsForDropTest();
+            tabs.openPanel(createMockPanel('a'));
+            tabs.openPanel(createMockPanel('b'));
+            const list: HTMLElement = (tabs as any)._tabsList;
+            fireEvent.dragEnter(list);
+            reach.mockClear();
+            const called = () =>
+                reach.mock.contexts.map((tab: any) => tab.panel.id);
+
+            // the new tab gets its bands, and its neighbours measure again
+            tabs.openPanel(createMockPanel('c'));
+            expect(called()).toEqual(['a', 'b', 'c']);
+            expect(reach.mock.calls.every(([a]) => a === true)).toBe(true);
+
+            reach.mockClear();
+            tabs.delete('a');
+            expect(called()).toEqual(['b', 'c']);
+
+            // with no drag over the strip, changes measure nothing
+            fireEvent.dragLeave(list);
+            reach.mockClear();
+            tabs.openPanel(createMockPanel('d'));
+            expect(reach).not.toHaveBeenCalled();
+            reach.mockRestore();
+            tabs.dispose();
         });
     });
 });
