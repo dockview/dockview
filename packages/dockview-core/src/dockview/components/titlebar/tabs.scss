@@ -505,16 +505,6 @@
     );
 }
 
-.dv-groupview-header-right .dv-tabs-container.dv-vertical > .dv-tab {
-    margin: var(
-        --dv-tab-margin,
-        #{dv.ref('vertical-tab-margin-inline')}
-            #{dv.ref('vertical-tab-margin-outer')}
-            #{dv.ref('vertical-tab-margin-inline')}
-            #{dv.ref('vertical-tab-margin-inner')}
-    );
-}
-
 // Rails follow the strip's model: the corners facing the dock take
 // `--dv-vertical-tab-content-side-border-radius` (a pill unless a theme sets
 // it), so a connected theme can square them off as its strip tabs are.
@@ -527,6 +517,14 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
 .dv-groupview-header-right .dv-tabs-container.dv-vertical > .dv-tab {
     border-radius: $rail-inner $rail-outer $rail-outer $rail-inner;
+    // Mirrored: the outer margin goes on the right.
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+    );
 }
 
 // A tab collapsed out of a horizontal strip (dragged away, or folded into a
