@@ -29,6 +29,15 @@
     );
 }
 
+// Graphite's tabs stay labels on the band.
+.dockview-theme-graphite:where(.dockview-base-colors),
+.dockview-theme-graphite-dark:where(.dockview-base-colors) {
+    --dv-activegroup-visiblepanel-tab-background-color: transparent;
+    --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+}
+
 // These spaced themes show drops as a border only.
 .dockview-theme-abyss-spaced:where(.dockview-base-colors),
 .dockview-theme-light-spaced:where(.dockview-base-colors) {

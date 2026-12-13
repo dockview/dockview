@@ -20,6 +20,8 @@ import {
     themeGithubLightSpaced,
     themeSlate,
     themeSlateDark,
+    themeGraphite,
+    themeGraphiteDark,
     themeBase,
 } from 'dockview-react';
 
@@ -142,6 +144,18 @@ export const themeConfig = [
         id: themeSlateDark,
         label: 'Slate Dark',
         key: '**[Slate Dark](/demo?theme=slateDark)**',
+        text: '',
+    },
+    {
+        id: themeGraphite,
+        label: 'Graphite',
+        key: '**[Graphite](/demo?theme=graphite)**',
+        text: 'Cards on a canvas with flat tabs on a band at the top of each card',
+    },
+    {
+        id: themeGraphiteDark,
+        label: 'Graphite Dark',
+        key: '**[Graphite Dark](/demo?theme=graphiteDark)**',
         text: '',
     },
     {

@@ -11,6 +11,8 @@ import {
     themeGithubDarkSpaced,
     themeGithubLight,
     themeGithubLightSpaced,
+    themeGraphite,
+    themeGraphiteDark,
     themeLight,
     themeLightSpaced,
     themeMonokai,
@@ -132,6 +134,16 @@ describe('theme', () => {
             name: 'darkRounded',
             className: 'dockview-theme-dark-rounded',
         },
+        {
+            theme: themeGraphite,
+            name: 'graphite',
+            className: 'dockview-theme-graphite',
+        },
+        {
+            theme: themeGraphiteDark,
+            name: 'graphiteDark',
+            className: 'dockview-theme-graphite-dark',
+        },
     ];
 
     test.each(allThemes)('theme $name has the expected name and className', ({
@@ -176,6 +188,7 @@ describe('theme', () => {
                 themeGithubDarkSpaced,
                 themeSlateDark,
                 themeDarkRounded,
+                themeGraphiteDark,
             ];
             for (const theme of darkThemes) {
                 expect(theme.colorScheme).toBe('dark');
@@ -191,6 +204,7 @@ describe('theme', () => {
                 themeGithubLight,
                 themeGithubLightSpaced,
                 themeSlate,
+                themeGraphite,
             ];
             for (const theme of lightThemes) {
                 expect(theme.colorScheme).toBe('light');
@@ -279,6 +293,16 @@ describe('theme', () => {
 
         test('dark rounded uses line drops', () => {
             expect(themeDarkRounded.dndTabIndicator).toBe('line');
+        });
+
+        test('graphite themes are cards 8px apart with the spaced drop settings', () => {
+            for (const theme of [themeGraphite, themeGraphiteDark]) {
+                expect(theme.gap).toBe(8);
+                expect(theme.edgeGroupCollapsedSize).toBe(38);
+                expect(theme.dndTabIndicator).toBe('line');
+                expect(theme.dndPanelOverlay).toBe('group');
+                expect(theme.dndOverlayMounting).toBe('absolute');
+            }
         });
     });
 

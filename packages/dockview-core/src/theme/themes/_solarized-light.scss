@@ -75,14 +75,7 @@
 
     --dv-drag-over-background-color: rgba(38, 139, 210, 0.1);
     --dv-tabs-and-actions-container-background-color: var(--dv-color-sol-base3);
-    --dv-activegroup-visiblepanel-tab-background-color: #e8e2d0;
-    --dv-activegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-sol-base3
-    );
     --dv-inactivegroup-visiblepanel-tab-background-color: #e8e2d0;
-    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-sol-base3
-    );
     // See the solarized-light mixin: darkened muted tones for AA.
     --dv-activegroup-hiddenpanel-tab-color: #5f747b;
     --dv-inactivegroup-visiblepanel-tab-color: #5b6464;
@@ -96,4 +89,6 @@
     --dv-context-menu-border-color: var(--dv-color-sol-base1);
 
     --dv-floating-group-border: 2px solid rgba(238, 232, 213, 0.5);
+
+    @include dockview-spaced-tab-colors();
 }

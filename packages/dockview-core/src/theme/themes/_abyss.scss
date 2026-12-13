@@ -72,17 +72,8 @@
 
     --dv-tabs-and-actions-container-background-color: var(--dv-color-abyss);
 
-    --dv-activegroup-visiblepanel-tab-background-color: var(
-        --dv-color-abyss-lighter
-    );
-    --dv-activegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-abyss-light
-    );
     --dv-inactivegroup-visiblepanel-tab-background-color: var(
         --dv-color-abyss-lighter
-    );
-    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-abyss-light
     );
 
     --dv-activegroup-hiddenpanel-tab-color: var(
@@ -102,4 +93,6 @@
     // Drops use the outline blue, as the insertion line does: the purple
     // accent is under 3:1 on this background.
     --dv-edge-dock-indicator-color: #{dv.ref('paneview-active-outline-color')};
+
+    @include dockview-spaced-tab-colors();
 }

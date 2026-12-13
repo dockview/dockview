@@ -77,17 +77,8 @@
     --dv-tabs-and-actions-container-background-color: var(
         --dv-color-gh-light-canvas-default
     );
-    --dv-activegroup-visiblepanel-tab-background-color: var(
-        --dv-color-gh-light-border
-    );
-    --dv-activegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-gh-light-canvas-default
-    );
     --dv-inactivegroup-visiblepanel-tab-background-color: var(
         --dv-color-gh-light-border
-    );
-    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-gh-light-canvas-default
     );
     --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-gh-light-fg-muted);
     // The visible-panel tab sits on the `gh-light-border` pill here.
@@ -100,4 +91,6 @@
     --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.04);
 
     --dv-floating-group-border: 2px solid rgba(208, 215, 222, 0.5);
+
+    @include dockview-spaced-tab-colors();
 }

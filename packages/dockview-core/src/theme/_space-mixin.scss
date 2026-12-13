@@ -3,7 +3,7 @@
     // dockview sets --dv-group-gap from the theme object's gap.
     --dv-spacing-padding: var(--dv-group-gap, 10px);
     --dv-tab-font-size: 13px;
-    --dv-border-radius: 12px;
+    --dv-border-radius: 8px;
     @include dv.declare(dv.$radius-tokens);
     // Split into block (top/bottom) and inline (left/right) parts so the
     // multi-row wrap rule below can subtract the exact vertical margin from
@@ -61,4 +61,19 @@
 
     // The tab margin already insets the overflow button from the strip edges.
     --dv-tabs-overflow-dropdown-height: auto;
+}
+
+// The tab colours of the built-in spaced themes: only the selected tab is a
+// pill, tinted with the accent in the focused group and neutral (the theme's
+// own) in the others; unselected tabs are bare labels with a hover fill.
+// Not part of `dockview-spaced`, which stays layout only. Include it after the
+// theme's own tab colours.
+@mixin dockview-spaced-tab-colors {
+    --dv-activegroup-visiblepanel-tab-background-color: #{dv.mix(
+            dv.ref('accent-color'),
+            20%,
+            dv.ref('tabs-and-actions-container-background-color')
+        )};
+    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
 }

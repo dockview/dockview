@@ -252,6 +252,28 @@ export const themeSlateDark: DockviewTheme = {
     dndTabIndicator: 'line',
 };
 
+/**
+ * Cards on a canvas with flat tabs: each card's strip is a band a step off its
+ * content, and the selected tab stands out by its label.
+ */
+export const themeGraphite: DockviewTheme = {
+    name: 'graphite',
+    className: 'dockview-theme-graphite',
+    colorScheme: 'light',
+    ...spacedThemeSettings,
+    gap: 8,
+    edgeGroupCollapsedSize: 38,
+};
+
+export const themeGraphiteDark: DockviewTheme = {
+    name: 'graphiteDark',
+    className: 'dockview-theme-graphite-dark',
+    colorScheme: 'dark',
+    ...spacedThemeSettings,
+    gap: 8,
+    edgeGroupCollapsedSize: 38,
+};
+
 export const themeDarkRounded: DockviewTheme = {
     name: 'darkRounded',
     className: 'dockview-theme-dark-rounded',

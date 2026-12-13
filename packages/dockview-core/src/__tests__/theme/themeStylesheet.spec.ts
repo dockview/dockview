@@ -292,6 +292,41 @@ describe('theme stylesheet', () => {
         expect(d.get('--dv-tab-shoulder-size')).toBe('10px');
     });
 
+    test.each([
+        '.dockview-theme-graphite',
+        '.dockview-theme-graphite-dark',
+    ])('%s declares cards with flat tabs on a band', (className) => {
+        const d = declarationsOf(className);
+        expect(d.get('--dv-spacing-padding')).toBe('var(--dv-group-gap, 10px)');
+        expect(d.get('--dv-tabs-and-actions-container-height')).toBe('38px');
+        expect(d.get('--dv-content-background-color')).toMatch(
+            /^var\(--dv-background-color\b/
+        );
+        expect(
+            d.get('--dv-activegroup-visiblepanel-tab-background-color')
+        ).toBe('transparent');
+        // Its dividers survive `.dockview-base-colors`.
+        expect(d.get('--_dv-layout-tab-divider')).toBe('initial');
+    });
+
+    test('the spaced themes tint the selected tab with the accent', () => {
+        for (const className of spaced.slice(1)) {
+            const d = declarationsOf(className);
+            expect(
+                d.get('--dv-activegroup-visiblepanel-tab-background-color')
+            ).toMatch(/^color-mix\(in srgb, var\(--dv-accent-color\b/);
+            expect(
+                d.get('--dv-activegroup-hiddenpanel-tab-background-color')
+            ).toBe('transparent');
+        }
+        // The layout part alone leaves a theme's tab colours alone.
+        expect(
+            declarationsOf('.dockview-spaced').has(
+                '--dv-activegroup-visiblepanel-tab-background-color'
+            )
+        ).toBe(false);
+    });
+
     test('dark rounded declares its drop border', () => {
         const d = declarationsOf('.dockview-theme-dark-rounded');
         expect(d.get('--dv-drag-over-border')).toMatch(

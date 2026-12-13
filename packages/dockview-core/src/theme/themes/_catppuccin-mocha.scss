@@ -75,17 +75,8 @@
     --dv-tabs-and-actions-container-background-color: var(
         --dv-color-mocha-mantle
     );
-    --dv-activegroup-visiblepanel-tab-background-color: var(
-        --dv-color-mocha-surface0
-    );
-    --dv-activegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-mocha-mantle
-    );
     --dv-inactivegroup-visiblepanel-tab-background-color: var(
         --dv-color-mocha-surface0
-    );
-    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
-        --dv-color-mocha-mantle
     );
     --dv-activegroup-hiddenpanel-tab-color: var(--dv-color-mocha-subtext1);
     --dv-inactivegroup-visiblepanel-tab-color: var(--dv-color-mocha-subtext0);
@@ -95,4 +86,6 @@
     --dv-tab-inactive-hover-background-color: var(--dv-color-mocha-surface0);
 
     --dv-floating-group-border: 2px solid var(--dv-color-mocha-crust);
+
+    @include dockview-spaced-tab-colors();
 }

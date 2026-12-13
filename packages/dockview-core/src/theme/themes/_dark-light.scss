@@ -124,10 +124,7 @@
     //
     --dv-tabs-and-actions-container-background-color: white;
     //
-    --dv-activegroup-visiblepanel-tab-background-color: #e2e4ee;
-    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
     --dv-inactivegroup-visiblepanel-tab-background-color: #e2e4ee;
-    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
     //
     --dv-activegroup-hiddenpanel-tab-color: #717588;
     --dv-inactivegroup-visiblepanel-tab-color: rgb(90, 94, 120);
@@ -142,4 +139,6 @@
 
     --dv-scrollbar-background-color: rgba(0, 0, 0, 0.25);
     --dv-floating-group-border: 2px solid rgba(255, 255, 255, 0.1);
+
+    @include dockview-spaced-tab-colors();
 }
