@@ -49,3 +49,10 @@
     --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
 }
+
+// Visual Studio draws a 2px accent under its strip, which would sit between
+// the folder tab and the content; connected, the folder tab marks the active
+// tab instead.
+.dockview-theme-vs:where(.dockview-tabs-connected) {
+    --dv-tabs-and-actions-container-border-bottom-width: 0px;
+}

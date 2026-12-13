@@ -357,6 +357,20 @@ describe('theme stylesheet', () => {
                 '.dockview-spaced:where(.dockview-tabs-connected)'
             ).get('--dv-tab-margin')
         ).toBe('var(--dv-tab-margin-block, 0px) 0 0 0');
+        // ...and drops a theme's own inset for uneven margins, which its
+        // even ones replace.
+        expect(
+            declarationsOf('.dockview-spaced').get(
+                '--_dv-layout-wrap-row-inset'
+            )
+        ).toBe('initial');
+        // Visual Studio's accent under the strip would part the folder tab
+        // from the content.
+        expect(
+            declarationsOf(
+                '.dockview-theme-vs:where(.dockview-tabs-connected)'
+            ).get('--dv-tabs-and-actions-container-border-bottom-width')
+        ).toBe('0px');
         // The sheet layout's 3px top margin is all a wrapped row loses.
         expect(
             declarationsOf('.dockview-theme-slate').get(

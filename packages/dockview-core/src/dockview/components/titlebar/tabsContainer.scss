@@ -22,11 +22,16 @@
         // multi-row height; only the tab list grows downward.
         align-items: flex-start;
 
+        // One row: the strip's height less its bottom border, which the
+        // border-box strip draws inside that height.
         > .dv-pre-actions-container,
         > .dv-left-actions-container,
         > .dv-right-actions-container,
         > .dv-void-container {
-            height: #{dv.ref('tabs-and-actions-container-height')};
+            height: calc(
+                #{dv.ref('tabs-and-actions-container-height')} -
+                    var(--dv-tabs-and-actions-container-border-bottom-width, 0px)
+            );
         }
     }
 

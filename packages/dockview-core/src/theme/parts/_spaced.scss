@@ -8,6 +8,9 @@
 
 .dockview-spaced {
     @include dockview-design-space-mixin();
+    // Its even block margins replace a theme's own, so a theme's wrap inset
+    // for uneven ones (Slate's) no longer applies.
+    --_dv-layout-wrap-row-inset: initial;
 }
 
 // Loaded after connected tabs, this part would put back the even block
@@ -16,4 +19,5 @@
 .dockview-spaced:where(.dockview-tabs-connected) {
     --dv-tab-margin: var(--dv-tab-margin-block, 0px) 0 0 0;
     --dv-bottom-header-tab-margin: 0 0 var(--dv-tab-margin-block, 0px) 0;
+    --_dv-layout-wrap-row-inset: var(--dv-tab-margin-block, 0px);
 }
