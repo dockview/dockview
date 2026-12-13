@@ -307,8 +307,9 @@ describe('theme stylesheet', () => {
         ).toBe('transparent');
         // Its dividers survive `.dockview-base-colors`.
         expect(d.get('--_dv-layout-tab-divider')).toBe('initial');
-        // ...except beside the selected tab.
-        expect(d.get('--dv-active-tab-divider-color')).toBe('transparent');
+        // ...except beside a hovered tab; the selected tab keeps them.
+        expect(d.get('--dv-hover-tab-divider-color')).toBe('transparent');
+        expect(d.has('--dv-active-tab-divider-color')).toBe(false);
     });
 
     test('the spaced themes tint the selected tab with the accent', () => {

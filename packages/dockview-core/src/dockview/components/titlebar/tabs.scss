@@ -1,5 +1,31 @@
 @use '../../../theme/tokens' as dv;
 
+// The dividers either side of the selected tab follow
+// `--dv-active-tab-divider-color` (connected tabs make them transparent so the
+// shoulders fill the gap), and those either side of a hovered unselected tab,
+// whose hover fill needs no separating, `--dv-hover-tab-divider-color`. Where
+// a divider is beside both, the hover token wins, then the selected one.
+// Unset, each falls back to `$divider`.
+@mixin divider-states($divider) {
+    > .dv-tab:not(.dv-active-tab):hover::before,
+    > .dv-tab:not(.dv-active-tab):hover + .dv-tab::before {
+        background-color: var(--dv-hover-tab-divider-color, #{$divider});
+    }
+
+    > .dv-tab.dv-active-tab::before,
+    > .dv-tab.dv-active-tab + .dv-tab::before {
+        background-color: var(--dv-active-tab-divider-color, #{$divider});
+    }
+
+    > .dv-tab.dv-active-tab + .dv-tab:not(.dv-active-tab):hover::before,
+    > .dv-tab:not(.dv-active-tab):hover + .dv-tab.dv-active-tab::before {
+        background-color: var(
+            --dv-hover-tab-divider-color,
+            var(--dv-active-tab-divider-color, #{$divider})
+        );
+    }
+}
+
 .dv-tabs-container {
     display: flex;
     position: relative;
@@ -191,13 +217,7 @@
 
         // Dividers either side of the selected tab; connected tabs make
         // these transparent so the shoulders fill the gap.
-        > .dv-tab.dv-active-tab::before,
-        > .dv-tab.dv-active-tab + .dv-tab::before {
-            background-color: var(
-                --dv-active-tab-divider-color,
-                #{dv.ref('tab-divider-color')}
-            );
-        }
+        @include divider-states(#{dv.ref('tab-divider-color')});
 
         // Connected-tab shoulders: the pseudo-element spans the tab plus a
         // shoulder-size square either side, and two mask tiles cut the concave
@@ -258,7 +278,7 @@
 
         // The strip's divider, turned across the rail: the same length (full
         // width unless a theme sets one) and width, centred, and hidden beside
-        // the selected tab by the same `--dv-active-tab-divider-color`.
+        // the selected or a hovered tab by the same tokens.
         .dv-tab {
             &:not(:first-child)::before {
                 top: calc(-0.5 * var(--dv-vertical-tab-gap, 0px));
@@ -273,16 +293,9 @@
             }
         }
 
-        > .dv-tab.dv-active-tab::before,
-        > .dv-tab.dv-active-tab + .dv-tab::before {
-            background-color: var(
-                --dv-active-tab-divider-color,
-                var(
-                    --dv-vertical-tab-divider-color,
-                    #{dv.ref('tab-divider-color')}
-                )
-            );
-        }
+        @include divider-states(
+            var(--dv-vertical-tab-divider-color, #{dv.ref('tab-divider-color')})
+        );
     }
 
 

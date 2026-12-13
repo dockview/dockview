@@ -274,6 +274,10 @@ export const cssVariableGroups: CssVariableGroup[] = [
             text: 'Divider colour either side of the visible panel’s tab, on the strip and on rails; defaults to `--dv-tab-divider-color` (or `--dv-vertical-tab-divider-color` on a rail).',
         },
         {
+            key: '--dv-hover-tab-divider-color',
+            text: 'Divider colour either side of a hovered unselected tab, on the strip and on rails; defaults to the divider colour. Set it to `transparent` to drop the dividers beside a tab while its hover fill shows. Beside both a hovered and the selected tab, this wins over `--dv-active-tab-divider-color`.',
+        },
+        {
             key: '--dv-vertical-tab-divider-color',
             text: 'Divider colour on vertical rails; defaults to `--dv-tab-divider-color`.',
         },
