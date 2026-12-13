@@ -298,7 +298,7 @@ describe('theme stylesheet', () => {
     ])('%s declares cards with flat tabs on a band', (className) => {
         const d = declarationsOf(className);
         expect(d.get('--dv-spacing-padding')).toBe('var(--dv-group-gap, 10px)');
-        expect(d.get('--dv-tabs-and-actions-container-height')).toBe('38px');
+        expect(d.get('--dv-tabs-and-actions-container-height')).toBe('34px');
         expect(d.get('--dv-content-background-color')).toMatch(
             /^var\(--dv-background-color\b/
         );
@@ -320,6 +320,15 @@ describe('theme stylesheet', () => {
             ).toMatch(/^color-mix\(in srgb, var\(--dv-accent-color\b/);
             expect(
                 d.get('--dv-activegroup-hiddenpanel-tab-background-color')
+            ).toBe('transparent');
+        }
+        // ...and keep it under `.dockview-base-colors`, which re-declares the
+        // colour tokens after every theme.
+        for (const className of spaced.slice(1)) {
+            expect(
+                declarationsOf(`${className}:where(.dockview-base-colors)`).get(
+                    '--dv-activegroup-hiddenpanel-tab-background-color'
+                )
             ).toBe('transparent');
         }
         // The layout part alone leaves a theme's tab colours alone.

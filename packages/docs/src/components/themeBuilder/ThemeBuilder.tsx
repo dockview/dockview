@@ -11,6 +11,7 @@ import {
     encodeState,
     exportCss,
     exportTs,
+    hasOwnCardLayout,
     inheritedSettings,
     initialState,
     isBase,
@@ -617,17 +618,24 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                                 />
                             </div>
                         ))}
-                        <Segmented
-                            label="Groups"
-                            value={state.cards ? 'cards' : 'flat'}
-                            options={[
-                                { value: 'flat', label: 'Flat' },
-                                { value: 'cards', label: 'Cards' },
-                            ]}
-                            onChange={(v) =>
-                                commit({ ...state, cards: v === 'cards' })
-                            }
-                        />
+                        {hasOwnCardLayout(state) ? (
+                            <div className={styles.row}>
+                                <span className={styles.rowLabel}>Groups</span>
+                                <span>Cards, as this theme lays them out</span>
+                            </div>
+                        ) : (
+                            <Segmented
+                                label="Groups"
+                                value={state.cards ? 'cards' : 'flat'}
+                                options={[
+                                    { value: 'flat', label: 'Flat' },
+                                    { value: 'cards', label: 'Cards' },
+                                ]}
+                                onChange={(v) =>
+                                    commit({ ...state, cards: v === 'cards' })
+                                }
+                            />
+                        )}
                         <Segmented
                             label="Tabs"
                             value={state.connectedTabs ? 'connected' : 'plain'}

@@ -12,15 +12,17 @@
 
     // Tabs sit inset in the band, so a hover fill reads as a rounded pill with
     // room above and below; the gap between them holds the divider.
-    --dv-tab-margin-block: 5px;
+    --dv-tab-margin-block: 4px;
     --dv-tab-margin-inline: 0px;
     --dv-tab-gap: 6px;
     --dv-tab-border-radius: 6px;
     --dv-tab-padding-inline: 14px;
     --dv-tab-font-size: 14px;
     --dv-active-tab-font-weight: 600;
-    --dv-tabs-and-actions-container-height: 38px;
-    --dv-header-padding: 0 4px;
+    --dv-tabs-and-actions-container-height: 34px;
+    // One length: the header pads its two ends with it (top and bottom on a
+    // rail), matching the tabs' inset above and below.
+    --dv-header-padding: 4px;
 
     // The band is the strip colour; the content is the background.
     --dv-content-background-color: #{dv.ref('background-color')};

@@ -262,7 +262,7 @@ export const themeGraphite: DockviewTheme = {
     colorScheme: 'light',
     ...spacedThemeSettings,
     gap: 8,
-    edgeGroupCollapsedSize: 38,
+    edgeGroupCollapsedSize: 34,
 };
 
 export const themeGraphiteDark: DockviewTheme = {
@@ -271,7 +271,7 @@ export const themeGraphiteDark: DockviewTheme = {
     colorScheme: 'dark',
     ...spacedThemeSettings,
     gap: 8,
-    edgeGroupCollapsedSize: 38,
+    edgeGroupCollapsedSize: 34,
 };
 
 export const themeDarkRounded: DockviewTheme = {

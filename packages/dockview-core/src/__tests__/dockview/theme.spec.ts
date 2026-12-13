@@ -298,7 +298,7 @@ describe('theme', () => {
         test('graphite themes are cards 8px apart with the spaced drop settings', () => {
             for (const theme of [themeGraphite, themeGraphiteDark]) {
                 expect(theme.gap).toBe(8);
-                expect(theme.edgeGroupCollapsedSize).toBe(38);
+                expect(theme.edgeGroupCollapsedSize).toBe(34);
                 expect(theme.dndTabIndicator).toBe('line');
                 expect(theme.dndPanelOverlay).toBe('group');
                 expect(theme.dndOverlayMounting).toBe('absolute');

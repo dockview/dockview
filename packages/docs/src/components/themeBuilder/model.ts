@@ -54,11 +54,28 @@ export const initialState = (base = themeBase.name): BuilderState => ({
     settings: {},
 });
 
+/**
+ * The base theme lays groups out as cards or sheets of its own (the spaced
+ * themes, Slate, Graphite). `dockview-spaced` would only undo that layout, so
+ * the builder keeps it off for them.
+ */
+export const hasOwnCardLayout = (state: BuilderState) => {
+    const { className } = themeByName(state.base);
+    return (
+        className.endsWith('-spaced') ||
+        /^dockview-theme-(slate|graphite)(-dark)?$/.test(className)
+    );
+};
+
+/** Whether the card layout is added: asked for, and not already the theme's. */
+export const cardsOn = (state: BuilderState) =>
+    state.cards && !hasOwnCardLayout(state);
+
 export function classNameOf(state: BuilderState): string {
     const theme = themeByName(state.base);
     return [
         state.derived && !isBase(state) ? 'dockview-base-colors' : '',
-        state.cards ? 'dockview-spaced' : '',
+        cardsOn(state) ? 'dockview-spaced' : '',
         state.connectedTabs ? 'dockview-tabs-connected' : '',
         theme.className,
     ]
@@ -77,7 +94,7 @@ export const CARD_SETTINGS: SettingOverrides = {
 /** The base theme, plus the spaced settings when cards are on. */
 function startingTheme(state: BuilderState): DockviewTheme {
     const theme = themeByName(state.base);
-    return state.cards ? { ...theme, ...spacedThemeSettings } : theme;
+    return cardsOn(state) ? { ...theme, ...spacedThemeSettings } : theme;
 }
 
 /** The settings before any edit: the theme's own, plus the card layout's. */
@@ -91,7 +108,7 @@ export function inheritedSettings(state: BuilderState): SettingOverrides {
         dndPanelOverlay: theme.dndPanelOverlay,
         dndTabIndicator: theme.dndTabIndicator,
     };
-    return state.cards ? { ...own, ...CARD_SETTINGS } : own;
+    return cardsOn(state) ? { ...own, ...CARD_SETTINGS } : own;
 }
 
 /** Every setting the builder's theme object carries beyond the base theme's (and the spaced settings, with cards). */
@@ -142,7 +159,7 @@ export function exportTs(state: BuilderState): string {
     const hasCss = overrideEntries(state).length > 0;
     const classes = [
         state.derived && !isBase(state) ? 'dockview-base-colors' : '',
-        state.cards ? 'dockview-spaced' : '',
+        cardsOn(state) ? 'dockview-spaced' : '',
         state.connectedTabs ? 'dockview-tabs-connected' : '',
         `\${${importName}.className}`,
         hasCss ? 'my-theme' : '',
@@ -151,13 +168,13 @@ export function exportTs(state: BuilderState): string {
         .join(' ');
 
     const lines = [
-        state.cards
+        cardsOn(state)
             ? `import { DockviewTheme, ${importName}, spacedThemeSettings } from 'dockview';`
             : `import { DockviewTheme, ${importName} } from 'dockview';`,
         '',
         'const myTheme: DockviewTheme = {',
         `    ...${importName},`,
-        ...(state.cards ? ['    ...spacedThemeSettings,'] : []),
+        ...(cardsOn(state) ? ['    ...spacedThemeSettings,'] : []),
         `    name: 'my-theme',`,
     ];
     if (classes !== `\${${importName}.className}`) {

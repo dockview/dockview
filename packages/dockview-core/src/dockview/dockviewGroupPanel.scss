@@ -103,4 +103,34 @@
             )
         );
     }
+
+    // A divider shared with a hovered tab follows the hover token first, as
+    // on the strip (tabs.scss).
+    > .dv-tab.dv-active-tab + .dv-tab:not(.dv-active-tab):hover::before,
+    > .dv-tab:not(.dv-active-tab):hover + .dv-tab.dv-active-tab::before {
+        background-color: var(
+            --dv-hover-tab-divider-color,
+            var(
+                --dv-collapsed-edge-active-tab-divider-color,
+                var(--dv-active-tab-divider-color, #{dv.ref('tab-divider-color')})
+            )
+        );
+    }
+
+    &.dv-vertical > .dv-tab.dv-active-tab + .dv-tab:not(.dv-active-tab):hover::before,
+    &.dv-vertical > .dv-tab:not(.dv-active-tab):hover + .dv-tab.dv-active-tab::before {
+        background-color: var(
+            --dv-hover-tab-divider-color,
+            var(
+                --dv-collapsed-edge-active-tab-divider-color,
+                var(
+                    --dv-active-tab-divider-color,
+                    var(
+                        --dv-vertical-tab-divider-color,
+                        #{dv.ref('tab-divider-color')}
+                    )
+                )
+            )
+        );
+    }
 }
