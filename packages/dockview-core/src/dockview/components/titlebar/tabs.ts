@@ -56,10 +56,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _scrollbar: Scrollbar | null = null;
 
     private _tabs: IValueDisposable<Tab>[] = [];
-    // HTML5 drags over the strip, counted across its child elements' enter
-    // and leave events; see `_setDropAreas`.
-    private _html5DragDepth = 0;
+    // Drags under way, by backend; see `_updateDropAreas`.
+    private _html5Dragging = false;
+    private _pointerDragging = false;
     private _dropAreasActive = false;
+    // Ends an HTML5 drag in the strip's own window (it can be a popout).
+    private readonly _html5DragEnd = new MutableDisposable();
     private _overflowRefreshPending = false;
     private readonly _tabMap = new Map<string, IValueDisposable<Tab>>();
     private selectedIndex = -1;
@@ -519,61 +521,40 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // its own transfer payload + iframe-shield cleanup.
             PointerDragController.getInstance().onDragEnd((e) => {
                 this._reorder.handlePointerDragEnd(e);
-                this._setDropAreas(false);
+                this._pointerDragging = false;
+                this._updateDropAreas();
             }),
-            // Tabs reach their drop areas across the gaps while a drag is
-            // over the strip, so the gap where a line-mode insertion line is
-            // drawn is droppable too. The HTML5 listeners below track that
-            // with enter/leave; the pointer backend checks each move.
+            // Tabs reach their drop areas across the gaps for the length of a
+            // drag, so the gap where a line-mode insertion line is drawn is
+            // droppable too. They are in place before the pointer reaches
+            // the strip: one that started reaching on entering it would miss
+            // the first event there, which the browser (or the pointer
+            // controller) has already hit-tested.
+            PointerDragController.getInstance().onDragStart(() => {
+                this._pointerDragging = true;
+                this._updateDropAreas();
+            }),
+            // An HTML5 drag announces itself with a `dragenter` wherever it
+            // first enters the page. The strip's own one covers a popout,
+            // whose window this listener does not see.
+            addDisposableListener(
+                window,
+                'dragenter',
+                () => this._startHtml5Drag(),
+                true
+            ),
             addDisposableListener(
                 this._tabsList,
                 'dragenter',
-                () => {
-                    this._html5DragDepth++;
-                    this._setDropAreas(true);
-                },
+                () => this._startHtml5Drag(),
                 true
             ),
-            addDisposableListener(
-                this._tabsList,
-                'dragleave',
-                () => {
-                    this._html5DragDepth = Math.max(
-                        0,
-                        this._html5DragDepth - 1
-                    );
-                    if (this._html5DragDepth === 0) {
-                        this._setDropAreas(false);
-                    }
-                },
-                true
-            ),
-            // A drop on the strip ends it here; the drag can also end anywhere
-            // else, so the window resets it too.
-            addDisposableListener(
-                this._tabsList,
-                'drop',
-                () => this._endHtml5Drag(),
-                true
-            ),
-            addDisposableListener(
-                window,
-                'drop',
-                () => this._endHtml5Drag(),
-                true
-            ),
-            addDisposableListener(
-                window,
-                'dragend',
-                () => this._endHtml5Drag(),
-                true
-            ),
+            this._html5DragEnd,
             // Pointer-event mirror of the HTML5 dragover / dragleave handlers
             // below. Drives smooth-reorder for `dndStrategy: 'pointer'` and
             // for touch drags in `'auto'`.
             PointerDragController.getInstance().onDragMove((e) => {
                 this._reorder.handlePointerDragMove(e.clientX, e.clientY);
-                this._setDropAreas(this._containsPoint(e.clientX, e.clientY));
             }),
             addDisposableListener(this.element, 'pointerdown', (event) => {
                 if (event.defaultPrevented) {
@@ -882,9 +863,28 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._focusTab(activeIndex > -1 ? activeIndex : 0);
     }
 
-    private _endHtml5Drag(): void {
-        this._html5DragDepth = 0;
-        this._setDropAreas(false);
+    private _startHtml5Drag(): void {
+        if (this._html5Dragging) {
+            return;
+        }
+        this._html5Dragging = true;
+        this._updateDropAreas();
+
+        // The drag ends with a drop or a `dragend` in the strip's window.
+        // One that ends outside the window (an external drag taken away
+        // again) sends neither, but mouse events resume after any drag, so
+        // the next pointer move ends it too.
+        const win = this._tabsList.ownerDocument.defaultView ?? window;
+        const end = () => {
+            this._html5DragEnd.value = Disposable.NONE;
+            this._html5Dragging = false;
+            this._updateDropAreas();
+        };
+        this._html5DragEnd.value = new CompositeDisposable(
+            addDisposableListener(win, 'drop', end, true),
+            addDisposableListener(win, 'dragend', end, true),
+            addDisposableListener(win, 'pointermove', end, true)
+        );
     }
 
     /**
@@ -898,19 +898,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         }
     }
 
-    /** Whether a viewport point is over the tab list. */
-    private _containsPoint(x: number, y: number): boolean {
-        const rect = this._tabsList.getBoundingClientRect();
-        return (
-            x >= rect.left &&
-            x <= rect.right &&
-            y >= rect.top &&
-            y <= rect.bottom
-        );
-    }
-
-    /** Reach every tab's drop area across its gaps, or take it back. */
-    private _setDropAreas(active: boolean): void {
+    /** Reach every tab's drop area across its gaps while a drag is under way. */
+    private _updateDropAreas(): void {
+        const active = this._html5Dragging || this._pointerDragging;
         if (this._dropAreasActive === active) {
             return;
         }

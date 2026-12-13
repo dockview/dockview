@@ -175,6 +175,9 @@ describe('tabs', () => {
 
             expect(mockTab1.updateDragAndDropState).toHaveBeenCalledTimes(1);
             expect(mockTab2.updateDragAndDropState).toHaveBeenCalledTimes(1);
+
+            (cut as any)._tabs = [];
+            cut.dispose();
         });
     });
 
@@ -1790,67 +1793,57 @@ describe('tabs', () => {
             return { tabs, list, child, lastCall };
         }
 
-        test('reach while an HTML5 drag is over the strip, across its children', () => {
-            const { tabs, list, child, lastCall } = setup();
-            fireEvent.dragEnter(list);
-            expect(lastCall()).toEqual([true, true]);
-
-            // moving onto a tab: the tab is entered before the strip is left
-            fireEvent.dragEnter(child);
-            fireEvent.dragLeave(list);
-            expect(lastCall()).toEqual([true, true]);
-
-            fireEvent.dragLeave(child);
-            expect(lastCall()).toEqual([false, false]);
-            tabs.dispose();
-        });
-
-        test('a drop or drag end anywhere takes them back', () => {
+        test('reach from the moment an HTML5 drag enters the page', () => {
             const { tabs, list, lastCall } = setup();
-            fireEvent.dragEnter(list);
-            fireEvent.dragEnter(list);
-            fireEvent(window, new Event('dragend'));
-            expect(lastCall()).toEqual([false, false]);
+            // entering anywhere, before the drag reaches the strip
+            fireEvent.dragEnter(document.body);
+            expect(lastCall()).toEqual([true, true]);
 
+            // moving about, on or off the strip, keeps them
             fireEvent.dragEnter(list);
-            fireEvent.drop(list);
-            expect(lastCall()).toEqual([false, false]);
+            fireEvent.dragLeave(list);
+            fireEvent.dragLeave(document.body);
+            expect(lastCall()).toEqual([true, true]);
             tabs.dispose();
         });
 
-        test('reach while a pointer drag is over the strip', () => {
+        test('a drop, a drag end or the next pointer move takes them back', () => {
+            const { tabs, list, lastCall } = setup();
+            for (const end of [
+                () => fireEvent(window, new Event('dragend')),
+                () => fireEvent.drop(document.body),
+                // a drag that left the window ends with neither
+                () => fireEvent(window, new Event('pointermove')),
+            ]) {
+                fireEvent.dragEnter(list);
+                expect(lastCall()).toEqual([true, true]);
+                end();
+                expect(lastCall()).toEqual([false, false]);
+            }
+            tabs.dispose();
+        });
+
+        test('reach for the length of a pointer drag', () => {
             // Capture this strip's own subscriptions to the shared controller.
             const controller = PointerDragController.getInstance() as any;
             const listeners: Record<string, (e?: any) => void> = {};
             const original = {
-                onDragMove: controller.onDragMove,
+                onDragStart: controller.onDragStart,
                 onDragEnd: controller.onDragEnd,
             };
-            for (const name of ['onDragMove', 'onDragEnd'] as const) {
+            for (const name of ['onDragStart', 'onDragEnd'] as const) {
                 controller[name] = (cb: (e?: any) => void) => {
                     listeners[name] = cb;
                     return { dispose: () => undefined };
                 };
             }
             try {
-                const { tabs, list, lastCall } = setup();
-                jest.spyOn(list, 'getBoundingClientRect').mockReturnValue({
-                    left: 0,
-                    top: 0,
-                    right: 200,
-                    bottom: 30,
-                } as DOMRect);
-
-                // a drag elsewhere on the page leaves this strip alone
-                listeners.onDragMove({ clientX: 300, clientY: 10 });
-                expect(lastCall()).toEqual([undefined, undefined]);
-
-                listeners.onDragMove({ clientX: 100, clientY: 10 });
+                const { tabs, lastCall } = setup();
+                listeners.onDragStart();
                 expect(lastCall()).toEqual([true, true]);
-                listeners.onDragMove({ clientX: 100, clientY: 80 });
-                expect(lastCall()).toEqual([false, false]);
-
-                listeners.onDragMove({ clientX: 100, clientY: 10 });
+                // pointer moves belong to the drag, not the end of one
+                fireEvent(window, new Event('pointermove'));
+                expect(lastCall()).toEqual([true, true]);
                 listeners.onDragEnd();
                 expect(lastCall()).toEqual([false, false]);
                 tabs.dispose();
@@ -1879,8 +1872,8 @@ describe('tabs', () => {
             tabs.delete('a');
             expect(called()).toEqual(['b', 'c']);
 
-            // with no drag over the strip, changes measure nothing
-            fireEvent.dragLeave(list);
+            // with no drag under way, changes measure nothing
+            fireEvent(window, new Event('dragend'));
             reach.mockClear();
             tabs.openPanel(createMockPanel('d'));
             expect(reach).not.toHaveBeenCalled();

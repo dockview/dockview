@@ -328,7 +328,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-collapsed-edge-active-tab-divider-color',
-            text: 'Divider colour either side of that tab; defaults to `--dv-active-tab-divider-color`. Set it to the divider colour when that tab looks like the others, so the rail keeps its dividers.',
+            text: 'Divider colour either side of that tab, on rails in either direction; defaults to `--dv-active-tab-divider-color`. Set it to the divider colour when that tab looks like the others, so the rail keeps its dividers (Dark Rounded and Slate set `--dv-tab-divider-color`; a theme that colours its vertical rails with `--dv-vertical-tab-divider-color` sets that here too).',
         },
         {
             key: '--dv-edge-peek-border',
