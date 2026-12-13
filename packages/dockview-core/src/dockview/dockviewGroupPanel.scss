@@ -76,3 +76,31 @@
         )
     );
 }
+
+// The dividers either side of that tab. A theme that draws it like any
+// other tab on a collapsed rail keeps them, so the rail stays evenly divided.
+.dv-groupview.dv-groupview-edge.dv-edge-collapsed.dv-inactive-group
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container {
+    > .dv-tab.dv-active-tab::before,
+    > .dv-tab.dv-active-tab + .dv-tab::before {
+        background-color: var(
+            --dv-collapsed-edge-active-tab-divider-color,
+            var(--dv-active-tab-divider-color, #{dv.ref('tab-divider-color')})
+        );
+    }
+
+    &.dv-vertical > .dv-tab.dv-active-tab::before,
+    &.dv-vertical > .dv-tab.dv-active-tab + .dv-tab::before {
+        background-color: var(
+            --dv-collapsed-edge-active-tab-divider-color,
+            var(
+                --dv-active-tab-divider-color,
+                var(
+                    --dv-vertical-tab-divider-color,
+                    #{dv.ref('tab-divider-color')}
+                )
+            )
+        );
+    }
+}

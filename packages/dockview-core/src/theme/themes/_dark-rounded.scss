@@ -88,6 +88,7 @@
     --dv-collapsed-edge-visiblepanel-tab-background-color: transparent;
     --dv-collapsed-edge-visiblepanel-tab-color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
     --dv-collapsed-edge-tab-marker-color: transparent;
+    --dv-collapsed-edge-active-tab-divider-color: #{dv.ref('tab-divider-color')};
 
     // Fixed values this theme was designed with.
     --dv-drag-over-background-color: rgba(83, 89, 93, 0.5);

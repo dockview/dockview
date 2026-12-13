@@ -327,6 +327,10 @@ export const cssVariableGroups: CssVariableGroup[] = [
             text: 'Active-tab marker colour on that tab.',
         },
         {
+            key: '--dv-collapsed-edge-active-tab-divider-color',
+            text: 'Divider colour either side of that tab; defaults to `--dv-active-tab-divider-color`. Set it to the divider colour when that tab looks like the others, so the rail keeps its dividers.',
+        },
+        {
             key: '--dv-edge-peek-border',
             text: 'Border of the auto-hide peek and its title bar (a full `border` value).',
         },

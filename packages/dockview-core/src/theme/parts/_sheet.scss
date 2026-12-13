@@ -59,6 +59,7 @@
     --dv-collapsed-edge-visiblepanel-tab-background-color: transparent;
     --dv-collapsed-edge-visiblepanel-tab-color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
     --dv-collapsed-edge-tab-marker-color: transparent;
+    --dv-collapsed-edge-active-tab-divider-color: #{dv.ref('tab-divider-color')};
 
     // The peek already reads as a group (canvas frame over the content sheet),
     // so round it like one and use the floating shadow instead of a border.
