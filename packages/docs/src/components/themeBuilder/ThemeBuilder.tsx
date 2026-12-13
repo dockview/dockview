@@ -621,7 +621,7 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                         {hasOwnCardLayout(state) ? (
                             <div className={styles.row}>
                                 <span className={styles.rowLabel}>Groups</span>
-                                <span>Cards, as this theme lays them out</span>
+                                <span>Built into this theme</span>
                             </div>
                         ) : (
                             <Segmented

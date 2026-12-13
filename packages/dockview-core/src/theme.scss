@@ -1,8 +1,9 @@
 // The theme stylesheet. Each theme and layout part lives in its own partial
 // under theme/; the order below is the cascade order. Base colours and spaced
 // come after every theme, so either added next to a theme overrides it.
-// Connected tabs comes before Slate and Dark Rounded, which build on it and
-// tune their own tabs, so those keep their values when it is added to them.
+// Connected tabs comes after every theme but Slate and Dark Rounded, which
+// build on it and tune their own tabs, so those keep their values when it is
+// added to them and it overrides the rest.
 @use 'theme/roots';
 @use 'theme/themes/base';
 @use 'theme/themes/dark-light';
@@ -14,10 +15,10 @@
 @use 'theme/themes/solarized-light';
 @use 'theme/themes/github-dark';
 @use 'theme/themes/github-light';
+@use 'theme/themes/graphite';
 @use 'theme/parts/connected-tabs';
 @use 'theme/themes/slate';
 @use 'theme/themes/dark-rounded';
-@use 'theme/themes/graphite';
 @use 'theme/parts/base-colors';
 @use 'theme/parts/spaced';
 @use 'theme/context-menu';

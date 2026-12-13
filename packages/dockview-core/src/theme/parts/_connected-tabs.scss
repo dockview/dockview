@@ -1,3 +1,5 @@
+@use '../tokens' as dv;
+
 // ─── Connected "folder" tabs ─────────────────────────────────────────────────
 // Token-only (rendering is in tabs.scss). Enable with
 // `.dockview-tabs-connected` or include in a theme, setting
@@ -30,4 +32,14 @@
     --dv-tab-border-radius: 10px;
     --dv-tab-shoulder-size: 8px;
     @include dockview-connected-tabs-mixin();
+}
+
+// Graphite's tabs are labels inset in the band. Connected, the selected one is
+// the folder tab: the content colour, standing on the band's floor so its
+// shoulders meet the content.
+.dockview-theme-graphite:where(.dockview-tabs-connected),
+.dockview-theme-graphite-dark:where(.dockview-tabs-connected) {
+    --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
+    --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
+    --dv-tab-margin: 4px 0 0 0;
 }

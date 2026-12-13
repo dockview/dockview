@@ -46,7 +46,7 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 
 ### Layout
 
-- `src/theme.scss` is an index of partials. Its `@use` order is the cascade order. `dockview-base-colors` and `dockview-spaced` come after every theme, so either added next to a theme overrides it. `dockview-tabs-connected` comes before Slate and Dark Rounded, which build on it and tune their own tabs, so those keep their values when it is added to them. A new theme built on a part goes after that part.
+- `src/theme.scss` is an index of partials. Its `@use` order is the cascade order. `dockview-base-colors` and `dockview-spaced` come after every theme, so either added next to a theme overrides it. `dockview-tabs-connected` comes after every other theme, so added next to one it overrides it, and before Slate and Dark Rounded, which build on it and tune their own tabs, so those keep their values when it is added to them. A new theme goes before the parts, unless it builds on one: then it goes after that part.
 - `theme/_tokens.scss` is the token registry: the default of every derived token, as an expression of the five base tokens (`--dv-background-color`, `--dv-foreground-color`, `--dv-accent-color`, `--dv-spacing`, `--dv-border-radius`).
 - `theme/_roots.scss` re-declares the registry at each theme root. `theme/themes/` holds each theme family with its spaced variant; `theme/parts/` holds the layout parts.
 - Only partials (`_*.scss`) belong under `theme/`. The CSS build compiles every non-partial `.scss` under `src/` into `dockview.css`.
