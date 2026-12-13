@@ -66,6 +66,7 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 ### Layout switches
 
 - Private `--_dv-layout-*` variables pass state between layout parts (the spaced and sheet layouts set them; `dockview-base-colors` reads them). Theme roots reset them to `initial` so they don't reach a nested dock. A new layout part that hides separators or tab dividers must set them too.
+- `--_dv-layout-wrap-row-inset` and `--_dv-layout-wrap-column-inset` are what a wrapped tab loses to its margins across the strip and across a rail; the wrap rules in `tabs.scss` read them, and they default to twice `--dv-tab-margin-block`. Connected tabs, the sheet layout and Dark Rounded set them, and `dockview-spaced` clears them. A theme or part whose tab margins (or rail tab margins) are not that even pair must set them, or wrapped rows and columns come out the wrong size.
 
 ### Adding or changing a token
 
