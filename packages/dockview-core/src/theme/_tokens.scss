@@ -165,7 +165,16 @@ $defaults: -set(
 // ── Fixed defaults ─────────────────────────────────────────────────────────
 $defaults: -set($defaults, 'tabs-and-actions-container-height', 35px);
 $defaults: -set($defaults, 'tabs-and-actions-container-font-size', 13px);
-$defaults: -set($defaults, 'tab-margin', 0);
+// Tab margins, by side relative to the content: `outer` is the edge of the
+// strip away from it, `inner` the edge facing it, `inline` each end along the
+// strip. A bottom header or a right rail mirrors outer and inner. Rails
+// default to the strip's.
+$defaults: -set($defaults, 'tab-margin-outer', 0px);
+$defaults: -set($defaults, 'tab-margin-inner', 0px);
+$defaults: -set($defaults, 'tab-margin-inline', 0px);
+$defaults: -set($defaults, 'vertical-tab-margin-outer', ref('tab-margin-outer'));
+$defaults: -set($defaults, 'vertical-tab-margin-inner', ref('tab-margin-inner'));
+$defaults: -set($defaults, 'vertical-tab-margin-inline', ref('tab-margin-inline'));
 $defaults: -set($defaults, 'tab-close-icon-size', 11px);
 $defaults: -set($defaults, 'tab-marker-size', 2px);
 $defaults: -set($defaults, 'focus-ring-width', 2px);

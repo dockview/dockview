@@ -18,7 +18,6 @@
     --dv-tab-font-size: inherit;
     --dv-border-radius: 0px;
     @include dv.declare(dv.$radius-tokens);
-    --dv-tab-margin: 0;
     // Tab dividers are opt-in. Also the context-menu / overflow-list border;
     // declared, not left unset, so `var()` consumers without a fallback stay
     // valid.

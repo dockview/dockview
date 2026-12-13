@@ -9,7 +9,11 @@
     box-sizing: border-box;
     color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
 
-    margin: #{dv.ref('tab-margin')};
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-outer')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-inner')}
+    );
     display: flex;
     align-items: center;
     flex-shrink: 0;

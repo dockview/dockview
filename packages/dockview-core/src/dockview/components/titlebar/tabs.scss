@@ -54,17 +54,14 @@
         // below the tabs. Give each wrapped tab the base row height so every
         // row matches the single-row header height (no gap, and the header
         // grows in whole-row increments).
-        // Subtract the tab's cross-axis margin so each wrapped row stays
-        // exactly one header tall: both block margins, or the inset a layout
-        // with uneven ones sets (`--_dv-layout-wrap-row-inset`). The strip's
-        // bottom border is drawn inside its height, so it comes off too.
+        // Subtract the tab's margins across the strip, so each wrapped row
+        // stays exactly one header tall. The strip's bottom border is drawn
+        // inside its height, so it comes off too.
         .dv-tab {
             height: calc(
                 #{dv.ref('tabs-and-actions-container-height')} -
-                    var(
-                        --_dv-layout-wrap-row-inset,
-                        calc(2 * var(--dv-tab-margin-block, 0px))
-                    ) -
+                    #{dv.ref('tab-margin-outer')} -
+                    #{dv.ref('tab-margin-inner')} -
                     var(--dv-tabs-and-actions-container-border-bottom-width, 0px)
             );
         }
@@ -130,16 +127,12 @@
         // mirroring the horizontal rule that pins tabs to the fixed row height.
         // Falls back to auto (natural per-tab height) when the module hasn't set
         // the variable, so core-only wrap is unchanged.
-        // Less the tab's margins across the rail: both block margins, or the
-        // inset a layout whose rail margins differ sets
-        // (`--_dv-layout-wrap-column-inset`).
+        // Less the tab's margins across the rail.
         .dv-tab {
             width: calc(
                 #{dv.ref('tabs-and-actions-container-height')} -
-                    var(
-                        --_dv-layout-wrap-column-inset,
-                        calc(2 * var(--dv-tab-margin-block, 0px))
-                    )
+                    #{dv.ref('vertical-tab-margin-outer')} -
+                    #{dv.ref('vertical-tab-margin-inner')}
             );
             height: var(--dv-wrap-vertical-tab-height, auto);
         }
@@ -213,7 +206,7 @@
     }
 
     &.dv-horizontal {
-        // Horizontal only: vertical rails use `--dv-vertical-tab-margin`.
+        // Horizontal only: vertical rails use `--dv-vertical-tab-gap`.
         column-gap: var(--dv-tab-gap, 0px);
         padding: var(--dv-tabs-container-padding, 0px);
 
@@ -348,7 +341,13 @@
     font-size: var(--dv-tab-font-size);
     // Unset tokens leave the weight inherited.
     font-weight: var(--dv-tab-font-weight);
-    margin: #{dv.ref('tab-margin')};
+    // Outer edge (away from the content), along, inner edge, along. A set
+    // `--dv-tab-margin` (the shorthand dockview has always read) wins.
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-outer')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-inner')}
+    );
     border-radius: #{dv.ref('tab-border-radius')};
     // Block the browser's native pan so the pointer drag source can run
     // its long-press arming without Chrome firing pointercancel mid-gesture.
@@ -443,8 +442,12 @@
 }
 
 .dv-groupview-header-bottom .dv-tabs-container.dv-horizontal > .dv-tab {
-    // A theme with a tab inset toward the header's outer edge flips it here.
-    margin: var(--dv-bottom-header-tab-margin, #{dv.ref('tab-margin')});
+    // Below the content, the outer edge is the strip's bottom.
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-inner')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-outer')}
+    );
     border-radius: var(
             --dv-tab-content-side-border-radius,
             #{dv.ref('tab-border-radius')}
@@ -490,7 +493,26 @@
         --dv-vertical-tab-border-radius,
         #{dv.ref('tab-border-radius')}
     );
-    margin: var(--dv-vertical-tab-margin, #{dv.ref('tab-margin')});
+    // A rail reads along its length, so `inline` is its top and bottom; the
+    // outer edge is the side away from the content (left, unless the rail is
+    // on the right).
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+    );
+}
+
+.dv-groupview-header-right .dv-tabs-container.dv-vertical > .dv-tab {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+    );
 }
 
 // Rails follow the strip's model: the corners facing the dock take

@@ -342,53 +342,40 @@ describe('theme stylesheet', () => {
         ).toBe(false);
     });
 
-    test('connected tabs stand on the floor of a strip that insets its tabs', () => {
+    test('tab margins are separate tokens by side, which the wrap rules read', () => {
+        // Connected tabs meet the content: no inner margin, spaced by the gap.
         const d = declarationsOf('.dockview-tabs-connected');
-        expect(d.get('--dv-tab-margin')).toBe(
-            'var(--dv-tab-margin-block, 0px) 0 0 0'
-        );
-        expect(d.get('--dv-bottom-header-tab-margin')).toBe(
-            '0 0 var(--dv-tab-margin-block, 0px) 0'
-        );
-        // A wrapped row subtracts only the margin above.
-        expect(d.get('--_dv-layout-wrap-row-inset')).toBe(
-            'var(--dv-tab-margin-block, 0px)'
-        );
-        // `dockview-spaced`, loaded after, keeps that footing with connected.
+        expect(d.get('--dv-tab-margin-inner')).toBe('0px');
+        expect(d.get('--dv-tab-margin-inline')).toBe('0px');
+        // `dockview-spaced`, loaded after, keeps that with connected.
         expect(
             declarationsOf(
                 '.dockview-spaced:where(.dockview-tabs-connected)'
-            ).get('--dv-tab-margin')
-        ).toBe('var(--dv-tab-margin-block, 0px) 0 0 0');
-        // ...and drops a theme's own inset for uneven margins, which its
-        // even ones replace.
-        expect(
-            declarationsOf('.dockview-spaced').get(
-                '--_dv-layout-wrap-row-inset'
-            )
-        ).toBe('initial');
+            ).get('--dv-tab-margin-inner')
+        ).toBe('0px');
         // An accent under the strip (Visual Studio's) would part the folder
         // tab from the content.
         expect(
             d.get('--dv-tabs-and-actions-container-border-bottom-width')
         ).toBe('0px');
-        // A wrapped rail column loses the rail tabs' side margins.
-        expect(
-            declarationsOf('.dockview-tabs-connected').get(
-                '--_dv-layout-wrap-column-inset'
+        // The sheet's 3px inset sits on the outer edge only.
+        const slate = declarationsOf('.dockview-theme-slate');
+        expect(slate.get('--dv-tab-margin-outer')).toBe('3px');
+        expect(slate.get('--dv-tab-margin-inner')).toBe('0px');
+        // No theme or part sets a margin shorthand, which wrapped rows and
+        // columns could not read, or the old private wrap insets.
+        const shorthands = rules.filter((rule) =>
+            rule.declarations.some(([property]) =>
+                [
+                    '--dv-tab-margin',
+                    '--dv-bottom-header-tab-margin',
+                    '--dv-vertical-tab-margin',
+                    '--_dv-layout-wrap-row-inset',
+                    '--_dv-layout-wrap-column-inset',
+                ].includes(property)
             )
-        ).toBe('var(--dv-tab-shoulder-size)');
-        expect(
-            declarationsOf('.dockview-theme-dark-rounded').get(
-                '--_dv-layout-wrap-column-inset'
-            )
-        ).toBe('0px');
-        // The sheet layout's 3px top margin is all a wrapped row loses.
-        expect(
-            declarationsOf('.dockview-theme-slate').get(
-                '--_dv-layout-wrap-row-inset'
-            )
-        ).toBe('3px');
+        );
+        expect(shorthands.map((rule) => rule.selectors.join(', '))).toEqual([]);
     });
 
     test('dark rounded declares its drop border', () => {

@@ -5,17 +5,14 @@
     --dv-tab-font-size: 13px;
     --dv-border-radius: 8px;
     @include dv.declare(dv.$radius-tokens);
-    // Split into block (top/bottom) and inline (left/right) parts so the
-    // multi-row wrap rule below can subtract the exact vertical margin from
-    // the wrapped-tab height (calc can't read a component out of the
-    // `--dv-tab-margin` shorthand).
-    --dv-tab-margin-block: 4px;
+    // Pills inset 4px from both edges of the strip and of a rail, a quarter
+    // rem apart along them.
+    --dv-tab-margin-outer: 4px;
+    --dv-tab-margin-inner: 4px;
     --dv-tab-margin-inline: 0.25rem;
-    --dv-tab-margin: var(--dv-tab-margin-block) var(--dv-tab-margin-inline);
-    // Margins are physical under a rail's vertical writing mode, so swap the
-    // parts to keep `--dv-tab-margin-block` setting the pill's thickness.
-    --dv-vertical-tab-margin: var(--dv-tab-margin-inline)
-        var(--dv-tab-margin-block);
+    --dv-vertical-tab-margin-outer: 4px;
+    --dv-vertical-tab-margin-inner: 4px;
+    --dv-vertical-tab-margin-inline: 0.25rem;
     // No block padding: the pill's thickness is the strip height minus margins.
     --dv-tab-padding-block: 0px;
     --dv-tab-padding-inline: 12px;

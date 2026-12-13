@@ -25,7 +25,6 @@
     // ── Derived dockview tokens ──────────────────────────────────────────────
     --dv-tabs-and-actions-container-height: 35px;
     --dv-tab-font-size: 13px;
-    --dv-tab-margin: 0;
     --dv-tab-border-radius: 4px;
     // Shoulders the same size as the corner radius, so the base flare and the
     // top corner read as one curve.
@@ -81,8 +80,8 @@
 
     // Rails match the strip: flush tabs filling the rail, rounded on the outer
     // side and square where they face the dock.
-    --dv-vertical-tab-margin: 0;
-    --_dv-layout-wrap-column-inset: 0px;
+    --dv-vertical-tab-margin-outer: 0px;
+    --dv-vertical-tab-margin-inner: 0px;
     --dv-vertical-tab-content-side-border-radius: 0px;
     // A collapsed rail has nothing open, so no tab reads as selected there
     // (as editors show no active marker while their side bar is closed).

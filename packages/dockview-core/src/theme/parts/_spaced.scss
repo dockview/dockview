@@ -8,17 +8,11 @@
 
 .dockview-spaced {
     @include dockview-design-space-mixin();
-    // Its even block margins replace a theme's own, so a theme's wrap inset
-    // for uneven ones (Slate's) no longer applies.
-    --_dv-layout-wrap-row-inset: initial;
-    --_dv-layout-wrap-column-inset: initial;
 }
 
-// Loaded after connected tabs, this part would put back the even block
-// margins; with both, the folder tab keeps connected's footing (the inset
-// above it only, mirrored on a bottom header), which its wrap inset assumes.
+// Loaded after connected tabs, this part would put back the inner inset; with
+// both, the folder tab keeps meeting the content.
 .dockview-spaced:where(.dockview-tabs-connected) {
-    --dv-tab-margin: var(--dv-tab-margin-block, 0px) 0 0 0;
-    --dv-bottom-header-tab-margin: 0 0 var(--dv-tab-margin-block, 0px) 0;
-    --_dv-layout-wrap-row-inset: var(--dv-tab-margin-block, 0px);
+    --dv-tab-margin-inner: 0px;
+    --dv-tab-margin-inline: 0px;
 }

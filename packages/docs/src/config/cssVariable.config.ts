@@ -81,24 +81,32 @@ export const cssVariableGroups: CssVariableGroup[] = [
             text: 'Font size of tab labels; `inherit` follows the strip font size.',
         },
         {
-            key: '--dv-tab-margin',
-            text: 'Margin around each tab. A top-only value insets a rounded tab from the strip edge.',
+            key: '--dv-tab-margin-outer',
+            text: 'Tab margin on the edge of the strip away from the content (the top of a strip above it, the bottom of one below it). Multi-row strips subtract it with `--dv-tab-margin-inner`, so each row stays one strip tall.',
         },
         {
-            key: '--dv-tab-margin-block',
-            text: 'The cross-axis part of the tab margin, when a theme sets it; multi-row strips subtract it so each row stays one strip tall.',
+            key: '--dv-tab-margin-inner',
+            text: 'Tab margin on the edge of the strip facing the content. `0` stands a tab on the strip’s floor, as connected tabs do; with `--dv-tab-margin-outer` it insets a rounded tab from one edge only.',
         },
         {
             key: '--dv-tab-margin-inline',
-            text: 'The main-axis part of the tab margin, when a theme sets it (the spaced layout does).',
+            text: 'Tab margin at each end along the strip, on top of `--dv-tab-gap`.',
         },
         {
-            key: '--dv-bottom-header-tab-margin',
-            text: 'Tab margin when the strip sits below the content; defaults to `--dv-tab-margin`.',
+            key: '--dv-tab-margin',
+            text: 'A margin shorthand for every tab. When set it replaces the three margins above everywhere (strips and rails, either side), as it did before they existed, but multi-row strips cannot read it, so prefer the separate margins.',
         },
         {
-            key: '--dv-vertical-tab-margin',
-            text: 'Tab margin on vertical rails (physical, under the rail’s vertical writing mode), for insetting tabs from the rail’s sides; defaults to `--dv-tab-margin`. Space tabs along the rail with `--dv-vertical-tab-gap`.',
+            key: '--dv-vertical-tab-margin-outer',
+            text: 'Tab margin on the side of a vertical rail away from the content; defaults to `--dv-tab-margin-outer`. Multi-column rails subtract it with `--dv-vertical-tab-margin-inner`.',
+        },
+        {
+            key: '--dv-vertical-tab-margin-inner',
+            text: 'Tab margin on the side of a vertical rail facing the content; defaults to `--dv-tab-margin-inner`.',
+        },
+        {
+            key: '--dv-vertical-tab-margin-inline',
+            text: 'Tab margin at each end along a vertical rail; defaults to `--dv-tab-margin-inline`. Space tabs along the rail with `--dv-vertical-tab-gap`.',
         },
         {
             key: '--dv-vertical-tab-gap',

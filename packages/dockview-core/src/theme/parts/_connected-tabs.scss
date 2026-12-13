@@ -22,9 +22,9 @@
     // Rail pills: the strip's gap along the rail (dividers sit in it) and an
     // inset from the rail's sides.
     --dv-vertical-tab-gap: var(--dv-tab-gap);
-    --dv-vertical-tab-margin: 0 calc(var(--dv-tab-shoulder-size) / 2);
-    // Those side margins are what a wrapped rail column loses.
-    --_dv-layout-wrap-column-inset: var(--dv-tab-shoulder-size);
+    --dv-vertical-tab-margin-outer: calc(var(--dv-tab-shoulder-size) / 2);
+    --dv-vertical-tab-margin-inner: calc(var(--dv-tab-shoulder-size) / 2);
+    --dv-vertical-tab-margin-inline: 0px;
 
     --dv-tab-transition-duration: 0.1s;
 }
@@ -35,13 +35,10 @@
     --dv-tab-shoulder-size: 8px;
     @include dockview-connected-tabs-mixin();
 
-    // A folder tab stands on the strip's floor (hangs from its ceiling on a
-    // bottom header) so its shoulders meet the content. A theme that insets its
-    // tabs (the spaced layout's block margin) keeps the inset above them only,
-    // and a wrapped row loses just that.
-    --dv-tab-margin: var(--dv-tab-margin-block, 0px) 0 0 0;
-    --dv-bottom-header-tab-margin: 0 0 var(--dv-tab-margin-block, 0px) 0;
-    --_dv-layout-wrap-row-inset: var(--dv-tab-margin-block, 0px);
+    // A folder tab meets the content, so nothing on its inner side; a theme's
+    // outer inset stays. Tabs are spaced by the gap (the shoulders fill it).
+    --dv-tab-margin-inner: 0px;
+    --dv-tab-margin-inline: 0px;
     // The folder tab marks the active tab; an accent under the strip (Visual
     // Studio's) would sit between it and the content.
     --dv-tabs-and-actions-container-border-bottom-width: 0px;
