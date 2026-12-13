@@ -13,6 +13,8 @@
     // The 3px top inset lets the tab's rounded corners show against the canvas.
     --dv-tabs-and-actions-container-height: 32px;
     --dv-tab-margin: 3px 0 0 0;
+    // A wrapped row's tab loses only that 3px, so rows stay 32px.
+    --_dv-layout-wrap-row-inset: 3px;
     --dv-separator-border: transparent;
     --_dv-layout-separator: transparent;
     // Around the layout: the theme object's gap, set by dockview.

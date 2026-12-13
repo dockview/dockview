@@ -339,6 +339,26 @@ describe('theme stylesheet', () => {
         ).toBe(false);
     });
 
+    test('connected tabs stand on the floor of a strip that insets its tabs', () => {
+        const d = declarationsOf('.dockview-tabs-connected');
+        expect(d.get('--dv-tab-margin')).toBe(
+            'var(--dv-tab-margin-block, 0px) 0 0 0'
+        );
+        expect(d.get('--dv-bottom-header-tab-margin')).toBe(
+            '0 0 var(--dv-tab-margin-block, 0px) 0'
+        );
+        // A wrapped row subtracts only the margin above.
+        expect(d.get('--_dv-layout-wrap-row-inset')).toBe(
+            'var(--dv-tab-margin-block, 0px)'
+        );
+        // The sheet layout's 3px top margin is all a wrapped row loses.
+        expect(
+            declarationsOf('.dockview-theme-slate').get(
+                '--_dv-layout-wrap-row-inset'
+            )
+        ).toBe('3px');
+    });
+
     test('dark rounded declares its drop border', () => {
         const d = declarationsOf('.dockview-theme-dark-rounded');
         expect(d.get('--dv-drag-over-border')).toMatch(

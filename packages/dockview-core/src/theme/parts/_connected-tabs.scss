@@ -32,18 +32,20 @@
     --dv-tab-border-radius: 10px;
     --dv-tab-shoulder-size: 8px;
     @include dockview-connected-tabs-mixin();
+
+    // A folder tab stands on the strip's floor (hangs from its ceiling on a
+    // bottom header) so its shoulders meet the content. A theme that insets its
+    // tabs (the spaced layout's block margin) keeps the inset above them only,
+    // and a wrapped row loses just that.
+    --dv-tab-margin: var(--dv-tab-margin-block, 0px) 0 0 0;
+    --dv-bottom-header-tab-margin: 0 0 var(--dv-tab-margin-block, 0px) 0;
+    --_dv-layout-wrap-row-inset: var(--dv-tab-margin-block, 0px);
 }
 
-// Graphite's tabs are labels inset in the band. Connected, the selected one is
-// the folder tab: the content colour, standing on the band's floor (hanging
-// from its ceiling on a bottom header) so its shoulders meet the content.
+// Graphite's tabs are labels on a band a step off the content. Connected, the
+// selected one is the folder tab, so it takes the content's colour.
 .dockview-theme-graphite:where(.dockview-tabs-connected),
 .dockview-theme-graphite-dark:where(.dockview-tabs-connected) {
     --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
-    --dv-tab-margin: 4px 0 0 0;
-    --dv-bottom-header-tab-margin: 0 0 4px 0;
-    // A wrapped row's tab loses only that 4px margin, so it reaches the floor.
-    // (A rail's tabs keep even side margins, so its wrap rule is unchanged.)
-    --_dv-layout-wrap-row-inset: 4px;
 }
