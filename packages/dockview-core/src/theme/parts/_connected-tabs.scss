@@ -35,11 +35,12 @@
 }
 
 // Graphite's tabs are labels inset in the band. Connected, the selected one is
-// the folder tab: the content colour, standing on the band's floor so its
-// shoulders meet the content.
+// the folder tab: the content colour, standing on the band's floor (hanging
+// from its ceiling on a bottom header) so its shoulders meet the content.
 .dockview-theme-graphite:where(.dockview-tabs-connected),
 .dockview-theme-graphite-dark:where(.dockview-tabs-connected) {
     --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-tab-margin: 4px 0 0 0;
+    --dv-bottom-header-tab-margin: 0 0 4px 0;
 }
