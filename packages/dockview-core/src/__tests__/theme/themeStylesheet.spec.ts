@@ -93,9 +93,9 @@ describe('theme stylesheet', () => {
                 if (!THEME_CLASS.test(selector)) {
                     continue;
                 }
-                // A class, or a theme with the base-colours part.
+                // A class, or a theme combined with a part at no added weight.
                 if (
-                    !/^\.dockview-[\w-]+(:where\(\.dockview-base-colors\))?$/.test(
+                    !/^\.dockview-[\w-]+(:where\(\.dockview-(base-colors|tabs-connected)\))?$/.test(
                         selector
                     )
                 ) {
