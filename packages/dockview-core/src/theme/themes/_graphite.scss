@@ -32,6 +32,8 @@
     // keeps too.
     --dv-tab-divider-length: 45%;
     --_dv-layout-tab-divider: initial;
+    // None beside the selected tab, which needs no separating.
+    --dv-active-tab-divider-color: transparent;
 
     // Rails: labels with the same dividers.
     --dv-collapsed-edge-visiblepanel-tab-background-color: transparent;
