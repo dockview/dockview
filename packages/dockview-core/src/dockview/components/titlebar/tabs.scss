@@ -55,11 +55,15 @@
         // row matches the single-row header height (no gap, and the header
         // grows in whole-row increments).
         // Subtract the tab's cross-axis margin so each wrapped row stays
-        // exactly one header tall.
+        // exactly one header tall: both block margins, or the inset a layout
+        // with uneven ones sets (`--_dv-layout-wrap-row-inset`).
         .dv-tab {
             height: calc(
                 #{dv.ref('tabs-and-actions-container-height')} -
-                    2 * var(--dv-tab-margin-block, 0px)
+                    var(
+                        --_dv-layout-wrap-row-inset,
+                        calc(2 * var(--dv-tab-margin-block, 0px))
+                    )
             );
         }
 

@@ -43,7 +43,7 @@
     --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
     --dv-tab-margin: 4px 0 0 0;
     --dv-bottom-header-tab-margin: 0 0 4px 0;
-    // The spaced wrap rule sizes a wrapped tab as the strip height less twice
-    // this; twice 2px is the 4px margin above, so wrapped tabs reach the floor.
-    --dv-tab-margin-block: 2px;
+    // A wrapped row's tab loses only that 4px margin, so it reaches the floor.
+    // (A rail's tabs keep even side margins, so its wrap rule is unchanged.)
+    --_dv-layout-wrap-row-inset: 4px;
 }
