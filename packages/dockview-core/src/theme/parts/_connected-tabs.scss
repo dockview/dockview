@@ -23,6 +23,8 @@
     // inset from the rail's sides.
     --dv-vertical-tab-gap: var(--dv-tab-gap);
     --dv-vertical-tab-margin: 0 calc(var(--dv-tab-shoulder-size) / 2);
+    // Those side margins are what a wrapped rail column loses.
+    --_dv-layout-wrap-column-inset: var(--dv-tab-shoulder-size);
 
     --dv-tab-transition-duration: 0.1s;
 }

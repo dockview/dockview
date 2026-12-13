@@ -11,6 +11,7 @@
     // Its even block margins replace a theme's own, so a theme's wrap inset
     // for uneven ones (Slate's) no longer applies.
     --_dv-layout-wrap-row-inset: initial;
+    --_dv-layout-wrap-column-inset: initial;
 }
 
 // Loaded after connected tabs, this part would put back the even block

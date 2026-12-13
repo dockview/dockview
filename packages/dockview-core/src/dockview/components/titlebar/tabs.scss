@@ -130,10 +130,16 @@
         // mirroring the horizontal rule that pins tabs to the fixed row height.
         // Falls back to auto (natural per-tab height) when the module hasn't set
         // the variable, so core-only wrap is unchanged.
+        // Less the tab's margins across the rail: both block margins, or the
+        // inset a layout whose rail margins differ sets
+        // (`--_dv-layout-wrap-column-inset`).
         .dv-tab {
             width: calc(
                 #{dv.ref('tabs-and-actions-container-height')} -
-                    2 * var(--dv-tab-margin-block, 0px)
+                    var(
+                        --_dv-layout-wrap-column-inset,
+                        calc(2 * var(--dv-tab-margin-block, 0px))
+                    )
             );
             height: var(--dv-wrap-vertical-tab-height, auto);
         }

@@ -82,6 +82,7 @@
     // Rails match the strip: flush tabs filling the rail, rounded on the outer
     // side and square where they face the dock.
     --dv-vertical-tab-margin: 0;
+    --_dv-layout-wrap-column-inset: 0px;
     --dv-vertical-tab-content-side-border-radius: 0px;
     // A collapsed rail has nothing open, so no tab reads as selected there
     // (as editors show no active marker while their side bar is closed).

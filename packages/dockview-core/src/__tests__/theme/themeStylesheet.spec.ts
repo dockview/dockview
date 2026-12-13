@@ -371,6 +371,17 @@ describe('theme stylesheet', () => {
                 '.dockview-theme-vs:where(.dockview-tabs-connected)'
             ).get('--dv-tabs-and-actions-container-border-bottom-width')
         ).toBe('0px');
+        // A wrapped rail column loses the rail tabs' side margins.
+        expect(
+            declarationsOf('.dockview-tabs-connected').get(
+                '--_dv-layout-wrap-column-inset'
+            )
+        ).toBe('var(--dv-tab-shoulder-size)');
+        expect(
+            declarationsOf('.dockview-theme-dark-rounded').get(
+                '--_dv-layout-wrap-column-inset'
+            )
+        ).toBe('0px');
         // The sheet layout's 3px top margin is all a wrapped row loses.
         expect(
             declarationsOf('.dockview-theme-slate').get(
