@@ -46,6 +46,29 @@ import {
     TabReorderController,
 } from './tabReorderController';
 
+/** A tab either side of a point, by its distance from the point. */
+interface GapCandidate {
+    tab: Tab;
+    distance: number;
+}
+
+/** A box along a strip's axis (`start`, `end`) and across it. */
+function spanOf(box: DOMRect, vertical: boolean) {
+    return vertical
+        ? {
+              start: box.top,
+              end: box.bottom,
+              crossStart: box.left,
+              crossEnd: box.right,
+          }
+        : {
+              start: box.left,
+              end: box.right,
+              crossStart: box.top,
+              crossEnd: box.bottom,
+          };
+}
+
 export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _element: HTMLElement;
     private readonly _tabsList: HTMLElement;
@@ -844,34 +867,35 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private _tabInGapAt(x: number, y: number): Tab | undefined {
         const vertical = this._direction === 'vertical';
         const along = vertical ? y : x;
-        let before: { tab: Tab; distance: number } | undefined;
-        let after: { tab: Tab; distance: number } | undefined;
+        const across = vertical ? x : y;
+        const nearest: Record<'before' | 'after', GapCandidate | undefined> = {
+            before: undefined,
+            after: undefined,
+        };
         for (const { value: tab } of this._tabs) {
-            const box = tab.element.getBoundingClientRect();
-            const [start, end] = vertical
-                ? [box.top, box.bottom]
-                : [box.left, box.right];
-            const inLine = vertical
-                ? x >= box.left && x <= box.right
-                : y >= box.top && y <= box.bottom;
-            if (!inLine || start === end) {
+            const span = spanOf(tab.element.getBoundingClientRect(), vertical);
+            if (
+                span.start === span.end ||
+                across < span.crossStart ||
+                across > span.crossEnd
+            ) {
                 continue;
             }
             // Sides by the tab's centre, distances clamped at its edges: a
             // drag event's coordinates are whole pixels, so a point the browser
             // hit-tested just past a tab's edge can read as just inside it.
-            if ((start + end) / 2 < along) {
-                const distance = Math.max(0, along - end);
-                if (!before || distance < before.distance) {
-                    before = { tab, distance };
-                }
-            } else {
-                const distance = Math.max(0, start - along);
-                if (!after || distance < after.distance) {
-                    after = { tab, distance };
-                }
+            const side =
+                (span.start + span.end) / 2 < along ? 'before' : 'after';
+            const distance = Math.max(
+                0,
+                side === 'before' ? along - span.end : span.start - along
+            );
+            const current = nearest[side];
+            if (!current || distance < current.distance) {
+                nearest[side] = { tab, distance };
             }
         }
+        const { before, after } = nearest;
         if (!before || !after) {
             return undefined;
         }
