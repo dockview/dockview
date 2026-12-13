@@ -31,7 +31,6 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 ## Config Files
 
 - `tsconfig.json` - CJS build config
-- `tsconfig.esm.json` - ESM build config
 - `jest.config.ts` - Jest configuration
 - `rolldown.config.mjs` - rolldown bundle configuration
 - `scripts/build-css.js` - Compiles + concatenates SCSS to `dist/styles/dockview.css` (`sass-embedded`)
