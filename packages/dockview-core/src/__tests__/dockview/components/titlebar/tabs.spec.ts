@@ -12,6 +12,7 @@ import { IDockviewPanelModel } from '../../../../dockview/dockviewPanelModel';
 import { fireEvent } from '@testing-library/dom';
 import { Tab } from '../../../../dockview/components/tab/tab';
 import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
+import { Droptarget } from '../../../../dnd/droptarget';
 import { createOffsetDragOverEvent } from '../../../__test_utils__/utils';
 import { TabDropIndexEvent } from '../../../../dockview/components/titlebar/tabsContainer';
 
@@ -1778,106 +1779,93 @@ describe('tabs', () => {
         });
     });
 
-    describe('tab drop areas across the gaps', () => {
+    describe('drags in the gaps between tabs', () => {
+        const box = (left: number, width: number, top = 0) =>
+            ({
+                left,
+                right: left + width,
+                top,
+                bottom: top + 30,
+                width,
+                height: 30,
+            }) as DOMRect;
+
+        // Three tabs 12px apart, a fourth wrapped onto a second row.
         function setup() {
             const { tabs } = createTabsForDropTest();
-            tabs.openPanel(createMockPanel('a'));
-            tabs.openPanel(createMockPanel('b'));
-            const reach = (tabs as any)._tabs.map((t: any) =>
-                jest.spyOn(t.value, 'setDropAreaReach')
-            );
+            for (const id of ['a', 'b', 'c', 'd']) {
+                tabs.openPanel(createMockPanel(id));
+            }
+            const all: Tab[] = (tabs as any)._tabs.map((t: any) => t.value);
+            const boxes = [
+                box(0, 100),
+                box(112, 80),
+                box(204, 80),
+                box(0, 80, 40),
+            ];
+            all.forEach((tab, i) => {
+                tab.element.getBoundingClientRect = () => boxes[i];
+            });
             const list: HTMLElement = (tabs as any)._tabsList;
-            const child = (tabs as any)._tabs[0].value.element as HTMLElement;
-            const lastCall = () =>
-                reach.map((r: jest.SpyInstance) => r.mock.calls.at(-1)?.[0]);
-            return { tabs, list, child, lastCall };
+            const ownerAt = (x: number, y: number) =>
+                (tabs as any)._tabInGapAt(x, y)?.panel.id;
+            return { tabs, all, list, ownerAt };
         }
 
-        test('reach from the moment an HTML5 drag enters the page', () => {
-            const { tabs, list, lastCall } = setup();
-            // entering anywhere, before the drag reaches the strip
-            fireEvent.dragEnter(document.body);
-            expect(lastCall()).toEqual([true, true]);
-
-            // moving about, on or off the strip, keeps them
-            fireEvent.dragEnter(list);
-            fireEvent.dragLeave(list);
-            fireEvent.dragLeave(document.body);
-            expect(lastCall()).toEqual([true, true]);
+        test('a point in a gap belongs to the nearer tab', () => {
+            const { tabs, ownerAt } = setup();
+            expect(ownerAt(104, 15)).toBe('a');
+            expect(ownerAt(108, 15)).toBe('b');
+            expect(ownerAt(200, 15)).toBe('c');
+            // a whole-pixel coordinate a fraction inside a tab still counts
+            expect(ownerAt(99, 15)).toBe('a');
             tabs.dispose();
         });
 
-        test('a drop, a drag end or the next pointer move takes them back', () => {
-            const { tabs, list, lastCall } = setup();
-            for (const end of [
-                () => fireEvent(window, new Event('dragend')),
-                () => fireEvent.drop(document.body),
-                // a drag that left the window ends with neither
-                () => fireEvent(window, new Event('pointermove')),
-            ]) {
-                fireEvent.dragEnter(list);
-                expect(lastCall()).toEqual([true, true]);
-                end();
-                expect(lastCall()).toEqual([false, false]);
-            }
+        test('nothing owns a point beside one tab only, or between rows', () => {
+            const { tabs, ownerAt } = setup();
+            // after the last tab of the first row
+            expect(ownerAt(300, 15)).toBeUndefined();
+            // beside the lone tab on the second row
+            expect(ownerAt(90, 55)).toBeUndefined();
+            // between the rows
+            expect(ownerAt(104, 35)).toBeUndefined();
             tabs.dispose();
         });
 
-        test('reach for the length of a pointer drag', () => {
-            // Capture this strip's own subscriptions to the shared controller.
-            const controller = PointerDragController.getInstance() as any;
-            const listeners: Record<string, (e?: any) => void> = {};
-            const original = {
-                onDragStart: controller.onDragStart,
-                onDragEnd: controller.onDragEnd,
-            };
-            for (const name of ['onDragStart', 'onDragEnd'] as const) {
-                controller[name] = (cb: (e?: any) => void) => {
-                    listeners[name] = cb;
-                    return { dispose: () => undefined };
-                };
-            }
+        test('an HTML5 drag on the list itself goes to the owning tab', () => {
+            const { tabs, all, list } = setup();
+            const over = jest.spyOn(Droptarget.prototype, 'forwardDragOver');
+            const leave = jest.spyOn(Droptarget.prototype, 'forwardDragLeave');
             try {
-                const { tabs, lastCall } = setup();
-                listeners.onDragStart();
-                expect(lastCall()).toEqual([true, true]);
-                // pointer moves belong to the drag, not the end of one
-                fireEvent(window, new Event('pointermove'));
-                expect(lastCall()).toEqual([true, true]);
-                listeners.onDragEnd();
-                expect(lastCall()).toEqual([false, false]);
-                tabs.dispose();
+                fireEvent(
+                    list,
+                    createOffsetDragOverEvent({ clientX: 108, clientY: 15 })
+                );
+                expect(over).toHaveBeenCalledTimes(1);
+                expect(over.mock.contexts[0]).toBe(
+                    all[1].dropTargetFor('html5')
+                );
+
+                // across the gap's middle: the other tab, and b is left
+                fireEvent(
+                    list,
+                    createOffsetDragOverEvent({ clientX: 104, clientY: 15 })
+                );
+                expect(over.mock.contexts[1]).toBe(
+                    all[0].dropTargetFor('html5')
+                );
+                expect(leave.mock.contexts).toEqual([
+                    all[1].dropTargetFor('html5'),
+                ]);
+
+                // into the owning tab: it carries on with its own events
+                fireEvent.dragEnter(all[0].element);
+                expect(leave).toHaveBeenCalledTimes(1);
             } finally {
-                Object.assign(controller, original);
+                over.mockRestore();
+                leave.mockRestore();
             }
-        });
-
-        test('a tab added or removed mid-drag lays the drop areas out again', () => {
-            const reach = jest.spyOn(Tab.prototype, 'setDropAreaReach');
-            const { tabs } = createTabsForDropTest();
-            tabs.openPanel(createMockPanel('a'));
-            tabs.openPanel(createMockPanel('b'));
-            const list: HTMLElement = (tabs as any)._tabsList;
-            fireEvent.dragEnter(list);
-            reach.mockClear();
-            const called = () =>
-                reach.mock.contexts.map((tab: any) => tab.panel.id);
-
-            // the new tab gets its bands, and its neighbours measure again
-            tabs.openPanel(createMockPanel('c'));
-            expect(called()).toEqual(['a', 'b', 'c']);
-            expect(reach.mock.calls.every(([a]) => a === true)).toBe(true);
-
-            reach.mockClear();
-            tabs.delete('a');
-            expect(called()).toEqual(['b', 'c']);
-
-            // with no drag under way, changes measure nothing
-            fireEvent(window, new Event('dragend'));
-            reach.mockClear();
-            tabs.openPanel(createMockPanel('d'));
-            expect(reach).not.toHaveBeenCalled();
-            reach.mockRestore();
             tabs.dispose();
         });
     });

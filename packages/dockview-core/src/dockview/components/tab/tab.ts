@@ -35,8 +35,6 @@ const nextTabId = (): string => `dv-tab-${_tabId++}`;
 
 export class Tab extends CompositeDisposable {
     private readonly _element: HTMLElement;
-    // Bands over the gaps either side during a drag; see setDropAreaReach.
-    private _dropAreas: HTMLElement[] = [];
     private readonly dropTarget: IDropTarget;
     private readonly pointerDropTarget: IDropTarget;
     private content: ITabRenderer | undefined = undefined;
@@ -445,55 +443,11 @@ export class Tab extends CompositeDisposable {
     }
 
     /**
-     * While a drag is over the strip, reach this tab's drop area across half
-     * the gap to each neighbour, so the gap (where the insertion line is
-     * drawn) drops into the slot it shows instead of dropping nowhere. Off
-     * otherwise, so hover and clicks keep to the tab's own box. Sized by the
-     * same measurement as the line, so the two always agree.
+     * This tab's drop target in a backend, for the strip to pass on the drags
+     * that land in the gap beside it.
      */
-    public setDropAreaReach(active: boolean): void {
-        for (const band of this._dropAreas) {
-            band.remove();
-        }
-        this._dropAreas = [];
-        if (!active) {
-            return;
-        }
-
-        const vertical = this._direction === 'vertical';
-        const sides: [Position, 'top' | 'bottom' | 'left' | 'right'][] =
-            vertical
-                ? [
-                      ['top', 'top'],
-                      ['bottom', 'bottom'],
-                  ]
-                : [
-                      ['left', 'left'],
-                      ['right', 'right'],
-                  ];
-        for (const [edge, side] of sides) {
-            const reach = this._halfGapAt(edge);
-            if (!reach) {
-                continue;
-            }
-            // A band over the gap only, so the tab's own box hit-tests as
-            // before. Physical insets: the gap is measured on screen.
-            const band = document.createElement('div');
-            band.className = 'dv-tab-drop-area';
-            const style = band.style;
-            if (vertical) {
-                style.left = '0px';
-                style.right = '0px';
-                style.height = `${reach}px`;
-            } else {
-                style.top = '0px';
-                style.bottom = '0px';
-                style.width = `${reach}px`;
-            }
-            style[side] = `${-reach}px`;
-            this._element.appendChild(band);
-            this._dropAreas.push(band);
-        }
+    dropTargetFor(backend: 'html5' | 'pointer'): IDropTarget {
+        return backend === 'html5' ? this.dropTarget : this.pointerDropTarget;
     }
 
     /**

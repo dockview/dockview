@@ -35,7 +35,7 @@ import { ITabGroup } from '../../tabGroup';
 import { TabGroupManager } from './tabGroups';
 import { ITabGroupChipRenderer } from '../../framework';
 import { DroptargetEvent, Position } from '../../../dnd/droptarget';
-import { pointerBackend } from '../../../dnd/backend';
+import { html5Backend, pointerBackend } from '../../../dnd/backend';
 import {
     ITabReorderHost,
     mainAxisCursor,
@@ -56,12 +56,6 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _scrollbar: Scrollbar | null = null;
 
     private _tabs: IValueDisposable<Tab>[] = [];
-    // Drags under way, by backend; see `_updateDropAreas`.
-    private _html5Dragging = false;
-    private _pointerDragging = false;
-    private _dropAreasActive = false;
-    // Ends an HTML5 drag in the strip's own window (it can be a popout).
-    private readonly _html5DragEnd = new MutableDisposable();
     private _overflowRefreshPending = false;
     private readonly _tabMap = new Map<string, IValueDisposable<Tab>>();
     private selectedIndex = -1;
@@ -483,29 +477,35 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this._reorder = new TabReorderController(this);
 
-        // Hit-test stop, not a drop handler. `_findTargetUnder` returns the
-        // innermost registered ancestor, and the strip registers targets on
-        // tabs and the void container only, so without this a release over the
-        // strip's padding or the smooth-reorder gap reaches the root edge
-        // target - which docks at the layout edge while
-        // `handlePointerDragEnd` also commits the reorder.
-        // `canDisplayOverlay` declines, so nothing latches here.
+        // A drag that lands on the list itself, in the gap between two tabs,
+        // goes to the nearer tab, so the gap where a line-mode insertion line
+        // is drawn drops into the slot it shows. Worked out per event, so
+        // nothing is laid out in advance or has to wait for the drag.
         //
-        // Transparent for payloads the strip does not commit, which would
-        // otherwise be stranded. `pointerReleaseOwner` decides both this and
-        // the commit in `handlePointerDragEnd`, so the two agree.
-        const tabsListPointerTarget = pointerBackend.createDropTarget(
-            this._tabsList,
-            {
-                acceptedTargetZones: ['center'],
-                canDisplayOverlay: () => false,
+        // For the pointer backend the list is also a hit-test stop.
+        // `_findTargetUnder` returns the innermost registered ancestor, so
+        // without it a release over the strip's padding or the smooth-reorder
+        // gap would reach the root edge target, which docks at the layout
+        // edge while `handlePointerDragEnd` also commits the reorder. It is
+        // transparent away from a gap for payloads the strip does not commit,
+        // which would otherwise be stranded; `pointerReleaseOwner` decides
+        // both this and the commit in `handlePointerDragEnd`, so they agree.
+        const gapTarget =
+            (backend: 'html5' | 'pointer') => (x: number, y: number) =>
+                this._tabInGapAt(x, y)?.dropTargetFor(backend);
+        const forwarders = [
+            html5Backend.createDropForwarder(this._tabsList, {
+                resolve: gapTarget('html5'),
+            }),
+            pointerBackend.createDropForwarder(this._tabsList, {
+                resolve: gapTarget('pointer'),
                 isHitTestTransparent: () =>
                     this._reorder.pointerReleaseOwner() === null,
-            }
-        );
+            }),
+        ];
 
         this.addDisposables(
-            tabsListPointerTarget,
+            ...forwarders,
             this._onOverflowTabsChange,
             this._observerDisposable,
             this._pointerActivation,
@@ -521,35 +521,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // its own transfer payload + iframe-shield cleanup.
             PointerDragController.getInstance().onDragEnd((e) => {
                 this._reorder.handlePointerDragEnd(e);
-                this._pointerDragging = false;
-                this._updateDropAreas();
             }),
-            // Tabs reach their drop areas across the gaps for the length of a
-            // drag, so the gap where a line-mode insertion line is drawn is
-            // droppable too. They are in place before the pointer reaches
-            // the strip: one that started reaching on entering it would miss
-            // the first event there, which the browser (or the pointer
-            // controller) has already hit-tested.
-            PointerDragController.getInstance().onDragStart(() => {
-                this._pointerDragging = true;
-                this._updateDropAreas();
-            }),
-            // An HTML5 drag announces itself with a `dragenter` wherever it
-            // first enters the page. The strip's own one covers a popout,
-            // whose window this listener does not see.
-            addDisposableListener(
-                window,
-                'dragenter',
-                () => this._startHtml5Drag(),
-                true
-            ),
-            addDisposableListener(
-                this._tabsList,
-                'dragenter',
-                () => this._startHtml5Drag(),
-                true
-            ),
-            this._html5DragEnd,
             // Pointer-event mirror of the HTML5 dragover / dragleave handlers
             // below. Drives smooth-reorder for `dndStrategy: 'pointer'` and
             // for touch drags in `'auto'`.
@@ -863,59 +835,47 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._focusTab(activeIndex > -1 ? activeIndex : 0);
     }
 
-    private _startHtml5Drag(): void {
-        if (this._html5Dragging) {
-            return;
-        }
-        this._html5Dragging = true;
-        this._updateDropAreas();
-
-        // The drag ends with a drop or a `dragend` in the strip's window.
-        // One that ends outside the window (an external drag taken away
-        // again) sends neither, but mouse events resume after any drag, so
-        // the next pointer move ends it too.
-        const win = this._tabsList.ownerDocument.defaultView ?? window;
-        const end = () => {
-            this._html5DragEnd.value = Disposable.NONE;
-            this._html5Dragging = false;
-            this._updateDropAreas();
-        };
-        this._html5DragEnd.value = new CompositeDisposable(
-            addDisposableListener(win, 'drop', end, true),
-            addDisposableListener(win, 'dragend', end, true),
-            addDisposableListener(win, 'pointermove', end, true)
-        );
-    }
-
     /**
-     * The tabs changed: a drag in progress measures the strip again, for the
-     * smooth reorder and for the drop areas across the gaps.
+     * The tab that owns a point in the gap between two tabs: the nearer of
+     * the two either side of it in the same row (or column, on a rail).
+     * Nothing for a point beside one tab only, before the first or after the
+     * last, or between rows.
      */
-    private _remeasureForDrag(): void {
-        this._reorder.remeasure();
-        if (this._dropAreasActive) {
-            this._measureDropAreas();
+    private _tabInGapAt(x: number, y: number): Tab | undefined {
+        const vertical = this._direction === 'vertical';
+        const along = vertical ? y : x;
+        let before: { tab: Tab; distance: number } | undefined;
+        let after: { tab: Tab; distance: number } | undefined;
+        for (const { value: tab } of this._tabs) {
+            const box = tab.element.getBoundingClientRect();
+            const [start, end] = vertical
+                ? [box.top, box.bottom]
+                : [box.left, box.right];
+            const inLine = vertical
+                ? x >= box.left && x <= box.right
+                : y >= box.top && y <= box.bottom;
+            if (!inLine || start === end) {
+                continue;
+            }
+            // Sides by the tab's centre, distances clamped at its edges: a
+            // drag event's coordinates are whole pixels, so a point the browser
+            // hit-tested just past a tab's edge can read as just inside it.
+            if ((start + end) / 2 < along) {
+                const distance = Math.max(0, along - end);
+                if (!before || distance < before.distance) {
+                    before = { tab, distance };
+                }
+            } else {
+                const distance = Math.max(0, start - along);
+                if (!after || distance < after.distance) {
+                    after = { tab, distance };
+                }
+            }
         }
-    }
-
-    /** Reach every tab's drop area across its gaps while a drag is under way. */
-    private _updateDropAreas(): void {
-        const active = this._html5Dragging || this._pointerDragging;
-        if (this._dropAreasActive === active) {
-            return;
+        if (!before || !after) {
+            return undefined;
         }
-        this._dropAreasActive = active;
-        this._measureDropAreas();
-    }
-
-    /**
-     * Lay every tab's drop areas out for the current gaps. The gaps change
-     * when a tab is added or removed, so those re-measure during a drag.
-     */
-    private _measureDropAreas(): void {
-        for (const tab of this._tabs) {
-            tab.value.setDropAreaReach(this._dropAreasActive);
-        }
+        return before.distance <= after.distance ? before.tab : after.tab;
     }
 
     setActivePanel(panel: IDockviewPanel | undefined): void {
@@ -1259,7 +1219,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // A new tab may sit between a chip and its tab group's first tab.
         this._tabGroupManager.render();
 
-        this._remeasureForDrag();
+        this._reorder.remeasure();
     }
 
     /**
@@ -1299,7 +1259,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this._tabGroupManager.render();
         this._scheduleOverflowRefresh();
-        this._remeasureForDrag();
+        this._reorder.remeasure();
     }
 
     delete(id: string): void {
@@ -1330,7 +1290,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         value.element.remove();
         this._scheduleOverflowRefresh();
 
-        this._remeasureForDrag();
+        this._reorder.remeasure();
     }
 
     private addTab(

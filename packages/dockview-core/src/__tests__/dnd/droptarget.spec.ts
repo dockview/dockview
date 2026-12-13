@@ -68,6 +68,73 @@ describe('droptarget', () => {
         expect(element.querySelector('.dv-drop-target-dropzone')).toBeNull();
     });
 
+    describe('forwarded events', () => {
+        test('draws, leaves and drops for a point a container passes on', () => {
+            const container = document.createElement('div');
+            container.append(element);
+            let position: Position | undefined;
+            droptarget = new Droptarget(element, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ['center'],
+            });
+            droptarget.onDrop((e) => (position = e.position));
+            const dropzone = () =>
+                element.querySelector('.dv-drop-target-dropzone');
+
+            const event = createOffsetDragOverEvent({
+                clientX: 10,
+                clientY: 10,
+            });
+            container.dispatchEvent(event);
+            droptarget.forwardDragOver(event as DragEvent);
+            expect(dropzone()).not.toBeNull();
+            // it allows the drop, as for its own events
+            expect(event.defaultPrevented).toBe(true);
+
+            droptarget.forwardDragLeave();
+            expect(dropzone()).toBeNull();
+
+            droptarget.forwardDragOver(
+                createOffsetDragOverEvent({
+                    clientX: 10,
+                    clientY: 10,
+                }) as DragEvent
+            );
+            droptarget.forwardDrop(new Event('drop') as DragEvent);
+            expect(position).toBe('center');
+            expect(dropzone()).toBeNull();
+        });
+
+        test('a drag moving out of it to a point it is passed is not a leave', () => {
+            const container = document.createElement('div');
+            const child = document.createElement('span');
+            element.append(child);
+            container.append(element);
+            droptarget = new Droptarget(element, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ['center'],
+            });
+            const dropzone = () =>
+                element.querySelector('.dv-drop-target-dropzone');
+
+            fireEvent(
+                child,
+                createOffsetDragEnterEvent({ clientX: 10, clientY: 10 })
+            );
+            expect(dropzone()).not.toBeNull();
+
+            // the browser enters the container, then leaves the child
+            const enter = createOffsetDragEnterEvent({
+                clientX: 10,
+                clientY: 10,
+            });
+            container.dispatchEvent(enter);
+            droptarget.forwardDragOver(enter as DragEvent);
+            fireEvent.dragLeave(child);
+            expect(dropzone()).not.toBeNull();
+        });
+    });
+
     describe('positionResolver', () => {
         const ALL: Position[] = ['left', 'right', 'top', 'bottom', 'center'];
 

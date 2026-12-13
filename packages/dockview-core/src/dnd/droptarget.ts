@@ -428,37 +428,7 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
             onDragOver: (e) => {
                 this.handleDragOver(e);
             },
-            onDragLeave: () => {
-                const target = this.options.getOverrideTarget?.();
-
-                if (target) {
-                    // Don't clear the shared anchor container immediately: the
-                    // overlay must slide to whichever target the cursor reaches
-                    // next, and HTML5 fires `dragleave` spuriously when crossing
-                    // between a target's own child elements — clearing on every
-                    // one would churn the container and kill its move transition.
-                    //
-                    // Instead *schedule* a clear: the next target rendering into
-                    // this container (its `getElements`) cancels it, so the
-                    // overlay slides; but if the drag leaves to somewhere that
-                    // doesn't re-render here (dead space, or a target in another
-                    // container), the clear fires and the overlay doesn't linger.
-                    //
-                    // The latched state must still go now: `onDragEnd` commits
-                    // `_state` when this is the actual target, so a drag that
-                    // leaves the layout and is released outside would otherwise
-                    // drop at the last hovered position.
-                    this._state = undefined;
-                    this._edge = false;
-                    this._edgeGroup = false;
-                    target.scheduleClear?.(
-                        this.options.getOverlayOutline?.() ?? this.element
-                    );
-                    return;
-                }
-
-                this.removeDropTarget();
-            },
+            onDragLeave: () => this.handleDragLeave(),
             onDragEnd: (e) => {
                 const target = this.options.getOverrideTarget?.();
 
@@ -480,32 +450,93 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
 
                 target?.clear();
             },
-            onDrop: (e) => {
-                e.preventDefault();
-
-                const state = this._state;
-                const edge = this._edge;
-                const edgeGroup = this._edgeGroup;
-
-                this.removeDropTarget();
-
-                this.options.getOverrideTarget?.()?.clear();
-
-                if (state) {
-                    // only stop the propagation of the event if we are dealing with it
-                    // which is only when the target has state
-                    e.stopPropagation();
-                    this._onDrop.fire({
-                        position: state,
-                        nativeEvent: e,
-                        edge,
-                        edgeGroup,
-                    });
-                }
-            },
+            onDrop: (e) => this.handleDrop(e),
         });
 
         this.addDisposables(this._onDrop, this._onWillShowOverlay, this.dnd);
+    }
+
+    /**
+     * Drag events a container passes on to this target for a point it owns
+     * outside its element (the gap between two tabs, say); see
+     * `IDragBackend.createDropForwarder`.
+     */
+    contains(node: Node | null): boolean {
+        return this.element.contains(node);
+    }
+
+    forwardDragOver(e: DragEvent): void {
+        // As the observer does for its own events: lets the drop fire, and
+        // takes the event's target as the one entered, so the `dragleave`
+        // from wherever the drag came from in this target is not a leave.
+        e.preventDefault();
+        this.dnd.claim(e.target);
+        this.handleDragOver(e);
+    }
+
+    forwardDragLeave(): void {
+        this.dnd.claim(null);
+        this.handleDragLeave();
+    }
+
+    forwardDrop(e: DragEvent): void {
+        this.handleDrop(e);
+    }
+
+    private handleDragLeave(): void {
+        const target = this.options.getOverrideTarget?.();
+
+        if (target) {
+            // Don't clear the shared anchor container immediately: the
+            // overlay must slide to whichever target the cursor reaches
+            // next, and HTML5 fires `dragleave` spuriously when crossing
+            // between a target's own child elements — clearing on every
+            // one would churn the container and kill its move transition.
+            //
+            // Instead *schedule* a clear: the next target rendering into
+            // this container (its `getElements`) cancels it, so the
+            // overlay slides; but if the drag leaves to somewhere that
+            // doesn't re-render here (dead space, or a target in another
+            // container), the clear fires and the overlay doesn't linger.
+            //
+            // The latched state must still go now: `onDragEnd` commits
+            // `_state` when this is the actual target, so a drag that
+            // leaves the layout and is released outside would otherwise
+            // drop at the last hovered position.
+            this._state = undefined;
+            this._edge = false;
+            this._edgeGroup = false;
+            target.scheduleClear?.(
+                this.options.getOverlayOutline?.() ?? this.element
+            );
+            return;
+        }
+
+        this.removeDropTarget();
+    }
+
+    private handleDrop(e: DragEvent): void {
+        e.preventDefault();
+
+        const state = this._state;
+        const edge = this._edge;
+        const edgeGroup = this._edgeGroup;
+
+        this.removeDropTarget();
+
+        this.options.getOverrideTarget?.()?.clear();
+
+        if (state) {
+            // only stop the propagation of the event if we are dealing with it
+            // which is only when the target has state
+            e.stopPropagation();
+            this._onDrop.fire({
+                position: state,
+                nativeEvent: e,
+                edge,
+                edgeGroup,
+            });
+        }
     }
 
     setTargetZones(acceptedTargetZones: Position[]): void {
