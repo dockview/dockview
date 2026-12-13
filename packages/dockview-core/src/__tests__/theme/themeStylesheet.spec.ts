@@ -351,6 +351,12 @@ describe('theme stylesheet', () => {
         expect(d.get('--_dv-layout-wrap-row-inset')).toBe(
             'var(--dv-tab-margin-block, 0px)'
         );
+        // `dockview-spaced`, loaded after, keeps that footing with connected.
+        expect(
+            declarationsOf(
+                '.dockview-spaced:where(.dockview-tabs-connected)'
+            ).get('--dv-tab-margin')
+        ).toBe('var(--dv-tab-margin-block, 0px) 0 0 0');
         // The sheet layout's 3px top margin is all a wrapped row loses.
         expect(
             declarationsOf('.dockview-theme-slate').get(
