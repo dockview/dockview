@@ -236,31 +236,23 @@
     opacity: 1;
 }
 
-// Rounded floating windows clip their grid rather than use
+// Rounded floating windows round their grid rather than use
 // `overflow: hidden` on the window: the edge resize handles straddle the frame
 // at -2px, and are siblings of the grid, so clipping the grid leaves their grab
-// area whole. The clip follows the grid's inset edge, so only the window's
-// outer corners round: a seam between two groups, or a bottom header's edge,
-// stays square, and a dock nested in a panel is untouched. The inset band
-// outside the clip is the window's own background.
+// area whole. Only the window's outer corners round: a seam between two
+// groups, or a bottom header's edge, stays square, and a dock nested in a panel
+// is untouched. `overflow` rather than `clip-path`, so fixed-position content
+// in a panel (a menu, a tooltip) can still extend past the window: its
+// containing block is the transformed window, outside the grid's clip.
 
 .dv-resize-container > .dv-grid-view {
-    clip-path: inset(
-        var(--dv-floating-inset, 0px)
-            round #{dv.ref('floating-border-radius')}
-    );
+    border-radius: #{dv.ref('floating-border-radius')};
+    overflow: hidden;
 }
 
 .dv-resize-container-with-titlebar > .dv-grid-view {
-    clip-path: inset(
-        var(
-                --dv-floating-inset-below-titlebar,
-                var(--dv-floating-inset, 0px)
-            )
-            var(--dv-floating-inset, 0px) var(--dv-floating-inset, 0px)
-            round 0 0 #{dv.ref('floating-border-radius')}
-            #{dv.ref('floating-border-radius')}
-    );
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
 }
 
 .dv-resize-container-with-titlebar > .dv-floating-titlebar {
