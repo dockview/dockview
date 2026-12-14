@@ -165,7 +165,7 @@ export class GridviewComponent
     }
 
     removePanel(panel: GridviewPanel, sizing?: Sizing): void {
-        this.removeGroup(panel, { sizing });
+        this.doRemoveGroup(panel, { sizing });
     }
 
     /**
@@ -446,8 +446,8 @@ export class GridviewComponent
         this.doAddGroup(targetGroup, location);
     }
 
-    removeGroup(group: GridviewPanel, options?: { sizing?: Sizing }): void {
-        super.removeGroup(group, options);
+    removeGroup(group: GridviewPanel): void {
+        super.removeGroup(group);
     }
 
     public dispose(): void {
