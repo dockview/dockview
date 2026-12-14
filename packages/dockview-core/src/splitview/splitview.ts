@@ -818,7 +818,8 @@ export class Splitview {
         skipLayout = false
     ): IView {
         if (sizing?.type === 'split' || sizing?.type === 'invisible') {
-            throw new Error(`Sizing.${sizing.type} only applies to addView`);
+            const name = sizing.type === 'split' ? 'Split' : 'Invisible';
+            throw new Error(`Sizing.${name} only applies to addView`);
         }
         if (sizing?.type === 'adjacent' && skipLayout) {
             throw new Error('Sizing.Adjacent requires a layout');

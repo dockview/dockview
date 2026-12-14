@@ -271,12 +271,12 @@ export class SplitviewComponent
             throw new Error(`unknown splitview panel ${panel.id}`);
         }
 
-        item.dispose();
-
-        this._panels.delete(panel.id);
-
+        // the view goes first: a sizing removeView rejects then changes nothing
         const index = this.panels.indexOf(panel);
         const removedView = this.splitview.removeView(index, sizing);
+
+        item.dispose();
+        this._panels.delete(panel.id);
         removedView.dispose();
 
         const panels = this.panels;

@@ -3,7 +3,7 @@ import { SplitviewApi } from '../../api/component.api';
 import { PanelDimensionChangeEvent } from '../../api/panelApi';
 import { Emitter } from '../../events';
 import { CompositeDisposable } from '../../lifecycle';
-import { Orientation } from '../../splitview/splitview';
+import { Orientation, Sizing } from '../../splitview/splitview';
 import { SplitviewComponent } from '../../splitview/splitviewComponent';
 import { SplitviewPanel } from '../../splitview/splitviewPanel';
 
@@ -132,6 +132,38 @@ describe('componentSplitview', () => {
 
         splitview.removePanel(panel2);
         expect(splitview).toHaveLength(0);
+    });
+
+    test('a sizing removeView rejects leaves the panel in place', () => {
+        const splitview = new SplitviewComponent(container, {
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestPanel(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        splitview.layout(600, 1000);
+
+        splitview.addPanel({ id: 'panel1', component: 'default' });
+        splitview.addPanel({ id: 'panel2', component: 'default' });
+        splitview.addPanel({ id: 'panel3', component: 'default' });
+        const panel2 = splitview.getPanel('panel2')!;
+
+        expect(() => splitview.removePanel(panel2, Sizing.Split(0))).toThrow(
+            'Sizing.Split only applies to addView'
+        );
+        expect(splitview).toHaveLength(3);
+        expect(splitview.getPanel('panel2')).toBe(panel2);
+        expect(panel2.api.isActive).toBeFalsy();
+
+        // the panel still works and can be removed afterwards
+        splitview.removePanel(panel2, Sizing.Adjacent);
+        expect(splitview).toHaveLength(2);
+        expect(splitview.getPanel('panel2')).toBeUndefined();
     });
 
     test('horizontal dimensions', () => {

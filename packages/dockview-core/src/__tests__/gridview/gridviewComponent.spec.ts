@@ -3,7 +3,7 @@ import { GridviewComponent } from '../../gridview/gridviewComponent';
 import { GridviewPanel } from '../../gridview/gridviewPanel';
 import { CompositeDisposable } from '../../lifecycle';
 import { IFrameworkPart } from '../../panel/types';
-import { Orientation } from '../../splitview/splitview';
+import { Orientation, Sizing } from '../../splitview/splitview';
 
 class TestGridview extends GridviewPanel {
     constructor(id: string, componentName: string) {
@@ -151,6 +151,48 @@ describe('gridview', () => {
         });
 
         expect(gridview.size).toBe(1);
+    });
+
+    test('removePanel passes its sizing through to the removal', () => {
+        const gridview = new GridviewComponent(container, {
+            proportionalLayout: false,
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestGridview(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        gridview.layout(1000, 1000);
+
+        gridview.addPanel({ id: 'panel1', component: 'default' });
+        gridview.addPanel({
+            id: 'panel2',
+            component: 'default',
+            position: { direction: 'below', referencePanel: 'panel1' },
+        });
+        gridview.addPanel({
+            id: 'panel3',
+            component: 'default',
+            position: { direction: 'below', referencePanel: 'panel2' },
+        });
+        const heights = () =>
+            ['panel1', 'panel2', 'panel3']
+                .map((id) => gridview.getPanel(id))
+                .filter((panel) => panel !== undefined)
+                .map((panel) => panel!.api.height);
+
+        gridview.getPanel('panel1')!.api.setSize({ height: 700 });
+        gridview.getPanel('panel3')!.api.setSize({ height: 100 });
+        expect(heights()).toEqual([700, 200, 100]);
+
+        gridview.removePanel(gridview.getPanel('panel2')!, Sizing.Adjacent);
+        expect(heights()).toEqual([900, 100]);
+
+        gridview.dispose();
     });
 
     test('active panel', () => {
