@@ -236,26 +236,36 @@
     opacity: 1;
 }
 
-// Rounded floating windows round their corner leaf elements rather than use
-// `overflow: hidden`: the edge resize handles straddle the frame at -2px, so
-// clipping would halve their grab area.
+// Rounded floating windows clip their grid rather than use
+// `overflow: hidden` on the window: the edge resize handles straddle the frame
+// at -2px, and are siblings of the grid, so clipping the grid leaves their grab
+// area whole. The clip follows the grid's inset edge, so only the window's
+// outer corners round: a seam between two groups, or a bottom header's edge,
+// stays square, and a dock nested in a panel is untouched. The inset band
+// outside the clip is the window's own background.
+
+.dv-resize-container > .dv-grid-view {
+    clip-path: inset(
+        var(--dv-floating-inset, 0px)
+            round #{dv.ref('floating-border-radius')}
+    );
+}
+
+.dv-resize-container-with-titlebar > .dv-grid-view {
+    clip-path: inset(
+        var(
+                --dv-floating-inset-below-titlebar,
+                var(--dv-floating-inset, 0px)
+            )
+            var(--dv-floating-inset, 0px) var(--dv-floating-inset, 0px)
+            round 0 0 #{dv.ref('floating-border-radius')}
+            #{dv.ref('floating-border-radius')}
+    );
+}
 
 .dv-resize-container-with-titlebar > .dv-floating-titlebar {
     border-top-left-radius: #{dv.ref('floating-border-radius')};
     border-top-right-radius: #{dv.ref('floating-border-radius')};
-}
-
-.dv-resize-container:not(.dv-resize-container-with-titlebar)
-    .dv-groupview
-    > .dv-tabs-and-actions-container {
-    border-top-left-radius: #{dv.ref('floating-border-radius')};
-    border-top-right-radius: #{dv.ref('floating-border-radius')};
-}
-
-// Outranks the general `--dv-content-border-radius` rule.
-.dv-resize-container .dv-groupview > .dv-content-container {
-    border-bottom-left-radius: #{dv.ref('floating-border-radius')};
-    border-bottom-right-radius: #{dv.ref('floating-border-radius')};
 }
 
 .dv-resize-container {
