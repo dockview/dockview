@@ -16,6 +16,15 @@
     --dv-tab-margin-inner: 0px;
     --dv-separator-border: transparent;
     --_dv-layout-separator: transparent;
+    // With `.dockview-base-colors`: the sheets (selected tab and content) are
+    // the background colour, and the canvas around them a tint of it.
+    --_dv-layout-group-background: #{dv.step(10%)};
+    --_dv-layout-strip-background: var(--dv-group-view-background-color);
+    --_dv-layout-selected-tab-background: var(--dv-background-color);
+    --_dv-layout-inactive-selected-tab-background: var(--dv-background-color);
+    --_dv-layout-unselected-tab-background: var(
+        --dv-group-view-background-color
+    );
     // Around the layout: the theme object's gap, set by dockview.
     --dv-spacing-padding: var(--dv-group-gap, 8px);
     --dv-root-padding: var(--dv-spacing-padding);

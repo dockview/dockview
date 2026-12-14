@@ -42,12 +42,7 @@
     // The folder tab marks the active tab; an accent under the strip (Visual
     // Studio's) would sit between it and the content.
     --dv-tabs-and-actions-container-border-bottom-width: 0px;
-}
-
-// Graphite's tabs are labels on a band a step off the content. Connected, the
-// selected one is the folder tab, so it takes the content's colour.
-.dockview-theme-graphite:where(.dockview-tabs-connected),
-.dockview-theme-graphite-dark:where(.dockview-tabs-connected) {
-    --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
-    --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
+    // The content colour, for a theme whose selected tab is otherwise a bare
+    // label (Graphite) to fill its folder tab with.
+    --_dv-layout-connected-tab-background: #{dv.ref('background-color')};
 }

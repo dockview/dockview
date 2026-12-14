@@ -93,9 +93,12 @@ describe('theme stylesheet', () => {
                 if (!THEME_CLASS.test(selector)) {
                     continue;
                 }
-                // A class, or a theme combined with a part at no added weight.
+                // One class, or two parts combined at no added weight. A part
+                // never names a theme: a theme tells a part about its layout
+                // through a `--_dv-layout-*` switch instead.
                 if (
-                    !/^\.dockview-[\w-]+(:where\(\.dockview-(base-colors|tabs-connected)\))?$/.test(
+                    !/^\.dockview-[\w-]+$/.test(selector) &&
+                    !/^\.dockview-(spaced|tabs-connected|base-colors):where\(\.dockview-(spaced|tabs-connected|base-colors)\)$/.test(
                         selector
                     )
                 ) {
@@ -105,6 +108,28 @@ describe('theme stylesheet', () => {
                     if (
                         !property.startsWith('--') &&
                         property !== 'color-scheme'
+                    ) {
+                        offending.push(`${selector} { ${property} }`);
+                    }
+                }
+            }
+        }
+        expect(offending).toEqual([]);
+    });
+
+    test('a theme is reproducible from its public tokens', () => {
+        // A public token may read a private switch only with a fallback, so a
+        // copy of a theme's public tokens alone still renders it.
+        const offending: string[] = [];
+        for (const rule of rules) {
+            for (const selector of rule.selectors) {
+                if (!THEME_CLASS.test(selector)) {
+                    continue;
+                }
+                for (const [property, value] of rule.declarations) {
+                    if (
+                        property.startsWith('--dv-') &&
+                        /var\(\s*--_dv-[\w-]+\s*\)/.test(value)
                     ) {
                         offending.push(`${selector} { ${property} }`);
                     }
@@ -163,8 +188,8 @@ describe('theme stylesheet', () => {
 
     test('the base colours part re-derives colours only', () => {
         const d = declarationsOf('.dockview-base-colors');
-        expect(d.get('--dv-group-view-background-color')).toBe(
-            'var(--dv-background-color, #1e1e1e)'
+        expect(d.get('--dv-group-view-background-color')).toMatch(
+            /^var\(\s*--_dv-layout-group-background,\s*var\(--dv-background-color, #1e1e1e\)\s*\)$/
         );
         expect(d.get('--dv-separator-border')).toContain(
             'var(--dv-foreground-color, #cccccc)'
@@ -302,9 +327,16 @@ describe('theme stylesheet', () => {
         expect(d.get('--dv-content-background-color')).toMatch(
             /^var\(--dv-background-color\b/
         );
+        // Labels, filled as folder tabs by `.dockview-tabs-connected`.
         expect(
             d.get('--dv-activegroup-visiblepanel-tab-background-color')
-        ).toBe('transparent');
+        ).toMatch(
+            /^var\(\s*--_dv-layout-connected-tab-background,\s*transparent\s*\)$/
+        );
+        // ...and labels with `.dockview-base-colors`.
+        expect(d.get('--_dv-layout-selected-tab-background')).toBe(
+            'transparent'
+        );
         // Its dividers survive `.dockview-base-colors`.
         expect(d.get('--_dv-layout-tab-divider')).toBe('initial');
         // ...except beside a hovered tab; the selected tab keeps them.
@@ -321,9 +353,11 @@ describe('theme stylesheet', () => {
             expect(d.get('--_dv-layout-unselected-tab-background')).toBe(
                 'transparent'
             );
+            // The public token carries the value itself, so a copy of the
+            // theme's public tokens reproduces it.
             expect(
                 d.get('--dv-activegroup-visiblepanel-tab-background-color')
-            ).toBe('var(--_dv-layout-selected-tab-background)');
+            ).toBe(d.get('--_dv-layout-selected-tab-background'));
         }
         // `.dockview-base-colors`, which re-declares the colour tokens after
         // every theme, keeps the look through the same switches.

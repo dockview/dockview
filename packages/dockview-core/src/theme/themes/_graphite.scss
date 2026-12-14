@@ -29,11 +29,22 @@
     // The band is the strip colour; the content is the background.
     --dv-content-background-color: #{dv.ref('background-color')};
 
-    // Labels, not pills.
-    --dv-activegroup-visiblepanel-tab-background-color: transparent;
+    // Labels, not pills. Connected, the selected tab is a folder tab and
+    // takes the content colour, which `.dockview-tabs-connected` provides.
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --_dv-layout-connected-tab-background,
+        transparent
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --_dv-layout-connected-tab-background,
+        transparent
+    );
     --dv-activegroup-hiddenpanel-tab-background-color: transparent;
-    --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
     --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+    // The same labels with `.dockview-base-colors`.
+    --_dv-layout-selected-tab-background: transparent;
+    --_dv-layout-inactive-selected-tab-background: transparent;
+    --_dv-layout-unselected-tab-background: transparent;
 
     // Dividers between tabs, short and centred, which `.dockview-base-colors`
     // keeps too.

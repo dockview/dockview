@@ -65,7 +65,8 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 
 ### Layout switches
 
-- Private `--_dv-layout-*` variables pass state between layout parts (the spaced and sheet layouts set them; `dockview-base-colors` reads them). Theme roots reset them to `initial` so they don't reach a nested dock. A new layout part that hides separators or tab dividers must set them too.
+- Private `--_dv-layout-*` variables are switches that tell a layout part about a theme or layout: the spaced and sheet layouts and themes set them on their own class, and `dockview-base-colors` and `dockview-tabs-connected` read them. A part never names a theme: no `.dockview-theme-x:where(.dockview-part)` rules, so removing a theme leaves nothing behind in the parts. Theme roots reset the switches to `initial` so they don't reach a nested dock; add a new switch to that reset.
+- A theme must be reproducible from its public tokens: a `--dv-*` value in a theme may read a switch only with a fallback (`var(--_dv-layout-x, transparent)`), and a value it means as its own goes in the public token, with the switch set beside it. `themeStylesheet.spec.ts` enforces both rules.
 - Tab margins are separate tokens by side relative to the content: `--dv-tab-margin-outer`, `--dv-tab-margin-inner` and `--dv-tab-margin-inline`, and the `--dv-vertical-tab-margin-*` trio for rails. Core mirrors outer and inner for a bottom header or a right rail, and the wrap rules subtract outer plus inner, so a wrapped row or column stays one strip tall. Set these rather than a margin shorthand: `--dv-tab-margin` still overrides them for apps that set it, but the wrap rules cannot read a shorthand.
 
 ### Adding or changing a token
