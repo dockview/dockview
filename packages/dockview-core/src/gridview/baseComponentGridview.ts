@@ -370,11 +370,7 @@ export abstract class BaseGrid<T extends IGridPanelView>
 
     public removeGroup(
         group: T,
-        options?: {
-            skipActive?: boolean;
-            skipDispose?: boolean;
-            sizing?: Sizing;
-        }
+        options?: { skipActive?: boolean; sizing?: Sizing }
     ): void {
         this.doRemoveGroup(group, options);
     }
