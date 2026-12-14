@@ -283,11 +283,11 @@ export class Droptarget extends CompositeDisposable implements IDropTarget {
 
     /**
      * Resolve the pointer to a position and draw (or clear) the overlay for
-     * it. Runs on `dragover`, and on `dragenter` too: the browser fires
+     * it. Runs on `dragenter` as well as `dragover`: the browser fires
      * `dragenter` on the new target and `dragleave` on the old one together,
-     * but the next `dragover` can be a frame or more away, so a target that
-     * drew only on `dragover` left a frame with no overlay at all whenever the
-     * pointer crossed from one target to the next.
+     * but the next `dragover` can be a frame or more away. Drawing only on
+     * `dragover` would leave a frame with no overlay each time the pointer
+     * crosses from one target to the next.
      */
     private handleDragOver(e: DragEvent): void {
         if (this._disabled) {

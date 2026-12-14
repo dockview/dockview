@@ -55,10 +55,9 @@
                 }
             }
 
-            // A line drawn by a target that places its lines (tabs, centred
-            // in the gap to a neighbour or just inside an edge with none)
-            // strokes its middle rather than one side, so every such line,
-            // whichever tab draws it, looks the same.
+            // Tabs place their lines themselves (centred in the gap to a
+            // neighbour, or inside an edge with none) and stroke the middle,
+            // so a line looks the same whichever tab draws it.
             &.dv-drop-target-line-centred {
                 background-image: linear-gradient(
                     #{dv.ref('drag-over-border-color')},

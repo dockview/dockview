@@ -282,7 +282,7 @@ describe('theme', () => {
         });
     });
 
-    describe('newer themes', () => {
+    describe('slate, dark rounded and graphite themes', () => {
         test('slate themes lay sheets out with an 8px gap and line drops', () => {
             for (const theme of [themeSlate, themeSlateDark]) {
                 expect(theme.gap).toBe(8);

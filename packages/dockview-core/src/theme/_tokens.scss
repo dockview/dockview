@@ -7,7 +7,7 @@
 //   --dv-spacing           --dv-border-radius
 //
 // Every other token falls back to an expression of those, resolved where it is
-// used, so setting any token overrides just that one value. Consumers read
+// used, so setting any token overrides only that value. Consumers read
 // tokens through `ref()`, which expands the whole fallback chain.
 @use 'sass:map';
 @use 'sass:string';

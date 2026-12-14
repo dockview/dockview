@@ -184,7 +184,7 @@ describe('popout lifecycle', () => {
      * offering popouts in this host - so the event has to say which.
      */
     describe('onDidOpenPopoutWindowFail says why', () => {
-        // A window that never opened no longer follows theme updates.
+        // A window that never opened is not kept for theme updates.
         const livePopouts = () =>
             (dockview as unknown as { _livePopoutWindows: Set<unknown> })
                 ._livePopoutWindows.size;

@@ -42,11 +42,11 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 
 ## Theming
 
-Themes are `--dv-*` custom properties and nothing else; dockview's own stylesheets do all the rendering from them. The rules below keep app overrides working, so follow them when touching theme or component styles.
+Themes are `--dv-*` custom properties and nothing else; dockview's own stylesheets do all the rendering from them. Follow the rules below when touching theme or component styles; they keep app overrides working.
 
 ### Layout
 
-- `src/theme.scss` is an index of partials. Its `@use` order is the cascade order. `dockview-base-colors` and `dockview-spaced` come after every theme, so either added next to a theme overrides it. `dockview-tabs-connected` comes after every other theme, so added next to one it overrides it, and before Slate and Dark Rounded, which build on it and tune their own tabs, so those keep their values when it is added to them. A new theme goes before the parts, unless it builds on one: then it goes after that part.
+- `src/theme.scss` is an index of partials. Its `@use` order is the cascade order. `dockview-base-colors` and `dockview-spaced` come after every theme, so either added next to a theme overrides it. `dockview-tabs-connected` comes after every other theme, so it overrides any theme it is added to, except Slate and Dark Rounded: they build on it and tune their own tabs, so they come after it and keep their values. A new theme goes before the parts, or after the part it builds on.
 - `theme/_tokens.scss` is the token registry: the default of every derived token, as an expression of the five base tokens (`--dv-background-color`, `--dv-foreground-color`, `--dv-accent-color`, `--dv-spacing`, `--dv-border-radius`).
 - `theme/_roots.scss` re-declares the registry at each theme root. `theme/themes/` holds each theme family with its spaced variant; `theme/parts/` holds the layout parts.
 - Only partials (`_*.scss`) belong under `theme/`. The CSS build compiles every non-partial `.scss` under `src/` into `dockview.css`.
@@ -55,7 +55,7 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 
 - **Theme and layout-part rules are a single class and declare only custom properties** (plus `color-scheme`). No descendant selectors, no element styling. An app overrides a theme with one class loaded after `dockview.css`; a heavier theme selector would beat it. `themeStylesheet.spec.ts` enforces this for `theme.scss`.
 - **Defaults have zero specificity.** Registry declarations at theme roots stay inside `:where(...)`, so any theme class wins over them.
-- **Component styles read tokens; they don't set theme tokens.** In component stylesheets (`dockview/*.scss`, `overlay/*.scss` and so on), read a token with `dv.ref('token-name')`, which expands the registry fallback chain. Declare a `--dv-*` value there only when it is scoped to that element (such as `--dv-transition-duration` on a drop target) or is a zero-specificity reset (`:where(...)`), never to restyle a theme's token. Don't key component rules off a theme class (`.dockview-theme-x .dv-tab { ... }`): add a token for what varies and let the theme set it. The guard test does not cover component stylesheets, so this one is on review.
+- **Component styles read tokens; they don't set theme tokens.** In component stylesheets (`dockview/*.scss`, `overlay/*.scss` and so on), read a token with `dv.ref('token-name')`, which expands the registry fallback chain. Declare a `--dv-*` value there only when it is scoped to that element (such as `--dv-transition-duration` on a drop target) or is a zero-specificity reset (`:where(...)`), never to restyle a theme's token. Don't key component rules off a theme class (`.dockview-theme-x .dv-tab { ... }`): add a token for what varies and let the theme set it. The guard test doesn't cover component stylesheets, so review has to catch this one.
 - **Don't add weight under a theme class.** A rule in core that matches only inside a theme (or ties its specificity to one) can silently stop app overrides from applying.
 
 ### Theme roots
@@ -77,6 +77,6 @@ Themes are `--dv-*` custom properties and nothing else; dockview's own styleshee
 
 ### Theme settings
 
-- Settings JavaScript reads (`gap`, `edgeGroupCollapsedSize`, the `dnd*` settings, `tabGroupIndicator`, `tabAnimation`) live on the `DockviewTheme` object, never in CSS. Read them through `themeSettings` on the component, or `themeSettingsOf(accessor.options.theme)` where only the options are at hand (test mocks often lack `themeSettings`), so the defaults and the Abyss fallback apply. Never read `options.theme?.<setting>` directly.
+- Settings that JavaScript reads (`gap`, `edgeGroupCollapsedSize`, the `dnd*` settings, `tabGroupIndicator`, `tabAnimation`) live on the `DockviewTheme` object, never in CSS. Read them through `themeSettings` on the component, or `themeSettingsOf(accessor.options.theme)` where only the options are at hand (test mocks often lack `themeSettings`), so the defaults and the Abyss fallback apply. Never read `options.theme?.<setting>` directly.
 - Inline custom properties the dock writes from the theme object (`--dv-group-gap`, the deprecated `--dv-drag-over-border`) go through `themeStyleProperties()`, which applies them to the shell and to every popout window.
 

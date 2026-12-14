@@ -405,8 +405,7 @@ export class Tab extends CompositeDisposable {
     /**
      * How far outside `edge` the insertion line's centre sits: half the gap
      * to the neighbour, snapped to a device pixel. Both tabs either side of a
-     * gap snap the same midpoint, so they draw the line on exactly the same
-     * pixels rather than a fraction apart.
+     * gap snap the same midpoint, so they draw the line on the same pixels.
      */
     private _lineOffsetAt(
         edge: Position,

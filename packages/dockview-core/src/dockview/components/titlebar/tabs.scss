@@ -1,11 +1,10 @@
 @use '../../../theme/tokens' as dv;
 
-// The dividers either side of the selected tab follow
-// `--dv-active-tab-divider-color` (connected tabs make them transparent so the
-// shoulders fill the gap), and those either side of a hovered unselected tab,
-// whose hover fill needs no separating, `--dv-hover-tab-divider-color`. Where
-// a divider is beside both, the hover token wins, then the selected one.
-// Unset, each falls back to `$divider`.
+// Dividers beside the selected tab use `--dv-active-tab-divider-color`
+// (connected tabs make them transparent so the shoulders fill the gap).
+// Dividers beside a hovered unselected tab use `--dv-hover-tab-divider-color`.
+// A divider beside both takes the hover token. Unset, each falls back to
+// `$divider`.
 @mixin divider-states($divider) {
     > .dv-tab:not(.dv-active-tab):hover::before,
     > .dv-tab:not(.dv-active-tab):hover + .dv-tab::before {
@@ -341,8 +340,8 @@
     font-size: var(--dv-tab-font-size);
     // Unset tokens leave the weight inherited.
     font-weight: var(--dv-tab-font-weight);
-    // Outer edge (away from the content), along, inner edge, along. A set
-    // `--dv-tab-margin` (the shorthand dockview has always read) wins.
+    // Outer edge (away from the content), along, inner edge, along. The
+    // `--dv-tab-margin` shorthand wins when set.
     margin: var(
         --dv-tab-margin,
         #{dv.ref('tab-margin-outer')} #{dv.ref('tab-margin-inline')}

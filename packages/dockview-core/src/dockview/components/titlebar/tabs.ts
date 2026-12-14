@@ -502,8 +502,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         // A drag that lands on the list itself, in the gap between two tabs,
         // goes to the nearer tab, so the gap where a line-mode insertion line
-        // is drawn drops into the slot it shows. Worked out per event, so
-        // nothing is laid out in advance or has to wait for the drag.
+        // is drawn drops into the slot it shows.
         //
         // For the pointer backend the list is also a hit-test stop.
         // `_findTargetUnder` returns the innermost registered ancestor, so

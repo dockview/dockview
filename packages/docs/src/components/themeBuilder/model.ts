@@ -111,7 +111,10 @@ export function inheritedSettings(state: BuilderState): SettingOverrides {
     return cardsOn(state) ? { ...own, ...CARD_SETTINGS } : own;
 }
 
-/** Every setting the builder's theme object carries beyond the base theme's (and the spaced settings, with cards). */
+/**
+ * Every setting the builder's theme object carries beyond the base theme's
+ * (and the spaced settings, with cards).
+ */
 function addedSettings(state: BuilderState): SettingOverrides {
     const theme = startingTheme(state);
     const merged = { ...inheritedSettings(state), ...validSettings(state.settings) };
@@ -152,7 +155,10 @@ export function exportCss(state: BuilderState): string {
     return `/* Load after dockview.css */\n${cssRule('.my-theme', state.vars)}`;
 }
 
-/** The exported theme object: the base theme plus its layout classes, `.my-theme` and settings. */
+/**
+ * The exported theme object: the base theme plus its layout classes,
+ * `.my-theme` and settings.
+ */
 export function exportTs(state: BuilderState): string {
     const theme = themeByName(state.base);
     const importName = importNameOf(theme);

@@ -7,11 +7,11 @@ Object.assign(globalThis, { TextEncoder, TextDecoder });
 const { compile } = require('sass-embedded') as typeof import('sass-embedded');
 
 /**
- * The theme contract: a theme is a set of CSS custom properties. Every rule
- * the theme stylesheet writes for a theme or utility class must be that class
- * alone, declaring only `--dv-*` properties (plus `color-scheme`); all
- * rendering lives in core, driven by those properties. This keeps every
- * built-in theme reproducible, and restylable, with CSS variables alone.
+ * The theme contract: a theme is a set of CSS custom properties. Each rule
+ * the theme stylesheet writes for a theme or utility class is that class alone
+ * and declares only `--dv-*` properties (plus `color-scheme`). Core does all
+ * the rendering from them, so every built-in theme can be reproduced and
+ * restyled with CSS variables alone.
  */
 
 interface Rule {
@@ -396,8 +396,8 @@ describe('theme stylesheet', () => {
         const slate = declarationsOf('.dockview-theme-slate');
         expect(slate.get('--dv-tab-margin-outer')).toBe('3px');
         expect(slate.get('--dv-tab-margin-inner')).toBe('0px');
-        // No theme or part sets a margin shorthand, which wrapped rows and
-        // columns could not read, or the old private wrap insets.
+        // No theme or part sets a margin shorthand (wrapped rows and columns
+        // can't read one) or a private wrap inset.
         const shorthands = rules.filter((rule) =>
             rule.declarations.some(([property]) =>
                 [

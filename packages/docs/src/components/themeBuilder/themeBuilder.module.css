@@ -228,7 +228,6 @@
     color: var(--ifm-color-content-secondary);
 }
 
-/* Theme gallery */
 /* Theme gallery: a horizontal strip above the preview */
 .galleryBar {
     display: flex;

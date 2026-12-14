@@ -94,7 +94,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-tab-margin',
-            text: 'A margin shorthand for every tab. When set it replaces the three margins above everywhere (strips and rails, either side), as it did before they existed, but multi-row strips cannot read it, so prefer the separate margins.',
+            text: 'A margin shorthand for every tab. When set it replaces the three margins above everywhere (strips and rails, either side). Multi-row strips cannot read it, so prefer the separate margins.',
         },
         {
             key: '--dv-vertical-tab-margin-outer',
@@ -340,7 +340,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-collapsed-edge-active-tab-divider-color',
-            text: 'Divider colour either side of that tab, on rails in either direction; defaults to `--dv-active-tab-divider-color`. Set it to the divider colour when that tab looks like the others, so the rail keeps its dividers (Dark Rounded and Slate set `--dv-tab-divider-color`; a theme that colours its vertical rails with `--dv-vertical-tab-divider-color` sets that here too).',
+            text: 'Divider colour either side of that tab, on rails in either direction; defaults to `--dv-active-tab-divider-color`. When that tab looks like the others, set it to the divider colour so the rail keeps its dividers: Dark Rounded and Slate set `--dv-tab-divider-color`, and a theme that colours its rails with `--dv-vertical-tab-divider-color` sets that.',
         },
         {
             key: '--dv-edge-peek-border',

@@ -155,7 +155,7 @@ export const Preview = (props: {
     };
 
     // The builder's custom properties go in a one-class rule in a stylesheet
-    // after dockview's, exactly as the exported CSS applies them, so the
+    // after dockview's, as the exported CSS applies them, so the
     // preview shows what the export produces.
     React.useLayoutEffect(() => {
         const container = containerRef.current;

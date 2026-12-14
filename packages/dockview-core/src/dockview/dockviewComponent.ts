@@ -2420,9 +2420,7 @@ export class DockviewComponent
                 const anchor = document.createElement('div');
                 const dropTargetContainer = new DropTargetAnchorContainer(
                     anchor,
-                    {
-                        disabled: this.rootDropTargetContainer.disabled,
-                    }
+                    { disabled: this.rootDropTargetContainer.disabled }
                 );
                 popoutContainer.appendChild(anchor);
 
