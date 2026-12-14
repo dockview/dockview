@@ -441,7 +441,10 @@
         );
 }
 
-.dv-groupview-header-bottom .dv-tabs-container.dv-horizontal > .dv-tab {
+.dv-groupview-header-bottom
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container.dv-horizontal
+    > .dv-tab {
     // Below the content, the outer edge is the strip's bottom.
     margin: var(
         --dv-tab-margin,
@@ -460,6 +463,7 @@
 }
 
 .dv-groupview-header-bottom
+    > .dv-tabs-and-actions-container
     .dv-tabs-container.dv-horizontal
     > .dv-tab.dv-active-tab::after {
     top: 0;
@@ -511,11 +515,17 @@
 $rail-outer: var(--dv-vertical-tab-border-radius, #{dv.ref('tab-border-radius')});
 $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
-.dv-groupview-header-left .dv-tabs-container.dv-vertical > .dv-tab {
+.dv-groupview-header-left
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container.dv-vertical
+    > .dv-tab {
     border-radius: $rail-outer $rail-inner $rail-inner $rail-outer;
 }
 
-.dv-groupview-header-right .dv-tabs-container.dv-vertical > .dv-tab {
+.dv-groupview-header-right
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container.dv-vertical
+    > .dv-tab {
     border-radius: $rail-inner $rail-outer $rail-outer $rail-inner;
     // Mirrored: the outer margin goes on the right.
     margin: var(
@@ -808,7 +818,9 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 }
 
 // Header-bottom: overline instead of underline
-.dv-groupview-header-bottom .dv-tab-group-underline {
+.dv-groupview-header-bottom
+    > .dv-tabs-and-actions-container
+    .dv-tab-group-underline {
     bottom: auto;
     top: 0;
 }

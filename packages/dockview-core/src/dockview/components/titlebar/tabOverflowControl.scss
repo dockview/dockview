@@ -43,7 +43,9 @@
 
 // Below the content, the outer edge is the strip's bottom: mirror the margins
 // as `.dv-tab` does.
-.dv-groupview-header-bottom .dv-tabs-overflow-dropdown-default {
+.dv-groupview-header-bottom
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
     margin: var(
         --dv-tab-margin,
         #{dv.ref('tab-margin-inner')} #{dv.ref('tab-margin-inline')}
@@ -52,8 +54,18 @@
 }
 
 // On a rail the button takes the rail tabs' margins: `inline` along the rail,
-// the outer edge on the side away from the content.
-.dv-groupview-header-left .dv-tabs-overflow-dropdown-default {
+// the outer edge on the side away from the content. Its width is the rail's
+// less those margins, so the content is centred in it rather than padded: on
+// a narrow rail the padding would push it into the far margin.
+.dv-tabs-and-actions-container.dv-groupview-header-vertical
+    .dv-tabs-overflow-dropdown-default {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.dv-groupview-header-left
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
     margin: var(
         --dv-tab-margin,
         #{dv.ref('vertical-tab-margin-inline')}
@@ -63,7 +75,9 @@
     );
 }
 
-.dv-groupview-header-right .dv-tabs-overflow-dropdown-default {
+.dv-groupview-header-right
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
     margin: var(
         --dv-tab-margin,
         #{dv.ref('vertical-tab-margin-inline')}

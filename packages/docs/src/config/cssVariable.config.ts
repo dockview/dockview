@@ -175,7 +175,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-tabs-overflow-dropdown-height',
-            text: 'Height of the tab overflow button. Defaults to the strip height less `--dv-tab-margin-outer` and `--dv-tab-margin-inner`.',
+            text: 'Height of the tab overflow button in a horizontal strip. Defaults to the strip height less `--dv-tab-margin-outer` and `--dv-tab-margin-inner`. On a vertical rail the button is its content height and takes the `--dv-vertical-tab-margin-*` margins.',
         },
         ],
     },
