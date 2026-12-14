@@ -160,6 +160,16 @@
     height: 100%;
     box-sizing: border-box;
     padding: var(--dv-floating-inset, 0px);
+    // Round the window's corners here rather than with `overflow: hidden` on
+    // the window: the edge resize handles straddle the frame at -2px and are
+    // siblings of the grid, so clipping the grid leaves their grab area whole.
+    // Only the outer corners round: a seam between two groups, or a bottom
+    // header's edge, stays square, and a dock nested in a panel is untouched.
+    // `overflow` rather than `clip-path`, so fixed-position content in a panel
+    // (a menu, a tooltip) can still extend past the window: its containing
+    // block is the transformed window, outside the grid's clip.
+    border-radius: #{dv.ref('floating-border-radius')};
+    overflow: hidden;
 }
 
 // The title bar already frames the top, so the top inset can differ.
@@ -168,6 +178,9 @@
         --dv-floating-inset-below-titlebar,
         var(--dv-floating-inset, 0px)
     );
+    // The title bar takes the window's top corners.
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
 }
 
 .dv-resize-container .dv-groupview {
@@ -234,25 +247,6 @@
 
 .dv-floating-titlebar:hover .dv-floating-titlebar-handle {
     opacity: 1;
-}
-
-// Rounded floating windows round their grid rather than use
-// `overflow: hidden` on the window: the edge resize handles straddle the frame
-// at -2px, and are siblings of the grid, so clipping the grid leaves their grab
-// area whole. Only the window's outer corners round: a seam between two
-// groups, or a bottom header's edge, stays square, and a dock nested in a panel
-// is untouched. `overflow` rather than `clip-path`, so fixed-position content
-// in a panel (a menu, a tooltip) can still extend past the window: its
-// containing block is the transformed window, outside the grid's clip.
-
-.dv-resize-container > .dv-grid-view {
-    border-radius: #{dv.ref('floating-border-radius')};
-    overflow: hidden;
-}
-
-.dv-resize-container-with-titlebar > .dv-grid-view {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
 }
 
 .dv-resize-container-with-titlebar > .dv-floating-titlebar {
