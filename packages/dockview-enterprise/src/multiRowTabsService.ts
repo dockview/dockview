@@ -9,8 +9,8 @@ import {
     defineModule,
     IMultiRowTabsHost,
     IMultiRowTabsService,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 function isWrapMode(overflow: DockviewOverflowOptions | undefined): boolean {
     return typeof overflow === 'object' && overflow?.mode === 'wrap';

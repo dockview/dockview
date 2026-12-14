@@ -10,8 +10,8 @@ import {
     LiveRegionModule,
     IKeyboardNavigationHost,
     IKeyboardDockingService,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
     matchesBinding,

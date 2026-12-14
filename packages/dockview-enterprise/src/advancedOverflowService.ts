@@ -8,8 +8,8 @@ import {
     IAdvancedOverflowHost,
     IAdvancedOverflowService,
     defineModule,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 import { MruTracker } from './mruTracker';
 
 const SEARCH_DEBOUNCE_MS = 80;

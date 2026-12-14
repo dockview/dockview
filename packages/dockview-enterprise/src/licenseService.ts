@@ -12,8 +12,11 @@
  * and all contracts live in this package.
  */
 
-import { defineModule, DockviewIDisposable as IDisposable } from 'dockview';
-import type { DockviewModule } from 'dockview';
+import {
+    defineModule,
+    DockviewIDisposable as IDisposable,
+    type DockviewModule,
+} from 'dockview';
 import {
     LicenseState,
     isValidLicense,

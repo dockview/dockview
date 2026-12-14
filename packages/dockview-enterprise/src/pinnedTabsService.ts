@@ -11,8 +11,8 @@ import {
     LocalSelectionTransfer,
     PanelTransfer,
     TabDropResolution,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 /**
  * The pinned second row's window into its owner (the `PinnedTabsService`): the

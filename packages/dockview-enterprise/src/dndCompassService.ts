@@ -11,8 +11,8 @@ import {
     IDndCompassHost,
     IDndCompassService,
     AdvancedDnDModule,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 /** Size (px) of each compass cell + the gap between them. */
 const CELL = 38;

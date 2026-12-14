@@ -15,8 +15,8 @@ import {
     EdgeGroupModule,
     IAutoEdgeGroupHost,
     IAutoEdgeGroupService,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 /**
  * Distance (px) from the content-area edge within which a drop docks as an

@@ -15,8 +15,8 @@ import {
     FloatingGroupModule,
     ISmartGuidesHost,
     ISmartGuidesService,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 /** Fraction of the perpendicular extents that must overlap for an edge to read
  *  as an adjacency (dock-beside) rather than a glancing touch. */

@@ -12,8 +12,8 @@ import {
     LayoutChangeEvent,
     LayoutHistoryChangeEvent,
     LayoutHistoryKind,
+    type DockviewModule,
 } from 'dockview';
-import type { DockviewModule } from 'dockview';
 
 interface HistoryEntry {
     readonly kind: LayoutHistoryKind;
