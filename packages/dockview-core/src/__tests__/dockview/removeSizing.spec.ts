@@ -164,6 +164,22 @@ describe('dockview remove sizing', () => {
             expect(sizes(dockview, direction)).toEqual([...expected]);
         });
 
+        test.each([
+            undefined,
+            'distribute',
+            'adjacent',
+        ] as const)('%s leaves a reorder within the row or column alone', (removeSizing) => {
+            const dockview = createDockview(direction, { removeSizing });
+            dockview.moveGroupOrPanel({
+                from: { groupId: dockview.api.getPanel('c')!.group.id },
+                to: {
+                    group: dockview.api.getPanel('a')!.group,
+                    position: direction === 'right' ? 'left' : 'top',
+                },
+            });
+            expect(sizes(dockview, direction)).toEqual([700, 200, 100]);
+        });
+
         test('adjacent respects the maximum size of the neighbour', () => {
             const dockview = createDockview(direction, {
                 removeSizing: 'adjacent',
@@ -255,6 +271,22 @@ describe('dockview remove sizing', () => {
             const dockview = createFloating({ removeSizing: 'adjacent' });
             remove(dockview, 'b');
             expect(sizes(dockview, 'right')).toEqual([900, 100]);
+        });
+
+        test.each([
+            undefined,
+            'distribute',
+            'adjacent',
+        ] as const)('%s leaves a reorder within the window alone', (removeSizing) => {
+            const dockview = createFloating({ removeSizing });
+            dockview.moveGroupOrPanel({
+                from: { groupId: dockview.api.getPanel('c')!.group.id },
+                to: {
+                    group: dockview.api.getPanel('a')!.group,
+                    position: 'left',
+                },
+            });
+            expect(sizes(dockview, 'right')).toEqual([700, 200, 100]);
         });
     });
 
