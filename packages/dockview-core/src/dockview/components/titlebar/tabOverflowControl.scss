@@ -50,3 +50,25 @@
             #{dv.ref('tab-margin-outer')}
     );
 }
+
+// On a rail the button takes the rail tabs' margins: `inline` along the rail,
+// the outer edge on the side away from the content.
+.dv-groupview-header-left .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+    );
+}
+
+.dv-groupview-header-right .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+    );
+}

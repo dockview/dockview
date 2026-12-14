@@ -55,9 +55,6 @@
     --dv-floating-inset-below-titlebar: 0px;
 
     --dv-drop-target-content-border-radius: var(--dv-border-radius);
-
-    // The tab margin already insets the overflow button from the strip edges.
-    --dv-tabs-overflow-dropdown-height: auto;
 }
 
 // The tab colours of the built-in spaced themes: only the selected tab is a
