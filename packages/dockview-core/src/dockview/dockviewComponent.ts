@@ -6658,7 +6658,14 @@ export class DockviewComponent
             } else {
                 switch (from.api.location.type) {
                     case 'grid':
-                        this.gridview.removeView(getGridLocation(from.element));
+                        // a reorder is re-added below at its own size, which
+                        // only nets out when the removal applies no sizing
+                        this.gridview.removeView(
+                            getGridLocation(from.element),
+                            isReorderWithinBranch
+                                ? undefined
+                                : this.sizingForRemove()
+                        );
                         break;
                     case 'floating': {
                         const selectedFloatingGroup =

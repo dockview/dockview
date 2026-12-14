@@ -148,6 +148,22 @@ describe('dockview remove sizing', () => {
             expect(sizes(dockview, direction)).toEqual([900, 100, 100]);
         });
 
+        test.each([
+            [undefined, [500, 500, 500]],
+            ['distribute', [500, 500, 500]],
+            ['adjacent', [900, 900, 100]],
+        ] as const)('%s applies when a whole group is moved out of the row or column', (removeSizing, expected) => {
+            const dockview = createDockview(direction, { removeSizing });
+            dockview.moveGroupOrPanel({
+                from: { groupId: dockview.api.getPanel('b')!.group.id },
+                to: {
+                    group: dockview.api.getPanel('a')!.group,
+                    position: direction === 'right' ? 'bottom' : 'right',
+                },
+            });
+            expect(sizes(dockview, direction)).toEqual([...expected]);
+        });
+
         test('adjacent respects the maximum size of the neighbour', () => {
             const dockview = createDockview(direction, {
                 removeSizing: 'adjacent',
