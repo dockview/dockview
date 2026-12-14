@@ -272,8 +272,8 @@
 // and tab radius. Demo-only.
 .dockview-demo [class*='-spaced'] .group-control .action {
     height: calc(
-        var(--dv-tabs-and-actions-container-height) - 2 *
-            var(--dv-tab-margin-block, 4px)
+        var(--dv-tabs-and-actions-container-height) -
+            var(--dv-tab-margin-outer, 0px) - var(--dv-tab-margin-inner, 0px)
     );
     padding: 0 6px;
     border-radius: var(--dv-tab-border-radius);

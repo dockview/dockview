@@ -1,7 +1,14 @@
 @use '../../../theme/tokens' as dv;
 
 .dv-tabs-overflow-dropdown-default {
-    height: var(--dv-tabs-overflow-dropdown-height, 100%);
+    // Fill the strip less the tab margins across it, so the button lines up
+    // with the tabs and never hangs past the strip.
+    height: var(
+        --dv-tabs-overflow-dropdown-height,
+        calc(
+            100% - #{dv.ref('tab-margin-outer')} - #{dv.ref('tab-margin-inner')}
+        )
+    );
     border-radius: #{dv.ref('dropdown-border-radius')};
     // Keep the padding inside the 100% header height. Without border-box the
     // vertical padding is added on top of `height: 100%`, making the control
@@ -32,4 +39,14 @@
         border-radius: 2px;
         background-color: #{dv.ref('icon-hover-background-color')};
     }
+}
+
+// Below the content, the outer edge is the strip's bottom: mirror the margins
+// as `.dv-tab` does.
+.dv-groupview-header-bottom .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-inner')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-outer')}
+    );
 }
