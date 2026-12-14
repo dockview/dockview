@@ -163,9 +163,8 @@ export function floatingWindowClip(
     if (top + left + right + bottom === 0 && round.every((r) => r === 0)) {
         return '';
     }
-    const corners = round.some((r) => r > 0)
-        ? ` round ${round.map((r) => `${r}px`).join(' ')}`
-        : '';
+    const lengths = round.map((r) => r + 'px').join(' ');
+    const corners = round.some((r) => r > 0) ? ` round ${lengths}` : '';
     return `inset(${top}px ${right}px ${bottom}px ${left}px${corners})`;
 }
 
