@@ -1,22 +1,14 @@
 name: Set up Node and dependencies
 description: >
-    Node 24 and the workspace's dependencies. node_modules (the root's and
-    every package's) is cached on yarn.lock and the package.json files; on an exact hit `yarn` is skipped.
-    Otherwise yarn's own download cache is restored first, so the install only
-    fetches what the lockfile changed. Pass `cache: 'false'` to install without
-    reading or writing any cache.
-
-    The install never changes yarn.lock (`--frozen-lockfile`) and runs no
-    dependency install scripts (`--ignore-scripts`): the build, tests, docs
-    and packaging need none, and a compromised dependency's install script is
-    a common supply-chain attack.
+    Node 24 and the workspace's dependencies, installed with
+    `--frozen-lockfile --ignore-scripts` (nothing here needs a dependency's
+    install script). node_modules is cached, and `yarn` skipped on an exact hit.
 
 inputs:
     cache:
         description: >
-            Use the dependency caches. Turn off for jobs that hold write access
-            or secrets (publishing, releasing, deploying), so that nothing a
-            lower-privileged run wrote to the cache executes with them.
+            Use the dependency caches. Turn off in jobs with write access or
+            secrets, so nothing another run cached executes with them.
         default: 'true'
 
 runs:
@@ -26,8 +18,6 @@ runs:
           with:
               node-version: '24.x'
 
-        # Caching only the root node_modules is not enough: yarn finds
-        # packages/*/node_modules missing and fetches every package again.
         - id: modules
           if: inputs.cache == 'true'
           uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -35,9 +25,7 @@ runs:
               path: |
                   node_modules
                   packages/*/node_modules
-              # yarn.lock does not list the workspace packages, so their
-              # manifests are in the key too: a new or renamed package must
-              # not restore a node_modules without its link.
+              # The manifests too: yarn.lock doesn't list workspace packages.
               key: ${{ runner.os }}-modules-v3-${{ hashFiles('yarn.lock', 'package.json', 'packages/*/package.json') }}
 
         - id: yarn-cache-dir

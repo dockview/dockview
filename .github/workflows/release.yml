@@ -31,8 +31,6 @@ jobs:
               with:
                   app-id: ${{ secrets.RELEASE_APP_ID }}
                   private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-                  # Only what this job uses (the release commit, the tag and its
-                  # ref), not every permission the App's installation holds.
                   permission-contents: write
 
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -43,8 +41,6 @@ jobs:
                   fetch-tags: true
                   token: ${{ steps.app-token.outputs.token }}
 
-            # No cache: the release commit and tag must not depend on another
-            # run's cache.
             - uses: ./.github/actions/setup
               with:
                   cache: 'false'

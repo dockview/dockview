@@ -3,9 +3,8 @@
     "extends": "@tsconfig/docusaurus/tsconfig.json",
     "compilerOptions": {
         "baseUrl": ".",
-        // `baseUrl` (also set by the extended config) is deprecated; this
-        // editor-only config is not strict-checked and allows side-effect
-        // imports without declarations.
+        // Editor-only config: allow the deprecated `baseUrl` (also set by the
+        // extended config); not strict.
         "ignoreDeprecations": "6.0",
         "strict": false,
         "noUncheckedSideEffectImports": false,

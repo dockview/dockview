@@ -49,8 +49,7 @@ const { el, registry } = useViewComponent(
             new VuePaneviewPanelView(id, component, instance, registry),
         extractCoreOptions,
         onApiCreated: (api) => [
-            // Named from 'dockview' so that the emitted .d.ts references
-            // 'dockview', not 'dockview-core'.
+            // Typed here so the generated .d.ts imports it from 'dockview'.
             api.onDidDrop((event: PaneviewDidDropEvent) =>
                 emit('didDrop', event)
             ),

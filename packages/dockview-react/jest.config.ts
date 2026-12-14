@@ -11,8 +11,7 @@ const config: Config = {
     setupFiles: [
         '<rootDir>/packages/dockview-react/src/__tests__/__mocks__/resizeObserver.js',
     ],
-    // Only this package's specs use the jest-dom matchers; loading them costs
-    // every spec file in the other packages about 15ms.
+    // Only this package's specs use the jest-dom matchers.
     setupFilesAfterEnv: ['<rootDir>/jest-setup.ts', '@testing-library/jest-dom'],
     // Report coverage only for this package. `moduleNameMapper` points the
     // other dockview packages at their source, so specs here load those files

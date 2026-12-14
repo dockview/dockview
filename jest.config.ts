@@ -11,9 +11,7 @@ const config: Config = {
     ],
     coverageDirectory: 'coverage',
     testResultsProcessor: 'jest-sonar-reporter',
-    // Half the cores locally, to leave room for the rest of the machine; all
-    // of them in CI (GitHub sets CI=true), where a 4-core runner peaks at
-    // about 4.5GB with 4 workers and runs the coverage suite ~30% faster.
+    // All cores in CI; half locally, to leave room for the rest of the machine.
     maxWorkers: process.env.CI ? '100%' : '50%',
     cacheDirectory: '<rootDir>/node_modules/.cache/jest',
 };

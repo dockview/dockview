@@ -1,5 +1,5 @@
-// The random operation sequences behind `gridview.fuzz.<n>.spec.ts`, and the
-// mock views and factory they share with `gridview.invariants.spec.ts`.
+// Random operation sequences for `gridview.fuzz.<n>.spec.ts`, and fixtures
+// shared with `gridview.invariants.spec.ts`.
 import { Emitter, Event } from '../../events';
 import {
     Gridview,
@@ -272,14 +272,9 @@ export function runGridviewFuzz(seed: number): void {
 }
 
 /**
- * The seeds of one shard of the random operation sequences. The seeds are
- * split across several spec files (`gridview.fuzz.<n>.spec.ts`) because jest
- * runs one file on one worker: as a single file they set the floor of the
- * whole suite's run time. Shard `n` of `shards` takes every `shards`th seed
- * from `n`.
- *
- * Replay one seed with GRIDVIEW_FUZZ_SEED=<seed>: only the shard holding it
- * runs it, the others run nothing.
+ * Shard `n` of `shards` takes every `shards`th seed from `n`; jest runs each
+ * spec file on one worker. GRIDVIEW_FUZZ_SEED=<seed> replays one seed in the
+ * shard that holds it.
  */
 export function gridviewFuzzShard(
     shard: number,

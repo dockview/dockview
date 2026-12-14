@@ -136,11 +136,7 @@ jobs:
                   persist-credentials: false
             - uses: ./.github/actions/setup
 
-            # The tests run against source and need no build, except the
-            # dockview-vue suite: the Vue compiler reads the `dockview` type
-            # declarations (which re-export `dockview-core`'s) for prop types.
-            # Building just those takes a second, so this job need not wait
-            # for the build job.
+            # The tests run against source; only the Vue suite needs these.
             - name: Build the declarations the Vue tests read
               run: |
                   npm run build:cjs --workspace=dockview-core

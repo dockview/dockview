@@ -503,8 +503,7 @@ onMounted(() => {
         )
     );
 
-    // The event types are named from 'dockview' so that the emitted .d.ts
-    // references 'dockview', not 'dockview-core'.
+    // Typed here so the generated .d.ts imports them from 'dockview'.
     const ready: DockviewReadyEvent = { api };
     emit('ready', ready);
 });

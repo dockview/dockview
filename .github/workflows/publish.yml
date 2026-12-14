@@ -23,11 +23,9 @@ jobs:
               with:
                   persist-credentials: false
                   fetch-depth: 0
-            # No cache: what is published must not depend on another run's.
             - uses: ./.github/actions/setup
               with:
                   cache: 'false'
-            # Pinned: an npm release is not trusted until reviewed here.
             - run: npm install -g npm@12.2.3
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
@@ -48,11 +46,9 @@ jobs:
               with:
                   persist-credentials: false
                   fetch-depth: 0
-            # No cache: what is published must not depend on another run's.
             - uses: ./.github/actions/setup
               with:
                   cache: 'false'
-            # Pinned: an npm release is not trusted until reviewed here.
             - run: npm install -g npm@12.2.3
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
