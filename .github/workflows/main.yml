@@ -130,7 +130,7 @@ jobs:
             # These packages depend on `dockview`, not `dockview-core`.
             - name: Check typings don't import dockview-core
               run: |
-                  if grep -rlE --include='*.d.ts' "from ['\"]dockview-core['\"]|import\(['\"]dockview-core['\"]\)" \
+                  if grep -rlE --include='*.d.ts' "(from |import\()['\"]dockview-core(/[^'\"]*)?['\"]" \
                       packages/dockview-react/dist packages/dockview-vue/dist \
                       packages/dockview-angular/dist packages/dockview-enterprise/dist; then
                       echo "::error::The typings above import dockview-core; name the types from dockview."
