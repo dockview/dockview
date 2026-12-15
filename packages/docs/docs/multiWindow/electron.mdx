@@ -1,20 +1,20 @@
 ---
 title: Electron
-description: Running MultiWindowOrchestrator in an Electron main process and bridging each window to it over IPC.
+description: Run MultiWindowOrchestrator in an Electron main process and connect each window to it over IPC.
 sidebar_position: 7
 enterprise: true
 sidebar_custom_props:
     enterprise: true
 ---
 
-An Electron main process is a JavaScript process with no DOM, so it runs
-[`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) as is. Each
-window's transport becomes a thin IPC bridge to the transport the
-orchestrator hands out for it.
+In Electron, [`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) runs
+in the main process. Each window gets a transport that forwards its calls over
+IPC to the transport the orchestrator created for that window.
 
 ## Main process
 
-The main process runs the orchestrator and owns the windows:
+The main process creates the orchestrator, opens the windows, and passes
+messages between each window and its transport:
 
 ```ts
 // main.ts
@@ -61,8 +61,8 @@ ipcMain.handle('dockview', (event, method: string, ...args: unknown[]) => {
 
 ## Renderer
 
-The renderer's transport is the mirror image: requests over `invoke`,
-subscriptions over `on`, each resolving to a disposable.
+In each window, the transport sends method calls with `invoke` and receives
+messages with `on`:
 
 ```ts
 // renderer.ts (through a contextBridge-exposed `ipc` in a real app)
@@ -102,7 +102,10 @@ installMultiWindow(api, transport, { buildDefaults });
 
 ## Notes
 
-`invoke` turns a rejection on the main side into a rejection here, which is
-what `peekDrag`, `acceptDrag` and `reportLayout` rely on. Persist
-`orchestrator.snapshot()` from `onDidChangeWorkspace` and pass it back as
-`workspace` at the next start, and open a window for every id in it.
+`invoke` passes a rejection in the main process back to the window as a
+rejection, which `peekDrag`, `acceptDrag` and `reportLayout` rely on.
+
+To restore windows at the next start, save the workspace from
+`onDidChangeWorkspace`, pass it back as `workspace`, and open a window for
+each window in it. See
+[Saving the workspace](/docs/multiWindow/orchestrator#saving-the-workspace).

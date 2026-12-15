@@ -1,80 +1,108 @@
 ---
 title: Overview
-description: Drag tabs and groups between dockviews in separate windows or processes, persist the whole workspace, and undo across windows, through an orchestrator you supply.
+description: Drag tabs and groups between dockviews in separate windows, save every window's layout together, and undo across windows.
 sidebar_position: 1
 enterprise: true
 sidebar_custom_props:
     enterprise: true
 ---
 
-A desktop application built on Tauri, Electron or a browser with several
-top-level windows runs one dockview per window, each in its own JavaScript
-context. Nothing can move between them as DOM, and no window is the root that
-owns the others. What can cross a window boundary is an OS drag session, and
-only an HTML5 drag rides one.
+A desktop app built with Tauri or Electron can open several windows, each
+running its own dockview in its own JavaScript context. On their own, these
+dockviews know nothing about each other: a tab can't be dragged from one window
+to another, each window saves its own layout, and Ctrl+Z only undoes changes in
+the window you're in.
 
-`dockview-enterprise` ships the window side of that setup as one
-**interceptor** over the public api. Install it and the instance keeps working
-exactly as before; a drag can now also land in another window, the layout of
-every window is kept together, and Ctrl+Z works across windows. It reaches the
-outside world only through a **transport** you supply, so the same code runs
-against a Tauri shell, an Electron main process, a `BroadcastChannel`, or the
-orchestrator this package includes, `MultiWindowOrchestrator`.
+`installMultiWindow` connects them so that:
+
+- a tab or group can be dragged from one window and dropped in another, or
+  dropped outside every window to open in a new one;
+- the layout of every window is saved together and restored at the next start;
+- undo and redo work across windows, including moves between them.
+
+## How the pieces fit
+
+Each window calls `installMultiWindow` on its own dockview. The windows never
+talk to each other directly. Instead, each one talks to a single
+**orchestrator**, which tracks drags in progress, the layout of every window,
+and the shared undo history.
+
+A window talks to the orchestrator through a **transport**: an object you
+provide that carries messages over whatever channel your app has, such as
+Electron IPC, Tauri commands and events, or a `BroadcastChannel`.
+
+`dockview-enterprise` includes an orchestrator, `MultiWindowOrchestrator`, that
+runs wherever JavaScript does, including an Electron main process. If your
+app's backend isn't JavaScript, as in a Tauri app, you write the orchestrator
+in that language instead.
+
+## Getting started
+
+In every window:
 
 ```ts
 import { installMultiWindow } from 'dockview-enterprise';
 
 const api = createDockview(element, {
     components,
-    // Each window keeps its own undo stack; the orchestrator sequences them
-    // with the moves between windows. Undo across windows explains why each
-    // of these is needed.
+    // Required for undo across windows.
     layoutHistory: {
         enabled: true,
         clearOnFromJSON: false,
         recordResize: false,
     },
-    // Every window numbers its groups from "1" by default, so a group moved
-    // between windows would collide on arrival. Any unique id will do; note
-    // that `crypto.randomUUID` needs a secure context, which a custom-scheme
-    // origin such as `tauri://localhost` need not be.
     groupIdGenerator: () => crypto.randomUUID(),
 });
 
 const transport = connectToYourOrchestrator(); // a MultiWindowTransport
 
 const multiWindow = installMultiWindow(api, transport, {
-    buildDefaults: (windowId) => api.addPanel({ id: `${windowId}-home`, component: 'home' }),
+    buildDefaults: (windowId) =>
+        api.addPanel({ id: `${windowId}-home`, component: 'home' }),
 });
 ```
 
-Panel ids must be unique across every window a tab can move between, as they
-must be within one instance: a panel keeps its id wherever it lands.
+`buildDefaults` builds a window's layout when the orchestrator has none stored
+for it, for example the first time the app runs.
 
-Installing it adds three things, each on a page of its own:
+The `layoutHistory` options are explained in
+[Undo across windows](/docs/multiWindow/undo).
 
-- [Dragging between windows](/docs/multiWindow/dragAndDrop): a tab or group dropped in another window moves there, and one dropped outside every window can become a window of its own.
-- [Persisting the workspace](/docs/multiWindow/workspace): every window and its layout are kept by the orchestrator and restored at the next start.
-- [Undo across windows](/docs/multiWindow/undo): one undo history across every window, moves between them included.
+`groupIdGenerator` matters because by default each window numbers its groups
+from `"1"`, so a group moved into another window would clash with one already
+there. Any id that is unique across windows works, but note that
+`crypto.randomUUID` is only available in a secure context, which a
+custom-scheme origin such as `tauri://localhost` may not be.
 
-The other end is the orchestrator: [`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) for windows that can share a JavaScript process, reached through a [transport](/docs/multiWindow/transport), such as the [Electron bridge](/docs/multiWindow/electron), or [one you write](/docs/multiWindow/customOrchestrator) in the language of your shell.
+Panel ids must be unique across all windows too, since a panel keeps its id
+when it moves.
+
+## In this section
+
+- [Dragging between windows](/docs/multiWindow/dragAndDrop)
+- [Persisting the workspace](/docs/multiWindow/workspace)
+- [Undo across windows](/docs/multiWindow/undo)
+- [The orchestrator](/docs/multiWindow/orchestrator): using `MultiWindowOrchestrator`.
+- [Transports](/docs/multiWindow/transport): the transport interface and what an implementation must do.
+- [Electron](/docs/multiWindow/electron): a complete transport for Electron.
+- [Writing an orchestrator](/docs/multiWindow/customOrchestrator): for an app whose backend isn't JavaScript.
 
 ## Limitations
 
-- **Layout edges between dockviews on one page.** When two dockviews share
-  a page, a tab dragged from one can be dropped on the other's groups but
-  not on its layout edges: the root drop target refuses an in-page drag that
-  belongs to another dockview. Separate windows are unaffected, since the
-  other window never sees that data.
-- **Resizes are not undoable across windows.** See the required options
-  under [Undo across windows](/docs/multiWindow/undo).
+- **Two dockviews on the same page.** A tab dragged from one can be dropped
+  on the other's groups, but not on its layout edges. Dockview's edge drop
+  target ignores in-page drags that belong to another dockview. Dockviews in
+  separate windows are not affected.
+- **Resizes can't be undone across windows.** See
+  [Undo across windows](/docs/multiWindow/undo#required-options).
 - **Popout groups are not supported.** A popout belongs to the window that
-  opened it, and the shared history and workspace do not account for it: an
-  undo or a restore can reopen it. To give a group a window of its own, detach
-  it. Opening a popout is reported once on the console.
+  opened it, and neither the shared history nor the saved workspace knows
+  about it, so an undo or a restore can reopen it. To give a group its own
+  window, drag it out of every window instead. A window logs a warning the
+  first time a popout opens.
 
 ## See also
 
-- [Adding groups](/docs/core/groups/add): `serializeGroup`, `addGroupFromJSON` and `addPanelFromJSON`, the envelope a move travels in.
-- [External drag and drop](/docs/core/dnd/external): the hooks the interceptor builds on.
-- [Layout history](/docs/core/state/history): the per-window stack the shared history sequences.
+- [Adding groups](/docs/core/groups/add): `serializeGroup`, `addGroupFromJSON` and `addPanelFromJSON`, which a move between windows uses.
+- [External drag and drop](/docs/core/dnd/external): the drag and drop hooks this builds on.
+- [Layout history](/docs/core/state/history): the per-window history that the shared history builds on.

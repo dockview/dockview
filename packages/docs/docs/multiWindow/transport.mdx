@@ -1,17 +1,20 @@
 ---
 title: Transports
-description: The MultiWindowTransport interface a window reaches the orchestrator through, and the contract an implementation keeps.
+description: The MultiWindowTransport interface that connects a window to the orchestrator, and what an implementation must do.
 sidebar_position: 6
 enterprise: true
 sidebar_custom_props:
     enterprise: true
 ---
 
-A window reaches the orchestrator through one interface, `MultiWindowTransport`,
-in three parts. Every call is asynchronous and nothing relies on a result
-arriving inside the DOM event that caused it. A transport belongs to one
-window, so no call names the window it comes from: the orchestrator knows that
-from the transport it handed out, or from the window the call arrived on.
+A transport is how a window talks to the orchestrator. It implements
+`MultiWindowTransport`, which has methods for drags, the workspace and the
+shared history.
+
+Every method is asynchronous, and nothing depends on a result arriving within
+the DOM event that triggered the call. Each transport belongs to a single
+window, so its methods don't take a window id: the orchestrator knows which
+window a call came from.
 
 ```ts
 interface MultiWindowTransport {
@@ -41,29 +44,35 @@ interface MultiWindowTransport {
 }
 ```
 
-`MultiWindowDragPayload` is `{ kind: 'panel', panel: GroupviewPanelState }` or
-`{ kind: 'group', group: SerializedDockviewGroup }`. The panel ids it moves,
-`panel.id` or `group.group.views`, are all an orchestrator needs to read.
-`MultiWindowHistoryRequest` is `{ type: 'undo' }`, `{ type: 'redo' }` or
+A `MultiWindowDragPayload` is either `{ kind: 'panel', panel: GroupviewPanelState }`
+or `{ kind: 'group', group: SerializedDockviewGroup }`. The only part an
+orchestrator needs to read is the panel ids, in `panel.id` or
+`group.group.views`.
+
+A `MultiWindowHistoryRequest` is `{ type: 'undo' }`, `{ type: 'redo' }` or
 `{ type: 'apply-layout', layout }`.
 
 ## Implementing a transport
 
-A transport is the window's end of a message bus. There are two cases.
+How you write a transport depends on where the orchestrator runs.
 
-**The orchestrator already runs in JavaScript** (an Electron main process, a
-SharedWorker, a Node sidecar): run `MultiWindowOrchestrator` there and bridge each
-window to its `connect(windowId)` transport. The bridge is then a mapping:
-every method becomes a request, every `on*` subscription becomes a message
-channel. The rules are already enforced on the orchestrator's side.
+**If the orchestrator runs in JavaScript**, such as an Electron main process,
+a SharedWorker or a Node sidecar, run `MultiWindowOrchestrator` there. Each
+window's transport then forwards its calls to the transport that
+`connect(windowId)` returns for it: each method becomes a request, and each
+`on*` method a message channel. `MultiWindowOrchestrator` already behaves as
+the contract below describes. [Electron](/docs/multiWindow/electron) shows a
+full example.
 
-**The orchestrator is written in another language** (a Tauri shell in Rust,
-say): the transport maps onto that shell's commands and events, and the shell
-enforces the rules under [Writing an orchestrator](/docs/multiWindow/customOrchestrator).
-
-In both cases the transport must keep to this contract.
+**If the orchestrator is written in another language**, such as Rust in a
+Tauri app, the transport calls that backend's commands and listens to its
+events. The backend has to follow the contract below and the rules in
+[Writing an orchestrator](/docs/multiWindow/customOrchestrator).
 
 ### Contract
+
+However the messages travel, the orchestrator on the other end must behave
+as follows.
 
 | Call | What the orchestrator must do |
 |---|---|
@@ -82,15 +91,22 @@ In both cases the transport must keep to this contract.
 | `onDidRelease`, `onDidRequestHistory` | Delivered only to the window they name. On a bus where every window can hear every message, filter on the window id in the payload. |
 | `onDidMove`, `onDidChangeHistory` | Broadcast to every window. |
 
-Two rules hold for every subscription: it resolves to a disposable that stops
-delivery, and a message is delivered on a later turn, never inside the call
-that caused it. The install copes with a transport that answers slowly or
-fails at start (the window builds its defaults and reports the error), and with
-one that answers after `dispose()`.
+### Subscriptions
 
-Messages may take any time to arrive, but those between one window and the
-orchestrator must arrive in the order they were sent, in each direction. A
-drag's end has to follow its start, for instance, or the drag is never
-settled. Tauri commands and events, Electron's `invoke` and `send`, and a
-`BroadcastChannel` all keep that order; a bus that does not needs a sequence
-number per window to restore it.
+Every `on*` method resolves to a disposable that stops delivery. Messages must
+be delivered asynchronously, never from inside the call that caused them.
+
+A transport that is slow or fails at start is handled: the window builds its
+defaults and logs the error. So is one that keeps delivering after
+`dispose()`.
+
+### Message order
+
+Messages can take any amount of time to arrive, but messages between one
+window and the orchestrator must arrive in the order they were sent, in both
+directions. For example, if a drag's end arrives before its start, the drag is
+never cleaned up.
+
+Tauri commands and events, Electron's `invoke` and `send`, and
+`BroadcastChannel` all preserve order. Over a channel that doesn't, add a
+sequence number per window and reorder on arrival.

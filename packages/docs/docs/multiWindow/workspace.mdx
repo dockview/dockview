@@ -1,23 +1,43 @@
 ---
 title: Persisting the workspace
-description: Every window and its layout, kept by the orchestrator and restored at the next start.
+description: Save every window and its layout together, and restore them at the next start.
 sidebar_position: 3
 enterprise: true
 sidebar_custom_props:
     enterprise: true
 ---
 
-Only the party that creates windows can bring them back, so the workspace
-belongs to the orchestrator: every window, its frame if the host records one,
-and its dockview layout as opaque JSON. At install the window asks the
-orchestrator for its layout once, restores it with `fromJSON` or builds the
-defaults you give it, and from then on reports every layout change back on a
-debounce (`debounceMs`, 300 ms by default). The orchestrator stores the result
-without reading it, save for the panel ids, to refuse giving two windows the
-same panel.
+The orchestrator keeps the workspace: the list of open windows, the layout of
+each, and each window's position and size if your host records them. It lives
+in the orchestrator rather than in any one window because only the
+orchestrator can reopen windows at the next start.
+
+## Restoring a window
+
+When a window installs, it asks the orchestrator for its stored layout. If
+there is one, the window loads it with `fromJSON`. If not, it calls your
+`buildDefaults`.
+
+`ready` resolves once the window has its first layout:
 
 ```ts
 const { restored } = await multiWindow.ready;
 ```
 
-Pass `workspace: false` to leave restoring and reporting to your own code.
+`restored` is `true` if a stored layout was loaded and `false` if the window
+built its defaults.
+
+## Saving changes
+
+After that, the window sends its layout to the orchestrator each time it
+changes, debounced by `debounceMs` (300 ms by default). Saving the workspace
+to disk is the orchestrator's job; see
+[The orchestrator](/docs/multiWindow/orchestrator#saving-the-workspace).
+
+The orchestrator doesn't read the layouts it stores, apart from their panel
+ids. It checks those so that two windows never hold the same panel.
+
+## Managing layouts yourself
+
+Pass `workspace: false` to turn this off. The window then neither loads nor
+reports its layout, and saving and restoring is up to you.

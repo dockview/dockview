@@ -1,33 +1,52 @@
 ---
 title: Writing an orchestrator
-description: The rules an orchestrator written in another language, such as a Tauri shell in Rust, has to keep.
+description: Write your own orchestrator for an app whose backend isn't JavaScript, such as a Tauri app in Rust.
 sidebar_position: 8
 enterprise: true
 sidebar_custom_props:
     enterprise: true
 ---
 
-When the orchestrator cannot be JavaScript, mirror the three pieces
-`MultiWindowOrchestrator` is built from: `dragSessions.ts`, `workspaceRegistry.ts`
-and `historySequencer.ts` under `multiWindow/orchestrator/` in the package
-source. Each is small, pure state and unit tested; the
+If your app's backend isn't JavaScript, such as the Rust core of a Tauri app,
+the orchestrator has to be written in that language. It needs to follow the
+[transport contract](/docs/multiWindow/transport#contract) and the rules on
+this page.
+
+The easiest way to start is to port the three modules
+`MultiWindowOrchestrator` is built from. They are in
+`multiWindow/orchestrator/` in the package source:
+
+- `dragSessions.ts`: drags in progress.
+- `workspaceRegistry.ts`: the stored layout of each window.
+- `historySequencer.ts`: the shared undo history.
+
+Each one is a small piece of state with no I/O, and has unit tests. The
 [Tauri demo](https://github.com/dockview/dockview/tree/master/packages/dockview-tauri-demo)
-in the repository ports them to Rust. Beyond the [transport contract](/docs/multiWindow/transport#contract), the history
-keeps these rules:
+in the repository ports them to Rust.
 
-- Bound the stack (25 in the shipped orchestrators, dockview's own default
-  depth).
-- When a window closes, or panels detach from it, drop every entry that
-  involves it, every move still missing a half, and every entry before a move
-  it drops.
-- A move still missing a half 10 s after its first arrived will never
-  complete; undo drops it and the entries before it rather than block.
-- Remember the moves dropped before both halves arrived, and ignore a half
-  that arrives for one later.
+## History rules
 
-When a window closes, also drop the drags it started that are still in
-flight and any payload parked for it.
+- Limit the history to a fixed depth. The included orchestrator uses 25, the
+  same as dockview's layout history.
+- When a window closes, or panels are dragged out of it into a new window,
+  remove every entry that involves that window, every move that is still
+  waiting for its second half, and every entry older than a move removed this
+  way.
+- If a move is still missing its second half 10 seconds after the first
+  arrived, it will never complete. On undo, remove it and every entry older
+  than it, rather than waiting.
+- Remember moves that were removed before both halves arrived, and ignore a
+  half that arrives for one of them later.
 
-The orchestrator also owns what no window can: creating and placing windows,
-and persisting the workspace. Record a window's frame when the host moves it,
-and write the workspace on a debounce and on exit.
+## Closing windows
+
+When a window closes, also forget any drags it started that are still in
+progress, and any payload waiting for it from a drag dropped outside every
+window.
+
+## Windows and saving
+
+The orchestrator is also responsible for the things no window can do itself:
+opening and placing windows, and saving the workspace. Record a window's
+position and size when the user moves it, and write the workspace to disk
+after changes (debounced) and on exit.
