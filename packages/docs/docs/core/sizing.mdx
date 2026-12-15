@@ -297,7 +297,8 @@ closing that split hands the space back.
 | `'adjacent'` | 90% | | 10% |
 
 Minimum and maximum size constraints still apply: space the adjacent group
-cannot take is shared with the other groups. A hidden group is skipped.
+cannot take goes to the other groups, starting from the end of the row or
+column. A hidden group is skipped.
 
 <FrameworkSpecific framework='JavaScript'>
 ```ts
