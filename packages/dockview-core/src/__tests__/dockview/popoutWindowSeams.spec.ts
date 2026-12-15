@@ -311,6 +311,36 @@ describe('popout window seams', () => {
             dockview.dispose();
         });
 
+        test('a factory that reloads a window already at the popout url and awaits load: the group lands in the new page', async () => {
+            // The documented contract for reloading in place: the old page
+            // reports 'complete' at the same url until the reload commits,
+            // so the factory resolves only after the window's load.
+            const oldDocument = loadedDocumentAt(POPOUT_URL);
+            const newDocument = loadedDocumentAt(POPOUT_URL);
+            const win = mockPopoutWindow({
+                autoLoad: false,
+                document: oldDocument,
+            });
+            const dockview = createComponent({
+                popoutWindowFactory: async () => {
+                    await new Promise<void>((resolve) => {
+                        win.addEventListener('load', () => resolve());
+                        setTimeout(() => win.navigate(newDocument), 0);
+                    });
+                    return win;
+                },
+            });
+
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+            await expect(dockview.addPopoutGroup(panel)).resolves.toBe(true);
+
+            expect(panel.api.location.type).toBe('popout');
+            expect(newDocument.body.contains(panel.group.element)).toBe(true);
+            expect(oldDocument.body.children.length).toBe(0);
+            expect(win.close).not.toHaveBeenCalled();
+            dockview.dispose();
+        });
+
         test('disposed while an async factory is pending: the window is closed, never attached', async () => {
             let settle!: (win: Window) => void;
             const win = mockPopoutWindow({ autoLoad: false });

@@ -438,6 +438,10 @@ export interface DockviewOptions {
      * clone styles). The popout URL is validated by the same-origin check
      * regardless of who opens the window. Honoured live via
      * `updateOptions`; the factory is consulted each time a popout opens.
+     *
+     * A factory that navigates or reloads a window already at the popout
+     * url must resolve only after that window's `load` event; see
+     * {@link PopoutWindowFactory}.
      */
     popoutWindowFactory?: PopoutWindowFactory;
     /**

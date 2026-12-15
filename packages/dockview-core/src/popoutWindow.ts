@@ -58,8 +58,15 @@ export interface PopoutWindowOpenRequest {
  * it (load → move DOM container → clone styles). A window that has already
  * finished loading `request.url` is attached to immediately; any other
  * window is attached on its next `load`, so a factory that reuses a window
- * should point it at `request.url` (or hand it over already there). A window
- * resolved after the popout was disposed is closed.
+ * should point it at `request.url` (or hand it over already there).
+ *
+ * A factory that navigates or reloads a window that is ALREADY at
+ * `request.url` must resolve only after that window's `load` event. Until
+ * the navigation commits, the outgoing page still reports itself loaded at
+ * the same url, so dockview would attach to it and the popout would close
+ * when it unloads; nothing on the window says a reload is pending.
+ *
+ * A window resolved after the popout was disposed is closed.
  */
 export type PopoutWindowFactory = (
     request: PopoutWindowOpenRequest
@@ -488,7 +495,9 @@ export class PopoutWindow extends CompositeDisposable {
             // Attaching there would put the group into a document the
             // navigation is about to replace (and its `beforeunload` would
             // close the popout), so those wait for 'load' like the
-            // window.open path does.
+            // window.open path does. A reload of a window already at the
+            // popout url cannot be told apart from a loaded one; the factory
+            // contract requires it to resolve after that load instead.
             if (this.options.windowFactory) {
                 try {
                     const doc = externalWindow.document;
