@@ -392,6 +392,39 @@ describe('popout window seams', () => {
             dockview.dispose();
             consoleWarn.mockRestore();
         });
+
+        test('whitespace in a key or value is ignored with a warning: the browser splits on it', async () => {
+            const consoleWarn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+            const dockview = createComponent();
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+            await dockview.addPopoutGroup(panel, {
+                extraWindowFeatures: {
+                    tag: 'my app',
+                    marker: '1 noopener',
+                    tabbed: 'a\tb',
+                    newline: 'a\nb',
+                    'bad key': 1,
+                    ok: 'fine',
+                },
+            });
+
+            const features: string = openSpy.mock.calls[0][2];
+            expect(parseFeatures(features).ok).toBe('fine');
+            expect(features).not.toMatch(/[\t\n\f\r ]/);
+            expect(features).not.toContain('noopener');
+            expect(Object.keys(parseFeatures(features))).toEqual([
+                'top',
+                'left',
+                'width',
+                'height',
+                'ok',
+            ]);
+            expect(consoleWarn).toHaveBeenCalledTimes(5);
+            dockview.dispose();
+            consoleWarn.mockRestore();
+        });
     });
 
     describe('popoutWindowFeatures (component-level)', () => {

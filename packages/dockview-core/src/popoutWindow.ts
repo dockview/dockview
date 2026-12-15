@@ -73,12 +73,18 @@ const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'height',
 ]);
 
+/** The features-string delimiters: ',', '=' and ASCII whitespace. */
+const FEATURE_DELIMITERS = /[,=\t\n\f\r ]/;
+
 /**
  * The `window.open` features string: the placement box, then the host's
  * extra entries. Geometry keys come from the box, so an override would make
- * the string disagree with the box a factory receives; ',' and '=' are the
- * string's delimiters, so an entry carrying them would corrupt or inject
- * other entries. Both are dropped with a warning.
+ * the string disagree with the box a factory receives. ',', '=' and ASCII
+ * whitespace are the string's delimiters (the HTML features tokenizer splits
+ * on all three), so an entry carrying them would corrupt or inject other
+ * entries: `{ tag: 'my app' }` would become `tag=my` and `app`, and
+ * `{ x: '1 noopener' }` would inject `noopener`. Both are dropped with a
+ * warning.
  */
 function buildWindowFeatures(
     box: Box,
@@ -94,9 +100,12 @@ function buildWindowFeatures(
             );
             continue;
         }
-        if (/[,=]/.test(key) || /[,=]/.test(String(value))) {
+        if (
+            FEATURE_DELIMITERS.test(key) ||
+            FEATURE_DELIMITERS.test(String(value))
+        ) {
             console.warn(
-                `dockview: ignoring extra window feature '${key}': ',' and '=' cannot appear in a feature`
+                `dockview: ignoring extra window feature '${key}': ',', '=' and whitespace cannot appear in a feature`
             );
             continue;
         }
@@ -125,7 +134,7 @@ export type PopoutWindowOptions = {
      * e.g. a marker for an Electron `setWindowOpenHandler` to match on, or
      * nonstandard features a host honours. Booleans serialize as 1/0 (the
      * form window features expect). Geometry keys and entries containing
-     * ',' or '=' are ignored with a warning.
+     * ',', '=' or whitespace are ignored with a warning.
      */
     extraFeatures?: Record<string, string | number | boolean>;
 } & Box;

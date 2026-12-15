@@ -447,8 +447,8 @@ export interface DockviewOptions {
      * that an Electron `setWindowOpenHandler` matches on (a per-call
      * `extraWindowFeatures` is not replayed on layout restore). Per-call
      * entries are merged over these. Booleans serialize as 1/0; the
-     * geometry keys (top/left/width/height) and values containing ',' or
-     * '=' are ignored with a warning.
+     * geometry keys (top/left/width/height) and entries containing ',',
+     * '=' or whitespace are ignored with a warning.
      */
     popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;
