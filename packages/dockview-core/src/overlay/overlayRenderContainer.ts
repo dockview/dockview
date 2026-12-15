@@ -115,6 +115,79 @@ function setPixels(
     }
 }
 
+type Rect = { left: number; top: number; width: number; height: number };
+
+/** Corner radii in px: top-left, top-right, bottom-right, bottom-left. */
+export type CornerRadii = readonly [number, number, number, number];
+
+/**
+ * The `clip-path` that trims an overlay (`box`) to the rounded floating window
+ * grid it sits over (`frame`, with that grid's computed corner radii). An
+ * `always` overlay is mounted outside the floating window, so the grid's own
+ * rounded `overflow: hidden` does not reach it. A corner takes the window's
+ * radius only where it meets the window's corner, so a group stacked inside
+ * the window stays square at the seam. Returns `''` when nothing is clipped.
+ */
+export function floatingWindowClip(
+    box: Rect,
+    frame: Rect,
+    radii: CornerRadii
+): string {
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+    const top = Math.max(0, frame.top - box.top);
+    const left = Math.max(0, frame.left - box.left);
+    const right = Math.max(
+        0,
+        box.left + box.width - (frame.left + frame.width)
+    );
+    const bottom = Math.max(
+        0,
+        box.top + box.height - (frame.top + frame.height)
+    );
+    const atTop = near(box.top + top, frame.top);
+    const atLeft = near(box.left + left, frame.left);
+    const atRight = near(
+        box.left + box.width - right,
+        frame.left + frame.width
+    );
+    const atBottom = near(
+        box.top + box.height - bottom,
+        frame.top + frame.height
+    );
+    const round = [
+        atTop && atLeft ? radii[0] : 0,
+        atTop && atRight ? radii[1] : 0,
+        atBottom && atRight ? radii[2] : 0,
+        atBottom && atLeft ? radii[3] : 0,
+    ];
+    if (top + left + right + bottom === 0 && round.every((r) => r === 0)) {
+        return '';
+    }
+    const lengths = round.map((r) => r + 'px').join(' ');
+    const corners = round.some((r) => r > 0) ? ` round ${lengths}` : '';
+    return `inset(${top}px ${right}px ${bottom}px ${left}px${corners})`;
+}
+
+/** The rounded grid of the floating window `element` sits in, if any. */
+function floatingWindowGrid(element: Element): HTMLElement | null {
+    const resizeContainer = element.closest('.dv-resize-container');
+    return (
+        resizeContainer?.querySelector<HTMLElement>(':scope > .dv-grid-view') ??
+        null
+    );
+}
+
+function cornerRadii(element: HTMLElement): CornerRadii {
+    const style = getComputedStyle(element);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    return [
+        px(style.borderTopLeftRadius),
+        px(style.borderTopRightRadius),
+        px(style.borderBottomRightRadius),
+        px(style.borderBottomLeftRadius),
+    ];
+}
+
 // Container each panel is attached to, so a move between windows can release
 // the source window's overlay (#1759).
 const owners = new WeakMap<IDockviewPanel, OverlayRenderContainer>();
@@ -537,7 +610,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     );
                     focusContainer.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
                 } else {
-                    focusContainer.style.clipPath = '';
+                    // In a floating window, take the window's rounded corners.
+                    const grid =
+                        panel.group.api.location.type === 'floating'
+                            ? floatingWindowGrid(referenceContainer.element)
+                            : null;
+                    focusContainer.style.clipPath = grid
+                        ? floatingWindowClip(
+                              { left: box.left, top: box.top, width, height },
+                              this.positionCache.getPosition(grid),
+                              cornerRadii(grid)
+                          )
+                        : '';
                 }
 
                 toggleClass(
@@ -545,6 +629,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     'dv-render-overlay-float',
                     panel.group.api.location.type === 'floating'
                 );
+                // Rounds the corners away from the group's header. A peek shows
+                // the content under its own title bar, so it counts as on top.
+                const header = forceVisible
+                    ? 'top'
+                    : (panel.group.api.getHeaderPosition?.() ?? 'top');
+                for (const side of ['bottom', 'left', 'right'] as const) {
+                    toggleClass(
+                        focusContainer,
+                        `dv-render-overlay-header-${side}`,
+                        header === side
+                    );
+                }
             });
 
             if (scheduling.pendingUpdate === SCHEDULED) {

@@ -1,3 +1,4 @@
+import { themeSettingsOf } from '../../themeSettings';
 import {
     CompositeDisposable,
     Disposable,
@@ -110,7 +111,8 @@ export class ContentContainer
         // through `dropTarget.dnd`, and that field is not part of `IDropTarget`.
         this.dropTarget = new Droptarget(this.element, {
             getOverlayOutline: () => {
-                return accessor.options.theme?.dndPanelOverlay === 'group'
+                return themeSettingsOf(accessor.options.theme)
+                    .dndPanelOverlay === 'group'
                     ? this.element.parentElement
                     : null;
             },
@@ -126,7 +128,8 @@ export class ContentContainer
             acceptedTargetZones: ['top', 'bottom', 'left', 'right', 'center'],
             canDisplayOverlay,
             getOverlayOutline: () => {
-                return accessor.options.theme?.dndPanelOverlay === 'group'
+                return themeSettingsOf(accessor.options.theme)
+                    .dndPanelOverlay === 'group'
                     ? this.element.parentElement
                     : null;
             },

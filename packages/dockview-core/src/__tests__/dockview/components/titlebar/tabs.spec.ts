@@ -10,6 +10,9 @@ import { IDockviewPanel } from '../../../../dockview/dockviewPanel';
 import { ITabRenderer } from '../../../../dockview/types';
 import { IDockviewPanelModel } from '../../../../dockview/dockviewPanelModel';
 import { fireEvent } from '@testing-library/dom';
+import { Tab } from '../../../../dockview/components/tab/tab';
+import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
+import { Droptarget } from '../../../../dnd/droptarget';
 import { createOffsetDragOverEvent } from '../../../__test_utils__/utils';
 import { TabDropIndexEvent } from '../../../../dockview/components/titlebar/tabsContainer';
 
@@ -173,6 +176,9 @@ describe('tabs', () => {
 
             expect(mockTab1.updateDragAndDropState).toHaveBeenCalledTimes(1);
             expect(mockTab2.updateDragAndDropState).toHaveBeenCalledTimes(1);
+
+            (cut as any)._tabs = [];
+            cut.dispose();
         });
     });
 
@@ -1770,6 +1776,97 @@ describe('tabs', () => {
             // turning it back off must tear down the observer/scroll listener
             tabs.showTabsOverflowControl = false;
             expect((tabs as any)._observerDisposable.value).toBeUndefined();
+        });
+    });
+
+    describe('drags in the gaps between tabs', () => {
+        const box = (left: number, width: number, top = 0) =>
+            ({
+                left,
+                right: left + width,
+                top,
+                bottom: top + 30,
+                width,
+                height: 30,
+            }) as DOMRect;
+
+        // Three tabs 12px apart, a fourth wrapped onto a second row.
+        function setup() {
+            const { tabs } = createTabsForDropTest();
+            for (const id of ['a', 'b', 'c', 'd']) {
+                tabs.openPanel(createMockPanel(id));
+            }
+            const all: Tab[] = (tabs as any)._tabs.map((t: any) => t.value);
+            const boxes = [
+                box(0, 100),
+                box(112, 80),
+                box(204, 80),
+                box(0, 80, 40),
+            ];
+            all.forEach((tab, i) => {
+                tab.element.getBoundingClientRect = () => boxes[i];
+            });
+            const list: HTMLElement = (tabs as any)._tabsList;
+            const ownerAt = (x: number, y: number) =>
+                (tabs as any)._tabInGapAt(x, y)?.panel.id;
+            return { tabs, all, list, ownerAt };
+        }
+
+        test('a point in a gap belongs to the nearer tab', () => {
+            const { tabs, ownerAt } = setup();
+            expect(ownerAt(104, 15)).toBe('a');
+            expect(ownerAt(108, 15)).toBe('b');
+            expect(ownerAt(200, 15)).toBe('c');
+            // a whole-pixel coordinate a fraction inside a tab still counts
+            expect(ownerAt(99, 15)).toBe('a');
+            tabs.dispose();
+        });
+
+        test('nothing owns a point beside one tab only, or between rows', () => {
+            const { tabs, ownerAt } = setup();
+            // after the last tab of the first row
+            expect(ownerAt(300, 15)).toBeUndefined();
+            // beside the lone tab on the second row
+            expect(ownerAt(90, 55)).toBeUndefined();
+            // between the rows
+            expect(ownerAt(104, 35)).toBeUndefined();
+            tabs.dispose();
+        });
+
+        test('an HTML5 drag on the list itself goes to the owning tab', () => {
+            const { tabs, all, list } = setup();
+            const over = jest.spyOn(Droptarget.prototype, 'forwardDragOver');
+            const leave = jest.spyOn(Droptarget.prototype, 'forwardDragLeave');
+            try {
+                fireEvent(
+                    list,
+                    createOffsetDragOverEvent({ clientX: 108, clientY: 15 })
+                );
+                expect(over).toHaveBeenCalledTimes(1);
+                expect(over.mock.contexts[0]).toBe(
+                    all[1].dropTargetFor('html5')
+                );
+
+                // across the gap's middle: the other tab, and b is left
+                fireEvent(
+                    list,
+                    createOffsetDragOverEvent({ clientX: 104, clientY: 15 })
+                );
+                expect(over.mock.contexts[1]).toBe(
+                    all[0].dropTargetFor('html5')
+                );
+                expect(leave.mock.contexts).toEqual([
+                    all[1].dropTargetFor('html5'),
+                ]);
+
+                // into the owning tab: it carries on with its own events
+                fireEvent.dragEnter(all[0].element);
+                expect(leave).toHaveBeenCalledTimes(1);
+            } finally {
+                over.mockRestore();
+                leave.mockRestore();
+            }
+            tabs.dispose();
         });
     });
 });

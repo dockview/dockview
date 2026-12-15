@@ -468,6 +468,13 @@ export interface DockviewOptions {
     dropSizing?: 'split' | 'distribute';
     // #end dnd
     locked?: boolean;
+    /**
+     * Classes for the dock. Theme classes (`dockview-theme-*`,
+     * `dockview-spaced`, `dockview-tabs-connected`, `dockview-base-colors`)
+     * go on the shell with the theme; others go on the component root. A
+     * class that sets the base theme tokens belongs in the theme object's
+     * `className` instead, so the derived colours follow it.
+     */
     className?: string;
     /**
      * Define the behaviour of the dock when there are no panels to display. Defaults to `watermark`.

@@ -1,12 +1,26 @@
+@use '../../../theme/tokens' as dv;
+
 .dv-tabs-overflow-dropdown-default {
-    height: 100%;
+    // Fill the strip less the tab margins across it, so the button lines up
+    // with the tabs and never hangs past the strip.
+    height: var(
+        --dv-tabs-overflow-dropdown-height,
+        calc(
+            100% - #{dv.ref('tab-margin-outer')} - #{dv.ref('tab-margin-inner')}
+        )
+    );
+    border-radius: #{dv.ref('dropdown-border-radius')};
     // Keep the padding inside the 100% header height. Without border-box the
     // vertical padding is added on top of `height: 100%`, making the control
     // taller than the header so its hover background spills below the tab strip.
     box-sizing: border-box;
-    color: var(--dv-activegroup-hiddenpanel-tab-color);
+    color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
 
-    margin: var(--dv-tab-margin);
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-outer')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-inner')}
+    );
     display: flex;
     align-items: center;
     flex-shrink: 0;
@@ -23,6 +37,52 @@
 
     &:hover {
         border-radius: 2px;
-        background-color: var(--dv-icon-hover-background-color);
+        background-color: #{dv.ref('icon-hover-background-color')};
     }
+}
+
+// Below the content, the outer edge is the strip's bottom: mirror the margins
+// as `.dv-tab` does.
+.dv-groupview-header-bottom
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('tab-margin-inner')} #{dv.ref('tab-margin-inline')}
+            #{dv.ref('tab-margin-outer')}
+    );
+}
+
+// On a rail the button takes the rail tabs' margins: `inline` along the rail,
+// the outer edge on the side away from the content. Its width is the rail's
+// less those margins, so the content is centred in it rather than padded: on
+// a narrow rail the padding would push it into the far margin.
+.dv-tabs-and-actions-container.dv-groupview-header-vertical
+    .dv-tabs-overflow-dropdown-default {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.dv-groupview-header-left
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+    );
+}
+
+.dv-groupview-header-right
+    > .dv-tabs-and-actions-container
+    .dv-tabs-overflow-dropdown-default {
+    margin: var(
+        --dv-tab-margin,
+        #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-outer')}
+            #{dv.ref('vertical-tab-margin-inline')}
+            #{dv.ref('vertical-tab-margin-inner')}
+    );
 }

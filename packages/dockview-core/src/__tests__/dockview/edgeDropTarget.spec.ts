@@ -3,7 +3,10 @@ import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { AllModules } from '../../dockview/allModules';
 import { IContentRenderer } from '../../dockview/types';
 import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
-import { createOffsetDragOverEvent } from '../__test_utils__/utils';
+import {
+    createOffsetDragEnterEvent,
+    createOffsetDragOverEvent,
+} from '../__test_utils__/utils';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -50,7 +53,10 @@ describe('createEdgeDropTarget', () => {
     });
 
     function dragOverAndDrop(): void {
-        fireEvent.dragEnter(strip);
+        fireEvent(
+            strip,
+            createOffsetDragEnterEvent({ clientX: 500, clientY: 4 })
+        );
         fireEvent(
             strip,
             createOffsetDragOverEvent({ clientX: 500, clientY: 4 })
@@ -72,7 +78,11 @@ describe('createEdgeDropTarget', () => {
         );
         dragOverAndDrop();
 
-        expect(overlays).toEqual([{ kind: 'edge', position: 'top' }]);
+        // Raised on dragenter and again on dragover, at the same edge.
+        expect(overlays).toEqual([
+            { kind: 'edge', position: 'top' },
+            { kind: 'edge', position: 'top' },
+        ]);
         expect(dock).toHaveBeenCalledTimes(1);
         expect(dock.mock.calls[0][1]).toBe('top');
         // The built-in overlay is not rendered: the strip owns its highlight.

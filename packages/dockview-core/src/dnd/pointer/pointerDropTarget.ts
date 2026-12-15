@@ -108,6 +108,27 @@ export class PointerDropTarget
         this._clearOwnOverlay();
     }
 
+    /**
+     * Drag events a container passes on to this target for a point it owns
+     * outside its element (the gap between two tabs, say); see
+     * `IDragBackend.createDropForwarder`.
+     */
+    contains(node: Node | null): boolean {
+        return this.element.contains(node);
+    }
+
+    forwardDragOver(event: PointerDragEvent): void {
+        this._onDragOver(event);
+    }
+
+    forwardDragLeave(): void {
+        this._onDragLeave();
+    }
+
+    forwardDrop(event: PointerDragEvent): void {
+        this._onDropEvent(event);
+    }
+
     setTargetZones(zones: Position[]): void {
         this._acceptedTargetZonesSet = new Set(zones);
     }

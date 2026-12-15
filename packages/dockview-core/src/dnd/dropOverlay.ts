@@ -1,7 +1,7 @@
 // Two render paths: in-place (dropzone appended to drop element) and
 // anchored (overlay rendered into an external anchor container).
 
-import { toggleClass } from '../dom';
+import { forceReflow, toggleClass } from '../dom';
 import { clamp } from '../math';
 import {
     DropTargetTargetModel,
@@ -13,6 +13,8 @@ import {
 const DEFAULT_SIZE: MeasuredValue = { value: 50, type: 'percentage' };
 const SMALL_WIDTH_BOUNDARY = 100;
 const SMALL_HEIGHT_BOUNDARY = 100;
+/** The thickness of a small target's insertion line, in pixels. */
+const LINE_SIZE = 4;
 
 export interface OverlayElements {
     dropzone: HTMLElement;
@@ -93,6 +95,63 @@ function computeOverlayShape(
     };
 }
 
+interface LineSpan {
+    /** The axis the line is placed along: across its thickness. */
+    axis: 'x' | 'y';
+    /** Where the line starts on that axis, relative to the target's box. */
+    start: number;
+    /**
+     * Drawn by a target whose model places its lines (`edgeLineOffset`), so
+     * it uses one stroke wherever it sits: centred in a gap, or just inside
+     * an edge with nothing beyond it.
+     */
+    centred: boolean;
+}
+
+/**
+ * Where a small target's insertion line goes, or `undefined` when the overlay
+ * is not a line. Both render paths place the line here, so it lands in the
+ * same place whichever backend or mounting draws it.
+ */
+function lineSpan(
+    shape: OverlayShape,
+    width: number,
+    height: number,
+    overlayModel?: DroptargetOverlayModel
+): LineSpan | undefined {
+    let edge: Position | undefined;
+    if (shape.isSmallX && shape.isLeft) {
+        edge = 'left';
+    } else if (shape.isSmallX && shape.isRight) {
+        edge = 'right';
+    } else if (shape.isSmallY && shape.isTop) {
+        edge = 'top';
+    } else if (shape.isSmallY && shape.isBottom) {
+        edge = 'bottom';
+    }
+    if (!edge) {
+        return undefined;
+    }
+
+    const axis = edge === 'left' || edge === 'right' ? 'x' : 'y';
+    const extent = axis === 'x' ? width : height;
+    const leading = edge === 'left' || edge === 'top';
+
+    const placesLines = overlayModel?.edgeLineOffset !== undefined;
+    const offset = overlayModel?.edgeLineOffset?.(edge, { width, height });
+    if (offset === undefined || !Number.isFinite(offset)) {
+        // Just inside the edge, in the same stroke as the target's other
+        // lines when it places them (a tab with no neighbour on that side).
+        return {
+            axis,
+            start: leading ? 0 : extent - LINE_SIZE,
+            centred: placesLines,
+        };
+    }
+    const centre = leading ? -offset : extent + offset;
+    return { axis, start: centre - LINE_SIZE / 2, centred: true };
+}
+
 export function renderInPlaceOverlay(
     overlay: HTMLElement,
     quadrant: Position,
@@ -102,6 +161,12 @@ export function renderInPlaceOverlay(
 ): void {
     const shape = computeOverlayShape(quadrant, width, height, overlayModel);
     const { rightClass, leftClass, topClass, bottomClass, size } = shape;
+    // Placing the line may measure the page (a model's `edgeLineOffset`
+    // does), which gives a newly inserted overlay a computed full-size box
+    // to transition from. Its first placement is not a move, so it skips the
+    // transition and appears where it belongs.
+    const firstPlacement = overlay.style.visibility === '';
+    const line = lineSpan(shape, width, height, overlayModel);
 
     const box = { top: '0px', left: '0px', width: '100%', height: '100%' };
 
@@ -117,21 +182,17 @@ export function renderInPlaceOverlay(
         box.height = `${100 * size}%`;
     }
 
-    if (shape.isSmallX && shape.isLeft) {
-        box.width = '4px';
-    }
-    if (shape.isSmallX && shape.isRight) {
-        box.left = `${width - 4}px`;
-        box.width = '4px';
-    }
-    if (shape.isSmallY && shape.isTop) {
-        box.height = '4px';
-    }
-    if (shape.isSmallY && shape.isBottom) {
-        box.top = `${height - 4}px`;
-        box.height = '4px';
+    if (line?.axis === 'x') {
+        box.left = `${line.start}px`;
+        box.width = `${LINE_SIZE}px`;
+    } else if (line?.axis === 'y') {
+        box.top = `${line.start}px`;
+        box.height = `${LINE_SIZE}px`;
     }
 
+    if (firstPlacement) {
+        overlay.style.transition = 'none';
+    }
     overlay.style.top = box.top;
     overlay.style.left = box.left;
     overlay.style.width = box.width;
@@ -141,18 +202,21 @@ export function renderInPlaceOverlay(
         overlay.style.transform = 'translate3d(0, 0, 0)';
     }
 
-    const isLine =
-        (shape.isSmallX && (shape.isLeft || shape.isRight)) ||
-        (shape.isSmallY && (shape.isTop || shape.isBottom));
-
     toggleClass(overlay, 'dv-drop-target-small-vertical', shape.isSmallY);
     toggleClass(overlay, 'dv-drop-target-small-horizontal', shape.isSmallX);
-    toggleClass(overlay, 'dv-drop-target-selection-line', isLine);
+    toggleClass(overlay, 'dv-drop-target-selection-line', !!line);
+    toggleClass(overlay, 'dv-drop-target-line-centred', !!line?.centred);
     toggleClass(overlay, 'dv-drop-target-left', shape.isLeft);
     toggleClass(overlay, 'dv-drop-target-right', shape.isRight);
     toggleClass(overlay, 'dv-drop-target-top', shape.isTop);
     toggleClass(overlay, 'dv-drop-target-bottom', shape.isBottom);
     toggleClass(overlay, 'dv-drop-target-center', quadrant === 'center');
+
+    if (firstPlacement) {
+        // Commit the placement before transitions come back on.
+        forceReflow(overlay);
+        overlay.style.transition = '';
+    }
 }
 
 interface AnchoredBounds {
@@ -237,19 +301,13 @@ export function renderAnchoredOverlay(args: {
         box.height = args.height * size;
     }
 
-    if (shape.isSmallX && shape.isLeft) {
-        box.width = 4;
-    }
-    if (shape.isSmallX && shape.isRight) {
-        box.left = rootLeft + args.width - 4;
-        box.width = 4;
-    }
-    if (shape.isSmallY && shape.isTop) {
-        box.height = 4;
-    }
-    if (shape.isSmallY && shape.isBottom) {
-        box.top = rootTop + args.height - 4;
-        box.height = 4;
+    const line = lineSpan(shape, args.width, args.height, args.overlayModel);
+    if (line?.axis === 'x') {
+        box.left = rootLeft + line.start;
+        box.width = LINE_SIZE;
+    } else if (line?.axis === 'y') {
+        box.top = rootTop + line.start;
+        box.height = LINE_SIZE;
     }
 
     if (!checkAnchoredBoundsChanged(overlay, box)) {
@@ -265,12 +323,8 @@ export function renderAnchoredOverlay(args: {
     toggleClass(overlay, 'dv-drop-target-right', shape.isRight);
     toggleClass(overlay, 'dv-drop-target-top', shape.isTop);
     toggleClass(overlay, 'dv-drop-target-bottom', shape.isBottom);
-    toggleClass(
-        overlay,
-        'dv-drop-target-anchor-line',
-        (shape.isSmallX && (shape.isLeft || shape.isRight)) ||
-            (shape.isSmallY && (shape.isTop || shape.isBottom))
-    );
+    toggleClass(overlay, 'dv-drop-target-anchor-line', !!line);
+    toggleClass(overlay, 'dv-drop-target-line-centred', !!line?.centred);
     toggleClass(overlay, 'dv-drop-target-center', args.quadrant === 'center');
 
     if (ta.changed) {

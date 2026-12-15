@@ -1,5 +1,7 @@
+@use '../theme/tokens' as dv;
+
 .dv-render-overlay {
-    --dv-overlay-z-index: var(--dv-overlay-z-index, 999);
+    --dv-overlay-z-index: #{dv.ref('overlay-z-index')};
 
     position: absolute;
     z-index: 1;
@@ -7,6 +9,30 @@
     height: 100%;
     contain: layout paint;
     isolation: isolate;
+    // Overlays the content container outside the group's clip, so it takes
+    // the content's corners next to the header and the group's elsewhere.
+    --_dv-content-radius: var(--dv-content-border-radius, 0px);
+    --_dv-outer-radius: max(
+        var(--_dv-content-radius),
+        #{dv.ref('group-border-radius')}
+    );
+    border-radius: var(--_dv-content-radius) var(--_dv-content-radius)
+        var(--_dv-outer-radius) var(--_dv-outer-radius);
+
+    &.dv-render-overlay-header-bottom {
+        border-radius: var(--_dv-outer-radius) var(--_dv-outer-radius)
+            var(--_dv-content-radius) var(--_dv-content-radius);
+    }
+
+    &.dv-render-overlay-header-left {
+        border-radius: var(--_dv-content-radius) var(--_dv-outer-radius)
+            var(--_dv-outer-radius) var(--_dv-content-radius);
+    }
+
+    &.dv-render-overlay-header-right {
+        border-radius: var(--_dv-outer-radius) var(--_dv-content-radius)
+            var(--_dv-content-radius) var(--_dv-outer-radius);
+    }
     
     /* GPU optimizations */
     will-change: transform;
@@ -14,7 +40,7 @@
     backface-visibility: hidden;
 
     &.dv-render-overlay-float {
-        z-index: calc(var(--dv-overlay-z-index) - 1);
+        z-index: calc(#{dv.ref('overlay-z-index')} - 1);
     }
 }
 
