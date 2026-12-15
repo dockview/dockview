@@ -164,8 +164,8 @@ export class GridviewComponent
         this.layout(this.gridview.width, this.gridview.height, true);
     }
 
-    removePanel(panel: GridviewPanel): void {
-        this.removeGroup(panel);
+    removePanel(panel: GridviewPanel, sizing?: Sizing): void {
+        this.doRemoveGroup(panel, { sizing });
     }
 
     /**
