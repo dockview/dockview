@@ -1036,6 +1036,34 @@ describe('splitview', () => {
         expect(container.childNodes).toHaveLength(0);
     });
 
+    test.each([
+        'pointerup',
+        'pointercancel',
+        'contextmenu',
+    ])('a sash drag suppresses text selection until %s', (endEvent) => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+        splitview.layout(400, 500);
+        splitview.addView(new Testview(0, 1000));
+        splitview.addView(new Testview(0, 1000));
+
+        const sash = container.querySelector('.dv-sash') as HTMLElement;
+        const down = new MouseEvent('pointerdown', { cancelable: true });
+        sash.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(false);
+
+        const during = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(during);
+        expect(during.defaultPrevented).toBe(true);
+
+        document.dispatchEvent(new MouseEvent(endEvent));
+        const after = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        splitview.dispose();
+    });
+
     test('dnd: pointer events to move sash', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,
@@ -1069,7 +1097,7 @@ describe('splitview', () => {
             new MouseEvent('pointerdown', { clientX: 50, clientY: 100 })
         );
 
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
 
         // during a sash drag the views should have pointer-events disabled
         expect(view1.element.parentElement!.style.pointerEvents).toBe('none');
@@ -1094,7 +1122,7 @@ describe('splitview', () => {
             new MouseEvent('pointerup', { clientX: 70, clientY: 110 })
         );
 
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
 
         // expect pointer-eventes on views to be restored
         expect(view1.element.parentElement!.style.pointerEvents).toBe('');
@@ -1107,8 +1135,8 @@ describe('splitview', () => {
         // expect no additional resizes
         expect([view1.size, view2.size]).toEqual([225, 175]);
         // expect no additional document listeners
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(4);
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
     });
 
     test("dnd: sash drag follows pointer events in the element's own document", () => {

@@ -8,6 +8,7 @@ import {
     addClasses,
     toggleClass,
     disableIframePointEvents,
+    disableTextSelection,
 } from '../dom';
 import { Event, Emitter } from '../events';
 import { pushToStart, pushToEnd, firstIndex } from '../array';
@@ -616,6 +617,7 @@ export class Splitview {
                 // document so pointermove/up are heard there, not on the opener.
                 const doc = sash.ownerDocument ?? document;
                 const iframes = disableIframePointEvents(doc);
+                const selection = disableTextSelection(sash);
 
                 const start =
                     this._orientation === Orientation.HORIZONTAL
@@ -725,6 +727,7 @@ export class Splitview {
                     }
 
                     iframes.release();
+                    selection.release();
 
                     this.saveProportions();
 
