@@ -82,6 +82,7 @@ export async function createTauriTransport(): Promise<MultiWindowTransport> {
         loadLayout: () => invoke<SerializedDockview | null>('load_layout'),
         reportLayout: (layout) => invoke<void>('report_layout', { layout }),
 
+        resetHistory: () => invoke<void>('reset_history'),
         reportLocalStep: () => invoke<void>('report_local_step'),
         undo: () => invoke<void>('undo'),
         redo: () => invoke<void>('redo'),
@@ -114,6 +115,7 @@ function browserTransport(): MultiWindowTransport {
         onDidMove: silent,
         loadLayout: async () => null,
         reportLayout: nothing,
+        resetHistory: nothing,
         reportLocalStep: nothing,
         undo: nothing,
         redo: nothing,

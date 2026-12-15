@@ -13,8 +13,8 @@ not a published package and not a supported example.
   `close_popout`, `workspace_info`, `autotest_report`,
   and one per `MultiWindowTransport` call, named after it (`start_drag`,
   `peek_drag`, `accept_drag`, `end_drag`, `take_detached_drag`,
-  `report_move`, `load_layout`, `report_layout`, `report_local_step`,
-  `undo`, `redo`, `get_history`). Those take the calling `tauri::Window`
+  `report_move`, `load_layout`, `report_layout`, `reset_history`,
+  `report_local_step`, `undo`, `redo`, `get_history`). Those take the calling `tauri::Window`
   rather than a window id argument. Window creation lives in Rust so the
   capability set stays at `core:default`.
 - `src-tauri/src/orchestrator/` — a port of `MultiWindowOrchestrator`'s pieces in

@@ -98,6 +98,8 @@ export interface MultiWindowTransport {
     /** Rejects if the layout holds a panel another window holds. */
     reportLayout(layout: SerializedDockview): Promise<void>;
 
+    /** This window's own history starts empty: drop its earlier steps. */
+    resetHistory(): Promise<void>;
     reportLocalStep(): Promise<void>;
     undo(): Promise<void>;
     redo(): Promise<void>;

@@ -302,6 +302,15 @@ impl HistorySequencer {
         }
     }
 
+    /// Whether any step in either stack belongs to the window.
+    pub fn has_window(&self, window: &str) -> bool {
+        let on = |half: &Option<Half>| half.as_ref().is_some_and(|half| half.window == window);
+        self.undo.iter().chain(&self.redo).any(|entry| match entry {
+            Entry::Local { window: w } => w == window,
+            Entry::Move { from, to, .. } => on(from) || on(to),
+        })
+    }
+
     /// Drop the window's entries and every incomplete move, and everything
     /// older than a move dropped: those steps restore layouts from before it.
     pub fn forget_window(&mut self, window: &str) {
@@ -525,6 +534,17 @@ mod tests {
             history.push_local("main");
         }
         assert_eq!(history.info().undo_count, DEPTH);
+    }
+
+    #[test]
+    fn only_the_windows_own_steps_count_as_its_history() {
+        let mut history = HistorySequencer::default();
+        history.record_move("s1", &["p".into()], Role::From, half("main", "A0", "A1"));
+        history.push_local("dock-2");
+
+        assert!(history.has_window("main"));
+        assert!(history.has_window("dock-2"));
+        assert!(!history.has_window("dock-3"));
     }
 
     #[test]

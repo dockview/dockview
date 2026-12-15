@@ -51,7 +51,7 @@ const layoutWith = (...ids: string[]): SerializedDockview =>
 
 /** jsdom drops `clientX`/`clientY` from a drag event's init. */
 function fireDrag(
-    type: 'dragEnter' | 'dragOver' | 'drop',
+    type: 'dragEnter' | 'dragOver' | 'drop' | 'dragEnd',
     element: Element,
     dataTransfer: DataTransfer,
     at: { clientX: number; clientY: number }
@@ -690,6 +690,40 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         ).toEqual(['x', 'b', 'y']);
     });
 
+    test.each([
+        ['inside its own window is not', { clientX: 50, clientY: 50 }, []],
+        [
+            'outside its window is',
+            { clientX: -20, clientY: 50 },
+            ['detached-1'],
+        ],
+    ])('a drag with detach that ends %s detached', async (_, at, expected) => {
+        const created: string[] = [];
+        const orchestrator = new MultiWindowOrchestrator({
+            createWindow: (label) => created.push(label),
+        });
+        const main = open(orchestrator, 'main', { detach: true });
+        await flush();
+        main.api.addPanel({ id: 'a', component: 'default' });
+        main.api.addPanel({ id: 'b', component: 'default' });
+
+        const dataTransfer = fakeDataTransfer();
+        const tab = main.api.getPanel('b')?.view.tab.element as HTMLElement;
+        fireEvent.dragStart(tab, { dataTransfer });
+        await flush();
+        jest.useFakeTimers();
+        try {
+            // Nothing took the drop.
+            fireDrag('dragEnd', tab, dataTransfer, at);
+            await jest.advanceTimersByTimeAsync(DRAG_END_GRACE_MS);
+        } finally {
+            jest.useRealTimers();
+        }
+        await flush();
+
+        expect(created).toEqual(expected);
+    });
+
     test('an unaccepted drag with detach becomes a new window holding the tab', async () => {
         const created: string[] = [];
         const defaultsBuilt: string[] = [];
@@ -866,6 +900,39 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         expect(orchestrator.snapshot().windows[0].geometry?.width).toBe(10);
     });
 
+    test('a layout that cannot be restored is kept until the window changes', async () => {
+        const broken = {
+            grid: { root: { type: 'leaf' } },
+        } as unknown as SerializedDockview;
+        const orchestrator = new MultiWindowOrchestrator({
+            workspace: {
+                version: 1,
+                windows: [{ id: 'main', layout: broken }],
+            },
+        });
+        const main = open(orchestrator, 'main', {
+            buildDefaults: () => {
+                main.api.addPanel({ id: 'fallback', component: 'default' });
+            },
+        });
+        await main.mw.ready;
+        main.dockview.layout(700, 500);
+        await flush();
+        await flush();
+
+        expect(orchestrator.snapshot().windows[0].layout).toEqual(broken);
+
+        main.api.addPanel({ id: 'b', component: 'default' });
+        await flush();
+        await flush();
+
+        expect(
+            Object.keys(
+                orchestrator.snapshot().windows[0].layout?.panels ?? {}
+            ).sort()
+        ).toEqual(['b', 'fallback']);
+    });
+
     test('a drop at a layout edge opens a new group there', async () => {
         const orchestrator = new MultiWindowOrchestrator();
         const main = open(orchestrator, 'main');
@@ -1008,6 +1075,9 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
             }
             reportLayout(layout: SerializedDockview) {
                 return this.count(this.inner.reportLayout(layout));
+            }
+            resetHistory() {
+                return this.count(this.inner.resetHistory());
             }
             reportLocalStep() {
                 return this.count(this.inner.reportLocalStep());
@@ -1378,6 +1448,48 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
 
         expect(ready).toBe(true);
         expect(ids(main)).toEqual(['a']);
+    });
+
+    test('a window that reloads drops its old steps from the shared history', async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        const main = open(orchestrator, 'main');
+        await flush();
+        main.api.addPanel({ id: 'a', component: 'default' });
+        main.api.addPanel({ id: 'b', component: 'default' });
+        // A user closes a tab: a local step.
+        fireEvent.click(
+            main.api
+                .getPanel('b')
+                ?.view.tab.element.querySelector(
+                    '.dv-default-tab-action'
+                ) as HTMLElement
+        );
+        await flush();
+        expect(orchestrator.history.undoCount).toBe(1);
+
+        // A reload: the same window installs again with an empty history.
+        main.dispose();
+        open(orchestrator, 'main');
+        await flush();
+
+        expect(orchestrator.history.undoCount).toBe(0);
+    });
+
+    test("a window that starts keeps another window's half-recorded move", async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        const main = orchestrator.connect('main');
+        await main.reportMove(
+            's1',
+            'from',
+            ['p'],
+            layoutWith('p'),
+            layoutWith()
+        );
+        expect(orchestrator.history.undoCount).toBe(1);
+
+        await orchestrator.connect('dock-3').resetHistory();
+
+        expect(orchestrator.history.undoCount).toBe(1);
     });
 
     test('a buildDefaults that throws is reported, and the window still reports its layout', async () => {

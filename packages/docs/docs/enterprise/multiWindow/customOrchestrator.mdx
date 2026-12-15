@@ -28,10 +28,10 @@ in the repository ports them to Rust.
 
 - Limit the history to a fixed depth. The included orchestrator uses 25, the
   same as dockview's layout history.
-- When a window closes, or panels are dragged out of it into a new window,
-  remove every entry that involves that window, every move that is still
-  waiting for its second half, and every entry older than a move removed this
-  way.
+- When a window closes, resets its history, or has panels dragged out of it
+  into a new window, remove every entry that involves that window, every
+  move that is still waiting for its second half, and every entry older than
+  a move removed this way.
 - If a move is still missing its second half 10 seconds after the first
   arrived, it will never complete. On undo, remove it and every entry older
   than it, rather than waiting.

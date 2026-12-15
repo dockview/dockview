@@ -150,6 +150,17 @@ pub fn perform_redo(app: &AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn reset_history(app: AppHandle, window: tauri::Window) {
+    // Forgetting also drops other windows' half-recorded moves.
+    let mut history = history(&app);
+    if history.has_window(window.label()) {
+        history.forget_window(window.label());
+        drop(history);
+        broadcast_history(&app);
+    }
+}
+
+#[tauri::command]
 pub fn report_local_step(app: AppHandle, window: tauri::Window) {
     history(&app).push_local(window.label());
     broadcast_history(&app);

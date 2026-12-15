@@ -94,3 +94,6 @@ move, destination first, so the panels are never in both windows at once.
 Because the stack is ordered, a window's older steps can only be undone after
 any later move has been undone, so a step is never replayed against a layout
 it doesn't belong to.
+
+When a window starts or reloads, its own history is empty, so it tells the
+orchestrator to drop any steps it still holds for that window.

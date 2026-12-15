@@ -129,6 +129,14 @@ export class MultiWindowOrchestrator extends CompositeDisposable {
                     this._workspaceDidChange();
                 }),
 
+            resetHistory: () =>
+                settle(() => {
+                    // Forgetting also drops other windows' half-recorded moves.
+                    if (this._history.has(windowId)) {
+                        this._history.forgetWindow(windowId);
+                        this._historyDidChange();
+                    }
+                }),
             reportLocalStep: () =>
                 settle(() => {
                     this._history.pushLocal(windowId);

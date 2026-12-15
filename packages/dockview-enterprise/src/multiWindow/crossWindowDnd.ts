@@ -133,9 +133,13 @@ export class CrossWindowDnd extends CompositeDisposable {
         nativeEvent.target?.addEventListener(
             'dragend',
             (end) => {
-                const dropEffect =
-                    (end as DragEvent).dataTransfer?.dropEffect ?? 'none';
-                this._endDrag(session, this.detach && dropEffect === 'none');
+                const dragEnd = end as DragEvent;
+                const dropped =
+                    (dragEnd.dataTransfer?.dropEffect ?? 'none') !== 'none';
+                this._endDrag(
+                    session,
+                    this.detach && !dropped && endedOutsideWindow(dragEnd)
+                );
             },
             { once: true }
         );
@@ -242,6 +246,31 @@ function hasDataTransfer(
     nativeEvent: DragEvent | PointerEvent
 ): nativeEvent is DragEvent {
     return 'dataTransfer' in nativeEvent;
+}
+
+/** A release inside the source window is not a detach, even where nothing took the drop. */
+function endedOutsideWindow(event: DragEvent): boolean {
+    const { clientX, clientY, screenX, screenY } = event;
+    // Some engines report no position for a drag's end.
+    if (!(clientX || clientY || screenX || screenY)) {
+        return true;
+    }
+    const view = (event.target as Node | null)?.ownerDocument?.defaultView;
+    if (!view) {
+        return true;
+    }
+    // Either measure can be off in some engines: inside only if both agree.
+    const outsideViewport =
+        clientX < 0 ||
+        clientY < 0 ||
+        clientX >= view.innerWidth ||
+        clientY >= view.innerHeight;
+    const outsideFrame =
+        screenX < view.screenX ||
+        screenY < view.screenY ||
+        screenX >= view.screenX + view.outerWidth ||
+        screenY >= view.screenY + view.outerHeight;
+    return outsideViewport || outsideFrame;
 }
 
 function isMultiWindowDrag(nativeEvent: DragEvent | PointerEvent): boolean {

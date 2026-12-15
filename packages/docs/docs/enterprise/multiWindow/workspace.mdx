@@ -18,6 +18,11 @@ When a window installs, it asks the orchestrator for its stored layout. If
 there is one, the window loads it with `fromJSON`. If not, it calls your
 `buildDefaults`.
 
+If the stored layout fails to load, for example because it uses a component
+the app no longer registers, the window logs the error and builds its
+defaults. The stored layout is kept until a panel or group in the window is
+added, removed or moved, so a fix to the app can still restore it.
+
 `ready` resolves once the window has its first layout:
 
 ```ts

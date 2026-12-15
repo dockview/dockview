@@ -36,8 +36,9 @@ multiWindow.updateOptions({ detach: true });
 ```
 
 `detach` is off by default because the browser can't tell a drop on the
-desktop from a cancelled drag. With it on, pressing Escape mid-drag also opens
-a new window.
+desktop from a cancelled drag. With it on, pressing Escape while the pointer
+is outside every window also opens a new window. A drag released inside its
+own window never detaches, even over a spot that refuses the drop.
 
 A detach fires `onDidMoveAcrossWindows` with reason `'detach'`, but it can't
 be undone, since undo can't close the window the host opened. It also clears

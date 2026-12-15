@@ -176,6 +176,15 @@ export class HistorySequencer {
         };
     }
 
+    /** Whether any step in either stack belongs to the window. */
+    has(window: string): boolean {
+        return [...this._undo, ...this._redo].some((entry) =>
+            entry.type === 'local'
+                ? entry.window === window
+                : entry.from?.window === window || entry.to?.window === window
+        );
+    }
+
     /**
      * Drop the window's entries and every incomplete move, and everything
      * older than a move dropped: those steps restore layouts from before it.

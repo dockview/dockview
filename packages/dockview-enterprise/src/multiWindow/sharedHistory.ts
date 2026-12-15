@@ -68,6 +68,10 @@ export class SharedHistory extends CompositeDisposable {
     }
 
     connect(): void {
+        // A reloaded window's history is empty, whatever the orchestrator holds.
+        this._transport.resetHistory().catch((err: unknown) => {
+            console.error('dockview: could not reset the history.', err);
+        });
         retainSubscription(
             this,
             this._transport.onDidRequestHistory((request) =>

@@ -51,15 +51,17 @@ export class WindowWorkspace extends CompositeDisposable {
         }
 
         let restored = false;
+        let failed = false;
         if (layout) {
             try {
                 this._api.fromJSON(layout);
                 restored = true;
             } catch (err: unknown) {
                 console.error(
-                    'dockview: could not restore the layout; building defaults.',
+                    'dockview: could not restore the layout; building defaults. The stored layout is kept until this window changes.',
                     err
                 );
+                failed = true;
                 this._api.clear();
                 await this._tryBuildDefaults(windowId);
             }
@@ -69,12 +71,36 @@ export class WindowWorkspace extends CompositeDisposable {
 
         // Report only from here, so a half-built layout is never written back.
         if (!this.isDisposed) {
-            this.addDisposables(
-                this._api.onDidLayoutChange(() => this._scheduleReport())
-            );
-            this._scheduleReport();
+            if (failed) {
+                this._startReportingOnChange();
+            } else {
+                this._startReporting();
+            }
         }
         return { restored };
+    }
+
+    private _startReporting(): void {
+        this.addDisposables(
+            this._api.onDidLayoutChange(() => this._scheduleReport())
+        );
+        this._scheduleReport();
+    }
+
+    /** Defaults alone, or a resize, would overwrite the layout that failed. */
+    private _startReportingOnChange(): void {
+        const start = () => {
+            waiting.dispose();
+            this._startReporting();
+        };
+        const waiting = new CompositeDisposable(
+            this._api.onDidAddPanel(start),
+            this._api.onDidRemovePanel(start),
+            this._api.onDidMovePanel(start),
+            this._api.onDidAddGroup(start),
+            this._api.onDidRemoveGroup(start)
+        );
+        this.addDisposables(waiting);
     }
 
     private async _tryBuildDefaults(windowId: string): Promise<void> {

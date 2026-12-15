@@ -419,6 +419,7 @@ pub fn run() {
             transport::load_layout,
             transport::report_layout,
             workspace_info,
+            transport::reset_history,
             transport::report_local_step,
             transport::undo,
             transport::redo,

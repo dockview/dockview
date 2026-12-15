@@ -35,6 +35,7 @@ interface MultiWindowTransport {
     reportLayout(layout: SerializedDockview): Promise<void>;
 
     // The shared history.
+    resetHistory(): Promise<void>;
     reportLocalStep(): Promise<void>;
     undo(): Promise<void>;
     redo(): Promise<void>;
@@ -85,6 +86,7 @@ as follows.
 | `reportMove(session, role, panels, before, after)` | This window's half of a move. The history entry is complete when both halves have arrived, in either order. |
 | `loadLayout()` | The layout stored for this window, or `null` to let it build its defaults. |
 | `reportLayout(layout)` | Store it. Reject, with a message, when it names a panel another window's stored layout holds, unless an announced move explains that. A source reporting without the panel completes the move. |
+| `resetHistory()` | This window's own history is empty, as when it starts or reloads. If the history holds steps from this window, drop them the way a closed window's are dropped (see [Writing an orchestrator](/docs/enterprise/multiWindow/customOrchestrator#history-rules)) and broadcast `onDidChangeHistory`. Otherwise do nothing, since dropping a window's steps also drops every half-recorded move, other windows' included. |
 | `reportLocalStep()` | Push a marker for this window and clear the redo stack. |
 | `undo()` / `redo()` | Pop the top entry. For a marker, send `{ type: 'undo' }` or `{ type: 'redo' }` to that window. For a move, send `{ type: 'apply-layout', layout }`: undo applies the destination's `before` then the source's `before`; redo applies the source's `after` then the destination's `after`. Store each layout as the window's before sending it, so the window's own report afterwards is not refused as a duplicate. Then broadcast `onDidMove` (reason `'undo'` or `'redo'`) and `onDidChangeHistory`. Reject when there is nothing to do or the top move is still being recorded. |
 | `getHistory()` | The current counts, and a summary of the next undo and redo step. |
