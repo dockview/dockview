@@ -57,8 +57,9 @@ const api = createDockview(element, {
 const transport = connectToYourOrchestrator(); // a MultiWindowTransport
 
 const multiWindow = installMultiWindow(api, transport, {
-    buildDefaults: (windowId) =>
-        api.addPanel({ id: `${windowId}-home`, component: 'home' }),
+    buildDefaults: (windowId) => {
+        api.addPanel({ id: `${windowId}-home`, component: 'home' });
+    },
 });
 ```
 

@@ -61,10 +61,10 @@ export class WindowWorkspace extends CompositeDisposable {
                     err
                 );
                 this._api.clear();
-                await this._buildDefaults(windowId);
+                await this._tryBuildDefaults(windowId);
             }
         } else {
-            await this._buildDefaults(windowId);
+            await this._tryBuildDefaults(windowId);
         }
 
         // Report only from here, so a half-built layout is never written back.
@@ -75,6 +75,14 @@ export class WindowWorkspace extends CompositeDisposable {
             this._scheduleReport();
         }
         return { restored };
+    }
+
+    private async _tryBuildDefaults(windowId: string): Promise<void> {
+        try {
+            await this._buildDefaults(windowId);
+        } catch (err: unknown) {
+            console.error('dockview: could not build the default layout.', err);
+        }
     }
 
     private _scheduleReport(): void {

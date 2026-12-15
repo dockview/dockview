@@ -30,6 +30,10 @@ installMultiWindow(api, transport);
 orchestrator.disconnect('main');
 ```
 
+`disconnect` also removes the window and its layout from the workspace. When
+the whole app is quitting, don't disconnect its windows, so they are still in
+the saved workspace at the next start.
+
 When the orchestrator runs in another process, as in Electron, each window
 needs a transport of its own that forwards calls to the one `connect`
 returns. See [Electron](/docs/enterprise/multiWindow/electron) for an example.

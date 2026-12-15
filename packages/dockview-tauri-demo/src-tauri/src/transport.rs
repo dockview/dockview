@@ -129,9 +129,18 @@ fn carry_out(app: &AppHandle, step: Step, reason: &'static str) {
 }
 
 pub fn perform_undo(app: &AppHandle) -> Result<(), String> {
-    let step = history(app).undo().map_err(|err| err.to_string())?;
-    carry_out(app, step, "undo");
-    Ok(())
+    let result = history(app).undo();
+    match result {
+        Ok(step) => {
+            carry_out(app, step, "undo");
+            Ok(())
+        }
+        Err(err) => {
+            // Undoing an abandoned move drops history before it fails.
+            broadcast_history(app);
+            Err(err.to_string())
+        }
+    }
 }
 
 pub fn perform_redo(app: &AppHandle) -> Result<(), String> {

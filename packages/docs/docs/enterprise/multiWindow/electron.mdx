@@ -18,8 +18,14 @@ messages between each window and its transport:
 
 ```ts
 // main.ts
-import { BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { MultiWindowOrchestrator, type MultiWindowTransport } from 'dockview-enterprise';
+
+// Windows that close because the app is quitting stay in the workspace.
+let quitting = false;
+app.on('before-quit', () => {
+    quitting = true;
+});
 
 const orchestrator = new MultiWindowOrchestrator({
     createWindow: (windowId) => open(windowId), // a detach needs a window
@@ -34,16 +40,24 @@ function open(windowId: string): BrowserWindow {
     transports.set(contentsId, transport);
 
     // Messages to this window: forward each subscription to its renderer.
-    const send = (channel: string) => (payload: unknown) =>
-        win.webContents.send(channel, payload);
-    void transport.onDidRelease(send('dockview:release'));
-    void transport.onDidMove(send('dockview:moved'));
-    void transport.onDidRequestHistory(send('dockview:request'));
-    void transport.onDidChangeHistory(send('dockview:history'));
+    const send = (channel: string) => (payload: unknown) => {
+        if (!win.isDestroyed()) {
+            win.webContents.send(channel, payload);
+        }
+    };
+    const subscriptions = Promise.all([
+        transport.onDidRelease(send('dockview:release')),
+        transport.onDidMove(send('dockview:moved')),
+        transport.onDidRequestHistory(send('dockview:request')),
+        transport.onDidChangeHistory(send('dockview:history')),
+    ]);
 
     win.on('closed', () => {
         transports.delete(contentsId);
-        orchestrator.disconnect(windowId);
+        void subscriptions.then((all) => all.forEach((s) => s.dispose()));
+        if (!quitting) {
+            orchestrator.disconnect(windowId);
+        }
     });
     win.loadURL(`${APP_URL}?window=${windowId}`);
     return win;
@@ -104,6 +118,11 @@ installMultiWindow(api, transport, { buildDefaults });
 
 `invoke` passes a rejection in the main process back to the window as a
 rejection, which `peekDrag`, `acceptDrag` and `reportLayout` rely on.
+
+When a window closes, its subscriptions are disposed so nothing is sent to
+it again. It is only disconnected if the user closed it: `disconnect` removes
+the window and its layout from the workspace, and windows closing because the
+app is quitting should still be there at the next start.
 
 To restore windows at the next start, save the workspace from
 `onDidChangeWorkspace`, pass it back as `workspace`, and open a window for

@@ -1380,6 +1380,49 @@ describe('multi-window: two dockviews through MultiWindowOrchestrator', () => {
         expect(ids(main)).toEqual(['a']);
     });
 
+    test('a buildDefaults that throws is reported, and the window still reports its layout', async () => {
+        const orchestrator = new MultiWindowOrchestrator();
+        const main = open(orchestrator, 'main', {
+            buildDefaults: () => {
+                throw new Error('no such component');
+            },
+        });
+
+        await expect(main.mw.ready).resolves.toEqual({ restored: false });
+        expect(
+            reportedMatching(/could not build the default layout/)
+        ).toHaveLength(1);
+
+        main.api.addPanel({ id: 'a', component: 'default' });
+        await flush();
+        await flush();
+
+        expect(
+            Object.keys(orchestrator.snapshot().windows[0].layout?.panels ?? {})
+        ).toEqual(['a']);
+    });
+
+    test('an undo that drops an abandoned move tells every window the history changed', async () => {
+        let now = 1000;
+        jest.spyOn(Date, 'now').mockImplementation(() => now);
+        const orchestrator = new MultiWindowOrchestrator();
+        const main = orchestrator.connect('main');
+        const seen: { undoCount: number }[] = [];
+        await main.onDidChangeHistory((info) => seen.push(info));
+        await main.reportLocalStep();
+        await main.reportMove('s1', 'to', ['p'], layoutWith(), layoutWith('p'));
+        await flush();
+
+        now += 10_000;
+        await expect(main.undo()).rejects.toThrow('was never completed');
+        await flush();
+
+        expect(seen[seen.length - 1]).toMatchObject({
+            canUndo: false,
+            undoCount: 0,
+        });
+    });
+
     test("a closed window's drag in flight can no longer be accepted", async () => {
         const orchestrator = new MultiWindowOrchestrator();
         const main = orchestrator.connect('main');

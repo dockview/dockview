@@ -158,7 +158,15 @@ export class MultiWindowOrchestrator extends CompositeDisposable {
 
     /** Throws when there is nothing to undo. */
     undo(): void {
-        this._carryOut(this._history.undo(), 'undo');
+        let step: HistoryStep;
+        try {
+            step = this._history.undo();
+        } catch (err: unknown) {
+            // Undoing an abandoned move drops history before it throws.
+            this._historyDidChange();
+            throw err;
+        }
+        this._carryOut(step, 'undo');
     }
 
     /** Throws when there is nothing to redo. */
