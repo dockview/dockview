@@ -12,6 +12,7 @@ import {
     LayoutChangeEvent,
     LayoutHistoryChangeEvent,
     LayoutHistoryKind,
+    type DockviewModule,
 } from 'dockview';
 
 interface HistoryEntry {
@@ -393,12 +394,10 @@ export class LayoutHistoryService
     }
 }
 
-export const LayoutHistoryModule = defineModule<
-    'layoutHistoryService',
-    ILayoutHistoryHost
->({
-    name: 'LayoutHistory',
-    options: ['layoutHistory'],
-    serviceKey: 'layoutHistoryService',
-    create: (host) => new LayoutHistoryService(host),
-});
+export const LayoutHistoryModule: DockviewModule<ILayoutHistoryHost> =
+    defineModule<'layoutHistoryService', ILayoutHistoryHost>({
+        name: 'LayoutHistory',
+        options: ['layoutHistory'],
+        serviceKey: 'layoutHistoryService',
+        create: (host) => new LayoutHistoryService(host),
+    });

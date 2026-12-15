@@ -14,6 +14,7 @@ import {
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
     IAutoHideEdgeGroupService,
+    type DockviewModule,
 } from 'dockview';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
@@ -781,13 +782,11 @@ export class AutoHideEdgeGroupService
     }
 }
 
-export const AutoHideEdgeGroupModule = defineModule<
-    'autoHideEdgeGroupService',
-    IAutoHideEdgeGroupHost
->({
-    name: 'AutoHideEdgeGroup',
-    options: ['autoHideEdgeGroups'],
-    serviceKey: 'autoHideEdgeGroupService',
-    dependsOn: [EdgeGroupModule],
-    create: (host) => new AutoHideEdgeGroupService(host),
-});
+export const AutoHideEdgeGroupModule: DockviewModule<IAutoHideEdgeGroupHost> =
+    defineModule<'autoHideEdgeGroupService', IAutoHideEdgeGroupHost>({
+        name: 'AutoHideEdgeGroup',
+        options: ['autoHideEdgeGroups'],
+        serviceKey: 'autoHideEdgeGroupService',
+        dependsOn: [EdgeGroupModule],
+        create: (host) => new AutoHideEdgeGroupService(host),
+    });

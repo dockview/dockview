@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     type PaneviewOptions,
+    type PaneviewDidDropEvent,
     PROPERTY_KEYS_PANEVIEW,
     createPaneview,
 } from 'dockview';
@@ -48,7 +49,10 @@ const { el, registry } = useViewComponent(
             new VuePaneviewPanelView(id, component, instance, registry),
         extractCoreOptions,
         onApiCreated: (api) => [
-            api.onDidDrop((event) => emit('didDrop', event)),
+            // Typed here so the generated .d.ts imports it from 'dockview'.
+            api.onDidDrop((event: PaneviewDidDropEvent) =>
+                emit('didDrop', event)
+            ),
         ],
     },
     props,

@@ -9,6 +9,7 @@ import {
     defineModule,
     IMultiRowTabsHost,
     IMultiRowTabsService,
+    type DockviewModule,
 } from 'dockview';
 
 function isWrapMode(overflow: DockviewOverflowOptions | undefined): boolean {
@@ -631,12 +632,10 @@ export class MultiRowTabsService
     }
 }
 
-export const MultiRowTabsModule = defineModule<
-    'multiRowTabsService',
-    IMultiRowTabsHost
->({
-    name: 'MultiRowTabs',
-    options: ['overflow'],
-    serviceKey: 'multiRowTabsService',
-    create: (host) => new MultiRowTabsService(host),
-});
+export const MultiRowTabsModule: DockviewModule<IMultiRowTabsHost> =
+    defineModule<'multiRowTabsService', IMultiRowTabsHost>({
+        name: 'MultiRowTabs',
+        options: ['overflow'],
+        serviceKey: 'multiRowTabsService',
+        create: (host) => new MultiRowTabsService(host),
+    });

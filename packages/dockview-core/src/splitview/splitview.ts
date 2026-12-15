@@ -104,12 +104,30 @@ interface ISashDragSnapState {
 type ViewItemSize = number | { cachedVisibleSize: number };
 
 export type DistributeSizing = { type: 'distribute' };
+/**
+ * On add, the new view takes half of the view at `index`. Not valid on
+ * removal.
+ */
 export type SplitSizing = { type: 'split'; index: number };
+/**
+ * On add, the new view starts hidden at this kept size. Not valid on
+ * removal.
+ */
 export type InvisibleSizing = { type: 'invisible'; cachedVisibleSize: number };
-export type Sizing = DistributeSizing | SplitSizing | InvisibleSizing;
+/**
+ * On removal, the freed space goes to the nearest visible neighbour. Not
+ * valid on add.
+ */
+export type AdjacentSizing = { type: 'adjacent' };
+export type Sizing =
+    | DistributeSizing
+    | SplitSizing
+    | InvisibleSizing
+    | AdjacentSizing;
 
 export namespace Sizing {
     export const Distribute: DistributeSizing = { type: 'distribute' };
+    export const Adjacent: AdjacentSizing = { type: 'adjacent' };
     export function Split(index: number): SplitSizing {
         return { type: 'split', index };
     }
@@ -542,6 +560,10 @@ export class Splitview {
         index: number = this.viewItems.length,
         skipLayout?: boolean
     ): void {
+        if (typeof size !== 'number' && size.type === 'adjacent') {
+            throw new Error('Sizing.Adjacent only applies to removeView');
+        }
+
         const container = document.createElement('div');
         container.className = 'dv-view';
 
@@ -795,6 +817,14 @@ export class Splitview {
         sizing?: Sizing,
         skipLayout = false
     ): IView {
+        if (sizing?.type === 'split' || sizing?.type === 'invisible') {
+            const name = sizing.type === 'split' ? 'Split' : 'Invisible';
+            throw new Error(`Sizing.${name} only applies to addView`);
+        }
+        if (sizing?.type === 'adjacent' && skipLayout) {
+            throw new Error('Sizing.Adjacent requires a layout');
+        }
+
         const viewItem = this.viewItems.splice(index, 1)[0];
         viewItem.dispose();
 
@@ -802,6 +832,16 @@ export class Splitview {
             const sashIndex = Math.max(index - 1, 0);
             const sashItem = this.sashes.splice(sashIndex, 1)[0];
             sashItem.disposable();
+        }
+
+        if (sizing?.type === 'adjacent') {
+            // grown before the relayout, which clamps it to its constraints;
+            // a visible view also takes one gap with it
+            const neighbour = this.findAdjacentVisibleView(index);
+            if (neighbour) {
+                neighbour.size +=
+                    viewItem.size + (viewItem.visible ? this._margin : 0);
+            }
         }
 
         if (!skipLayout) {
@@ -815,6 +855,20 @@ export class Splitview {
         this._onDidRemoveView.fire(viewItem.view);
 
         return viewItem.view;
+    }
+
+    private findAdjacentVisibleView(index: number): ViewItem | undefined {
+        for (let i = index - 1; i >= 0; i--) {
+            if (this.viewItems[i].visible) {
+                return this.viewItems[i];
+            }
+        }
+        for (let i = index; i < this.viewItems.length; i++) {
+            if (this.viewItems[i].visible) {
+                return this.viewItems[i];
+            }
+        }
+        return undefined;
     }
 
     getViewCachedVisibleSize(index: number): number | undefined {
