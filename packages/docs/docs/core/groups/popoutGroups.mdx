@@ -169,8 +169,11 @@ const api = createDockview(element, {
 The factory may return the `Window` or a promise of one. The window must be
 same-process and same-origin: Dockview waits for it to load, moves the group's
 DOM into it and copies the page's styles across, exactly as it does for a
-window it opened itself. A window that has already finished loading is used
-straight away. Return `null`, or throw, to report that the window could not be
+window it opened itself. A window that has already finished loading
+`request.url` is used straight away. Any other window, including a reused one
+you have just pointed at `request.url`, is used once its next `load` event
+fires. If the popout is disposed before an async factory settles, Dockview
+closes the window it returns. Return `null`, or throw, to report that the window could not be
 opened: the group stays in the grid and `onDidOpenPopoutWindowFail` fires with
 `reason: 'blocked'`. The same-origin check on the popout URL applies whoever
 opens the window.

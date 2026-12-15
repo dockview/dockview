@@ -33,17 +33,47 @@ function loadingDocument(): Document {
     });
 }
 
+/** Where jsdom's default popout url resolves to. */
+const POPOUT_URL = new URL('/popout.html', globalThis.location.href).href;
+
+/**
+ * A fresh document reporting `readyState: 'complete'` at `url`: a window that
+ * has finished loading that page.
+ */
+function loadedDocumentAt(url: string): Document {
+    const doc = document.implementation.createHTMLDocument('popout');
+    return new Proxy(doc, {
+        get: (target, prop) => {
+            if (prop === 'readyState') {
+                return 'complete';
+            }
+            if (prop === 'URL') {
+                return url;
+            }
+            const value = Reflect.get(target, prop, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+        set: (target, prop, value) => Reflect.set(target, prop, value, target),
+    });
+}
+
+type MockPopoutWindow = Window & {
+    /** Replace the document and fire `load`, as a finished navigation does. */
+    navigate(doc: Document): void;
+};
+
 /**
  * Minimal popout window mock: fires `load` on registration (the popout
  * pipeline resolves inside the load handler) and honours `close()` →
  * `beforeunload` so teardown mirrors a real window. `loaded` hands over a
- * document that has already finished loading, as a pre-opened window would.
+ * document that has already finished loading the popout url, as a pre-opened
+ * window would; `document` hands over a specific one.
  */
 function mockPopoutWindow(
-    init: { autoLoad?: boolean; loaded?: boolean } = {}
-): Window {
+    init: { autoLoad?: boolean; loaded?: boolean; document?: Document } = {}
+): MockPopoutWindow {
     const listeners: Record<string, (() => void)[]> = {};
-    return fromPartial<Window>({
+    const win = fromPartial<MockPopoutWindow>({
         addEventListener: (type: string, listener: () => void) => {
             (listeners[type] ??= []).push(listener);
             if (type === 'load' && init.autoLoad !== false) {
@@ -51,18 +81,26 @@ function mockPopoutWindow(
             }
         },
         removeEventListener: () => undefined,
-        document: init.loaded ? document : loadingDocument(),
+        document:
+            init.document ??
+            (init.loaded ? loadedDocumentAt(POPOUT_URL) : loadingDocument()),
         closed: false,
-        close: () => {
+        close: jest.fn(() => {
             listeners['beforeunload']?.forEach((f) => f());
-        },
+        }),
         moveTo: () => undefined,
         resizeTo: () => undefined,
         screenX: 0,
         screenY: 0,
         innerWidth: 500,
         innerHeight: 400,
+        navigate: (doc: Document) => {
+            listeners['beforeunload']?.forEach((f) => f());
+            (win as { document: Document }).document = doc;
+            listeners['load']?.forEach((f) => f());
+        },
     });
+    return win;
 }
 
 function parseFeatures(features: string): Record<string, string> {
@@ -239,6 +277,61 @@ describe('popout window seams', () => {
             await expect(dockview.addPopoutGroup(panel)).resolves.toBe(true);
             expect(panel.api.location.type).toBe('popout');
             dockview.dispose();
+        });
+
+        test('an already-loaded window at another url waits for load: a reused window navigating to the popout', async () => {
+            // The factory points a reused window at request.url and returns
+            // at once; the old page still reports 'complete'. Attaching there
+            // would put the group into a document about to be replaced.
+            const oldDocument = loadedDocumentAt(
+                new URL('/previous.html', globalThis.location.href).href
+            );
+            const newDocument = loadedDocumentAt(POPOUT_URL);
+            const win = mockPopoutWindow({
+                autoLoad: false,
+                document: oldDocument,
+            });
+            const dockview = createComponent({
+                popoutWindowFactory: () => win,
+            });
+
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+            const opened = dockview.addPopoutGroup(panel);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(oldDocument.body.children.length).toBe(0);
+            expect(win.close).not.toHaveBeenCalled();
+
+            win.navigate(newDocument);
+
+            await expect(opened).resolves.toBe(true);
+            expect(panel.api.location.type).toBe('popout');
+            expect(newDocument.body.contains(panel.group.element)).toBe(true);
+            expect(oldDocument.body.children.length).toBe(0);
+            dockview.dispose();
+        });
+
+        test('disposed while an async factory is pending: the window is closed, never attached', async () => {
+            let settle!: (win: Window) => void;
+            const win = mockPopoutWindow({ autoLoad: false });
+            const onDidOpen = jest.fn();
+            const dockview = createComponent({
+                popoutWindowFactory: () =>
+                    new Promise<Window>((resolve) => {
+                        settle = resolve;
+                    }),
+            });
+
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+            const opened = dockview.addPopoutGroup(panel, { onDidOpen });
+            await Promise.resolve();
+
+            dockview.dispose();
+            settle(win);
+
+            await expect(opened).resolves.toBe(false);
+            expect(win.close).toHaveBeenCalledTimes(1);
+            expect(onDidOpen).not.toHaveBeenCalled();
         });
 
         test('honoured live: a factory set via updateOptions intercepts the next popout', async () => {

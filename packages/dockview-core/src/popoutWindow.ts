@@ -56,7 +56,10 @@ export interface PopoutWindowOpenRequest {
  * runs its existing blocked-popout recovery. The returned `Window` must be
  * same-process and same-origin: dockview drives its normal pipeline against
  * it (load → move DOM container → clone styles). A window that has already
- * finished loading is attached to immediately.
+ * finished loading `request.url` is attached to immediately; any other
+ * window is attached on its next `load`, so a factory that reuses a window
+ * should point it at `request.url` (or hand it over already there). A window
+ * resolved after the popout was disposed is closed.
  */
 export type PopoutWindowFactory = (
     request: PopoutWindowOpenRequest
@@ -322,6 +325,21 @@ export class PopoutWindow extends CompositeDisposable {
                 };
                 return null;
             }
+
+            // Disposed while the factory was pending (the component torn
+            // down, or the popout abandoned): `close()` ran with no window to
+            // close, so nothing would ever take or close this one. Close it
+            // here, as `close()` would have, rather than attaching a popout
+            // that no longer exists.
+            if (this.isDisposed) {
+                try {
+                    externalWindow?.close();
+                } catch {
+                    // a window from another context may refuse to close
+                }
+                this._failure = { reason: 'closed' };
+                return null;
+            }
         } else {
             externalWindow = window.open(url, this.target, features);
         }
@@ -444,17 +462,20 @@ export class PopoutWindow extends CompositeDisposable {
             // A factory may hand over a window that has ALREADY loaded
             // (pre-opened / reused windows are an advertised use); 'load'
             // never re-fires there, so waiting would hang forever. Attach
-            // immediately — but only when the document is the real
-            // same-origin one, not a fresh window's initial about:blank
-            // (which also reports readyState 'complete' while its navigation
-            // is still in flight; that is why the window.open path always
-            // waits for 'load').
+            // immediately — but only when the loaded document is the popout
+            // url itself. Any other document that reports 'complete' may be
+            // on its way out: a fresh window's initial about:blank, or a
+            // reused window the factory has just pointed at `request.url`.
+            // Attaching there would put the group into a document the
+            // navigation is about to replace (and its `beforeunload` would
+            // close the popout), so those wait for 'load' like the
+            // window.open path does.
             if (this.options.windowFactory) {
                 try {
                     const doc = externalWindow.document;
                     if (
                         doc?.readyState === 'complete' &&
-                        doc.location?.href !== 'about:blank'
+                        doc.URL === resolvedUrl
                     ) {
                         attach();
                         return;
