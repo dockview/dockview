@@ -1,0 +1,35 @@
+---
+title: The orchestrator
+description: MultiWindowOrchestrator, the orchestrator dockview-enterprise ships for windows that can share one JavaScript process.
+sidebar_position: 5
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+`MultiWindowOrchestrator` is the shipped orchestrator, for windows that share one JavaScript heap:
+several dockviews on one page, a test, or a host with a JavaScript process of
+its own, such as an Electron main process, which runs it as is (it has no DOM
+dependency) and bridges each window's transport over IPC. A shell in another
+language mirrors its rules instead, see
+[Writing an orchestrator](/docs/multiWindow/customOrchestrator).
+
+```ts
+import { MultiWindowOrchestrator } from 'dockview-enterprise';
+
+const orchestrator = new MultiWindowOrchestrator({
+    workspace: JSON.parse(localStorage.getItem('workspace') ?? 'null') ?? undefined,
+});
+orchestrator.onDidChangeWorkspace((state) =>
+    localStorage.setItem('workspace', JSON.stringify(state))
+);
+
+// One transport per window.
+const transport = orchestrator.connect('main');
+
+orchestrator.undo();
+orchestrator.history;
+orchestrator.disconnect('main'); // the window closed
+```
+
+For an Electron main process, see [Electron](/docs/multiWindow/electron).

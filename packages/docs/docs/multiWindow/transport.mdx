@@ -1,0 +1,96 @@
+---
+title: Transports
+description: The MultiWindowTransport interface a window reaches the orchestrator through, and the contract an implementation keeps.
+sidebar_position: 6
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+A window reaches the orchestrator through one interface, `MultiWindowTransport`,
+in three parts. Every call is asynchronous and nothing relies on a result
+arriving inside the DOM event that caused it. A transport belongs to one
+window, so no call names the window it comes from: the orchestrator knows that
+from the transport it handed out, or from the window the call arrived on.
+
+```ts
+interface MultiWindowTransport {
+    readonly windowId: string;
+
+    // Drags.
+    startDrag(session: string, payload: MultiWindowDragPayload): Promise<void>;
+    peekDrag(session: string): Promise<MultiWindowDragPayload>;
+    acceptDrag(session: string): Promise<void>;
+    endDrag(session: string, detach: boolean): Promise<void>;
+    onDidRelease(listener: (event: MultiWindowReleaseEvent) => void): Promise<DockviewIDisposable>;
+    takeDetachedDrag(): Promise<MultiWindowDragPayload | null>;
+    reportMove(session, role: 'from' | 'to', panels, before, after): Promise<void>;
+    onDidMove(listener: (event: MultiWindowMoveEvent) => void): Promise<DockviewIDisposable>;
+
+    // The workspace.
+    loadLayout(): Promise<SerializedDockview | null>;
+    reportLayout(layout: SerializedDockview): Promise<void>;
+
+    // The shared history.
+    reportLocalStep(): Promise<void>;
+    undo(): Promise<void>;
+    redo(): Promise<void>;
+    getHistory(): Promise<MultiWindowHistoryInfo>;
+    onDidRequestHistory(listener: (request: MultiWindowHistoryRequest) => void): Promise<DockviewIDisposable>;
+    onDidChangeHistory(listener: (info: MultiWindowHistoryInfo) => void): Promise<DockviewIDisposable>;
+}
+```
+
+`MultiWindowDragPayload` is `{ kind: 'panel', panel: GroupviewPanelState }` or
+`{ kind: 'group', group: SerializedDockviewGroup }`. The panel ids it moves,
+`panel.id` or `group.group.views`, are all an orchestrator needs to read.
+`MultiWindowHistoryRequest` is `{ type: 'undo' }`, `{ type: 'redo' }` or
+`{ type: 'apply-layout', layout }`.
+
+## Implementing a transport
+
+A transport is the window's end of a message bus. There are two cases.
+
+**The orchestrator already runs in JavaScript** (an Electron main process, a
+SharedWorker, a Node sidecar): run `MultiWindowOrchestrator` there and bridge each
+window to its `connect(windowId)` transport. The bridge is then a mapping:
+every method becomes a request, every `on*` subscription becomes a message
+channel. The rules are already enforced on the orchestrator's side.
+
+**The orchestrator is written in another language** (a Tauri shell in Rust,
+say): the transport maps onto that shell's commands and events, and the shell
+enforces the rules under [Writing an orchestrator](/docs/multiWindow/customOrchestrator).
+
+In both cases the transport must keep to this contract.
+
+### Contract
+
+| Call | What the orchestrator must do |
+|---|---|
+| `windowId` | This window's id, stable for the orchestrator's lifetime. It is the id the orchestrator uses in `from` and `to`, and the one it addresses requests to. If finding it is asynchronous, do that before installing. |
+| `startDrag(session, payload)` | Record the session with this window as its source. Session ids are random; never reject one as a duplicate. |
+| `peekDrag(session)` | Resolve the payload. Reject if the session is unknown or already accepted. |
+| `acceptDrag(session)` | The first accept wins; a later one rejects. On success: forget the session, tell the workspace a move of the payload's panels from the source to this window is under way, deliver `onDidRelease` to the source with reason `'drop'`, and broadcast `onDidMove` with reason `'drop'`. |
+| `endDrag(session, detach)` | Resolve at once; the session stays acceptable for a grace period (1.5 s, which the windows assume as an upper bound), because the source's `dragend` fires before the destination's accept arrives. When it expires unaccepted: discard it, or, if `detach` and the host can open windows, choose a new window id, park the payload under it, open the window, announce the move to the workspace, deliver `onDidRelease` with reason `'detach'` and broadcast `onDidMove` with reason `'detach'`. |
+| `takeDetachedDrag()` | The payload parked for this window by a detach, once; `null` otherwise. A window calls this at start when it has no stored layout (with the workspace off, always). Drop the payload if the window never opens or closes first. |
+| `reportMove(session, role, panels, before, after)` | This window's half of a move. The history entry is complete when both halves have arrived, in either order. |
+| `loadLayout()` | The layout stored for this window, or `null` to let it build its defaults. |
+| `reportLayout(layout)` | Store it. Reject, with a message, when it names a panel another window's stored layout holds, unless an announced move explains that. A source reporting without the panel completes the move. |
+| `reportLocalStep()` | Push a marker for this window and clear the redo stack. |
+| `undo()` / `redo()` | Pop the top entry. For a marker, send `{ type: 'undo' }` or `{ type: 'redo' }` to that window. For a move, send `{ type: 'apply-layout', layout }`: undo applies the destination's `before` then the source's `before`; redo applies the source's `after` then the destination's `after`. Store each layout as the window's before sending it, so the window's own report afterwards is not refused as a duplicate. Then broadcast `onDidMove` (reason `'undo'` or `'redo'`) and `onDidChangeHistory`. Reject when there is nothing to do or the top move is still being recorded. |
+| `getHistory()` | The current counts, and a summary of the next undo and redo step. |
+| `onDidRelease`, `onDidRequestHistory` | Delivered only to the window they name. On a bus where every window can hear every message, filter on the window id in the payload. |
+| `onDidMove`, `onDidChangeHistory` | Broadcast to every window. |
+
+Two rules hold for every subscription: it resolves to a disposable that stops
+delivery, and a message is delivered on a later turn, never inside the call
+that caused it. The install copes with a transport that answers slowly or
+fails at start (the window builds its defaults and reports the error), and with
+one that answers after `dispose()`.
+
+Messages may take any time to arrive, but those between one window and the
+orchestrator must arrive in the order they were sent, in each direction. A
+drag's end has to follow its start, for instance, or the drag is never
+settled. Tauri commands and events, Electron's `invoke` and `send`, and a
+`BroadcastChannel` all keep that order; a bus that does not needs a sequence
+number per window to restore it.

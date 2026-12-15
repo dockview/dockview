@@ -1,0 +1,23 @@
+---
+title: Persisting the workspace
+description: Every window and its layout, kept by the orchestrator and restored at the next start.
+sidebar_position: 3
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+Only the party that creates windows can bring them back, so the workspace
+belongs to the orchestrator: every window, its frame if the host records one,
+and its dockview layout as opaque JSON. At install the window asks the
+orchestrator for its layout once, restores it with `fromJSON` or builds the
+defaults you give it, and from then on reports every layout change back on a
+debounce (`debounceMs`, 300 ms by default). The orchestrator stores the result
+without reading it, save for the panel ids, to refuse giving two windows the
+same panel.
+
+```ts
+const { restored } = await multiWindow.ready;
+```
+
+Pass `workspace: false` to leave restoring and reporting to your own code.

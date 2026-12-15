@@ -58,7 +58,7 @@ across windows. It reaches the orchestrator through a transport you supply;
 `MultiWindowOrchestrator` is one for windows that share a JavaScript heap (an
 Electron main process can run it as is), and the pieces it is built from are
 the model for a shell in another language. See
-[multi-window layouts](https://dockview.dev/docs/core/state/multiWindow).
+[multi-window layouts](https://dockview.dev/docs/multiWindow/overview).
 
 Using a framework binding (`dockview-react` / `dockview-vue` /
 `dockview-angular`)? Keep importing your components from the binding and add a

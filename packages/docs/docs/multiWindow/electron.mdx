@@ -1,0 +1,108 @@
+---
+title: Electron
+description: Running MultiWindowOrchestrator in an Electron main process and bridging each window to it over IPC.
+sidebar_position: 7
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+An Electron main process is a JavaScript process with no DOM, so it runs
+[`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) as is. Each
+window's transport becomes a thin IPC bridge to the transport the
+orchestrator hands out for it.
+
+## Main process
+
+The main process runs the orchestrator and owns the windows:
+
+```ts
+// main.ts
+import { BrowserWindow, ipcMain } from 'electron';
+import { MultiWindowOrchestrator, type MultiWindowTransport } from 'dockview-enterprise';
+
+const orchestrator = new MultiWindowOrchestrator({
+    createWindow: (windowId) => open(windowId), // a detach needs a window
+});
+// By the sending renderer, so a window cannot speak for another.
+const transports = new Map<number, MultiWindowTransport>();
+
+function open(windowId: string): BrowserWindow {
+    const win = new BrowserWindow({ webPreferences: { preload: PRELOAD } });
+    const contentsId = win.webContents.id;
+    const transport = orchestrator.connect(windowId);
+    transports.set(contentsId, transport);
+
+    // Messages to this window: forward each subscription to its renderer.
+    const send = (channel: string) => (payload: unknown) =>
+        win.webContents.send(channel, payload);
+    void transport.onDidRelease(send('dockview:release'));
+    void transport.onDidMove(send('dockview:moved'));
+    void transport.onDidRequestHistory(send('dockview:request'));
+    void transport.onDidChangeHistory(send('dockview:history'));
+
+    win.on('closed', () => {
+        transports.delete(contentsId);
+        orchestrator.disconnect(windowId);
+    });
+    win.loadURL(`${APP_URL}?window=${windowId}`);
+    return win;
+}
+
+// Requests from a window: one channel, the method name selects the call.
+ipcMain.handle('dockview', (event, method: string, ...args: unknown[]) => {
+    const transport = transports.get(event.sender.id);
+    if (!transport) {
+        throw new Error('not a dockview window');
+    }
+    return (transport[method as keyof MultiWindowTransport] as (...a: unknown[]) => unknown)(...args);
+});
+```
+
+## Renderer
+
+The renderer's transport is the mirror image: requests over `invoke`,
+subscriptions over `on`, each resolving to a disposable.
+
+```ts
+// renderer.ts (through a contextBridge-exposed `ipc` in a real app)
+const windowId = new URL(location.href).searchParams.get('window')!;
+
+const request = <K extends keyof MultiWindowTransport>(method: K) =>
+    ((...args: unknown[]) => ipcRenderer.invoke('dockview', method, ...args)) as MultiWindowTransport[K];
+
+const subscription = (channel: string) => (handler: (payload: any) => void) => {
+    const listener = (_event: unknown, payload: unknown) => handler(payload);
+    ipcRenderer.on(channel, listener);
+    return Promise.resolve({ dispose: () => ipcRenderer.off(channel, listener) });
+};
+
+const transport: MultiWindowTransport = {
+    windowId,
+    startDrag: request('startDrag'),
+    peekDrag: request('peekDrag'),
+    acceptDrag: request('acceptDrag'),
+    endDrag: request('endDrag'),
+    takeDetachedDrag: request('takeDetachedDrag'),
+    reportMove: request('reportMove'),
+    loadLayout: request('loadLayout'),
+    reportLayout: request('reportLayout'),
+    reportLocalStep: request('reportLocalStep'),
+    undo: request('undo'),
+    redo: request('redo'),
+    getHistory: request('getHistory'),
+    onDidRelease: subscription('dockview:release'),
+    onDidMove: subscription('dockview:moved'),
+    onDidRequestHistory: subscription('dockview:request'),
+    onDidChangeHistory: subscription('dockview:history'),
+};
+
+installMultiWindow(api, transport, { buildDefaults });
+```
+
+## Notes
+
+`invoke` turns a rejection on the main side into a rejection here, which is
+what `peekDrag`, `acceptDrag` and `reportLayout` rely on. Persist
+`orchestrator.snapshot()` from `onDidChangeWorkspace` and pass it back as
+`workspace` at the next start, and open a window for every id in it.

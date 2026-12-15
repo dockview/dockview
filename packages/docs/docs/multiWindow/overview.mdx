@@ -1,0 +1,80 @@
+---
+title: Overview
+description: Drag tabs and groups between dockviews in separate windows or processes, persist the whole workspace, and undo across windows, through an orchestrator you supply.
+sidebar_position: 1
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+A desktop application built on Tauri, Electron or a browser with several
+top-level windows runs one dockview per window, each in its own JavaScript
+context. Nothing can move between them as DOM, and no window is the root that
+owns the others. What can cross a window boundary is an OS drag session, and
+only an HTML5 drag rides one.
+
+`dockview-enterprise` ships the window side of that setup as one
+**interceptor** over the public api. Install it and the instance keeps working
+exactly as before; a drag can now also land in another window, the layout of
+every window is kept together, and Ctrl+Z works across windows. It reaches the
+outside world only through a **transport** you supply, so the same code runs
+against a Tauri shell, an Electron main process, a `BroadcastChannel`, or the
+orchestrator this package includes, `MultiWindowOrchestrator`.
+
+```ts
+import { installMultiWindow } from 'dockview-enterprise';
+
+const api = createDockview(element, {
+    components,
+    // Each window keeps its own undo stack; the orchestrator sequences them
+    // with the moves between windows. Undo across windows explains why each
+    // of these is needed.
+    layoutHistory: {
+        enabled: true,
+        clearOnFromJSON: false,
+        recordResize: false,
+    },
+    // Every window numbers its groups from "1" by default, so a group moved
+    // between windows would collide on arrival. Any unique id will do; note
+    // that `crypto.randomUUID` needs a secure context, which a custom-scheme
+    // origin such as `tauri://localhost` need not be.
+    groupIdGenerator: () => crypto.randomUUID(),
+});
+
+const transport = connectToYourOrchestrator(); // a MultiWindowTransport
+
+const multiWindow = installMultiWindow(api, transport, {
+    buildDefaults: (windowId) => api.addPanel({ id: `${windowId}-home`, component: 'home' }),
+});
+```
+
+Panel ids must be unique across every window a tab can move between, as they
+must be within one instance: a panel keeps its id wherever it lands.
+
+Installing it adds three things, each on a page of its own:
+
+- [Dragging between windows](/docs/multiWindow/dragAndDrop): a tab or group dropped in another window moves there, and one dropped outside every window can become a window of its own.
+- [Persisting the workspace](/docs/multiWindow/workspace): every window and its layout are kept by the orchestrator and restored at the next start.
+- [Undo across windows](/docs/multiWindow/undo): one undo history across every window, moves between them included.
+
+The other end is the orchestrator: [`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) for windows that can share a JavaScript process, reached through a [transport](/docs/multiWindow/transport), such as the [Electron bridge](/docs/multiWindow/electron), or [one you write](/docs/multiWindow/customOrchestrator) in the language of your shell.
+
+## Limitations
+
+- **Layout edges between dockviews on one page.** When two dockviews share
+  a page, a tab dragged from one can be dropped on the other's groups but
+  not on its layout edges: the root drop target refuses an in-page drag that
+  belongs to another dockview. Separate windows are unaffected, since the
+  other window never sees that data.
+- **Resizes are not undoable across windows.** See the required options
+  under [Undo across windows](/docs/multiWindow/undo).
+- **Popout groups are not supported.** A popout belongs to the window that
+  opened it, and the shared history and workspace do not account for it: an
+  undo or a restore can reopen it. To give a group a window of its own, detach
+  it. Opening a popout is reported once on the console.
+
+## See also
+
+- [Adding groups](/docs/core/groups/add): `serializeGroup`, `addGroupFromJSON` and `addPanelFromJSON`, the envelope a move travels in.
+- [External drag and drop](/docs/core/dnd/external): the hooks the interceptor builds on.
+- [Layout history](/docs/core/state/history): the per-window stack the shared history sequences.

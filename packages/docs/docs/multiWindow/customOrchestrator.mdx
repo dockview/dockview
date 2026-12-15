@@ -1,0 +1,33 @@
+---
+title: Writing an orchestrator
+description: The rules an orchestrator written in another language, such as a Tauri shell in Rust, has to keep.
+sidebar_position: 8
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+When the orchestrator cannot be JavaScript, mirror the three pieces
+`MultiWindowOrchestrator` is built from: `dragSessions.ts`, `workspaceRegistry.ts`
+and `historySequencer.ts` under `multiWindow/orchestrator/` in the package
+source. Each is small, pure state and unit tested; the
+[Tauri demo](https://github.com/dockview/dockview/tree/master/packages/dockview-tauri-demo)
+in the repository ports them to Rust. Beyond the [transport contract](/docs/multiWindow/transport#contract), the history
+keeps these rules:
+
+- Bound the stack (25 in the shipped orchestrators, dockview's own default
+  depth).
+- When a window closes, or panels detach from it, drop every entry that
+  involves it, every move still missing a half, and every entry before a move
+  it drops.
+- A move still missing a half 10 s after its first arrived will never
+  complete; undo drops it and the entries before it rather than block.
+- Remember the moves dropped before both halves arrived, and ignore a half
+  that arrives for one later.
+
+When a window closes, also drop the drags it started that are still in
+flight and any payload parked for it.
+
+The orchestrator also owns what no window can: creating and placing windows,
+and persisting the workspace. Record a window's frame when the host moves it,
+and write the workspace on a debounce and on exit.
