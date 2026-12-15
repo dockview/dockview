@@ -65,12 +65,22 @@ export type PopoutWindowFactory = (
     request: PopoutWindowOpenRequest
 ) => Window | null | Promise<Window | null>;
 
-/** Feature keys derived from the placement box; not overridable. */
+/**
+ * Feature names derived from the placement box; not overridable. Lowercase,
+ * because browsers lowercase feature names, and including the aliases the
+ * HTML spec maps onto the same four settings (screenx → left, screeny → top,
+ * innerwidth → width, innerheight → height). The last entry for a setting
+ * wins, so any of these appended after the box would replace it.
+ */
 const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'top',
     'left',
     'width',
     'height',
+    'screenx',
+    'screeny',
+    'innerwidth',
+    'innerheight',
 ]);
 
 /** The features-string delimiters: ',', '=' and ASCII whitespace. */
@@ -94,7 +104,7 @@ function buildWindowFeatures(
         ([key, value]) => `${key}=${value}`
     );
     for (const [key, value] of Object.entries(extra ?? {})) {
-        if (GEOMETRY_FEATURE_KEYS.has(key)) {
+        if (GEOMETRY_FEATURE_KEYS.has(key.toLowerCase())) {
             console.warn(
                 `dockview: ignoring extra window feature '${key}': geometry keys come from the placement box`
             );

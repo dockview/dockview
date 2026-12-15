@@ -393,6 +393,38 @@ describe('popout window seams', () => {
             consoleWarn.mockRestore();
         });
 
+        test('geometry aliases and other letter cases are ignored with a warning: the browser maps them onto the box', async () => {
+            const consoleWarn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+            const dockview = createComponent();
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+            await dockview.addPopoutGroup(panel, {
+                extraWindowFeatures: {
+                    Width: 9999,
+                    HEIGHT: 9999,
+                    screenX: 9999,
+                    screenY: 9999,
+                    innerWidth: 9999,
+                    innerheight: 9999,
+                    ok: 'fine',
+                },
+            });
+
+            const features: string = openSpy.mock.calls[0][2];
+            expect(features).not.toContain('9999');
+            expect(Object.keys(parseFeatures(features))).toEqual([
+                'top',
+                'left',
+                'width',
+                'height',
+                'ok',
+            ]);
+            expect(consoleWarn).toHaveBeenCalledTimes(6);
+            dockview.dispose();
+            consoleWarn.mockRestore();
+        });
+
         test('whitespace in a key or value is ignored with a warning: the browser splits on it', async () => {
             const consoleWarn = jest
                 .spyOn(console, 'warn')

@@ -185,7 +185,9 @@ a marker such as `{ dockviewPopout: true }` that an Electron
 `setWindowOpenHandler` matches on. `extraWindowFeatures` on `addPopoutGroup`
 does the same for a single call and is merged over the component-level
 entries. Booleans are written as `1` and `0`. The geometry keys (`top`, `left`,
-`width`, `height`) come from the window's placement and cannot be overridden,
+`width`, `height`, and their aliases `screenX`, `screenY`, `innerWidth` and
+`innerHeight`, in any letter case) come from the window's placement and cannot
+be overridden,
 and entries containing `,`, `=` or whitespace are ignored, since the browser
 splits the features string on all three.
 
