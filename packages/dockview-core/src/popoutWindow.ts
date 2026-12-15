@@ -70,6 +70,42 @@ const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'height',
 ]);
 
+/**
+ * The `window.open` features string: the placement box, then the host's
+ * extra entries. Geometry keys come from the box, so an override would make
+ * the string disagree with the box a factory receives; ',' and '=' are the
+ * string's delimiters, so an entry carrying them would corrupt or inject
+ * other entries. Both are dropped with a warning.
+ */
+function buildWindowFeatures(
+    box: Box,
+    extra: Record<string, string | number | boolean> | undefined
+): string {
+    const entries = Object.entries(box).map(
+        ([key, value]) => `${key}=${value}`
+    );
+    for (const [key, value] of Object.entries(extra ?? {})) {
+        if (GEOMETRY_FEATURE_KEYS.has(key)) {
+            console.warn(
+                `dockview: ignoring extra window feature '${key}': geometry keys come from the placement box`
+            );
+            continue;
+        }
+        if (/[,=]/.test(key) || /[,=]/.test(String(value))) {
+            console.warn(
+                `dockview: ignoring extra window feature '${key}': ',' and '=' cannot appear in a feature`
+            );
+            continue;
+        }
+        let serialized: string | number = value as string | number;
+        if (typeof value === 'boolean') {
+            serialized = value ? 1 : 0;
+        }
+        entries.push(`${key}=${serialized}`);
+    }
+    return entries.join(',');
+}
+
 export type PopoutWindowOptions = {
     url: string;
     onDidOpen?: (event: PopoutWindowEvent) => void;
@@ -256,38 +292,13 @@ export class PopoutWindow extends CompositeDisposable {
         // (an Electron main process, say) receives a usable URL.
         const resolvedUrl = new URL(url, globalThis.location.href).href;
 
-        const featureEntries = [
-            `top=${this.options.top}`,
-            `left=${this.options.left}`,
-            `width=${this.options.width}`,
-            `height=${this.options.height}`,
-        ];
-        for (const [key, value] of Object.entries(
-            this.options.extraFeatures ?? {}
-        )) {
-            // The geometry keys come from the placement box; an override here
-            // would make the features string disagree with the box a factory
-            // receives. ','/'=' are the features-string delimiters; a value
-            // containing them would corrupt or inject entries.
-            if (GEOMETRY_FEATURE_KEYS.has(key)) {
-                console.warn(
-                    `dockview: ignoring extra window feature '${key}': geometry keys come from the placement box`
-                );
-                continue;
-            }
-            if (/[,=]/.test(key) || /[,=]/.test(String(value))) {
-                console.warn(
-                    `dockview: ignoring extra window feature '${key}': ',' and '=' cannot appear in a feature`
-                );
-                continue;
-            }
-            featureEntries.push(
-                typeof value === 'boolean'
-                    ? `${key}=${value ? 1 : 0}`
-                    : `${key}=${value}`
-            );
-        }
-        const features = featureEntries.join(',');
+        const box: Box = {
+            top: this.options.top,
+            left: this.options.left,
+            width: this.options.width,
+            height: this.options.height,
+        };
+        const features = buildWindowFeatures(box, this.options.extraFeatures);
 
         /**
          * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/open
@@ -298,12 +309,7 @@ export class PopoutWindow extends CompositeDisposable {
                 externalWindow = await this.options.windowFactory({
                     id: this.target,
                     url: resolvedUrl,
-                    box: {
-                        top: this.options.top,
-                        left: this.options.left,
-                        width: this.options.width,
-                        height: this.options.height,
-                    },
+                    box,
                     features,
                 });
             } catch (err) {
