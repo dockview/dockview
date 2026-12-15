@@ -455,6 +455,43 @@ describe('popout window seams', () => {
             consoleWarn.mockRestore();
         });
 
+        test('noopener and noreferrer are ignored with a warning: the popout opens instead of reading as blocked', async () => {
+            const consoleWarn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+            // window.open returns null when the features ask for noopener or
+            // noreferrer, as browsers do.
+            openSpy.mockImplementation(
+                (_url: string, _target: string, features: string) =>
+                    /(^|,)(noopener|noreferrer)(=|,|$)/i.test(features)
+                        ? null
+                        : mockPopoutWindow()
+            );
+            const onFail = jest.fn();
+            const dockview = createComponent();
+            dockview.onDidOpenPopoutWindowFail(onFail);
+            const panel = dockview.addPanel({ id: 'p1', component: 'default' });
+
+            await expect(
+                dockview.addPopoutGroup(panel, {
+                    extraWindowFeatures: {
+                        noopener: true,
+                        NoReferrer: 1,
+                        ok: 'fine',
+                    },
+                })
+            ).resolves.toBe(true);
+
+            const features: string = openSpy.mock.calls[0][2];
+            expect(features).not.toMatch(/noopener|noreferrer/i);
+            expect(parseFeatures(features).ok).toBe('fine');
+            expect(panel.api.location.type).toBe('popout');
+            expect(onFail).not.toHaveBeenCalled();
+            expect(consoleWarn).toHaveBeenCalledTimes(2);
+            dockview.dispose();
+            consoleWarn.mockRestore();
+        });
+
         test('whitespace in a key or value is ignored with a warning: the browser splits on it', async () => {
             const consoleWarn = jest
                 .spyOn(console, 'warn')

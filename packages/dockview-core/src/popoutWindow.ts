@@ -90,6 +90,17 @@ const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'innerheight',
 ]);
 
+/**
+ * Feature names that make `window.open` return `null` (`noreferrer` implies
+ * `noopener`). Dockview needs the window handle to move the group into it,
+ * so a popout opened with either always failed and was reported as a
+ * blocked popup, sending the host looking for a popup blocker.
+ */
+const OPENER_FEATURE_KEYS: ReadonlySet<string> = new Set([
+    'noopener',
+    'noreferrer',
+]);
+
 /** The features-string delimiters: ',', '=' and ASCII whitespace. */
 const FEATURE_DELIMITERS = /[,=\t\n\f\r ]/;
 
@@ -100,8 +111,9 @@ const FEATURE_DELIMITERS = /[,=\t\n\f\r ]/;
  * whitespace are the string's delimiters (the HTML features tokenizer splits
  * on all three), so an entry carrying them would corrupt or inject other
  * entries: `{ tag: 'my app' }` would become `tag=my` and `app`, and
- * `{ x: '1 noopener' }` would inject `noopener`. Both are dropped with a
- * warning.
+ * `{ x: '1 noopener' }` would inject `noopener`. `noopener` and
+ * `noreferrer` leave dockview without a window handle. All of these are
+ * dropped with a warning.
  */
 function buildWindowFeatures(
     box: Box,
@@ -114,6 +126,12 @@ function buildWindowFeatures(
         if (GEOMETRY_FEATURE_KEYS.has(key.toLowerCase())) {
             console.warn(
                 `dockview: ignoring extra window feature '${key}': geometry keys come from the placement box`
+            );
+            continue;
+        }
+        if (OPENER_FEATURE_KEYS.has(key.toLowerCase())) {
+            console.warn(
+                `dockview: ignoring extra window feature '${key}': window.open returns no window with it, and dockview needs the window to move the group into`
             );
             continue;
         }
@@ -150,8 +168,9 @@ export type PopoutWindowOptions = {
      * Extra window.open feature entries appended to the features string —
      * e.g. a marker for an Electron `setWindowOpenHandler` to match on, or
      * nonstandard features a host honours. Booleans serialize as 1/0 (the
-     * form window features expect). Geometry keys and entries containing
-     * ',', '=' or whitespace are ignored with a warning.
+     * form window features expect). Geometry keys, `noopener`/`noreferrer`
+     * and entries containing ',', '=' or whitespace are ignored with a
+     * warning.
      */
     extraFeatures?: Record<string, string | number | boolean>;
 } & Box;
