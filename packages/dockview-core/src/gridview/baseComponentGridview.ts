@@ -4,7 +4,12 @@ import { getGridLocation, Gridview, IGridView } from './gridview';
 import { Position } from '../dnd/droptarget';
 import { Disposable, IDisposable, IValueDisposable } from '../lifecycle';
 import { sequentialNumberGenerator } from '../math';
-import { ISplitviewStyles, Orientation, Sizing } from '../splitview/splitview';
+import {
+    ISplitviewStyles,
+    Orientation,
+    Sizing,
+    type VisibilityDistribution,
+} from '../splitview/splitview';
 import { IPanel } from '../panel/types';
 import { MovementOptions2 } from '../dockview/options';
 import { Resizable } from '../resizable';
@@ -46,6 +51,7 @@ export interface BaseGridOptions {
     readonly locked?: boolean;
     readonly margin?: number;
     readonly className?: string;
+    readonly visibilityDistribution?: VisibilityDistribution;
 }
 
 export interface IGridPanelView extends IGridView, IPanel {
@@ -166,9 +172,11 @@ export abstract class BaseGrid<T extends IGridPanelView>
         super(document.createElement('div'), options.disableAutoResizing);
         this.element.style.height = '100%';
         this.element.style.width = '100%';
+        // Stable selector for the element carrying the `className` option.
+        this.element.classList.add('dv-component-root');
 
         this._classNames = new Classnames(this.element);
-        this._classNames.setClassNames(options.className ?? '');
+        this._classNames.setClassNames(this.rootClassName(options.className));
 
         // the container is owned by the third-party, do not modify/delete it
         container.appendChild(this.element);
@@ -178,7 +186,8 @@ export abstract class BaseGrid<T extends IGridPanelView>
             options.styles,
             options.orientation,
             options.locked,
-            options.margin
+            options.margin,
+            options.visibilityDistribution
         );
 
         this.gridview.locked = !!options.locked;
@@ -261,10 +270,25 @@ export abstract class BaseGrid<T extends IGridPanelView>
         }
         if ('margin' in options) {
             this.gridview.margin = options.margin ?? 0;
+            // the gaps changed, so the views have to make room for them
+            if (this.gridview.width > 0 && this.gridview.height > 0) {
+                this.layout(this.gridview.width, this.gridview.height, true);
+            }
+        }
+        if ('visibilityDistribution' in options) {
+            this.gridview.visibilityDistribution =
+                options.visibilityDistribution ?? 'last';
         }
         if ('className' in options) {
-            this._classNames.setClassNames(options.className ?? '');
+            this._classNames.setClassNames(
+                this.rootClassName(options.className)
+            );
         }
+    }
+
+    /** The classes of the `className` option that go on this element. */
+    protected rootClassName(className: string | undefined): string {
+        return className ?? '';
     }
 
     maximizeGroup(panel: T): void {

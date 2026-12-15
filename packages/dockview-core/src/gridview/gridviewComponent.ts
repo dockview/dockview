@@ -122,6 +122,7 @@ export class GridviewComponent
                 : undefined,
             disableAutoResizing: options.disableAutoResizing,
             className: options.className,
+            visibilityDistribution: options.visibilityDistribution,
         });
 
         this._options = options;

@@ -21,6 +21,11 @@ export class DragAndDropObserver extends CompositeDisposable {
         this.registerListeners();
     }
 
+    /** Takes `target` as the element the drag is in, as `dragenter` does. */
+    claim(target: EventTarget | null): void {
+        this.target = target;
+    }
+
     onDragEnter(e: DragEvent): void {
         this.target = e.target;
         this.callbacks.onDragEnter(e);

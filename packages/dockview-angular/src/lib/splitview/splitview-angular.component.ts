@@ -62,6 +62,7 @@ export class SplitviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() className?: string;
     @Input() orientation?: 'horizontal' | 'vertical';
     @Input() proportionalLayout?: boolean;
+    @Input() visibilityDistribution?: 'last' | 'proportional';
     @Input() hideBorders?: boolean;
     @Input() debug?: boolean;
     @Input() disableAutoResizing?: boolean;

@@ -25,5 +25,5 @@ export interface IPointerDropTargetHandle {
      * Skip this target during hit-testing so the ancestor walk continues past
      * it. A target that merely declines on drop still shadows its ancestors.
      */
-    isHitTestTransparent?(): boolean;
+    isHitTestTransparent?(x: number, y: number): boolean;
 }

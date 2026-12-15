@@ -420,7 +420,8 @@ describe('tabsContainer', () => {
         fireEvent.dragEnter(emptySpace!);
         fireEvent.dragOver(emptySpace!);
 
-        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(1);
+        // consulted on dragenter and again on dragover
+        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(2);
 
         expect(
             cut.element.getElementsByClassName('dv-drop-target-dropzone')

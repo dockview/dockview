@@ -233,7 +233,7 @@ export class PointerDragController extends CompositeDisposable {
             let current: Element | null = el;
             while (current) {
                 const target = this._targetByElement.get(current);
-                if (target && !target.isHitTestTransparent?.()) {
+                if (target && !target.isHitTestTransparent?.(x, y)) {
                     return target;
                 }
                 current = current.parentElement;

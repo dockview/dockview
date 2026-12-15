@@ -22,6 +22,7 @@ import {
 } from '../../dockview/components/titlebar/tabsContainer';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { DockviewApi } from '../../api/component.api';
+import type { DockviewTheme } from '../../dockview/theme';
 import {
     DockviewDndOverlayEvent,
     IHeaderActionsRenderer,
@@ -155,13 +156,13 @@ describe('dockviewComponent', () => {
             className: 'test-a test-b',
         });
         expect(dockview.element.className).toBe(
-            'test-a test-b dv-tab-group-indicator-none'
+            'dv-component-root test-a test-b dv-tab-group-indicator-none'
         );
 
         dockview.updateOptions({ className: 'test-b test-c' });
 
         expect(dockview.element.className).toBe(
-            'dv-tab-group-indicator-none test-b test-c'
+            'dv-component-root dv-tab-group-indicator-none test-b test-c'
         );
     });
 
@@ -16925,6 +16926,272 @@ describe('popout styles from a shadow-root mount', () => {
             window.open = originalOpen;
             host.remove();
         }
+    });
+});
+
+describe('theme settings and className themes', () => {
+    function createDockview(theme?: DockviewTheme): DockviewComponent {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        return new DockviewComponent(container, {
+            theme,
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+    }
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('with no theme, the settings are those of Abyss, the default theme', () => {
+        const dv = createDockview();
+        dv.layout(1000, 500);
+        expect(dv.themeSettings.tabGroupIndicator).toBe('none');
+        expect(new DockviewApi(dv).themeSettings).toEqual(dv.themeSettings);
+        expect(dv.element.classList).toContain('dv-tab-group-indicator-none');
+
+        dv.dispose();
+    });
+
+    test('themeSettings resolves the theme object with defaults', () => {
+        const dv = createDockview({ name: 't', className: 't', gap: 4 });
+        expect(dv.themeSettings.gap).toBe(4);
+        expect(dv.themeSettings.dndTabIndicator).toBe('fill');
+
+        const api = new DockviewApi(dv);
+        dv.updateOptions({
+            theme: { name: 't', className: 't', tabGroupIndicator: 'none' },
+        });
+        expect(api.themeSettings.gap).toBe(0);
+        expect(dv.element.classList).toContain('dv-tab-group-indicator-none');
+        dv.dispose();
+    });
+
+    test("the shell carries the theme's gap for the spaced padding", () => {
+        const dv = createDockview({ name: 't', className: 't', gap: 6 });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('6px');
+
+        dv.updateOptions({ theme: { name: 't', className: 't', gap: 0 } });
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('0px');
+
+        // No gap on the object: the layout's own padding applies.
+        dv.updateOptions({ theme: { name: 't', className: 't' } });
+        expect(shell.style.getPropertyValue('--dv-group-gap')).toBe('');
+        dv.dispose();
+    });
+
+    test('app classes that start with dockview- stay on the component root', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 'dockview-theme-abyss',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+
+        dv.updateOptions({
+            className: 'dockview-host dockview-spaced dockview-theme-light',
+        });
+        expect(dv.element.classList).toContain('dockview-host');
+        expect(shell.classList).not.toContain('dockview-host');
+        expect(shell.classList).toContain('dockview-spaced');
+        expect(shell.classList).toContain('dockview-theme-light');
+        dv.dispose();
+    });
+
+    test('an always-rendered overlay is told which side its group header is on', async () => {
+        const dv = createDockview();
+        dv.layout(1000, 500);
+        const panel = dv.addPanel({
+            id: 'a',
+            component: 'default',
+            renderer: 'always',
+        });
+        const overlay = () =>
+            document.querySelector('.dv-render-overlay') as HTMLElement;
+
+        panel.group.api.setHeaderPosition('bottom');
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).toContain(
+            'dv-render-overlay-header-bottom'
+        );
+
+        panel.group.api.setHeaderPosition('left');
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).toContain('dv-render-overlay-header-left');
+        expect(overlay().classList).not.toContain(
+            'dv-render-overlay-header-bottom'
+        );
+
+        // A peek shows the content under its own title bar: header on top.
+        dv.overlayRenderContainer.repositionPanelOverlay('a', true);
+        await exhaustMicrotaskQueue();
+        await exhaustAnimationFrame();
+        expect(overlay().classList).not.toContain(
+            'dv-render-overlay-header-left'
+        );
+        dv.dispose();
+    });
+
+    test('theme classes in className go on the shell with the theme', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 'dockview-theme-abyss',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+
+        dv.updateOptions({ className: 'dockview-theme-light h-full' });
+        // A theme in className replaces the theme object's class.
+        expect(shell.classList).toContain('dockview-theme-light');
+        expect(shell.classList).not.toContain('dockview-theme-abyss');
+        // App classes stay on the component root.
+        expect(dv.element.classList).toContain('h-full');
+        expect(dv.element.classList).not.toContain('dockview-theme-light');
+        expect(shell.classList).not.toContain('h-full');
+
+        // A layout part adds to the theme object's class.
+        dv.updateOptions({ className: 'dockview-spaced' });
+        expect(shell.classList).toContain('dockview-theme-abyss');
+        expect(shell.classList).toContain('dockview-spaced');
+        expect(dv.element.classList).not.toContain('dockview-spaced');
+
+        dv.updateOptions({ className: '' });
+        expect(shell.classList).toContain('dockview-theme-abyss');
+        expect(shell.classList).not.toContain('dockview-spaced');
+        dv.dispose();
+    });
+
+    test('dndOverlayBorder is set on the shell and cleared when unset', () => {
+        const dv = createDockview({
+            name: 't',
+            className: 't',
+            dndOverlayBorder: '3px solid red',
+        });
+        const shell = dv.element.closest('.dv-shell') as HTMLElement;
+        expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe(
+            '3px solid red'
+        );
+
+        dv.updateOptions({ theme: { name: 't', className: 't' } });
+        expect(shell.style.getPropertyValue('--dv-drag-over-border')).toBe('');
+        dv.dispose();
+    });
+
+    test('a popout keeps the default theme when className only adds a layout part', async () => {
+        window.open = () => setupMockWindow();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dv = new DockviewComponent(container, {
+            className: 'dockview-spaced',
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+        dv.layout(1000, 500);
+        dv.addPanel({ id: 'a', component: 'default' });
+        const panel = dv.addPanel({ id: 'b', component: 'default' });
+
+        await dv.addPopoutGroup(panel);
+
+        const popout = Array.from(
+            document.querySelectorAll<HTMLElement>('.dv-popout-window')
+        ).pop();
+        expect(popout?.classList).toContain('dockview-theme-abyss');
+        expect(popout?.classList).toContain('dockview-spaced');
+        dv.dispose();
+        container.remove();
+    });
+
+    test('a popout uses a theme applied through className over the theme object', async () => {
+        window.open = () => setupMockWindow();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dv = new DockviewComponent(container, {
+            theme: { name: 'obj', className: 'dockview-theme-abyss' },
+            className: 'dockview-theme-light h-full',
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+        dv.layout(1000, 500);
+        dv.addPanel({ id: 'a', component: 'default' });
+        const panel = dv.addPanel({ id: 'b', component: 'default' });
+
+        await dv.addPopoutGroup(panel);
+
+        const popout = Array.from(
+            document.querySelectorAll<HTMLElement>('.dv-popout-window')
+        ).pop();
+        expect(popout?.classList).toContain('dockview-theme-light');
+        expect(popout?.classList).not.toContain('dockview-theme-abyss');
+        expect(popout?.classList).not.toContain('h-full');
+        dv.dispose();
+        container.remove();
+    });
+
+    test('a popout follows a theme change made while it is open', async () => {
+        window.open = () => setupMockWindow();
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dv = new DockviewComponent(container, {
+            theme: { name: 'abyss', className: 'dockview-theme-abyss' },
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+        dv.layout(1000, 500);
+        dv.addPanel({ id: 'a', component: 'default' });
+        const panel = dv.addPanel({ id: 'b', component: 'default' });
+
+        await dv.addPopoutGroup(panel);
+        const popout = Array.from(
+            document.querySelectorAll<HTMLElement>('.dv-popout-window')
+        ).pop()!;
+        expect(popout.classList).toContain('dockview-theme-abyss');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('');
+
+        dv.updateOptions({
+            theme: {
+                name: 'spaced',
+                className: 'dockview-theme-light dockview-spaced',
+                gap: 6,
+                dndOverlayBorder: '2px solid red',
+            },
+        });
+        expect(popout.classList).toContain('dockview-theme-light');
+        expect(popout.classList).toContain('dockview-spaced');
+        expect(popout.classList).not.toContain('dockview-theme-abyss');
+        expect(popout.classList).toContain('dv-popout-window');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('6px');
+        expect(popout.style.getPropertyValue('--dv-drag-over-border')).toBe(
+            '2px solid red'
+        );
+
+        dv.updateOptions({
+            theme: { name: 'abyss', className: 'dockview-theme-abyss' },
+        });
+        expect(popout.classList).toContain('dockview-theme-abyss');
+        expect(popout.classList).not.toContain('dockview-spaced');
+        expect(popout.style.getPropertyValue('--dv-group-gap')).toBe('');
+        expect(popout.style.getPropertyValue('--dv-drag-over-border')).toBe('');
+        dv.dispose();
+        container.remove();
+    });
+
+    test('a detached dockview falls back to the theme object and defaults', () => {
+        const dv = new DockviewComponent(document.createElement('div'), {
+            theme: { name: 't', className: 't', dndTabIndicator: 'line' },
+            createComponent(options) {
+                return new PanelContentPartTest(options.id, options.name);
+            },
+        });
+
+        expect(dv.themeSettings.dndTabIndicator).toBe('line');
+        expect(dv.themeSettings.gap).toBe(0);
+        dv.dispose();
     });
 });
 
