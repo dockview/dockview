@@ -3,6 +3,8 @@ import {
     DockviewComponent,
     getPanelData,
     IContentRenderer,
+    LocalSelectionTransfer,
+    PanelTransfer,
 } from 'dockview-core';
 import {
     computePinnedFirstOrder,
@@ -219,12 +221,12 @@ describe('pinned tabs: integration', () => {
         expect(tabEl(c).querySelector('.dv-tab-pin')).not.toBeNull();
     });
 
-    test('the pinned class survives a reorder (which recreates the tab)', () => {
+    test('the pinned class survives a reorder', () => {
         const dockview = make({ enabled: true });
         const { a, c } = threePanels(dockview);
 
         c.api.setPinned(true);
-        // Reorder unpinned tabs to force the strip (and tab elements) to rebuild.
+        // reorder the unpinned tabs
         a.api.moveTo({ index: 2 });
 
         expect(tabEl(c).classList.contains('dv-tab--pinned')).toBe(true);
@@ -298,6 +300,336 @@ describe('pinned tabs: integration', () => {
         expect(order()).toEqual(['a', 'b', 'c']);
     });
 
+    test('a pinned panel moved into another group lands in its pinned block', () => {
+        const dockview = make({ enabled: true });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        a.api.setPinned(true);
+
+        // A second group holding two unpinned panels.
+        const z1 = dockview.addPanel({
+            id: 'z1',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        dockview.addPanel({
+            id: 'z2',
+            component: 'default',
+            position: { referenceGroup: z1.api.group },
+        });
+        const order = () => z1.api.group.model.panels.map((p) => p.id);
+        expect(order()).toEqual(['z1', 'z2']);
+
+        // No pin-change event fires on a cross-group move; the pinned panel
+        // must still be placed ahead of the destination's unpinned tabs.
+        a.api.moveTo({ group: z1.api.group });
+
+        expect(a.api.group).toBe(z1.api.group);
+        expect(a.api.isPinned).toBe(true);
+        expect(order()).toEqual(['a', 'z1', 'z2']);
+    });
+
+    test('a pinned panel moved into a group with pinned tabs appends to the pinned block', () => {
+        const dockview = make({ enabled: true });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        a.api.setPinned(true);
+
+        const z1 = dockview.addPanel({
+            id: 'z1',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const z2 = dockview.addPanel({
+            id: 'z2',
+            component: 'default',
+            position: { referenceGroup: z1.api.group },
+        });
+        z2.api.setPinned(true);
+        const order = () => z1.api.group.model.panels.map((p) => p.id);
+        expect(order()).toEqual(['z2', 'z1']);
+
+        a.api.moveTo({ group: z1.api.group });
+
+        // Existing pinned block first, the arrival after it, unpinned last.
+        expect(order()).toEqual(['z2', 'a', 'z1']);
+        // The destination's active panel is not stolen by the enforcement.
+        expect(z1.api.group.model.activePanel?.id).toBe('a');
+    });
+
+    test('an unpinned panel moved into a group with pinned tabs stays behind them', () => {
+        const dockview = make({ enabled: true });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+
+        const z1 = dockview.addPanel({
+            id: 'z1',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        z1.api.setPinned(true);
+        const order = () => z1.api.group.model.panels.map((p) => p.id);
+
+        // Drop at index 0, ahead of the pinned tab.
+        a.api.moveTo({ group: z1.api.group, index: 0 });
+
+        expect(order()).toEqual(['z1', 'a']);
+    });
+
+    test('an API move keeps a tab on its side of the pinned block', () => {
+        const dockview = make({ enabled: true });
+        const { a, b, c, order } = threePanels(dockview);
+        dockview.addPanel({ id: 'd', component: 'default' });
+        a.api.setPinned(true);
+        b.api.setPinned(true);
+        expect(order()).toEqual(['a', 'b', 'c', 'd']);
+
+        // an unpinned tab cannot land before the pinned block
+        c.api.moveTo({ index: 0 });
+        expect(order()).toEqual(['a', 'b', 'c', 'd']);
+
+        // a pinned tab cannot land after it
+        a.api.moveTo({ index: 3 });
+        expect(order()).toEqual(['b', 'a', 'c', 'd']);
+        expect(a.api.isPinned).toBe(true);
+    });
+
+    test('a pinned tab moved by index never splits a tab group', () => {
+        const dockview = make({ enabled: true });
+        const { a, order } = threePanels(dockview);
+        dockview.addPanel({ id: 'd', component: 'default' });
+        const groupId = a.api.group.id;
+        const x = dockview.api.createTabGroup({ groupId, label: 'X' });
+        for (const panelId of ['b', 'c', 'd']) {
+            dockview.api.addPanelToTabGroup({
+                groupId,
+                panelId,
+                tabGroupId: x.id,
+            });
+        }
+        a.api.setPinned(true);
+
+        a.api.moveTo({ index: 2 });
+
+        expect(order()).toEqual(['a', 'b', 'c', 'd']);
+        expect(x.panelIds).toEqual(['b', 'c', 'd']);
+    });
+
+    test('pinning a tab takes it out of its tab group', () => {
+        const dockview = make({ enabled: true });
+        const { a, order } = threePanels(dockview);
+        const groupId = a.api.group.id;
+        const x = dockview.api.createTabGroup({ groupId, label: 'X' });
+        for (const panelId of ['b', 'c']) {
+            dockview.api.addPanelToTabGroup({
+                groupId,
+                panelId,
+                tabGroupId: x.id,
+            });
+        }
+        const removed: string[] = [];
+        dockview.api.onDidRemovePanelFromTabGroup((e) =>
+            removed.push(e.panelId)
+        );
+
+        dockview.getGroupPanel('c')!.api.setPinned(true);
+
+        expect(order()).toEqual(['c', 'a', 'b']);
+        expect(x.panelIds).toEqual(['b']);
+        expect(removed).toEqual(['c']);
+    });
+
+    test('adding a pinned tab to a tab group unpins it', () => {
+        const dockview = make({ enabled: true });
+        const { a, b, order } = threePanels(dockview);
+        const groupId = a.api.group.id;
+        a.api.setPinned(true);
+        const x = dockview.api.createTabGroup({ groupId, label: 'X' });
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            panelId: 'c',
+            tabGroupId: x.id,
+        });
+
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            panelId: 'a',
+            tabGroupId: x.id,
+            index: 0,
+        });
+
+        expect(a.api.isPinned).toBe(false);
+        expect(x.panelIds).toEqual(['a', 'c']);
+        expect(order()).toEqual(['b', 'a', 'c']);
+        expect(b.api.isPinned).toBe(false);
+    });
+
+    test('with pinning turned off, a still-flagged tab can join a tab group', () => {
+        const dockview = make({ enabled: true });
+        const { a, order } = threePanels(dockview);
+        const groupId = a.api.group.id;
+        dockview.getGroupPanel('c')!.api.setPinned(true);
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+        const x = dockview.api.createTabGroup({ groupId, label: 'X' });
+
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            panelId: 'a',
+            tabGroupId: x.id,
+        });
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            panelId: 'c',
+            tabGroupId: x.id,
+        });
+
+        expect(x.panelIds).toEqual(['a', 'c']);
+        expect(order()).toEqual(['a', 'c', 'b']);
+    });
+
+    test('resolving a drop across the boundary asks for the flip, changing nothing', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, order } = threePanels(dockview);
+        c.api.setPinned(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+
+        const svc = dockview.pinnedTabsService!;
+        expect(svc.resolveDrop(c.api.group, 'c', 2)).toEqual({
+            index: 2,
+            pinned: false,
+        });
+        expect(svc.resolveDropIndex(c.api.group, 'c', 2)).toBe(2);
+        expect(c.api.isPinned).toBe(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+    });
+
+    /** A header drop of `panelId` at `index`, dragged from `viewId`. */
+    const dropOnStrip = (
+        dockview: DockviewComponent,
+        panel: { api: any },
+        index: number,
+        viewId: string = dockview.id,
+        tabGroup: { id: string; index: number } | null = null
+    ): void => {
+        const group = panel.api.group;
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer(viewId, group.id, panel.api.id)],
+            PanelTransfer.prototype
+        );
+        group.model.header.tabs.fireDrop({
+            event: new Event('drop'),
+            index,
+            targetTabGroupId: tabGroup?.id ?? null,
+            indexInTabGroup: tabGroup?.index,
+        });
+        transfer.clearData(PanelTransfer.prototype);
+    };
+
+    /** `c` pinned in front of tab group X = [a, b]. */
+    const pinnedBeforeTabGroup = (dockview: DockviewComponent) => {
+        const { a, c, order } = threePanels(dockview);
+        const x = dockview.api.createTabGroup({ groupId: a.api.group.id });
+        for (const panelId of ['a', 'b']) {
+            dockview.api.addPanelToTabGroup({
+                groupId: a.api.group.id,
+                tabGroupId: x.id,
+                panelId,
+            });
+        }
+        c.api.setPinned(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+        return { c, x, order };
+    };
+
+    test('in clamp mode a pinned tab dropped into a tab group stays pinned, out of it', () => {
+        const dockview = make({ enabled: true });
+        const { c, x, order } = pinnedBeforeTabGroup(dockview);
+
+        // between a and b
+        dropOnStrip(dockview, c, 1, dockview.id, { id: x.id, index: 1 });
+
+        expect(c.api.isPinned).toBe(true);
+        expect(x.panelIds).toEqual(['a', 'b']);
+        expect(order()).toEqual(['c', 'a', 'b']);
+    });
+
+    test('with togglePinOnCrossBoundaryDrag a pinned tab dropped into a tab group unpins and joins it', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, x, order } = pinnedBeforeTabGroup(dockview);
+
+        dropOnStrip(dockview, c, 1, dockview.id, { id: x.id, index: 1 });
+
+        expect(c.api.isPinned).toBe(false);
+        expect(x.panelIds).toEqual(['a', 'c', 'b']);
+        expect(order()).toEqual(['a', 'c', 'b']);
+    });
+
+    test('a header drop across the boundary flips the pin, then lands there', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, order } = threePanels(dockview);
+        c.api.setPinned(true);
+
+        dropOnStrip(dockview, c, 2);
+
+        expect(c.api.isPinned).toBe(false);
+        expect(order()).toEqual(['a', 'b', 'c']);
+    });
+
+    test('a clamped header drop reports where it lands', () => {
+        const dockview = make({ enabled: true });
+        const { a, c, order } = threePanels(dockview);
+        c.api.setPinned(true);
+        const at: unknown[] = [];
+        dockview.onWillDrop((event) => at.push(event.at));
+
+        // an unpinned tab dropped before the pinned one is clamped after it
+        dropOnStrip(dockview, a, 0);
+
+        expect(at).toEqual([{ index: 1 }]);
+        expect(order()).toEqual(['c', 'a', 'b']);
+    });
+
+    test('a cancelled drop across the boundary keeps the pin', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, order } = threePanels(dockview);
+        c.api.setPinned(true);
+        dockview.onWillDrop((event) => event.preventDefault());
+
+        dropOnStrip(dockview, c, 2);
+
+        expect(c.api.isPinned).toBe(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+    });
+
+    test('a tab from another dockview never changes a local pin', () => {
+        const dockview = make({
+            enabled: true,
+            togglePinOnCrossBoundaryDrag: true,
+        });
+        const { c, order } = threePanels(dockview);
+        c.api.setPinned(true);
+        const drops: (number | undefined)[] = [];
+        dockview.onDidDrop((event) => drops.push(event.index));
+
+        // the dragged tab shares local `c`'s id
+        dropOnStrip(dockview, c, 2, 'another-dockview');
+
+        expect(c.api.isPinned).toBe(true);
+        expect(order()).toEqual(['c', 'a', 'b']);
+        // and its drop index is not clamped to the local pin boundary
+        expect(drops).toEqual([2]);
+    });
+
     test('the active panel survives a pin reorder', () => {
         const dockview = make({ enabled: true });
         const { a, c, order } = threePanels(dockview);
@@ -311,57 +643,22 @@ describe('pinned tabs: integration', () => {
         expect(a.api.isActive).toBe(true);
     });
 
-    // The overflow-exclusion predicate is a stable function installed onto each
-    // group's header when the group is created. Capture it by spying on the
-    // header prototype and creating a fresh group.
-    const captureOverflowPredicate = (
-        dockview: DockviewComponent,
-        anchor: { api: any }
-    ) => {
-        const spy = jest.spyOn(
-            Object.getPrototypeOf(anchor.api.group.model.header),
-            'setOverflowExclude'
-        );
-        const fresh = dockview.addPanel({
-            id: 'fresh',
-            component: 'default',
-            position: { direction: 'right' },
-        });
-        const predicate = spy.mock.calls[spy.mock.calls.length - 1][0] as (
-            id: string
-        ) => boolean;
-        spy.mockRestore();
-        return { predicate, freshGroup: fresh.api.group };
-    };
-
-    test('pinning feeds the tab strip an overflow-exclusion predicate', () => {
+    test('pinned tabs are kept out of the overflow dropdown', () => {
         const dockview = make({ enabled: true });
         const a = dockview.addPanel({ id: 'a', component: 'default' });
         const c = dockview.addPanel({ id: 'c', component: 'default' });
-        const { predicate } = captureOverflowPredicate(dockview, a);
+        const tabs = (a.api.group.model.header as any).tabs;
+        const excluded = (panelId: string): boolean =>
+            tabs._isExcludedFromOverflow(
+                tabs._tabs.find((t: any) => t.value.panel.id === panelId).value
+            );
 
         c.api.setPinned(true);
-        // The pinned tab is excluded from overflow; unpinned tabs are not.
-        expect(predicate('c')).toBe(true);
-        expect(predicate('a')).toBe(false);
+        expect(excluded('c')).toBe(true);
+        expect(excluded('a')).toBe(false);
 
         c.api.setPinned(false);
-        expect(predicate('c')).toBe(false);
-    });
-
-    test('closing a pinned panel prunes it from the overflow-exclusion set', () => {
-        const dockview = make({ enabled: true });
-        const a = dockview.addPanel({ id: 'a', component: 'default' });
-        const c = dockview.addPanel({ id: 'c', component: 'default' });
-        const { predicate } = captureOverflowPredicate(dockview, a);
-
-        c.api.setPinned(true);
-        expect(predicate('c')).toBe(true);
-
-        // A close is not an unpin; the id must still be pruned so it can't
-        // linger in the exclusion set and mis-exclude a future reused id.
-        c.api.close();
-        expect(predicate('c')).toBe(false);
+        expect(excluded('c')).toBe(false);
     });
 
     test('each group is wired with a clamping drop-index resolver', () => {
@@ -386,13 +683,13 @@ describe('pinned tabs: integration', () => {
         const resolve = spy.mock.calls[spy.mock.calls.length - 1][0] as (
             panelId: string,
             index: number
-        ) => number;
+        ) => unknown;
 
         x.api.setPinned(true); // group [x(pinned), y]; boundary for dragging y = 1
         // An unpinned tab cannot land left of the pin boundary.
-        expect(resolve('y', 0)).toBe(1);
+        expect(resolve('y', 0)).toEqual({ index: 1 });
         // A pinned tab cannot land in the unpinned zone.
-        expect(resolve('x', 5)).toBe(0);
+        expect(resolve('x', 5)).toEqual({ index: 0 });
 
         spy.mockRestore();
     });
@@ -436,6 +733,181 @@ describe('pinned tabs: integration', () => {
     });
 });
 
+describe('pinned tabs: one owner for pin state', () => {
+    let container: HTMLElement;
+
+    const make = (
+        pinnedTabs: DockviewComponent['options']['pinnedTabs'] = {
+            enabled: true,
+        }
+    ): DockviewComponent => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+            pinnedTabs,
+        });
+        dockview.layout(1000, 1000);
+        return dockview;
+    };
+
+    afterEach(() => {
+        container.remove();
+    });
+
+    const tabEl = (panel: { id: string; api: any }): HTMLElement =>
+        document.getElementById(
+            panel.api.group.model.header.getTabId(panel.id)!
+        )!;
+    // pinned tabs stay put as the strip scrolls (inline mode)
+    const sticky = (panel: { id: string; api: any }): boolean =>
+        tabEl(panel).classList.contains('dv-tab--pinned-sticky');
+    const order = (dockview: DockviewComponent): string[] =>
+        dockview.groups[0].model.panels.map((p) => p.id);
+
+    test('a tab pinned in a group restored with addGroupFromJSON stays pinned in the strip', async () => {
+        const dockview = make();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        const b = dockview.addPanel({
+            id: 'b',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        b.api.setPinned(true);
+        const state = dockview.serializeGroup(b.api.group);
+        dockview.removeGroup(b.api.group);
+
+        dockview.addGroupFromJSON(state);
+        await Promise.resolve(); // the strip refreshes after the add
+
+        const restored = dockview.getGroupPanel('b')!;
+        expect(restored.api.isPinned).toBe(true);
+        expect(sticky(restored)).toBe(true);
+    });
+
+    test('a tab a reuse restore unpins is no longer held as pinned', () => {
+        const dockview = make();
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({ id: 'b', component: 'default' });
+        const saved = dockview.toJSON();
+        a.api.setPinned(true);
+
+        dockview.fromJSON(saved, { reuseExistingPanels: true });
+
+        const restored = dockview.getGroupPanel('a')!;
+        expect(restored.api.isPinned).toBe(false);
+        expect(sticky(restored)).toBe(false);
+    });
+
+    test('turning pinning off reports tabs unpinned until it is turned back on', () => {
+        const dockview = make();
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({ id: 'b', component: 'default' });
+        const c = dockview.addPanel({ id: 'c', component: 'default' });
+        c.api.setPinned(true);
+        const events: boolean[] = [];
+        c.api.onDidChangePinned((e) => events.push(e.isPinned));
+
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+
+        expect(c.api.isPinned).toBe(false);
+        expect(tabEl(c).classList.contains('dv-tab--pinned')).toBe(false);
+        expect(order(dockview)).toEqual(['c', 'a', 'b']);
+
+        a.api.moveTo({ index: 0 });
+        dockview.updateOptions({ pinnedTabs: { enabled: true } });
+
+        expect(c.api.isPinned).toBe(true);
+        expect(tabEl(c).classList.contains('dv-tab--pinned')).toBe(true);
+        expect(order(dockview)).toEqual(['c', 'a', 'b']);
+        expect(events).toEqual([false, true]);
+    });
+
+    test('core re-sorts the strip when pinning is turned on or off', () => {
+        const dockview = make();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        const b = dockview.addPanel({ id: 'b', component: 'default' });
+        b.api.setPinned(true);
+        const enforceOrder = jest.spyOn(
+            dockview.pinnedTabsService as PinnedTabsService,
+            'enforceOrder'
+        );
+
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+        dockview.getGroupPanel('a')!.api.moveTo({ index: 0 });
+        dockview.updateOptions({ pinnedTabs: { enabled: true } });
+
+        expect(order(dockview)).toEqual(['b', 'a']);
+        expect(enforceOrder).not.toHaveBeenCalled();
+    });
+
+    test('a flagged tab moved into another group’s tab group while pinning is off stays in it', () => {
+        const dockview = make();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        const b = dockview.addPanel({ id: 'b', component: 'default' });
+        const x = dockview.addPanel({
+            id: 'x',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        b.api.setPinned(true);
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+        const other = x.api.group;
+        const tabGroup = dockview.api.createTabGroup({ groupId: other.id });
+        dockview.api.addPanelToTabGroup({
+            groupId: other.id,
+            tabGroupId: tabGroup.id,
+            panelId: 'x',
+        });
+
+        b.api.moveTo({ group: other, at: { tabGroup } });
+        dockview.updateOptions({ pinnedTabs: { enabled: true } });
+
+        expect(tabGroup.panelIds).toEqual(['x', 'b']);
+        expect(b.api.isPinned).toBe(false);
+    });
+
+    test('switching pinning re-sorts each group once and tells the component', () => {
+        const dockview = make();
+        const panels = ['a', 'b', 'c'].map((id) =>
+            dockview.addPanel({ id, component: 'default' })
+        );
+        panels[1].api.setPinned(true);
+        panels[2].api.setPinned(true);
+        const model = panels[0].api.group.model;
+        const reconcile = jest.spyOn(model, 'reconcilePinnedOrder');
+        const changes: string[] = [];
+        dockview.onDidPanelPinnedChange((e) =>
+            changes.push(`${e.panel.id}:${e.isPinned}`)
+        );
+
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+
+        expect(reconcile).toHaveBeenCalledTimes(1);
+        expect(changes).toEqual(['b:false', 'c:false']);
+    });
+
+    test('a flagged tab that joins a tab group while pinning is off stays in it', () => {
+        const dockview = make();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        const b = dockview.addPanel({ id: 'b', component: 'default' });
+        b.api.setPinned(true);
+        dockview.updateOptions({ pinnedTabs: { enabled: false } });
+        const group = b.api.group;
+        const tabGroup = dockview.api.createTabGroup({ groupId: group.id });
+        dockview.api.addPanelToTabGroup({
+            groupId: group.id,
+            tabGroupId: tabGroup.id,
+            panelId: 'b',
+        });
+
+        dockview.updateOptions({ pinnedTabs: { enabled: true } });
+
+        expect(tabGroup.panelIds).toEqual(['b']);
+        expect(b.api.isPinned).toBe(false);
+    });
+});
+
 describe('pinned tabs: reorder guard', () => {
     const makeService = (pinnedTabs: unknown): PinnedTabsService => {
         const stub: any = () => ({ dispose() {} });
@@ -447,6 +919,7 @@ describe('pinned tabs: reorder guard', () => {
             onDidOptionsChange: stub,
             onDidLayoutFromJSON: stub,
             onDidRemovePanel: stub,
+            onDidMovePanel: stub,
         } as any);
     };
 
@@ -530,7 +1003,7 @@ describe('pinned tabs: reorder guard', () => {
     });
 
     describe('flip (togglePinOnCrossBoundaryDrag: true)', () => {
-        test('dragging an unpinned tab into the pinned zone pins it', async () => {
+        test('dragging an unpinned tab into the pinned zone pins it', () => {
             const svc = makeService({
                 enabled: true,
                 togglePinOnCrossBoundaryDrag: true,
@@ -541,14 +1014,16 @@ describe('pinned tabs: reorder guard', () => {
                 { id: 'a', pinned: false, setPinned },
             ]);
 
-            expect(svc.resolveDropIndex(g, 'a', 0)).toBe(0);
-            expect(setPinned).not.toHaveBeenCalled(); // deferred
-
-            await Promise.resolve();
-            expect(setPinned).toHaveBeenCalledWith(true);
+            // the drop pins it before the move, so the strip places it in
+            // the block; resolving changes nothing
+            expect(svc.resolveDrop(g, 'a', 0)).toEqual({
+                index: 0,
+                pinned: true,
+            });
+            expect(setPinned).not.toHaveBeenCalled();
         });
 
-        test('dragging a pinned tab into the unpinned zone unpins it', async () => {
+        test('dragging a pinned tab into the unpinned zone unpins it', () => {
             const svc = makeService({
                 enabled: true,
                 togglePinOnCrossBoundaryDrag: true,
@@ -560,10 +1035,11 @@ describe('pinned tabs: reorder guard', () => {
             ]);
 
             // boundary excluding p = 0; index 1 crosses into the unpinned zone
-            expect(svc.resolveDropIndex(g, 'p', 1)).toBe(1);
-
-            await Promise.resolve();
-            expect(setPinned).toHaveBeenCalledWith(false);
+            expect(svc.resolveDrop(g, 'p', 1)).toEqual({
+                index: 1,
+                pinned: false,
+            });
+            expect(setPinned).not.toHaveBeenCalled();
         });
     });
 
@@ -583,11 +1059,14 @@ describe('pinned tabs: reorder guard', () => {
             ]);
 
             svc.beginRowDrag('p');
-            // Not clamped back to the boundary: the drop index is honoured…
-            expect(svc.resolveDropIndex(g, 'p', 1)).toBe(1);
+            // Not clamped back to the boundary: the drop index is honoured,
+            // and the drop unpins the panel.
+            expect(svc.resolveDrop(g, 'p', 1)).toEqual({
+                index: 1,
+                pinned: false,
+            });
             await Promise.resolve();
-            // …and the panel unpins.
-            expect(setPinned).toHaveBeenCalledWith(false);
+            expect(setPinned).not.toHaveBeenCalled();
         });
 
         test('the forced flip ends with the drag (clamp restored)', () => {
@@ -873,6 +1352,15 @@ describe('pinned tabs: separate-row mode', () => {
         expect(rowTabs().map((el) => el.textContent)).toEqual(['b', 'c', 'a']);
     });
 
+    test('the row follows a reorder made through the API', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const { a } = setupThreePinned(dockview);
+
+        a.api.moveTo({ index: 2 });
+
+        expect(rowTabs().map((el) => el.textContent)).toEqual(['b', 'c', 'a']);
+    });
+
     test('dragging a row tab to the front reorders the pinned block', () => {
         const dockview = make({ enabled: true, mode: 'separate-row' });
         const { c, order } = setupThreePinned(dockview);
@@ -949,6 +1437,31 @@ describe('pinned tabs: separate-row mode', () => {
         expect(rowTabs().map((el) => el.textContent)).toEqual(['a', 'c']);
     });
 
+    test('a tab from another dockview dropped into the row pins nothing here', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const a = dockview.addPanel({ id: 'a', component: 'default' });
+        const c = dockview.addPanel({ id: 'c', component: 'default' });
+        a.api.setPinned(true);
+        mockRowGeometry();
+
+        // another dockview's tab whose group and panel ids match local `c`
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer('another-dockview', c.api.group.id, 'c')],
+            PanelTransfer.prototype
+        );
+        const row = container.querySelector('.dv-pinned-row')!;
+        row.dispatchEvent(
+            new MouseEvent('dragover', { bubbles: true, clientX: 999 })
+        );
+        row.dispatchEvent(
+            new MouseEvent('drop', { bubbles: true, clientX: 999 })
+        );
+        transfer.clearData(PanelTransfer.prototype);
+
+        expect(c.api.isPinned).toBe(false);
+    });
+
     test('pin-by-drag-in honours the drop slot within the pinned block', () => {
         const dockview = make({ enabled: true, mode: 'separate-row' });
         const a = dockview.addPanel({ id: 'a', component: 'default' });
@@ -1020,5 +1533,7 @@ describe('pinned tabs: separate-row mode', () => {
         // Exactly one pinned row tab ('a'), now living in the destination group.
         expect(rowTabs().map((el) => el.textContent)).toEqual(['a']);
         expect(a.api.group).toBe(z.api.group);
+        // The arrival is placed ahead of the destination's unpinned tab.
+        expect(z.api.group.model.panels.map((p) => p.id)).toEqual(['a', 'z']);
     });
 });

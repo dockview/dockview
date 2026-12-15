@@ -13,22 +13,10 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
             - name: Check formatting
               run: npm run format:check
 
@@ -36,22 +24,10 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
             - name: Lint
               run: npm run lint
 
@@ -63,22 +39,10 @@ jobs:
             pull-requests: write
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
             - name: Generate and check for diff
               run: |
                   npm run gen
@@ -126,25 +90,13 @@ jobs:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
-
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: build-output
                   path: packages/
@@ -155,24 +107,12 @@ jobs:
         needs: build
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
 
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
-
-            - uses: actions/download-artifact@v4
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   name: build-output
                   path: packages/
@@ -187,36 +127,34 @@ jobs:
                       echo "::endgroup::"
                   done
 
+            # These packages depend on `dockview`, not `dockview-core`.
+            - name: Check typings don't import dockview-core
+              run: |
+                  if grep -rlE --include='*.d.ts' "(from |import\()['\"]dockview-core(/[^'\"]*)?['\"]" \
+                      packages/dockview-react/dist packages/dockview-vue/dist \
+                      packages/dockview-angular/dist packages/dockview-enterprise/dist; then
+                      echo "::error::The typings above import dockview-core; name the types from dockview."
+                      exit 1
+                  fi
+
     test:
         runs-on: ubuntu-latest
-        needs: build
 
         steps:
-            - uses: actions/checkout@v4
-            - name: Use Node.js
-              uses: actions/setup-node@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
-                  node-version: '24.x'
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
 
-            - uses: actions/cache@v4
-              with:
-                  path: |
-                      node_modules
-                      ~/.npm
-                  key: ${{ runner.os }}-modules-${{ hashFiles('**/yarn.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-modules-
-
-            - run: yarn
-
-            - uses: actions/download-artifact@v4
-              with:
-                  name: build-output
-                  path: packages/
+            # The tests run against source; only the Vue suite needs these.
+            - name: Build the declarations the Vue tests read
+              run: |
+                  npm run build:cjs --workspace=dockview-core
+                  npm run build:cjs --workspace=dockview
 
             - run: npm run test:cov
 
-            - uses: actions/upload-artifact@v4
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: coverage-output
                   path: |
@@ -230,17 +168,18 @@ jobs:
         needs: test
 
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
               with:
+                  persist-credentials: false
                   fetch-depth: 0
 
-            - uses: actions/download-artifact@v4
+            - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   name: coverage-output
 
             - name: SonarCloud Scan
               if: env.SONAR_TOKEN != ''
-              uses: sonarsource/sonarqube-scan-action@v6
+              uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

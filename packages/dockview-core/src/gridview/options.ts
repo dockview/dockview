@@ -1,5 +1,8 @@
 import { GridviewPanel } from './gridviewPanel';
-import { Orientation } from '../splitview/splitview';
+import {
+    Orientation,
+    type VisibilityDistribution,
+} from '../splitview/splitview';
 import { CreateComponentOptions } from '../dockview/options';
 
 export interface GridviewOptions {
@@ -8,6 +11,7 @@ export interface GridviewOptions {
     orientation: Orientation;
     className?: string;
     hideBorders?: boolean;
+    visibilityDistribution?: VisibilityDistribution;
 }
 
 export interface GridviewFrameworkOptions {
@@ -28,6 +32,7 @@ export const PROPERTY_KEYS_GRIDVIEW: (keyof GridviewOptions)[] = (() => {
         orientation: undefined,
         hideBorders: undefined,
         className: undefined,
+        visibilityDistribution: undefined,
     };
 
     return Object.keys(properties) as (keyof GridviewOptions)[];

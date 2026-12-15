@@ -3,6 +3,11 @@
     "extends": "@tsconfig/docusaurus/tsconfig.json",
     "compilerOptions": {
         "baseUrl": ".",
+        // Used by the editor and `typecheck`, not the Docusaurus build: allow
+        // the deprecated `baseUrl` (also set by the extended config); not strict.
+        "ignoreDeprecations": "6.0",
+        "strict": false,
+        "noUncheckedSideEffectImports": false,
         "resolveJsonModule": true,
         "paths": {
             "dockview-core": ["../dockview-core/src/index.ts"],

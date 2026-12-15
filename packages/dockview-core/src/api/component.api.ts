@@ -58,6 +58,7 @@ import {
     IDockviewGroupPanel,
 } from '../dockview/dockviewGroupPanel';
 import { Event } from '../events';
+import { LayoutChangeEvent } from '../types';
 import {
     LayoutHistoryChangeEvent,
     SmartGuidesSnapEvent,
@@ -92,11 +93,15 @@ import {
     AddEdgeGroupOptions,
 } from '../dockview/dockviewShell';
 import { DockviewGroupPanelApi } from './dockviewGroupPanelApi';
+import type {
+    DockviewThemeSettings,
+    ResolvedDockviewThemeSettings,
+} from '../dockview/theme';
 
 export interface CommonApi<T = any> {
     readonly height: number;
     readonly width: number;
-    readonly onDidLayoutChange: Event<void>;
+    readonly onDidLayoutChange: Event<LayoutChangeEvent>;
     readonly onDidLayoutFromJSON: Event<void>;
     focus(): void;
     layout(width: number, height: number): void;
@@ -165,8 +170,9 @@ export class SplitviewApi implements CommonApi<SerializedSplitview> {
     /**
      * Invoked whenever any aspect of the layout changes.
      * If listening to this event it may be worth debouncing ouputs.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -303,8 +309,9 @@ export class PaneviewApi implements CommonApi<SerializedPaneview> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -467,8 +474,9 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -602,6 +610,12 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
 export interface DockviewGetTabGroupsOptions {
     groupId: string;
+    /**
+     * `'creation'` (default): the order the tab groups were created in.
+     * `'tab'`: the order they appear in the tab strip; tab groups with no
+     * tabs come last.
+     */
+    order?: 'creation' | 'tab';
 }
 
 export class DockviewApi implements CommonApi<SerializedDockview> {
@@ -743,8 +757,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
 
     /**
      * Invoked when any layout change occures, an aggregation of many events.
+     * The event carries the `reasons` for the change.
      */
-    get onDidLayoutChange(): Event<void> {
+    get onDidLayoutChange(): Event<LayoutChangeEvent> {
         return this.component.onDidLayoutChange;
     }
 
@@ -785,6 +800,10 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      *
      * Calling `event.preventDefault()` will prevent the overlay being shown and prevent
      * the any subsequent drop event.
+     *
+     * Fires on every `dragenter` and `dragover` over a drop target (and on
+     * each pointer move with the pointer backend), so expect it many times
+     * per drag; `event.nativeEvent.type` says which.
      */
     get onWillShowOverlay(): Event<DockviewWillShowOverlayLocationEvent> {
         return this.component.onWillShowOverlay;
@@ -809,6 +828,12 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         return this.component.onWillDragPanel;
     }
 
+    /**
+     * Invoked when a drag that dockview does not recognise (such as one from
+     * outside the page) is over a drop target. Call `event.accept()` to allow
+     * the drop. Like `onWillShowOverlay`, it fires on `dragenter` as well as
+     * on each `dragover`.
+     */
     get onUnhandledDragOver(): Event<DockviewDndOverlayEvent> {
         return this.component.onUnhandledDragOver;
     }
@@ -1359,6 +1384,14 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         this.component.updateOptions(options);
     }
 
+    /**
+     * The active theme's {@link DockviewThemeSettings}, with defaults for
+     * those it leaves unset.
+     */
+    get themeSettings(): ResolvedDockviewThemeSettings {
+        return this.component.themeSettings;
+    }
+
     // === Tab Group API ===
 
     private _getGroupModel(groupId: string) {
@@ -1420,7 +1453,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
 
     getTabGroups(options: DockviewGetTabGroupsOptions): readonly ITabGroup[] {
         const model = this._getGroupModel(options.groupId);
-        return model.getTabGroups();
+        return options.order === 'tab'
+            ? model.getTabGroupsInTabOrder()
+            : model.getTabGroups();
     }
 
     getTabGroupForPanel(options: {

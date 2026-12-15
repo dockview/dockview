@@ -122,6 +122,7 @@ export class GridviewComponent
                 : undefined,
             disableAutoResizing: options.disableAutoResizing,
             className: options.className,
+            visibilityDistribution: options.visibilityDistribution,
         });
 
         this._options = options;
@@ -163,8 +164,8 @@ export class GridviewComponent
         this.layout(this.gridview.width, this.gridview.height, true);
     }
 
-    removePanel(panel: GridviewPanel): void {
-        this.removeGroup(panel);
+    removePanel(panel: GridviewPanel, sizing?: Sizing): void {
+        this.doRemoveGroup(panel, { sizing });
     }
 
     /**

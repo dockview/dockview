@@ -9,6 +9,7 @@ import {
     defineModule,
     IMultiRowTabsHost,
     IMultiRowTabsService,
+    type DockviewModule,
 } from 'dockview';
 
 function isWrapMode(overflow: DockviewOverflowOptions | undefined): boolean {
@@ -239,6 +240,7 @@ class WrapController extends CompositeDisposable {
             // tallest tab) before counting columns.
             this.group.model.onDidAddPanel(() => this.remeasure()),
             this.group.model.onDidRemovePanel(() => this.remeasure()),
+            this.group.model.onDidChangeTabOrder(() => this.remeasure()),
             // A title edit changes a vertical tab's natural (rotated) length, so
             // the tallest-tab height may move; re-measure so the uniform height
             // still contains every tab. A no-op for horizontal wrap.
@@ -630,12 +632,10 @@ export class MultiRowTabsService
     }
 }
 
-export const MultiRowTabsModule = defineModule<
-    'multiRowTabsService',
-    IMultiRowTabsHost
->({
-    name: 'MultiRowTabs',
-    options: ['overflow'],
-    serviceKey: 'multiRowTabsService',
-    create: (host) => new MultiRowTabsService(host),
-});
+export const MultiRowTabsModule: DockviewModule<IMultiRowTabsHost> =
+    defineModule<'multiRowTabsService', IMultiRowTabsHost>({
+        name: 'MultiRowTabs',
+        options: ['overflow'],
+        serviceKey: 'multiRowTabsService',
+        create: (host) => new MultiRowTabsService(host),
+    });

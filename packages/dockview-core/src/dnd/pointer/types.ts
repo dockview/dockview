@@ -6,6 +6,11 @@ export interface PointerDragEvent {
     readonly pointerEvent: PointerEvent;
 }
 
+export interface PointerDragEndEvent extends PointerDragEvent {
+    /** False when the drag was cancelled rather than released. */
+    readonly dropped: boolean;
+}
+
 export interface PointerDroptargetEvent {
     readonly position: Position;
     readonly nativeEvent: PointerEvent;
@@ -20,5 +25,5 @@ export interface IPointerDropTargetHandle {
      * Skip this target during hit-testing so the ancestor walk continues past
      * it. A target that merely declines on drop still shadows its ancestors.
      */
-    isHitTestTransparent?(): boolean;
+    isHitTestTransparent?(x: number, y: number): boolean;
 }

@@ -1,9 +1,15 @@
 import { Emitter, Event, AsapEvent } from '../events';
+import { LayoutChangeEvent, LayoutChangeReason } from '../types';
 import { getGridLocation, Gridview, IGridView } from './gridview';
 import { Position } from '../dnd/droptarget';
 import { Disposable, IDisposable, IValueDisposable } from '../lifecycle';
 import { sequentialNumberGenerator } from '../math';
-import { ISplitviewStyles, Orientation, Sizing } from '../splitview/splitview';
+import {
+    ISplitviewStyles,
+    Orientation,
+    Sizing,
+    type VisibilityDistribution,
+} from '../splitview/splitview';
 import { IPanel } from '../panel/types';
 import { MovementOptions2 } from '../dockview/options';
 import { Resizable } from '../resizable';
@@ -45,6 +51,7 @@ export interface BaseGridOptions {
     readonly locked?: boolean;
     readonly margin?: number;
     readonly className?: string;
+    readonly visibilityDistribution?: VisibilityDistribution;
 }
 
 export interface IGridPanelView extends IGridView, IPanel {
@@ -65,7 +72,7 @@ export interface IBaseGrid<T extends IGridPanelView> extends IDisposable {
     readonly size: number;
     readonly groups: T[];
     readonly onDidMaximizedChange: Event<MaximizedChanged<T>>;
-    readonly onDidLayoutChange: Event<void>;
+    readonly onDidLayoutChange: Event<LayoutChangeEvent>;
     getPanel(id: string): T | undefined;
     toJSON(): object;
     fromJSON(data: any): void;
@@ -103,9 +110,12 @@ export abstract class BaseGrid<T extends IGridPanelView>
     readonly onDidActiveChange: Event<T | undefined> =
         this._onDidActiveChange.event;
 
-    protected readonly _bufferOnDidLayoutChange = new AsapEvent();
-    readonly onDidLayoutChange: Event<void> =
-        this._bufferOnDidLayoutChange.onEvent;
+    protected readonly _bufferOnDidLayoutChange =
+        new AsapEvent<LayoutChangeReason>();
+    readonly onDidLayoutChange: Event<LayoutChangeEvent> = Event.map(
+        this._bufferOnDidLayoutChange.onEvent,
+        (reasons) => ({ reasons })
+    );
 
     private readonly _onDidViewVisibilityChangeMicroTaskQueue = new AsapEvent();
     readonly onDidViewVisibilityChangeMicroTaskQueue =
@@ -162,9 +172,11 @@ export abstract class BaseGrid<T extends IGridPanelView>
         super(document.createElement('div'), options.disableAutoResizing);
         this.element.style.height = '100%';
         this.element.style.width = '100%';
+        // Stable selector for the element carrying the `className` option.
+        this.element.classList.add('dv-component-root');
 
         this._classNames = new Classnames(this.element);
-        this._classNames.setClassNames(options.className ?? '');
+        this._classNames.setClassNames(this.rootClassName(options.className));
 
         // the container is owned by the third-party, do not modify/delete it
         container.appendChild(this.element);
@@ -174,7 +186,8 @@ export abstract class BaseGrid<T extends IGridPanelView>
             options.styles,
             options.orientation,
             options.locked,
-            options.margin
+            options.margin,
+            options.visibilityDistribution
         );
 
         this.gridview.locked = !!options.locked;
@@ -200,14 +213,21 @@ export abstract class BaseGrid<T extends IGridPanelView>
                 this.element.remove();
             }),
             this.gridview.onDidChange(() => {
-                this._bufferOnDidLayoutChange.fire();
+                // sash drag, setSize, maximize: sizes changed
+                this._bufferOnDidLayoutChange.fire('geometry');
             }),
             Event.any(
                 this.onDidAdd,
-                this.onDidRemove,
-                this.onDidActiveChange
+                this.onDidRemove
             )(() => {
-                this._bufferOnDidLayoutChange.fire();
+                this._bufferOnDidLayoutChange.fire('structure');
+            }),
+            this.onDidActiveChange(() => {
+                this._bufferOnDidLayoutChange.fire('activePanel');
+            }),
+            this.onDidMaximizedChange(() => {
+                // the maximized view is serialized, so it is a layout change
+                this._bufferOnDidLayoutChange.fire('geometry');
             }),
             this._onDidMaximizedChange,
             this._onDidViewVisibilityChangeMicroTaskQueue,
@@ -223,7 +243,7 @@ export abstract class BaseGrid<T extends IGridPanelView>
 
     public setVisible(panel: T, visible: boolean): void {
         this.gridview.setViewVisible(getGridLocation(panel.element), visible);
-        this._bufferOnDidLayoutChange.fire();
+        this._bufferOnDidLayoutChange.fire('geometry');
     }
 
     public isVisible(panel: T): boolean {
@@ -250,10 +270,25 @@ export abstract class BaseGrid<T extends IGridPanelView>
         }
         if ('margin' in options) {
             this.gridview.margin = options.margin ?? 0;
+            // the gaps changed, so the views have to make room for them
+            if (this.gridview.width > 0 && this.gridview.height > 0) {
+                this.layout(this.gridview.width, this.gridview.height, true);
+            }
+        }
+        if ('visibilityDistribution' in options) {
+            this.gridview.visibilityDistribution =
+                options.visibilityDistribution ?? 'last';
         }
         if ('className' in options) {
-            this._classNames.setClassNames(options.className ?? '');
+            this._classNames.setClassNames(
+                this.rootClassName(options.className)
+            );
         }
+    }
+
+    /** The classes of the `className` option that go on this element. */
+    protected rootClassName(className: string | undefined): string {
+        return className ?? '';
     }
 
     maximizeGroup(panel: T): void {
@@ -286,7 +321,11 @@ export abstract class BaseGrid<T extends IGridPanelView>
 
     protected doRemoveGroup(
         group: T,
-        options?: { skipActive?: boolean; skipDispose?: boolean }
+        options?: {
+            skipActive?: boolean;
+            skipDispose?: boolean;
+            sizing?: Sizing;
+        }
     ): T {
         if (!this._groups.has(group.id)) {
             throw new Error('invalid operation');
@@ -294,7 +333,10 @@ export abstract class BaseGrid<T extends IGridPanelView>
 
         const item = this._groups.get(group.id);
 
-        const view = this.gridview.remove(group, Sizing.Distribute);
+        const view = this.gridview.remove(
+            group,
+            options?.sizing ?? Sizing.Distribute
+        );
 
         if (item && !options?.skipDispose) {
             item.disposable.dispose();

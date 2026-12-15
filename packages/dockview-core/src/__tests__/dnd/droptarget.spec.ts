@@ -8,6 +8,7 @@ import {
 } from '../../dnd/droptarget';
 import { fireEvent } from '@testing-library/dom';
 import {
+    createOffsetDragEnterEvent,
     createOffsetDragOverEvent,
     mockGetBoundingClientRect,
 } from '../__test_utils__/utils';
@@ -67,6 +68,73 @@ describe('droptarget', () => {
         expect(element.querySelector('.dv-drop-target-dropzone')).toBeNull();
     });
 
+    describe('forwarded events', () => {
+        test('draws, leaves and drops for a point a container passes on', () => {
+            const container = document.createElement('div');
+            container.append(element);
+            let position: Position | undefined;
+            droptarget = new Droptarget(element, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ['center'],
+            });
+            droptarget.onDrop((e) => (position = e.position));
+            const dropzone = () =>
+                element.querySelector('.dv-drop-target-dropzone');
+
+            const event = createOffsetDragOverEvent({
+                clientX: 10,
+                clientY: 10,
+            });
+            container.dispatchEvent(event);
+            droptarget.forwardDragOver(event as DragEvent);
+            expect(dropzone()).not.toBeNull();
+            // it allows the drop, as for its own events
+            expect(event.defaultPrevented).toBe(true);
+
+            droptarget.forwardDragLeave();
+            expect(dropzone()).toBeNull();
+
+            droptarget.forwardDragOver(
+                createOffsetDragOverEvent({
+                    clientX: 10,
+                    clientY: 10,
+                }) as DragEvent
+            );
+            droptarget.forwardDrop(new Event('drop') as DragEvent);
+            expect(position).toBe('center');
+            expect(dropzone()).toBeNull();
+        });
+
+        test('a drag moving out of it to a point it is passed is not a leave', () => {
+            const container = document.createElement('div');
+            const child = document.createElement('span');
+            element.append(child);
+            container.append(element);
+            droptarget = new Droptarget(element, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ['center'],
+            });
+            const dropzone = () =>
+                element.querySelector('.dv-drop-target-dropzone');
+
+            fireEvent(
+                child,
+                createOffsetDragEnterEvent({ clientX: 10, clientY: 10 })
+            );
+            expect(dropzone()).not.toBeNull();
+
+            // the browser enters the container, then leaves the child
+            const enter = createOffsetDragEnterEvent({
+                clientX: 10,
+                clientY: 10,
+            });
+            container.dispatchEvent(enter);
+            droptarget.forwardDragOver(enter as DragEvent);
+            fireEvent.dragLeave(child);
+            expect(dropzone()).not.toBeNull();
+        });
+    });
+
     describe('positionResolver', () => {
         const ALL: Position[] = ['left', 'right', 'top', 'bottom', 'center'];
 
@@ -83,7 +151,10 @@ describe('droptarget', () => {
                 }),
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -113,7 +184,10 @@ describe('droptarget', () => {
                 dropped = e;
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -131,6 +205,32 @@ describe('droptarget', () => {
             );
         });
 
+        test.each([
+            [{ position: 'top', edge: true, edgeGroup: true }, true],
+            [{ position: 'top', edge: true }, false],
+        ] as const)('an edge cell carries the resolver edgeGroup hint to the drop (%j)', (result, edgeGroup) => {
+            let dropped: { edgeGroup?: boolean } | undefined;
+            droptarget = new Droptarget(element, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ALL,
+                getPositionResolver: () => ({ resolve: () => result }),
+            });
+            droptarget.onDrop((e) => {
+                dropped = e;
+            });
+
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
+            fireEvent(
+                element,
+                createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
+            );
+            fireEvent.drop(element);
+            expect(dropped?.edgeGroup).toBe(edgeGroup);
+        });
+
         test('a null result shows no drop target', () => {
             droptarget = new Droptarget(element, {
                 canDisplayOverlay: () => true,
@@ -138,7 +238,10 @@ describe('droptarget', () => {
                 getPositionResolver: () => ({ resolve: () => null }),
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -175,7 +278,10 @@ describe('droptarget', () => {
                 }),
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -221,7 +327,10 @@ describe('droptarget', () => {
             });
 
             // over the inner left cell — the group overlay is anchored
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 60, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 60, clientY: 50 })
@@ -246,7 +355,10 @@ describe('droptarget', () => {
                 acceptedTargetZones: ['left', 'center'],
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 2, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 2, clientY: 50 })
@@ -299,7 +411,10 @@ describe('droptarget', () => {
             droptarget.onDrop((e) => drops.push(e.position));
 
             // into the left edge band — the target renders and latches 'left'
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 2, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 2, clientY: 50 })
@@ -335,7 +450,10 @@ describe('droptarget', () => {
 
             // never rendered, and declines the centre: the overlay in the shared
             // container belongs to a group beneath, so it must be left alone
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -369,7 +487,10 @@ describe('droptarget', () => {
             });
             droptarget.onDrop((e) => drops.push(e.position));
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 2, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 2, clientY: 50 })
@@ -405,7 +526,10 @@ describe('droptarget', () => {
 
             droptarget.disabled = true;
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 2, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 2, clientY: 50 })
@@ -472,7 +596,10 @@ describe('droptarget', () => {
                 }),
             });
 
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: 100, clientY: 50 })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: 100, clientY: 50 })
@@ -911,6 +1038,64 @@ describe('droptarget', () => {
                     )
                 ).toBe(input.result);
             }
+        });
+    });
+
+    describe('drawing on dragenter', () => {
+        function makeTarget(left: number) {
+            const el = document.createElement('div');
+            jest.spyOn(el, 'offsetWidth', 'get').mockReturnValue(100);
+            jest.spyOn(el, 'offsetHeight', 'get').mockReturnValue(30);
+            el.getBoundingClientRect = () =>
+                ({ left, top: 0, width: 100, height: 30 }) as DOMRect;
+            document.body.appendChild(el);
+            const target = new Droptarget(el, {
+                canDisplayOverlay: () => true,
+                acceptedTargetZones: ['left', 'right'],
+                overlayModel: {
+                    activationSize: { value: 50, type: 'percentage' },
+                },
+            });
+            return { el, target };
+        }
+
+        test('a target draws as soon as it is entered, before any dragover', () => {
+            const { el, target } = makeTarget(0);
+            fireEvent(
+                el,
+                createOffsetDragEnterEvent({ clientX: 80, clientY: 15 })
+            );
+            expect(target.state).toBe('right');
+            expect(el.querySelector('.dv-drop-target-dropzone')).not.toBeNull();
+            target.dispose();
+            el.remove();
+        });
+
+        test('crossing to the next target leaves no moment without an overlay', () => {
+            const a = makeTarget(0);
+            const b = makeTarget(100);
+            fireEvent(
+                a.el,
+                createOffsetDragEnterEvent({ clientX: 80, clientY: 15 })
+            );
+
+            // The browser enters the new target, then leaves the old one, and
+            // the new target's first dragover may be frames away.
+            fireEvent(
+                b.el,
+                createOffsetDragEnterEvent({ clientX: 120, clientY: 15 })
+            );
+            fireEvent.dragLeave(a.el);
+
+            const shown = document.querySelectorAll('.dv-drop-target-dropzone');
+            expect(shown).toHaveLength(1);
+            expect(b.el.contains(shown[0])).toBe(true);
+            expect(b.target.state).toBe('left');
+
+            a.target.dispose();
+            b.target.dispose();
+            a.el.remove();
+            b.el.remove();
         });
     });
 });

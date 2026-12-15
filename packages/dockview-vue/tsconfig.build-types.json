@@ -1,7 +1,9 @@
 // tsconfig.build-types.json
 {
     "compilerOptions": {
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "rootDir": "./src",
+        "strict": false
     },
     "include": ["src/**/*"],
     "exclude": [

@@ -9,6 +9,7 @@ import { addGhostImage } from './ghost';
 import { PointerDropTarget } from './pointer/pointerDropTarget';
 import { PointerDragSource } from './pointer/pointerDragSource';
 import { PointerGhost } from './pointer/pointerGhost';
+import { Html5DropForwarder, PointerDropForwarder } from './dropForwarder';
 import { disableIframePointEvents } from '../dom';
 
 /**
@@ -31,6 +32,21 @@ export interface IDragBackend {
         element: HTMLElement,
         options: DragSourceOptions
     ): IDragSource;
+    /**
+     * Passes the drags that land on `container` itself to the target of this
+     * backend that `resolve` names for the point, if any.
+     */
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable;
+}
+
+export interface DropForwarderOptions {
+    /** The target that owns a point on the container, from this backend. */
+    resolve(x: number, y: number): IDropTarget | undefined;
+    /** Pointer backend: let hit-testing pass a point no target owns. */
+    isHitTestTransparent?: () => boolean;
 }
 
 /**
@@ -61,6 +77,11 @@ export interface DragSourceOptions {
     createGhost?: (
         event: DragEvent | PointerEvent
     ) => IDragGhostSpec | undefined;
+    /**
+     * Fired before any drag state is armed. Calling `event.preventDefault()`
+     * inside the hook vetoes the drag: `getData` / `createGhost` do not run
+     * and no drag session begins, on either backend.
+     */
     onDragStart?: (event: DragEvent | PointerEvent) => void;
     onDragEnd?: (event: DragEvent | PointerEvent) => void;
     /** Initial disabled state; toggle later via `setDisabled`. */
@@ -90,10 +111,10 @@ export interface IDragSource extends IDisposable {
 }
 
 /**
- * HTML5 drag source. Listens for the native `dragstart` event, calls
- * `getData` to populate transfer, optionally renders the ghost via
- * `setDragImage`, fires `onDragStart` / `onDragEnd`, and tears down the
- * transfer disposer after `dragend`.
+ * HTML5 drag source. Listens for the native `dragstart` event, fires
+ * `onDragStart` (the consumer's chance to veto via `preventDefault()`), then
+ * calls `getData` to populate transfer, optionally renders the ghost via
+ * `setDragImage`, and tears down the transfer disposer after `dragend`.
  */
 class Html5DragSource extends CompositeDisposable implements IDragSource {
     private _disabled: boolean;
@@ -117,6 +138,19 @@ class Html5DragSource extends CompositeDisposable implements IDragSource {
                     this.opts.isCancelled?.(event)
                 ) {
                     event.preventDefault();
+                    return;
+                }
+
+                // The hook runs before anything is armed: it is the path to
+                // the public `onWillDragPanel` / `onWillDragGroup` events,
+                // whose documented veto is `nativeEvent.preventDefault()`.
+                // A cancelled `dragstart` gets no `dragend`, so a transfer
+                // payload or iframe shield installed before the veto would
+                // never be released: every iframe stays inert and the next
+                // external drop reads the stale `PanelTransfer` as a panel
+                // move.
+                this.opts.onDragStart?.(event);
+                if (event.defaultPrevented) {
                     return;
                 }
 
@@ -161,8 +195,6 @@ class Html5DragSource extends CompositeDisposable implements IDragSource {
                         event.dataTransfer.setData('text/plain', '');
                     }
                 }
-
-                this.opts.onDragStart?.(event);
             }),
             addDisposableListener(this.el, 'dragend', (event) => {
                 this._pointerEventsDisposable.dispose();
@@ -198,6 +230,15 @@ class Html5DragBackend implements IDragBackend {
         options: DragSourceOptions
     ): IDragSource {
         return new Html5DragSource(element, options);
+    }
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable {
+        return new Html5DropForwarder(container, (x, y) => {
+            const target = options.resolve(x, y);
+            return target instanceof Droptarget ? target : undefined;
+        });
     }
 }
 
@@ -257,6 +298,19 @@ class PointerDragBackend implements IDragBackend {
             source.setDisabled(true);
         }
         return source;
+    }
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable {
+        return new PointerDropForwarder(
+            container,
+            (x, y) => {
+                const target = options.resolve(x, y);
+                return target instanceof PointerDropTarget ? target : undefined;
+            },
+            options.isHitTestTransparent
+        );
     }
 }
 

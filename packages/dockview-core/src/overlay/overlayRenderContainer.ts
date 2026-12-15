@@ -83,6 +83,16 @@ export interface IRenderable {
  */
 const SCHEDULED = -1;
 
+/**
+ * A collapsed edge group's content container is `display: none` (0x0) while
+ * collapsed. Edge collapse fires no visibility event, so this is read from the
+ * group rather than `panel.api.isVisible`.
+ */
+function isInCollapsedEdgeGroup(panel: IDockviewPanel): boolean {
+    const api = panel.group.api;
+    return api.location.type === 'edge' && api.isCollapsed();
+}
+
 function createFocusableElement(): HTMLDivElement {
     const element = document.createElement('div');
     element.tabIndex = -1;
@@ -104,6 +114,83 @@ function setPixels(
         style[property] = next;
     }
 }
+
+type Rect = { left: number; top: number; width: number; height: number };
+
+/** Corner radii in px: top-left, top-right, bottom-right, bottom-left. */
+export type CornerRadii = readonly [number, number, number, number];
+
+/**
+ * The `clip-path` that trims an overlay (`box`) to the rounded floating window
+ * grid it sits over (`frame`, with that grid's computed corner radii). An
+ * `always` overlay is mounted outside the floating window, so the grid's own
+ * rounded `overflow: hidden` does not reach it. A corner takes the window's
+ * radius only where it meets the window's corner, so a group stacked inside
+ * the window stays square at the seam. Returns `''` when nothing is clipped.
+ */
+export function floatingWindowClip(
+    box: Rect,
+    frame: Rect,
+    radii: CornerRadii
+): string {
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
+    const top = Math.max(0, frame.top - box.top);
+    const left = Math.max(0, frame.left - box.left);
+    const right = Math.max(
+        0,
+        box.left + box.width - (frame.left + frame.width)
+    );
+    const bottom = Math.max(
+        0,
+        box.top + box.height - (frame.top + frame.height)
+    );
+    const atTop = near(box.top + top, frame.top);
+    const atLeft = near(box.left + left, frame.left);
+    const atRight = near(
+        box.left + box.width - right,
+        frame.left + frame.width
+    );
+    const atBottom = near(
+        box.top + box.height - bottom,
+        frame.top + frame.height
+    );
+    const round = [
+        atTop && atLeft ? radii[0] : 0,
+        atTop && atRight ? radii[1] : 0,
+        atBottom && atRight ? radii[2] : 0,
+        atBottom && atLeft ? radii[3] : 0,
+    ];
+    if (top + left + right + bottom === 0 && round.every((r) => r === 0)) {
+        return '';
+    }
+    const lengths = round.map((r) => r + 'px').join(' ');
+    const corners = round.some((r) => r > 0) ? ` round ${lengths}` : '';
+    return `inset(${top}px ${right}px ${bottom}px ${left}px${corners})`;
+}
+
+/** The rounded grid of the floating window `element` sits in, if any. */
+function floatingWindowGrid(element: Element): HTMLElement | null {
+    const resizeContainer = element.closest('.dv-resize-container');
+    return (
+        resizeContainer?.querySelector<HTMLElement>(':scope > .dv-grid-view') ??
+        null
+    );
+}
+
+function cornerRadii(element: HTMLElement): CornerRadii {
+    const style = getComputedStyle(element);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    return [
+        px(style.borderTopLeftRadius),
+        px(style.borderTopRightRadius),
+        px(style.borderBottomRightRadius),
+        px(style.borderBottomLeftRadius),
+    ];
+}
+
+// Container each panel is attached to, so a move between windows can release
+// the source window's overlay (#1759).
+const owners = new WeakMap<IDockviewPanel, OverlayRenderContainer>();
 
 export class OverlayRenderContainer extends CompositeDisposable {
     private readonly map: Record<
@@ -162,6 +249,9 @@ export class OverlayRenderContainer extends CompositeDisposable {
         this.addDisposables(
             Disposable.from(() => {
                 for (const value of Object.values(this.map)) {
+                    if (owners.get(value.panel) === this) {
+                        owners.delete(value.panel);
+                    }
                     value.disposable.dispose();
                     value.destroy.dispose();
                     this.cancelPendingUpdate(value);
@@ -232,6 +322,9 @@ export class OverlayRenderContainer extends CompositeDisposable {
             entry.destroy.dispose();
             this.cancelPendingUpdate(entry);
             delete this.map[panel.api.id];
+            if (owners.get(entry.panel) === this) {
+                owners.delete(entry.panel);
+            }
             return true;
         }
         return false;
@@ -242,6 +335,16 @@ export class OverlayRenderContainer extends CompositeDisposable {
         referenceContainer: IRenderable;
     }): HTMLElement {
         const { panel, referenceContainer } = options;
+
+        const previousOwner = owners.get(panel);
+        if (previousOwner && previousOwner !== this) {
+            previousOwner.detatch(panel);
+        }
+        if (this._disposed) {
+            owners.delete(panel);
+        } else {
+            owners.set(panel, this);
+        }
 
         if (!this.map[panel.api.id]) {
             const element = createFocusableElement();
@@ -278,10 +381,10 @@ export class OverlayRenderContainer extends CompositeDisposable {
          * deliberately leaves scheduled work alone: `repositionPanelOverlay`
          * (the auto-hide peek) schedules a frame carrying the sticky
          * `forceVisible`/`clip` state which `attach` does not re-apply, and a
-         * peeked panel's `api.isVisible` is false — so discarding that frame
-         * leaves `visibilityChanged` to hide the overlay and the peek renders
-         * nothing. A newly created entry already holds a fresh generation, so
-         * the stale closures a `detatch` left behind are fenced off either way.
+         * peeked panel's group is collapsed — so discarding that frame leaves
+         * the frame pass to hide the overlay and the peek renders nothing. A
+         * newly created entry already holds a fresh generation, so the stale
+         * closures a `detatch` left behind are fenced off either way.
          */
         if (mapEntry.referenceContainer !== referenceContainer) {
             mapEntry.generation = ++this._generation;
@@ -299,8 +402,19 @@ export class OverlayRenderContainer extends CompositeDisposable {
              * positioned has no left/top/width/height, and `.dv-render-overlay`
              * defaults to 100%/100% — retaining "previous" geometry there would
              * pin the content over the whole container.
+             *
+             * A collapsed edge group's 0x0 is a real collapse, not a pending
+             * layout, so nothing is retained and the overlay hides at once
+             * rather than staying painted at its old box until the next frame.
              */
-            mapEntry.retainPreviousGeometry = mapEntry.positioned;
+            const collapsedEdge = isInCollapsedEdgeGroup(panel);
+            mapEntry.retainPreviousGeometry =
+                mapEntry.positioned && !collapsedEdge;
+
+            if (collapsedEdge && !mapEntry.forceVisible) {
+                mapEntry.element.style.visibility = 'hidden';
+                mapEntry.element.style.pointerEvents = 'none';
+            }
         }
 
         const generation = mapEntry.generation;
@@ -396,10 +510,14 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 // the peek (set via `repositionPanelOverlay`). Read them at paint
                 // time so an unrelated `resize()` (visibility / layout) can't
                 // clobber a force-shown, clipped peek panel back to hidden. A
-                // peeked panel's `isVisible` is false (its group is collapsed),
-                // so without the sticky force it would render nothing.
+                // peeked panel's group is collapsed, so without the sticky
+                // force it would render nothing.
                 const forceVisible = entry.forceVisible ?? false;
                 const clip = entry.clip;
+
+                const collapsedEdge = isInCollapsedEdgeGroup(panel);
+                const hidden =
+                    !forceVisible && (!panel.api.isVisible || collapsedEdge);
 
                 const box = this.positionCache.getPosition(
                     referenceContainer.element
@@ -411,15 +529,26 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 const width = box.width;
                 const height = box.height;
 
-                if (
-                    entry.retainPreviousGeometry &&
-                    (width === 0 || height === 0)
-                ) {
-                    if (!panel.api.isVisible && !forceVisible) {
+                if (width === 0 || height === 0) {
+                    // A collapsed edge's 0x0 is a real collapse, not a
+                    // container awaiting layout: hide and keep the last real
+                    // box (as a hidden grid panel does) until expand or peek.
+                    if (collapsedEdge && !forceVisible) {
+                        entry.retainPreviousGeometry = false;
                         focusContainer.style.visibility = 'hidden';
                         focusContainer.style.pointerEvents = 'none';
+                        // a closing peek leaves its clip and lift behind
+                        focusContainer.style.clipPath = '';
+                        focusContainer.style.zIndex = '';
+                        return;
                     }
-                    return;
+                    if (entry.retainPreviousGeometry) {
+                        if (hidden) {
+                            focusContainer.style.visibility = 'hidden';
+                            focusContainer.style.pointerEvents = 'none';
+                        }
+                        return;
+                    }
                 }
 
                 entry.retainPreviousGeometry = false;
@@ -436,7 +565,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 // leave a hidden panel visually visible at a stale position,
                 // because onDidDimensionsChange skips non-visible panels and
                 // never recomputes their box on subsequent resizes.
-                if (panel.api.isVisible || forceVisible) {
+                if (!hidden) {
                     focusContainer.style.visibility = '';
                     focusContainer.style.pointerEvents = '';
                 } else {
@@ -481,7 +610,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     );
                     focusContainer.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
                 } else {
-                    focusContainer.style.clipPath = '';
+                    // In a floating window, take the window's rounded corners.
+                    const grid =
+                        panel.group.api.location.type === 'floating'
+                            ? floatingWindowGrid(referenceContainer.element)
+                            : null;
+                    focusContainer.style.clipPath = grid
+                        ? floatingWindowClip(
+                              { left: box.left, top: box.top, width, height },
+                              this.positionCache.getPosition(grid),
+                              cornerRadii(grid)
+                          )
+                        : '';
                 }
 
                 toggleClass(
@@ -489,6 +629,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     'dv-render-overlay-float',
                     panel.group.api.location.type === 'floating'
                 );
+                // Rounds the corners away from the group's header. A peek shows
+                // the content under its own title bar, so it counts as on top.
+                const header = forceVisible
+                    ? 'top'
+                    : (panel.group.api.getHeaderPosition?.() ?? 'top');
+                for (const side of ['bottom', 'left', 'right'] as const) {
+                    toggleClass(
+                        focusContainer,
+                        `dv-render-overlay-header-${side}`,
+                        header === side
+                    );
+                }
             });
 
             if (scheduling.pendingUpdate === SCHEDULED) {
@@ -497,7 +649,10 @@ export class OverlayRenderContainer extends CompositeDisposable {
         };
 
         const visibilityChanged = () => {
-            if (panel.api.isVisible) {
+            const collapsedEdge =
+                !this.map[panel.api.id]?.forceVisible &&
+                isInCollapsedEdgeGroup(panel);
+            if (panel.api.isVisible && !collapsedEdge) {
                 this.positionCache.invalidate();
                 resize();
                 /**
@@ -625,6 +780,12 @@ export class OverlayRenderContainer extends CompositeDisposable {
 
                 resize();
             }),
+            // Edge collapse fires no visibility event, so follow it directly
+            // rather than through the layout the shell resize happens to run.
+            panel.group.api.onDidCollapsedChange?.(() => {
+                this.positionCache.invalidate();
+                resize();
+            }) ?? Disposable.NONE,
             // Keeps hidden panels sized across group layouts (the panel's
             // own dimension events above cover only the active panel): a style
             // write per layout, so nothing to save by skipping them.

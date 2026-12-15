@@ -14,9 +14,11 @@ import {
 import { SplitviewComponentOptions } from './options';
 import { BaseComponentOptions, Parameters } from '../panel/types';
 import { Emitter, Event } from '../events';
+import { LayoutChangeEvent } from '../types';
 import { SplitviewPanel, ISplitviewPanel } from './splitviewPanel';
 import { Resizable } from '../resizable';
 import { Classnames } from '../dom';
+import { fromExtent, toExtent } from './gapShare';
 
 export interface SerializedSplitviewPanelData {
     id: string;
@@ -31,6 +33,9 @@ export interface SerializedSplitviewPanel {
     priority?: LayoutPriority;
     data: SerializedSplitviewPanelData;
     size: number;
+    /** Absent/true = visible; false = the panel was hidden via setVisible and
+     *  `size` holds its cached pre-hide size. */
+    visible?: boolean;
 }
 
 export interface SerializedSplitview {
@@ -63,7 +68,7 @@ export interface ISplitviewComponent extends IDisposable {
         options: AddSplitviewComponentOptions<T>
     ): ISplitviewPanel;
     layout(width: number, height: number): void;
-    onDidLayoutChange: Event<void>;
+    onDidLayoutChange: Event<LayoutChangeEvent>;
     toJSON(): SerializedSplitview;
     fromJSON(serializedSplitview: SerializedSplitview): void;
     focus(): void;
@@ -96,8 +101,9 @@ export class SplitviewComponent
     private readonly _onDidRemoveView = new Emitter<IView>();
     readonly onDidRemoveView = this._onDidRemoveView.event;
 
-    private readonly _onDidLayoutChange = new Emitter<void>();
-    readonly onDidLayoutChange: Event<void> = this._onDidLayoutChange.event;
+    private readonly _onDidLayoutChange = new Emitter<LayoutChangeEvent>();
+    readonly onDidLayoutChange: Event<LayoutChangeEvent> =
+        this._onDidLayoutChange.event;
 
     private readonly _classNames: Classnames;
 
@@ -130,7 +136,9 @@ export class SplitviewComponent
 
         this._splitviewChangeDisposable.value = new CompositeDisposable(
             this._splitview.onDidSashEnd(() => {
-                this._onDidLayoutChange.fire(undefined);
+                this._onDidLayoutChange.fire({
+                    reasons: new Set(['geometry']),
+                });
             }),
             this._splitview.onDidAddView((e) => this._onDidAddView.fire(e)),
             this._splitview.onDidRemoveView((e) =>
@@ -192,15 +200,33 @@ export class SplitviewComponent
             this._classNames.setClassNames(options.className ?? '');
         }
 
-        if ('disableResizing' in options) {
+        if ('disableAutoResizing' in options) {
             this.disableResizing = options.disableAutoResizing ?? false;
         }
 
-        if (typeof options.orientation === 'string') {
-            this.splitview.orientation = options.orientation!;
+        if (
+            typeof options.orientation === 'string' &&
+            options.orientation !== this.splitview.orientation
+        ) {
+            this.splitview.orientation = options.orientation;
+            // each panel maps (size, orthogonalSize) to (width, height) from
+            // its own orientation, so it must follow the splitview's before
+            // the relayout below
+            for (const panel of this.panels) {
+                panel.orientation = options.orientation;
+            }
         }
 
         this._options = { ...this.options, ...options };
+
+        if ('margin' in options) {
+            this.splitview.margin = options.margin ?? 0;
+        }
+
+        if ('visibilityDistribution' in options) {
+            this.splitview.visibilityDistribution =
+                options.visibilityDistribution ?? 'last';
+        }
 
         this.splitview.layout(
             this.splitview.size,
@@ -245,12 +271,12 @@ export class SplitviewComponent
             throw new Error(`unknown splitview panel ${panel.id}`);
         }
 
-        item.dispose();
-
-        this._panels.delete(panel.id);
-
+        // the view goes first: a sizing removeView rejects then changes nothing
         const index = this.panels.indexOf(panel);
         const removedView = this.splitview.removeView(index, sizing);
+
+        item.dispose();
+        this._panels.delete(panel.id);
         removedView.dispose();
 
         const panels = this.panels;
@@ -319,17 +345,36 @@ export class SplitviewComponent
     }
 
     toJSON(): SerializedSplitview {
-        const views: SerializedSplitviewPanel[] = this.splitview
-            .getViews<SplitviewPanel>()
-            .map((view, i) => {
-                const size = this.splitview.getViewSize(i);
-                return {
-                    size,
-                    data: view.toJSON(),
-                    snap: !!view.snap,
-                    priority: view.priority,
-                };
-            });
+        const panels = this.splitview.getViews<SplitviewPanel>();
+
+        // A view persists its extent: its rendered size plus an even share of
+        // the gaps between the visible views, so the sizes sum to the
+        // splitview's and do not depend on the theme's gap. A hidden view
+        // persists the extent it would take if shown.
+        const margin = this.splitview.margin;
+        const visibleCount = panels.filter((_, i) =>
+            this.splitview.isViewVisible(i)
+        ).length;
+
+        const views: SerializedSplitviewPanel[] = panels.map((view, i) => {
+            // a hidden view reports size 0; its pre-hide size is cached
+            const cachedVisibleSize =
+                this.splitview.getViewCachedVisibleSize(i);
+            const hidden = typeof cachedVisibleSize === 'number';
+            return {
+                size: hidden
+                    ? toExtent(cachedVisibleSize, margin, visibleCount + 1)
+                    : toExtent(
+                          this.splitview.getViewSize(i),
+                          margin,
+                          visibleCount
+                      ),
+                data: view.toJSON(),
+                snap: !!view.snap,
+                priority: view.priority,
+                ...(hidden ? { visible: false } : {}),
+            };
+        });
 
         return {
             views,
@@ -349,9 +394,19 @@ export class SplitviewComponent
         const width = this.width;
         const height = this.height;
 
+        // persisted sizes are extents (see `toJSON`); lay out at the rendered
+        // size they stand for
+        const margin = this.options.margin ?? 0;
+        const visibleCount = views.filter(
+            (view) => view.visible !== false
+        ).length;
+
         this.splitview = new Splitview(this.element, {
             orientation,
             proportionalLayout: this.options.proportionalLayout,
+            styles: this.options.styles,
+            margin: this.options.margin,
+            visibilityDistribution: this.options.visibilityDistribution,
             descriptor: {
                 size,
                 views: views.map((view) => {
@@ -375,6 +430,11 @@ export class SplitviewComponent
                             priority: view.priority,
                             accessor: this,
                         });
+                        // the descriptor adds the view hidden without telling
+                        // it, so sync the panel api's isVisible state here
+                        if (view.visible === false) {
+                            panel.setVisible(false);
+                        }
                     });
 
                     panel.orientation = orientation;
@@ -385,7 +445,17 @@ export class SplitviewComponent
                         this._onDidAddView.fire(panel);
                     }, 0);
 
-                    return { size: view.size, view: panel };
+                    return {
+                        size: fromExtent(
+                            view.size,
+                            margin,
+                            view.visible === false
+                                ? visibleCount + 1
+                                : visibleCount
+                        ),
+                        view: panel,
+                        visible: view.visible,
+                    };
                 }),
             },
         });

@@ -1,10 +1,13 @@
-import { getPanelData } from '../../../dnd/dataTransfer';
+import { themeSettingsOf } from '../../themeSettings';
+import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {
     addClasses,
+    forceReflow,
     isChildEntirelyVisibleWithinParent,
     OverflowObserver,
     removeClasses,
     toggleClass,
+    watchElementResize,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -15,6 +18,7 @@ import {
     MutableDisposable,
 } from '../../../lifecycle';
 import { Scrollbar } from '../../../scrollbar';
+import { longestIncreasingRun } from '../../../array';
 import { PointerDragController } from '../../../dnd/pointer/pointerDragController';
 import { DockviewComponent } from '../../dockviewComponent';
 import { DockviewGroupPanel } from '../../dockviewGroupPanel';
@@ -30,35 +34,61 @@ import { TabDragEvent, TabDropIndexEvent } from './tabsContainer';
 import { ITabGroup } from '../../tabGroup';
 import { TabGroupManager } from './tabGroups';
 import { ITabGroupChipRenderer } from '../../framework';
-import { DroptargetEvent } from '../../../dnd/droptarget';
-import { pointerBackend } from '../../../dnd/backend';
+import { DroptargetEvent, Position } from '../../../dnd/droptarget';
+import { html5Backend, pointerBackend } from '../../../dnd/backend';
 import {
     ITabReorderHost,
     mainAxisCursor,
     mainAxisSize,
     mainAxisStart,
     TabAnimationState,
+    TabDrop,
     TabReorderController,
 } from './tabReorderController';
+
+/** A tab either side of a point, by its distance from the point. */
+interface GapCandidate {
+    tab: Tab;
+    distance: number;
+}
+
+/** A box along a strip's axis (`start`, `end`) and across it. */
+function spanOf(box: DOMRect, vertical: boolean) {
+    return vertical
+        ? {
+              start: box.top,
+              end: box.bottom,
+              crossStart: box.left,
+              crossEnd: box.right,
+          }
+        : {
+              start: box.left,
+              end: box.right,
+              crossStart: box.top,
+              crossEnd: box.bottom,
+          };
+}
 
 export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _element: HTMLElement;
     private readonly _tabsList: HTMLElement;
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
+    private readonly _activeTabResize = new MutableDisposable();
+    private _activeTab: Tab | undefined;
     private readonly _scrollbar: Scrollbar | null = null;
 
     private _tabs: IValueDisposable<Tab>[] = [];
+    private _overflowRefreshPending = false;
     private readonly _tabMap = new Map<string, IValueDisposable<Tab>>();
     private selectedIndex = -1;
     private _showTabsOverflowControl = false;
     /**
      * Predicate that keeps a panel's tab out of the overflow dropdown
-     * regardless of visibility. Wired by the PinnedTabs module so pinned tabs
-     * never overflow. Defaults to a no-op so behaviour is unchanged when the
-     * module is absent. Must stay a pure lookup (no DOM reads) because it runs
-     * inside the overflow filter, which the `OverflowObserver` re-fires on every
-     * resize.
+     * regardless of visibility, on top of pinned tabs, which never overflow.
+     * Defaults to a no-op. Must stay a pure lookup (no DOM reads) because it
+     * runs inside the overflow filter, which the `OverflowObserver` re-fires on
+     * every resize.
      */
     private _overflowExclude: (panelId: string) => boolean = () => false;
     /**
@@ -89,20 +119,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _tabGroupManager: TabGroupManager;
     private readonly _reorder: TabReorderController;
 
-    // The reorder/animation state lives in the controller; these accessors
-    // bridge the (many) `Tabs` call sites (and the test suite, which reads
-    // `(tabs as any)._animState` / `_pendingCollapse`) onto it.
+    /** The drag in progress, which the reorder controller owns. */
     private get _animState(): TabAnimationState | null {
         return this._reorder.animState;
-    }
-    private set _animState(value: TabAnimationState | null) {
-        this._reorder.animState = value;
-    }
-    private get _pendingCollapse(): boolean {
-        return this._reorder.pendingCollapse;
-    }
-    private set _pendingCollapse(value: boolean) {
-        this._reorder.pendingCollapse = value;
     }
 
     // --- ITabReorderHost ---
@@ -163,6 +182,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this.refreshOverflow();
     }
 
+    /** Whether a tab stays out of the overflow dropdown: it is pinned, or
+     *  {@link setOverflowExclude} excludes it. */
+    private _isExcludedFromOverflow(tab: Tab): boolean {
+        return !!tab.panel.api?.isPinned || this._overflowExclude(tab.panel.id);
+    }
+
     /**
      * Register a predicate that forces matching panels into the overflow
      * dropdown regardless of horizontal fit (the MultiRowTabs surplus set, the
@@ -212,7 +237,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private _applyPinnedSticky(): void {
         const pinned = this._pinnedSticky
             ? this._tabs.filter((tab) =>
-                  this._overflowExclude(tab.value.panel.id)
+                  this._isExcludedFromOverflow(tab.value)
               )
             : [];
 
@@ -336,7 +361,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     ) {
                         event.preventDefault();
                         event.stopPropagation();
-                        this.handleVoidDrop();
+                        this.handleVoidDrop(event);
                     }
                 })
             );
@@ -348,15 +373,15 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      * space to the right of the tabs). Returns `true` if the drop was
      * consumed by an active group drag, `false` otherwise.
      */
-    handleVoidDrop(): boolean {
+    handleVoidDrop(event: DragEvent | PointerEvent): boolean {
         if (!this._animState?.sourceTabGroupId) {
             return false;
         }
         const sourceTabGroupId = this._animState.sourceTabGroupId;
         const insertionIndex =
             this._animState.currentInsertionIndex ?? this._tabs.length;
-        this._animState = null;
-        this._commitGroupMove(sourceTabGroupId, insertionIndex);
+        this._reorder.take();
+        this._commitGroupMove(sourceTabGroupId, insertionIndex, event);
         return true;
     }
 
@@ -417,7 +442,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         super();
 
         this._tabsList = document.createElement('div');
-        this._tabsList.className = 'dv-tabs-container';
+        // Set here because the `direction` setter only runs on a change.
+        this._tabsList.className = 'dv-tabs-container dv-horizontal';
         // WAI-ARIA Tabs pattern: the strip of tabs is the tablist.
         this._tabsList.setAttribute('role', 'tablist');
         this._tabsList.setAttribute(
@@ -474,45 +500,39 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this._reorder = new TabReorderController(this);
 
-        // Hit-test stop, not a drop handler. `_findTargetUnder` returns the
-        // innermost registered ancestor, and the strip registers targets on
-        // tabs and the void container only, so without this a release over the
-        // strip's padding or the smooth-reorder gap reaches the root edge
-        // target - which docks at the layout edge while
-        // `handlePointerDragEnd` also commits the reorder.
-        // `canDisplayOverlay` declines, so nothing latches here.
+        // A drag that lands on the list itself, in the gap between two tabs,
+        // goes to the nearer tab, so the gap where a line-mode insertion line
+        // is drawn drops into the slot it shows.
         //
-        // Transparent for payloads the strip cannot commit, which would
-        // otherwise be stranded: mirrors `handlePointerDragEnd`'s guard - our
-        // own view, started in this strip, and either a single tab or a chip,
-        // both of which commit on release here. A whole-group drag carries a
-        // null `panelId` and no tab group, commits nothing here, and stays the
-        // root's.
-        const tabsListPointerTarget = pointerBackend.createDropTarget(
-            this._tabsList,
-            {
-                acceptedTargetZones: ['center'],
-                canDisplayOverlay: () => false,
-                isHitTestTransparent: () => {
-                    const data = getPanelData();
-
-                    if (
-                        data?.viewId !== this.accessor.id ||
-                        data.groupId !== this.group.id
-                    ) {
-                        return true;
-                    }
-
-                    return data.panelId === null && !data.tabGroupId;
-                },
-            }
-        );
+        // For the pointer backend the list is also a hit-test stop.
+        // `_findTargetUnder` returns the innermost registered ancestor, so
+        // without it a release over the strip's padding or the smooth-reorder
+        // gap would reach the root edge target, which docks at the layout
+        // edge while `handlePointerDragEnd` also commits the reorder. It is
+        // transparent away from a gap for payloads the strip does not commit,
+        // which would otherwise be stranded; `pointerReleaseOwner` decides
+        // both this and the commit in `handlePointerDragEnd`, so they agree.
+        const gapTarget =
+            (backend: 'html5' | 'pointer') => (x: number, y: number) =>
+                this._tabInGapAt(x, y)?.dropTargetFor(backend);
+        const forwarders = [
+            html5Backend.createDropForwarder(this._tabsList, {
+                resolve: gapTarget('html5'),
+            }),
+            pointerBackend.createDropForwarder(this._tabsList, {
+                resolve: gapTarget('pointer'),
+                isHitTestTransparent: () =>
+                    this._reorder.pointerReleaseOwner() === null,
+            }),
+        ];
 
         this.addDisposables(
-            tabsListPointerTarget,
+            ...forwarders,
             this._onOverflowTabsChange,
             this._observerDisposable,
             this._pointerActivation,
+            this._activeTabResize,
+            watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,
             this._onTabDragStart,
@@ -641,8 +661,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     // In non-smooth mode only handle group drags here;
                     // individual tab drops are handled by tab Droptargets.
                     if (
-                        this.accessor.options.theme?.tabAnimation !==
-                            'smooth' &&
+                        themeSettingsOf(this.accessor.options.theme)
+                            .tabAnimation !== 'smooth' &&
                         !this._animState.sourceTabGroupId
                     ) {
                         return;
@@ -657,60 +677,41 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     // Clear it explicitly here before processing the drop.
                     this.group.model.dropTargetContainer?.model?.clear();
 
-                    const animState = this._animState;
-                    this._animState = null;
-                    this._pendingCollapse = false;
+                    const animState = this._reorder.take();
+                    if (!animState) {
+                        return;
+                    }
 
                     // Handle group drag (entire group repositioned)
                     if (animState.sourceTabGroupId) {
                         this._commitGroupMove(
                             animState.sourceTabGroupId,
-                            animState.currentInsertionIndex as number
+                            animState.currentInsertionIndex as number,
+                            event
                         );
                         return;
                     }
 
-                    const insertionIndex =
-                        animState.currentInsertionIndex as number;
-                    const sourceIndex = animState.sourceIndex;
-                    const adjustedIndex =
-                        insertionIndex -
-                        (sourceIndex !== -1 && sourceIndex < insertionIndex
-                            ? 1
-                            : 0);
-
-                    const sourceCurrentGroup =
-                        this.group.model.getTabGroupForPanel(
-                            animState.sourceTabId
-                        );
-                    if (
-                        adjustedIndex === sourceIndex &&
-                        !animState.targetTabGroupId &&
-                        !sourceCurrentGroup
-                    ) {
-                        this._reorder.uncollapseSourceTab(
-                            animState.sourceTabId
-                        );
+                    // Shared with the pointer backend's commit so both
+                    // resolve the slot and its tab group the same way.
+                    const drop = this._reorder.resolveTabDrop(animState);
+                    this._reorder.uncollapseSourceTab(animState.sourceTabId);
+                    if (!drop) {
                         this.resetTabTransforms();
                         return;
                     }
 
-                    this._reorder.uncollapseSourceTab(animState.sourceTabId);
-
+                    const sourceIndex = animState.sourceIndex;
                     const firstPositions = this.snapshotTabPositions();
                     this.resetTabTransforms();
-                    this._onDrop.fire({
-                        event,
-                        index: adjustedIndex,
-                        targetTabGroupId: animState.targetTabGroupId,
-                    });
+                    this._onDrop.fire({ event, ...drop });
                     this.runFlipAnimation(
                         firstPositions,
                         animState.sourceTabId,
-                        animState.sourceIndex === -1,
+                        sourceIndex === -1,
                         {
-                            from: Math.min(sourceIndex, adjustedIndex),
-                            to: Math.max(sourceIndex, adjustedIndex),
+                            from: Math.min(sourceIndex, drop.index),
+                            to: Math.max(sourceIndex, drop.index),
                         }
                     );
                 },
@@ -856,22 +857,91 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._focusTab(activeIndex > -1 ? activeIndex : 0);
     }
 
-    setActivePanel(panel: IDockviewPanel): void {
-        const isVertical = this._direction === 'vertical';
+    /**
+     * The tab that owns a point in the gap between two tabs: the nearer of
+     * the two either side of it in the same row (or column, on a rail).
+     * Nothing for a point beside one tab only, before the first or after the
+     * last, or between rows.
+     */
+    private _tabInGapAt(x: number, y: number): Tab | undefined {
+        const vertical = this._direction === 'vertical';
+        const along = vertical ? y : x;
+        const across = vertical ? x : y;
+        const nearest: Record<'before' | 'after', GapCandidate | undefined> = {
+            before: undefined,
+            after: undefined,
+        };
+        for (const { value: tab } of this._tabs) {
+            const span = spanOf(tab.element.getBoundingClientRect(), vertical);
+            if (
+                span.start === span.end ||
+                across < span.crossStart ||
+                across > span.crossEnd
+            ) {
+                continue;
+            }
+            // Sides by the tab's centre, distances clamped at its edges: a
+            // drag event's coordinates are whole pixels, so a point the browser
+            // hit-tested just past a tab's edge can read as just inside it.
+            const side =
+                (span.start + span.end) / 2 < along ? 'before' : 'after';
+            const distance = Math.max(
+                0,
+                side === 'before' ? along - span.end : span.start - along
+            );
+            const current = nearest[side];
+            if (!current || distance < current.distance) {
+                nearest[side] = { tab, distance };
+            }
+        }
+        const { before, after } = nearest;
+        if (!before || !after) {
+            return undefined;
+        }
+        return before.distance <= after.distance ? before.tab : after.tab;
+    }
+
+    setActivePanel(panel: IDockviewPanel | undefined): void {
+        this._activeTab = undefined;
 
         for (const tab of this._tabs) {
-            const isActivePanel = panel.id === tab.value.panel.id;
+            const isActivePanel = panel?.id === tab.value.panel.id;
             tab.value.setActive(isActivePanel);
 
             if (isActivePanel) {
-                this._scrollTabIntoView(tab.value.element, isVertical);
+                this._activeTab = tab.value;
             }
         }
+
+        // The tab is measured again whenever it or the strip changes size: a
+        // framework tab mounts its content after activation, and the overflow
+        // button narrows the strip a frame after it first overflows (#1798).
+        this._activeTabResize.value = this._activeTab
+            ? watchElementResize(this._activeTab.element, () =>
+                  this._revealActiveTab()
+              )
+            : Disposable.NONE;
+        this._revealActiveTab();
 
         // Reposition underlines so the wrap-around follows the new active tab
         if (this._tabGroupManager.groupUnderlines.size > 0) {
             this._tabGroupManager.positionUnderlines();
         }
+    }
+
+    private _revealActiveTab(): void {
+        if (!this._activeTab) {
+            return;
+        }
+        const isVertical = this._direction === 'vertical';
+        const element = this._activeTab.element;
+        // A tab without a size is not rendered (a pinned tab's hidden copy in
+        // separate-row mode, a collapsing drag source): it measures as 0 and
+        // would scroll the strip to its start.
+        if ((isVertical ? element.offsetHeight : element.offsetWidth) === 0) {
+            return;
+        }
+        this._scrollTabIntoView(element, isVertical);
     }
 
     /**
@@ -949,12 +1019,23 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         const disposable = new CompositeDisposable(
             tab.onDragStart((event) => {
+                const wasPrevented = event.defaultPrevented;
                 this._onTabDragStart.fire({ nativeEvent: event, panel });
+
+                // `onWillDragPanel` vetoed the drag (see `PointerDragSource`
+                // for why only a flip during the hook counts). No drag end
+                // will follow, so arm nothing.
+                if (event.defaultPrevented && !wasPrevented) {
+                    return;
+                }
 
                 // Both HTML5 and pointer drags initialize _animState. Cleanup
                 // is wired in both paths: HTML5 via dragend/drop on _tabsList,
                 // pointer via PointerDragController.onDragEnd subscriptions.
-                if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
                     const tabSize = mainAxisSize(
                         tab.element.getBoundingClientRect(),
                         this._direction
@@ -963,23 +1044,27 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                         (x) => x.value === tab
                     );
 
-                    this._animState = {
-                        sourceTabId: panel.id,
-                        sourceIndex,
-                        tabPositions: this.snapshotTabPositions(),
-                        chipSizes: this._tabGroupManager.snapshotChipSizes(),
-                        currentInsertionIndex: null,
-                        targetTabGroupId: null,
-                        sourceTabGroupId: null,
-                        sourceGroupPanelIds: null,
-                        sourceChipSize: 0,
-                        cursorOffsetFromDragStart: tabSize / 2,
-                        sourceGapSize: tabSize,
-                        containerStart: mainAxisStart(
-                            this._tabsList.getBoundingClientRect(),
-                            this._direction
-                        ),
-                    };
+                    this._reorder.beginDrag(
+                        {
+                            sourceTabId: panel.id,
+                            sourceIndex,
+                            tabPositions: this.snapshotTabPositions(),
+                            chipSizes:
+                                this._tabGroupManager.snapshotChipSizes(),
+                            currentInsertionIndex: null,
+                            targetTabGroupId: null,
+                            sourceTabGroupId: null,
+                            sourceGroupPanelIds: null,
+                            sourceChipSize: 0,
+                            cursorOffsetFromDragStart: tabSize / 2,
+                            sourceGapSize: tabSize,
+                            containerStart: mainAxisStart(
+                                this._tabsList.getBoundingClientRect(),
+                                this._direction
+                            ),
+                        },
+                        true
+                    );
 
                     // Collapse the source tab after the browser captures the
                     // drag image, then open the gap at the source position in
@@ -989,10 +1074,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     // and collapsing the source would reflow the wrapped rows
                     // mid-drag under the 2-D hit-test, so skip the collapse and
                     // leave the source in place.
-                    this._pendingCollapse = true;
                     requestAnimationFrame(() => {
-                        this._pendingCollapse = false;
-                        if (!this._animState) {
+                        if (!this._reorder.settleCollapse(sourceIndex)) {
                             return;
                         }
                         const wrap = this._tabsList.classList.contains(
@@ -1001,11 +1084,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                         if (!wrap) {
                             tab.element.style.transition = 'none';
                             toggleClass(tab.element, 'dv-tab--dragging', true);
-                            // `void` marks this read as an intentional reflow.
-                            void tab.element.offsetHeight; // force reflow
+                            forceReflow(tab.element);
                         }
 
-                        this._animState.currentInsertionIndex ??= sourceIndex;
                         // Apply gap with transitions disabled on the target
                         // (no-op in wrap).
                         this.applyDragOverTransforms(true);
@@ -1083,85 +1164,61 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 }
             }),
             tab.onDrop((event) => {
-                const animState = this._animState;
-                this._animState = null;
-                this._pendingCollapse = false;
+                const animState = this._reorder.take();
 
                 const tabIndex = this._tabs.findIndex((x) => x.value === tab);
-                if (animState) {
-                    const dropIndex =
-                        event.position === 'right' ? tabIndex + 1 : tabIndex;
+                if (!animState) {
+                    const drop = this._resolveDropOnTab(
+                        tabIndex,
+                        event.position
+                    );
+                    this._onDrop.fire({ event: event.nativeEvent, ...drop });
+                    return;
+                }
+                if (animState.sourceTabGroupId) {
+                    this._commitGroupMove(
+                        animState.sourceTabGroupId,
+                        animState.currentInsertionIndex ??
+                            this._slotOnTab(tabIndex, event.position),
+                        event.nativeEvent
+                    );
+                    return;
+                }
 
-                    if (animState.sourceTabGroupId) {
-                        this._commitGroupMove(
-                            animState.sourceTabGroupId,
-                            animState.currentInsertionIndex ?? dropIndex
-                        );
-                        return;
-                    }
-
-                    this._reorder.uncollapseSourceTab(animState.sourceTabId);
-
-                    const firstPositions = this.snapshotTabPositions();
+                // A drop that still holds drag state (a tab from another
+                // dockview instance with the pointer backend): the slot and
+                // the tab group both come from the strip's hit-test, or from
+                // the tab when the hit-test has not placed it.
+                const drop =
+                    animState.currentInsertionIndex === null
+                        ? this._resolveDropOnTab(tabIndex, event.position)
+                        : this._reorder.resolveTabDrop(animState);
+                this._reorder.uncollapseSourceTab(animState.sourceTabId);
+                if (!drop) {
                     this.resetTabTransforms();
+                    return;
+                }
 
-                    this._onDrop.fire({
-                        event: event.nativeEvent,
-                        index: dropIndex,
-                        targetTabGroupId: animState.targetTabGroupId,
-                    });
+                const firstPositions = this.snapshotTabPositions();
+                this.resetTabTransforms();
+                this._onDrop.fire({ event: event.nativeEvent, ...drop });
 
-                    if (
-                        this.accessor.options.theme?.tabAnimation === 'smooth'
-                    ) {
-                        this.runFlipAnimation(
-                            firstPositions,
-                            animState.sourceTabId,
-                            animState.sourceIndex === -1,
-                            animState.sourceIndex === -1
-                                ? undefined
-                                : {
-                                      from: Math.min(
-                                          animState.sourceIndex,
-                                          dropIndex
-                                      ),
-                                      to: Math.max(
-                                          animState.sourceIndex,
-                                          dropIndex
-                                      ),
-                                  }
-                        );
-                    }
-                } else {
-                    // Compute insertion index based on which half of the tab
-                    // the pointer is over, then adjust for same-group removal:
-                    // when the source tab sits before the insertion point,
-                    // removing it shifts all subsequent indices down by one.
-                    const afterPosition =
-                        this._direction === 'vertical' ? 'bottom' : 'right';
-                    const insertionIndex =
-                        event.position === afterPosition
-                            ? tabIndex + 1
-                            : tabIndex;
-                    const data = getPanelData();
-                    const sourceIndex = data
-                        ? this._tabs.findIndex(
-                              (x) => x.value.panel.id === data.panelId
-                          )
-                        : -1;
-                    const adjustedIndex =
-                        insertionIndex -
-                        (sourceIndex !== -1 && sourceIndex < insertionIndex
-                            ? 1
-                            : 0);
-                    const targetTabGroupId =
-                        this.group.model.getTabGroupForPanel(tab.panel.id)
-                            ?.id ?? null;
-                    this._onDrop.fire({
-                        event: event.nativeEvent,
-                        index: adjustedIndex,
-                        targetTabGroupId,
-                    });
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
+                    const { sourceIndex } = animState;
+                    this.runFlipAnimation(
+                        firstPositions,
+                        animState.sourceTabId,
+                        sourceIndex === -1,
+                        sourceIndex === -1
+                            ? undefined
+                            : {
+                                  from: Math.min(sourceIndex, drop.index),
+                                  to: Math.max(sourceIndex, drop.index),
+                              }
+                    );
                 }
             }),
             tab.onWillShowOverlay((event) => {
@@ -1180,48 +1237,83 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         const value: IValueDisposable<Tab> = { value: tab, disposable };
 
         this.addTab(value, index);
+        this._scheduleOverflowRefresh();
 
-        // A new tab may have been inserted between a chip and its
-        // group's first tab, so reposition all chips to stay correct.
-        this._tabGroupManager.positionAllChips();
+        // A new tab may sit between a chip and its tab group's first tab.
+        this._tabGroupManager.render();
 
-        // If a tab was added during active drag, refresh positions
-        if (this._animState) {
-            this._animState.tabPositions = this.snapshotTabPositions();
-            this._animState.chipSizes =
-                this._tabGroupManager.snapshotChipSizes();
-            this.applyDragOverTransforms();
+        this._reorder.remeasure();
+    }
+
+    /**
+     * Put the existing tabs in `order` (panel ids). Only tabs outside the
+     * longest run already in order are moved, and each keeps its element, id
+     * and active state; focus inside a moved tab is restored.
+     */
+    reorder(order: readonly string[]): void {
+        const next = order
+            .map((id) => this._tabMap.get(id))
+            .filter((tab): tab is IValueDisposable<Tab> => tab !== undefined);
+        if (next.length !== this._tabs.length) {
+            return;
         }
+        const current = new Map(this._tabs.map((tab, index) => [tab, index]));
+        const kept = longestIncreasingRun(next, (tab) => current.get(tab)!);
+        if (kept.size === next.length) {
+            return;
+        }
+
+        const active = this._tabsList.ownerDocument.activeElement;
+        let refocus: HTMLElement | undefined;
+        for (let i = next.length - 1; i >= 0; i--) {
+            const tab = next[i];
+            if (kept.has(tab)) {
+                continue;
+            }
+            if (active && tab.value.element.contains(active)) {
+                refocus = active as HTMLElement;
+            }
+            const refNode =
+                i + 1 < next.length ? next[i + 1].value.element : null;
+            this._tabsList.insertBefore(tab.value.element, refNode);
+        }
+        this._tabs = next;
+        refocus?.focus();
+
+        this._tabGroupManager.render();
+        this._scheduleOverflowRefresh();
+        this._reorder.remeasure();
     }
 
     delete(id: string): void {
+        // Unknown ids are a no-op: `splice(-1, 1)` would drop the last tab.
+        const index = this.indexOf(id);
+        if (index === -1) {
+            return;
+        }
+
         if (this._animState?.sourceTabId === id) {
             this.resetTabTransforms();
-            this._animState = null;
+            this._reorder.take();
         }
 
         // Force-clean any pending transitionend listener
         this._tabGroupManager.cleanupTransition(id);
 
-        const index = this.indexOf(id);
-        const tabToRemove = this._tabs.splice(index, 1)[0];
+        const { value, disposable } = this._tabs.splice(index, 1)[0];
         this._tabMap.delete(id);
 
-        if (tabToRemove) {
-            const { value, disposable } = tabToRemove;
-
-            disposable.dispose();
-            value.dispose();
-            value.element.remove();
+        if (this._activeTab === value) {
+            this._activeTab = undefined;
+            this._activeTabResize.value = Disposable.NONE;
         }
 
-        // If a non-source tab was removed during active drag, refresh positions
-        if (this._animState) {
-            this._animState.tabPositions = this.snapshotTabPositions();
-            this._animState.chipSizes =
-                this._tabGroupManager.snapshotChipSizes();
-            this.applyDragOverTransforms();
-        }
+        disposable.dispose();
+        value.dispose();
+        value.element.remove();
+        this._scheduleOverflowRefresh();
+
+        this._reorder.remeasure();
     }
 
     private addTab(
@@ -1251,13 +1343,36 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         }
     }
 
+    /** Re-evaluate overflow after the tab list changed: the `OverflowObserver`
+     *  only fires when the strip itself resizes. Coalesced on a microtask and
+     *  evaluated the way the observer does. */
+    private _scheduleOverflowRefresh(): void {
+        if (this._overflowRefreshPending || !this._showTabsOverflowControl) {
+            return;
+        }
+        this._overflowRefreshPending = true;
+        queueMicrotask(() => {
+            this._overflowRefreshPending = false;
+            if (this.isDisposed || !this._showTabsOverflowControl) {
+                return;
+            }
+            const el = this._tabsList;
+            const hasOverflow =
+                el.scrollWidth > el.clientWidth ||
+                el.scrollHeight > el.clientHeight;
+            this.toggleDropdown({ reset: !hasOverflow });
+            // an added tab may be pinned
+            this._applyPinnedSticky();
+        });
+    }
+
     private toggleDropdown(options: { reset: boolean }): void {
         // Surplus tabs forced past the wrap row cap must land in the dropdown
         // even on a reset: in wrap mode nothing clips horizontally, so the
         // `OverflowObserver` reports no overflow and asks for a reset every time.
         const hasForced = this._tabs.some(
             (tab) =>
-                !this._overflowExclude(tab.value.panel.id) &&
+                !this._isExcludedFromOverflow(tab.value) &&
                 this._forcedOverflow(tab.value.panel.id)
         );
 
@@ -1274,7 +1389,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         const tabs = this._tabs
             .filter(
                 (tab) =>
-                    !this._overflowExclude(tab.value.panel.id) &&
+                    !this._isExcludedFromOverflow(tab.value) &&
                     (this._forcedOverflow(tab.value.panel.id) ||
                         (!options.reset &&
                             !isChildEntirelyVisibleWithinParent(
@@ -1296,7 +1411,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             : this._tabs
                   .filter(
                       (tab) =>
-                          this._overflowExclude(tab.value.panel.id) &&
+                          this._isExcludedFromOverflow(tab.value) &&
                           tab.value.element.getBoundingClientRect().width > 0 &&
                           !isChildEntirelyVisibleWithinParent(
                               tab.value.element,
@@ -1402,27 +1517,34 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             }
         }
 
-        this._animState = {
-            sourceTabId: '',
-            sourceIndex: firstIdx,
-            tabPositions: this.snapshotTabPositions(),
-            chipSizes: this._tabGroupManager.snapshotChipSizes(),
-            currentInsertionIndex: null,
-            targetTabGroupId: null,
-            sourceTabGroupId: tabGroup.id,
-            sourceGroupPanelIds: new Set(tabGroup.panelIds),
-            sourceChipSize: mainAxisSize(chipRect, this._direction),
-            cursorOffsetFromDragStart:
-                mainAxisCursor(event, this._direction) -
-                mainAxisStart(chipRect, this._direction),
-            sourceGapSize: groupGapSize,
-            containerStart: mainAxisStart(
-                this._tabsList.getBoundingClientRect(),
-                this._direction
-            ),
-        };
+        const smooth =
+            themeSettingsOf(this.accessor.options.theme).tabAnimation ===
+            'smooth';
+        this._reorder.beginDrag(
+            {
+                sourceTabId: '',
+                sourceIndex: firstIdx,
+                tabPositions: this.snapshotTabPositions(),
+                chipSizes: this._tabGroupManager.snapshotChipSizes(),
+                currentInsertionIndex: null,
+                targetTabGroupId: null,
+                sourceTabGroupId: tabGroup.id,
+                sourceGroupPanelIds: new Set(tabGroup.panelIds),
+                sourceChipSize: mainAxisSize(chipRect, this._direction),
+                cursorOffsetFromDragStart:
+                    mainAxisCursor(event, this._direction) -
+                    mainAxisStart(chipRect, this._direction),
+                sourceGapSize: groupGapSize,
+                containerStart: mainAxisStart(
+                    this._tabsList.getBoundingClientRect(),
+                    this._direction
+                ),
+            },
+            // only the smooth animation collapses the tab group first
+            smooth
+        );
 
-        if (this.accessor.options.theme?.tabAnimation !== 'smooth') {
+        if (!smooth) {
             return;
         }
 
@@ -1430,10 +1552,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // image, then open the gap at the source position, all instant
         // (no transitions).
         const groupPanelIds = new Set(tabGroup.panelIds);
-        this._pendingCollapse = true;
         requestAnimationFrame(() => {
-            this._pendingCollapse = false;
-            if (!this._animState) {
+            if (!this._reorder.settleCollapse(firstIdx)) {
                 return;
             }
             for (const t of this._tabs) {
@@ -1453,9 +1573,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     true
                 );
             }
-            // `void` marks this read as an intentional single reflow for the
-            // entire batch.
-            void this._tabsList.offsetHeight;
+            forceReflow(this._tabsList); // one reflow for the batch
 
             const underline = this._tabGroupManager.groupUnderlines.get(
                 tabGroup.id
@@ -1464,7 +1582,6 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 underline.style.display = 'none';
             }
 
-            this._animState.currentInsertionIndex ??= firstIdx;
             this.applyDragOverTransforms(true);
 
             for (const t of this._tabs) {
@@ -1478,12 +1595,61 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         });
     }
 
+    /** The live-list slot for a drop on half `position` of the tab at
+     *  `tabIndex`. */
+    private _slotOnTab(tabIndex: number, position: Position): number {
+        const after = this._direction === 'vertical' ? 'bottom' : 'right';
+        return position === after ? tabIndex + 1 : tabIndex;
+    }
+
+    /** A drop on half `position` of the tab at `tabIndex`, by the tab group
+     *  rule. The pointer is over that tab, so it is past the chip only of a
+     *  tab group that tab leads. */
+    private _resolveDropOnTab(tabIndex: number, position: Position): TabDrop {
+        const slot = this._slotOnTab(tabIndex, position);
+        const source = this._source(this._localSourceIndex(getPanelData()));
+        return this._reorder.dropAt(
+            slot,
+            source,
+            this._reorder.tabGroupAtSlot(
+                slot,
+                source,
+                (_tabGroup, tabIndexAfterChip) => tabIndexAfterChip === tabIndex
+            )
+        );
+    }
+
+    /** The index of the dragged tab when it is one of this strip's own,
+     *  else -1. A tab from another view or group may share a local id. */
+    private _localSourceIndex(data: PanelTransfer | undefined): number {
+        if (
+            !data?.panelId ||
+            data.viewId !== this.accessor.id ||
+            data.groupId !== this.group.id
+        ) {
+            return -1;
+        }
+        return this._tabs.findIndex((x) => x.value.panel.id === data.panelId);
+    }
+
+    /** The dragged tab for `tabGroupAtSlot`: none unless it is local. */
+    private _source(sourceIndex: number): { id: string | null; index: number } {
+        return {
+            id:
+                sourceIndex === -1
+                    ? null
+                    : this._tabs[sourceIndex].value.panel.id,
+            index: sourceIndex,
+        };
+    }
+
     /**
      * A drop on a tab group chip means "insert before this group". Resolve to
      * the index of the group's first tab, adjusting for same-group removal
      * (when the source tab is currently to the left of the target slot, its
-     * removal shifts the insertion index down by one). Always clears
-     * `targetTabGroupId` so the dropped tab lands outside the group.
+     * removal shifts the insertion index down by one). The pointer is over
+     * the chip, so the drop lands outside this tab group, though a tab
+     * released at its own slot keeps its own.
      *
      * A chip dropped on a chip is a group move: the panel path would route it
      * through the cross-group machinery, which rebuilds the tab group under a
@@ -1505,28 +1671,32 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         if (data?.tabGroupId) {
             // Spend the anim state, as `tab.onDrop` does, so the pointer
             // backend's later `onDragEnd` commit skips this release.
-            const animState = this._animState;
-            this._animState = null;
-            this._pendingCollapse = false;
+            const animState = this._reorder.take();
             this._commitGroupMove(
                 data.tabGroupId,
-                animState?.currentInsertionIndex ?? insertionIndex
+                animState?.currentInsertionIndex ?? insertionIndex,
+                event.nativeEvent
             );
             return;
         }
 
-        const sourceIndex =
-            data?.groupId === this.group.id && data?.panelId
-                ? this._tabs.findIndex((x) => x.value.panel.id === data.panelId)
-                : -1;
-        const adjustedIndex =
-            insertionIndex -
-            (sourceIndex !== -1 && sourceIndex < insertionIndex ? 1 : 0);
-        this._onDrop.fire({
-            event: event.nativeEvent,
-            index: adjustedIndex,
-            targetTabGroupId: null,
-        });
+        const source = this._source(this._localSourceIndex(data));
+        const drop = this._reorder.dropAt(
+            insertionIndex,
+            source,
+            this._reorder.tabGroupAtSlot(
+                insertionIndex,
+                source,
+                // the pointer is past every chip but this one
+                (candidate) => candidate.id !== tabGroup.id
+            )
+        );
+        if (
+            this._reorder.isNoOpDrop(drop.index, source, drop.targetTabGroupId)
+        ) {
+            return;
+        }
+        this._onDrop.fire({ event: event.nativeEvent, ...drop });
     }
 
     /**
@@ -1575,9 +1745,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     private _commitGroupMove(
         sourceTabGroupId: string,
-        insertionIndex: number
+        insertionIndex: number,
+        event: DragEvent | PointerEvent
     ): void {
-        this._reorder.commitGroupMove(sourceTabGroupId, insertionIndex);
+        this._reorder.commitGroupMove(sourceTabGroupId, insertionIndex, event);
     }
 
     private runFlipAnimation(

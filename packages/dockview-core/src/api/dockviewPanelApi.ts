@@ -10,6 +10,8 @@ import {
     DockviewGroupPanelLocationChangeEvent,
 } from './dockviewGroupPanelApi';
 import { DockviewGroupLocation } from '../dockview/dockviewGroupPanelModel';
+import { DockviewPanelPlacement } from '../dockview/options';
+import { resolvePanelPlacement } from '../dockview/panelPlacement';
 
 export interface TitleEvent {
     readonly title: string;
@@ -31,7 +33,9 @@ export interface GroupChangedEvent {
     // empty
 }
 
-export type DockviewPanelMoveParams = DockviewGroupMoveParams;
+export interface DockviewPanelMoveParams
+    extends DockviewGroupMoveParams,
+        DockviewPanelPlacement {}
 
 export interface DockviewPanelApi
     extends Omit<
@@ -51,10 +55,10 @@ export interface DockviewPanelApi
     readonly title: string | undefined;
     /**
      * Whether this panel's tab is pinned. Pinned tabs render before unpinned
-     * tabs, never overflow, and resist cross-boundary reorder. Owned by the
-     * PinnedTabs module. Reads `false` until a panel is pinned, which requires
-     * `pinnedTabs.enabled` (both `setPinned` and restore are gated on it), so a
-     * component with pinning disabled always reports `false`.
+     * tabs, never overflow, and resist cross-boundary reorder. Needs the
+     * PinnedTabs module and `pinnedTabs.enabled`: while pinning is off this
+     * reads `false`, and a pin set before comes back when it is turned on
+     * again (`onDidChangePinned` fires both times).
      */
     readonly isPinned: boolean;
     readonly onDidActiveGroupChange: Event<ActiveGroupEvent>;
@@ -120,7 +124,7 @@ export class DockviewPanelApiImpl
     }
 
     get isPinned(): boolean {
-        return this.panel.isPinned;
+        return this.panel.isPinned && this.accessor.isPinningActive;
     }
 
     get isGroupActive(): boolean {
@@ -132,14 +136,22 @@ export class DockviewPanelApiImpl
     }
 
     set group(value: DockviewGroupPanel) {
-        const oldGroup = this._group;
-
         if (this._group !== value) {
+            const wasGroupActive = this._group.isActive;
+
             this._group = value;
 
             this._onDidGroupChange.fire({});
 
-            this.setupGroupEventListeners(oldGroup);
+            this.setupGroupEventListeners();
+
+            // The old group never re-fires its state, so a panel crossing
+            // groups of differing active state must report that crossing itself.
+            if (wasGroupActive !== this.isGroupActive) {
+                this._onDidActiveGroupChange.fire({
+                    isActive: this.isGroupActive,
+                });
+            }
 
             this.fireLocationChange();
         }
@@ -193,6 +205,8 @@ export class DockviewPanelApiImpl
     }
 
     moveTo(options: DockviewPanelMoveParams): void {
+        const at = resolvePanelPlacement(options);
+
         // Programmatic relocation: tag it `'api'` so the `'move'` layout
         // mutation reports the correct origin. User-gesture moves (DnD) drive
         // `accessor.moveGroupOrPanel` directly and keep the default `'user'`.
@@ -204,7 +218,7 @@ export class DockviewPanelApiImpl
                     position: options.group
                         ? (options.position ?? 'center')
                         : 'center',
-                    index: options.index,
+                    at,
                 },
                 skipSetActive: options.skipSetActive,
             })
@@ -260,8 +274,11 @@ export class DockviewPanelApiImpl
         });
     }
 
-    private setupGroupEventListeners(previousGroup?: DockviewGroupPanel) {
-        let _trackGroupActive = previousGroup?.isActive ?? false; // prevent duplicate events with same state
+    private setupGroupEventListeners() {
+        // Seeded from the group the panel is now in: an already-active group
+        // never re-fires its active state, so a tracker seeded from anything
+        // else swallows the next real change.
+        let _trackGroupActive = this.isGroupActive;
 
         this.groupEventsDisposable.value = new CompositeDisposable(
             this.group.api.onDidVisibilityChange((event) => {

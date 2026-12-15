@@ -1,6 +1,7 @@
 import { DockviewApi } from '../api/component.api';
 import { Direction } from '../gridview/baseComponentGridview';
 import { IGridView } from '../gridview/gridview';
+import type { VisibilityDistribution } from '../splitview/splitview';
 import { IContentRenderer, ITabRenderer, IWatermarkRenderer } from './types';
 import { Parameters } from '../panel/types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -366,6 +367,21 @@ export interface DockviewOptions {
      * with `updateOptions`; `undefined` restores the default. Default: `true`.
      */
     proportionalLayout?: boolean;
+    /**
+     * How the room a group frees when hidden, and needs again when shown,
+     * is shared out among the visible groups of its row or column.
+     *
+     * `'last'` gives it to, and takes it back from, the last group, moving on
+     * to the group before it when that one reaches its minimum or maximum -
+     * the behaviour found in VS Code. `'proportional'` has every visible
+     * group give or take a share in proportion to its size, so showing a
+     * group does not squeeze one neighbour.
+     *
+     * Applies to floating and popout windows too, and can be changed at
+     * runtime with `updateOptions`; `undefined` restores the default.
+     * Default: `'last'`.
+     */
+    visibilityDistribution?: VisibilityDistribution;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
     disableFloatingGroups?: boolean;
@@ -445,8 +461,20 @@ export interface DockviewOptions {
      * hide the outer whole-layout-edge cells (`edges: false`, default on).
      */
     dndCompass?: boolean | { zones?: Position[]; edges?: boolean };
+    /**
+     * How groups are sized after a drop on a group's edge: `split` (default)
+     * halves the target group, `distribute` shares the row or column evenly.
+     */
+    dropSizing?: 'split' | 'distribute';
     // #end dnd
     locked?: boolean;
+    /**
+     * Classes for the dock. Theme classes (`dockview-theme-*`,
+     * `dockview-spaced`, `dockview-tabs-connected`, `dockview-base-colors`)
+     * go on the shell with the theme; others go on the component root. A
+     * class that sets the base theme tokens belongs in the theme object's
+     * `className` instead, so the derived colours follow it.
+     */
     className?: string;
     /**
      * Define the behaviour of the dock when there are no panels to display. Defaults to `watermark`.
@@ -458,6 +486,11 @@ export interface DockviewOptions {
      * (rendering the watermark) until it is closed explicitly.
      */
     closeEmptyGroups?: boolean;
+    /**
+     * How groups are sized after one is removed: `distribute` (default) shares
+     * the row or column evenly, `adjacent` gives the space to the neighbour.
+     */
+    removeSizing?: 'distribute' | 'adjacent';
     /**
      * Supplies the id for every group dockview creates without an explicit
      * id: a panel added at a new position, a drop that splits the layout, a
@@ -808,6 +841,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
     const properties: Record<keyof DockviewOptions, undefined> = {
         disableAutoResizing: undefined,
         proportionalLayout: undefined,
+        visibilityDistribution: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,
@@ -826,10 +860,12 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         className: undefined,
         noPanelsOverlay: undefined,
         closeEmptyGroups: undefined,
+        removeSizing: undefined,
         groupIdGenerator: undefined,
         dndEdges: undefined,
         dropPositionResolver: undefined,
         dndCompass: undefined,
+        dropSizing: undefined,
         theme: undefined,
         disableTabsOverflowList: undefined,
         overflow: undefined,
@@ -899,23 +935,46 @@ export interface PanelOptions<P extends object = Parameters> {
     title?: string;
 }
 
+/**
+ * A place in a group's tab strip.
+ *
+ * - `{ index }`: at that index among the group's tabs, outside any tab
+ *   group. An index between two tabs of a tab group moves to the nearer edge
+ *   of that tab group, so the tab never splits it.
+ * - `{ tabGroup, index? }`: in `tabGroup` (the tab group or its id), at
+ *   `index` among its tabs; the end when omitted.
+ *
+ * `G` is how the tab group is given: `ITabGroup | string` when you pass a
+ * target, `ITabGroup` when dockview reports one. Check `at.tabGroup` to
+ * tell the two apart.
+ */
+export type TabStripTarget<G = ITabGroup | string> =
+    | { readonly index: number; readonly tabGroup?: never }
+    | { readonly tabGroup: G; readonly index?: number };
+
+/**
+ * Where a panel lands in a group's tab strip. Only applicable if the
+ * placement is within an existing group.
+ */
+export interface DockviewPanelPlacement {
+    /** Shorthand for `at: { index }`. Can't be combined with `at`. */
+    index?: number;
+    /**
+     * The place in the tab strip. A tab group must belong to the group the
+     * panel is placed in.
+     */
+    at?: TabStripTarget;
+}
+
 type RelativePanel = {
     direction?: Direction;
     referencePanel: string | IDockviewPanel;
-    /**
-     * The index to place the panel within a group, only applicable if the placement is within an existing group
-     */
-    index?: number;
-};
+} & DockviewPanelPlacement;
 
 type RelativeGroup = {
     direction?: Direction;
     referenceGroup: string | DockviewGroupPanel;
-    /**
-     * The index to place the panel within a group, only applicable if the placement is within an existing group
-     */
-    index?: number;
-};
+} & DockviewPanelPlacement;
 
 type AbsolutePosition = {
     direction: Omit<Direction, 'within'>;

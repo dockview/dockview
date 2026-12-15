@@ -1,8 +1,9 @@
+import { GridviewApi } from '../../api/component.api';
 import { GridviewComponent } from '../../gridview/gridviewComponent';
 import { GridviewPanel } from '../../gridview/gridviewPanel';
 import { CompositeDisposable } from '../../lifecycle';
 import { IFrameworkPart } from '../../panel/types';
-import { Orientation } from '../../splitview/splitview';
+import { Orientation, Sizing } from '../../splitview/splitview';
 
 class TestGridview extends GridviewPanel {
     constructor(id: string, componentName: string) {
@@ -47,11 +48,50 @@ describe('gridview', () => {
             className: 'test-a test-b',
         });
 
-        expect(gridview.element.className).toBe('test-a test-b');
+        expect(gridview.element.className).toBe(
+            'dv-component-root test-a test-b'
+        );
 
         gridview.updateOptions({ className: 'test-b test-c' });
 
-        expect(gridview.element.className).toBe('test-b test-c');
+        expect(gridview.element.className).toBe(
+            'dv-component-root test-b test-c'
+        );
+    });
+
+    test('a margin set with updateOptions is laid out at once', () => {
+        const gridview = new GridviewComponent(container, {
+            proportionalLayout: false,
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestGridview(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        gridview.layout(800, 400);
+        gridview.addPanel({ id: 'panel_1', component: 'default' });
+        gridview.addPanel({
+            id: 'panel_2',
+            component: 'default',
+            position: { referencePanel: 'panel_1', direction: 'right' },
+        });
+        const widths = () =>
+            [gridview.getPanel('panel_1')!, gridview.getPanel('panel_2')!].map(
+                (panel) => panel.width
+            );
+        expect(widths()).toEqual([400, 400]);
+
+        gridview.updateOptions({ margin: 10 });
+
+        // the views make room for the gap without waiting for a resize
+        const [a, b] = widths();
+        expect(a + b + 10).toBe(800);
+
+        gridview.dispose();
     });
 
     test('added views are visible by default', () => {
@@ -115,6 +155,48 @@ describe('gridview', () => {
         });
 
         expect(gridview.size).toBe(1);
+    });
+
+    test('removePanel passes its sizing through to the removal', () => {
+        const gridview = new GridviewComponent(container, {
+            proportionalLayout: false,
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) => {
+                switch (options.name) {
+                    case 'default':
+                        return new TestGridview(options.id, options.name);
+                    default:
+                        throw new Error('unsupported');
+                }
+            },
+        });
+        gridview.layout(1000, 1000);
+
+        gridview.addPanel({ id: 'panel1', component: 'default' });
+        gridview.addPanel({
+            id: 'panel2',
+            component: 'default',
+            position: { direction: 'below', referencePanel: 'panel1' },
+        });
+        gridview.addPanel({
+            id: 'panel3',
+            component: 'default',
+            position: { direction: 'below', referencePanel: 'panel2' },
+        });
+        const heights = () =>
+            ['panel1', 'panel2', 'panel3']
+                .map((id) => gridview.getPanel(id))
+                .filter((panel) => panel !== undefined)
+                .map((panel) => panel!.api.height);
+
+        gridview.getPanel('panel1')!.api.setSize({ height: 700 });
+        gridview.getPanel('panel3')!.api.setSize({ height: 100 });
+        expect(heights()).toEqual([700, 200, 100]);
+
+        gridview.removePanel(gridview.getPanel('panel2')!, Sizing.Adjacent);
+        expect(heights()).toEqual([900, 100]);
+
+        gridview.dispose();
     });
 
     test('active panel', () => {
@@ -3388,5 +3470,58 @@ describe('gridview', () => {
 
         disposable.dispose();
         gridview.dispose();
+    });
+
+    test('onDidLayoutChange carries reasons: geometry on a resize, structure on an add', () => {
+        // explicit fake timers: queueMicrotask is faked, so the coalesced
+        // ping is flushed with runAllTicks()
+        jest.useFakeTimers();
+        try {
+            const gridview = new GridviewComponent(container, {
+                proportionalLayout: false,
+                orientation: Orientation.HORIZONTAL,
+                createComponent: (options) => {
+                    switch (options.name) {
+                        case 'default':
+                            return new TestGridview(options.id, options.name);
+                        default:
+                            throw new Error('unsupported');
+                    }
+                },
+            });
+            gridview.layout(800, 400);
+            const api = new GridviewApi(gridview);
+
+            const pings: string[][] = [];
+            const disposable = api.onDidLayoutChange((e) =>
+                pings.push([...e.reasons].sort())
+            );
+
+            const panel1 = gridview.addPanel({
+                id: 'panel1',
+                component: 'default',
+            });
+            gridview.addPanel({
+                id: 'panel2',
+                component: 'default',
+                position: { referencePanel: 'panel1', direction: 'right' },
+            });
+            jest.runAllTicks();
+
+            expect(pings).toHaveLength(1);
+            expect(pings[0]).toContain('structure');
+            expect(pings[0]).not.toContain('geometry');
+            pings.length = 0;
+
+            panel1.api.setSize({ width: 300 });
+            jest.runAllTicks();
+
+            expect(pings).toEqual([['geometry']]);
+
+            disposable.dispose();
+            gridview.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
