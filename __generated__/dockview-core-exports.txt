@@ -265,8 +265,10 @@ PopoutGroup
 PopoutGroupChangePositionEvent
 PopoutGroupChangeSizeEvent
 PopoutWindowEvent
+PopoutWindowFactory
 PopoutWindowFailure
 PopoutWindowFailureReason
+PopoutWindowOpenRequest
 Position
 PositionResolver
 PositionResolverArgs

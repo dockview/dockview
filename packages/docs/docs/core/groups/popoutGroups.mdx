@@ -150,6 +150,49 @@ may not close the real window, so the shell has to be asked to close it -
 `onWillClosePopoutWindow` hands over the live handle at the one moment that is
 still possible. `onDidAddPopoutGroup` is the opening half of the same pair.
 
+## Opening the window yourself
+
+By default Dockview calls `window.open` to create a popout window. A host that
+owns its windows, such as an Electron app routing window creation through its
+main process, an app that pre-opens or reuses windows, or a test that injects a
+window, can supply the `Window` instead with the `popoutWindowFactory` option.
+
+```ts
+const api = createDockview(element, {
+    popoutWindowFactory: (request) => {
+        // request.id, request.url (absolute), request.box, request.features
+        return myShell.openWindow(request);
+    },
+});
+```
+
+The factory may return the `Window` or a promise of one. The window must be
+same-process and same-origin: Dockview waits for it to load, moves the group's
+DOM into it and copies the page's styles across, exactly as it does for a
+window it opened itself. A window that has already finished loading is used
+straight away. Return `null`, or throw, to report that the window could not be
+opened: the group stays in the grid and `onDidOpenPopoutWindowFail` fires with
+`reason: 'blocked'`. The same-origin check on the popout URL applies whoever
+opens the window.
+
+Hosts that keep `window.open` can still shape the call. `popoutWindowFeatures`
+adds entries to the features string of every popout window the component
+opens, including the ones restored from a saved layout, so it is the place for
+a marker such as `{ dockviewPopout: true }` that an Electron
+`setWindowOpenHandler` matches on. `extraWindowFeatures` on `addPopoutGroup`
+does the same for a single call and is merged over the component-level
+entries. Booleans are written as `1` and `0`. The geometry keys (`top`, `left`,
+`width`, `height`) come from the window's placement and cannot be overridden,
+and values containing `,` or `=` are ignored.
+
+```ts
+const api = createDockview(element, {
+    popoutWindowFeatures: { dockviewPopout: true },
+});
+
+api.addPopoutGroup(group, { extraWindowFeatures: { frame: false } });
+```
+
 ## See also
 
 - [Floating groups](/docs/core/groups/floatingGroups): float a group above the grid without a separate window

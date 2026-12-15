@@ -17,11 +17,31 @@ class TestPanel implements IContentRenderer {
 }
 
 /**
+ * The jsdom document, reporting `readyState: 'loading'`: a window whose
+ * navigation is still in flight, so the pipeline must wait for `load`.
+ */
+function loadingDocument(): Document {
+    return new Proxy(document, {
+        get: (target, prop) => {
+            if (prop === 'readyState') {
+                return 'loading';
+            }
+            const value = Reflect.get(target, prop, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+        },
+        set: (target, prop, value) => Reflect.set(target, prop, value, target),
+    });
+}
+
+/**
  * Minimal popout window mock: fires `load` on registration (the popout
  * pipeline resolves inside the load handler) and honours `close()` →
- * `beforeunload` so teardown mirrors a real window.
+ * `beforeunload` so teardown mirrors a real window. `loaded` hands over a
+ * document that has already finished loading, as a pre-opened window would.
  */
-function mockPopoutWindow(init: { autoLoad?: boolean } = {}): Window {
+function mockPopoutWindow(
+    init: { autoLoad?: boolean; loaded?: boolean } = {}
+): Window {
     const listeners: Record<string, (() => void)[]> = {};
     return fromPartial<Window>({
         addEventListener: (type: string, listener: () => void) => {
@@ -31,7 +51,7 @@ function mockPopoutWindow(init: { autoLoad?: boolean } = {}): Window {
             }
         },
         removeEventListener: () => undefined,
-        document: document,
+        document: init.loaded ? document : loadingDocument(),
         closed: false,
         close: () => {
             listeners['beforeunload']?.forEach((f) => f());
@@ -100,9 +120,9 @@ describe('popout window seams', () => {
             const panel = dockview.addPanel({ id: 'p1', component: 'default' });
             await dockview.addPopoutGroup(panel);
 
-            expect(Object.keys(parseFeatures(openSpy.mock.calls[0][2]))).toEqual(
-                ['top', 'left', 'width', 'height']
-            );
+            expect(
+                Object.keys(parseFeatures(openSpy.mock.calls[0][2]))
+            ).toEqual(['top', 'left', 'width', 'height']);
             dockview.dispose();
         });
     });
@@ -211,7 +231,8 @@ describe('popout window seams', () => {
             // load never re-fires on an already-loaded window; the pipeline
             // must attach immediately instead of waiting forever.
             const dockview = createComponent({
-                popoutWindowFactory: () => mockPopoutWindow({ autoLoad: false }),
+                popoutWindowFactory: () =>
+                    mockPopoutWindow({ autoLoad: false, loaded: true }),
             });
 
             const panel = dockview.addPanel({ id: 'p1', component: 'default' });
