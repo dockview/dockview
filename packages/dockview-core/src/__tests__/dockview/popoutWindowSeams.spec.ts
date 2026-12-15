@@ -341,6 +341,91 @@ describe('popout window seams', () => {
             dockview.dispose();
         });
 
+        describe('a factory window still waiting for load', () => {
+            beforeEach(() => {
+                jest.useFakeTimers();
+            });
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            test('warns once after 10s when a pre-opened window is at a slightly different url, and still opens when it loads', async () => {
+                const consoleWarn = jest
+                    .spyOn(console, 'warn')
+                    .mockImplementation(() => undefined);
+                const preOpenedUrl = `${POPOUT_URL}?x=1`;
+                const win = mockPopoutWindow({
+                    autoLoad: false,
+                    document: loadedDocumentAt(preOpenedUrl),
+                });
+                const dockview = createComponent({
+                    popoutWindowFactory: () => win,
+                });
+                const panel = dockview.addPanel({
+                    id: 'p1',
+                    component: 'default',
+                });
+                const opened = dockview.addPopoutGroup(panel);
+
+                await jest.advanceTimersByTimeAsync(9_999);
+                expect(consoleWarn).not.toHaveBeenCalled();
+
+                await jest.advanceTimersByTimeAsync(1);
+                expect(consoleWarn).toHaveBeenCalledTimes(1);
+                const message: string = consoleWarn.mock.calls[0][0];
+                expect(message).toContain(POPOUT_URL);
+                expect(message).toContain(preOpenedUrl);
+
+                await jest.advanceTimersByTimeAsync(10_000);
+                expect(consoleWarn).toHaveBeenCalledTimes(1);
+
+                win.navigate(loadedDocumentAt(POPOUT_URL));
+                await expect(opened).resolves.toBe(true);
+                expect(panel.api.location.type).toBe('popout');
+                dockview.dispose();
+                consoleWarn.mockRestore();
+            });
+
+            test('no warning when the window loads in time, or is closed first', async () => {
+                const consoleWarn = jest
+                    .spyOn(console, 'warn')
+                    .mockImplementation(() => undefined);
+                const loading = mockPopoutWindow({ autoLoad: false });
+                const abandoned = mockPopoutWindow({ autoLoad: false });
+                const windows = [loading, abandoned];
+                const dockview = createComponent({
+                    popoutWindowFactory: () => windows.shift() ?? null,
+                });
+
+                const p1 = dockview.addPanel({
+                    id: 'p1',
+                    component: 'default',
+                });
+                const opened = dockview.addPopoutGroup(p1);
+                await jest.advanceTimersByTimeAsync(2_000);
+                loading.navigate(loadedDocumentAt(POPOUT_URL));
+                await expect(opened).resolves.toBe(true);
+
+                const p2 = dockview.addPanel({
+                    id: 'p2',
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+                const cancelled = dockview.addPopoutGroup(p2);
+                await jest.advanceTimersByTimeAsync(2_000);
+                // The user closes it: the closed poll settles the open.
+                (abandoned as { closed: boolean }).closed = true;
+                await jest.advanceTimersByTimeAsync(500);
+                await expect(cancelled).resolves.toBe(false);
+
+                await jest.advanceTimersByTimeAsync(10_000);
+                expect(consoleWarn).not.toHaveBeenCalled();
+                dockview.dispose();
+                consoleWarn.mockRestore();
+            });
+        });
+
         test('disposed while an async factory is pending: the window is closed, never attached', async () => {
             let settle!: (win: Window) => void;
             const win = mockPopoutWindow({ autoLoad: false });
