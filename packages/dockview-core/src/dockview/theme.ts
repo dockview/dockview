@@ -16,7 +16,11 @@ export interface DockviewTheme {
      */
     colorScheme?: 'light' | 'dark';
     /**
-     * The gap between the groups
+     * The gap (in px) between neighbouring groups. The gap is fixed space
+     * that belongs to no group: a group's reported size, `setSize` and its
+     * constraints are the group's own, and the groups of a row or column
+     * plus the gaps between them fill it. Saved layouts do not depend on
+     * the gap, so a layout saved under one theme loads under another.
      */
     gap?: number;
     /**
@@ -45,6 +49,9 @@ export interface DockviewTheme {
      * The CSS value applied to `--dv-drag-over-border` when this theme is active.
      * For example `'2px solid var(--dv-active-sash-color)'`.
      * When unset the CSS variable is left to the stylesheet default (`none`).
+     *
+     * @deprecated Set `--dv-drag-over-border` in the theme's CSS instead. This
+     * is applied inline, so it overrides any CSS value.
      */
     dndOverlayBorder?: string;
     /**
@@ -68,6 +75,45 @@ export interface DockviewTheme {
      */
     tabAnimation?: TabAnimation;
 }
+
+/** The theme's layout and drag-and-drop settings. */
+export type DockviewThemeSettings = Pick<
+    DockviewTheme,
+    | 'gap'
+    | 'edgeGroupCollapsedSize'
+    | 'dndOverlayMounting'
+    | 'dndPanelOverlay'
+    | 'dndTabIndicator'
+    | 'tabGroupIndicator'
+    | 'tabAnimation'
+>;
+
+/** {@link DockviewThemeSettings} with the defaults filled in. */
+export type ResolvedDockviewThemeSettings = Required<DockviewThemeSettings>;
+
+/**
+ * The settings the `dockview-spaced` layout is designed for. Spread them into a
+ * theme whose `className` includes `dockview-spaced`.
+ */
+export const spacedThemeSettings: DockviewThemeSettings = {
+    gap: 10,
+    edgeGroupCollapsedSize: 44,
+    dndOverlayMounting: 'absolute',
+    dndPanelOverlay: 'group',
+    dndTabIndicator: 'line',
+};
+
+/**
+ * Derives every colour, radius and padding from five base tokens:
+ * `--dv-background-color`, `--dv-foreground-color`, `--dv-accent-color`,
+ * `--dv-spacing` and `--dv-border-radius`. Add your own class next to it to set
+ * them, or to override any derived token.
+ */
+export const themeBase: DockviewTheme = {
+    name: 'base',
+    className: 'dockview-theme-base',
+    colorScheme: 'dark',
+};
 
 export const themeDark: DockviewTheme = {
     name: 'dark',
@@ -107,24 +153,14 @@ export const themeAbyssSpaced: DockviewTheme = {
     name: 'abyssSpaced',
     className: 'dockview-theme-abyss-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeLightSpaced: DockviewTheme = {
     name: 'lightSpaced',
     className: 'dockview-theme-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeNord: DockviewTheme = {
@@ -137,12 +173,7 @@ export const themeNordSpaced: DockviewTheme = {
     name: 'nordSpaced',
     className: 'dockview-theme-nord-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeCatppuccinMocha: DockviewTheme = {
@@ -155,12 +186,7 @@ export const themeCatppuccinMochaSpaced: DockviewTheme = {
     name: 'catppuccinMochaSpaced',
     className: 'dockview-theme-catppuccin-mocha-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeMonokai: DockviewTheme = {
@@ -179,12 +205,7 @@ export const themeSolarizedLightSpaced: DockviewTheme = {
     name: 'solarizedLightSpaced',
     className: 'dockview-theme-solarized-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeGithubDark: DockviewTheme = {
@@ -197,12 +218,7 @@ export const themeGithubDarkSpaced: DockviewTheme = {
     name: 'githubDarkSpaced',
     className: 'dockview-theme-github-dark-spaced',
     colorScheme: 'dark',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
-    dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+    ...spacedThemeSettings,
 };
 
 export const themeGithubLight: DockviewTheme = {
@@ -215,10 +231,52 @@ export const themeGithubLightSpaced: DockviewTheme = {
     name: 'githubLightSpaced',
     className: 'dockview-theme-github-light-spaced',
     colorScheme: 'light',
-    gap: 10,
-    edgeGroupCollapsedSize: 44,
-    dndOverlayMounting: 'absolute',
-    dndPanelOverlay: 'group',
+    ...spacedThemeSettings,
+};
+
+export const themeSlate: DockviewTheme = {
+    name: 'slate',
+    className: 'dockview-theme-slate',
+    colorScheme: 'light',
+    gap: 8,
+    edgeGroupCollapsedSize: 32,
     dndTabIndicator: 'line',
-    dndOverlayBorder: '2px solid var(--dv-active-sash-color)',
+};
+
+export const themeSlateDark: DockviewTheme = {
+    name: 'slateDark',
+    className: 'dockview-theme-slate-dark',
+    colorScheme: 'dark',
+    gap: 8,
+    edgeGroupCollapsedSize: 32,
+    dndTabIndicator: 'line',
+};
+
+/**
+ * Cards on a canvas with flat tabs: each card's strip is a band a step off its
+ * content, and the selected tab stands out by its label.
+ */
+export const themeGraphite: DockviewTheme = {
+    name: 'graphite',
+    className: 'dockview-theme-graphite',
+    colorScheme: 'light',
+    ...spacedThemeSettings,
+    gap: 8,
+    edgeGroupCollapsedSize: 34,
+};
+
+export const themeGraphiteDark: DockviewTheme = {
+    name: 'graphiteDark',
+    className: 'dockview-theme-graphite-dark',
+    colorScheme: 'dark',
+    ...spacedThemeSettings,
+    gap: 8,
+    edgeGroupCollapsedSize: 34,
+};
+
+export const themeDarkRounded: DockviewTheme = {
+    name: 'darkRounded',
+    className: 'dockview-theme-dark-rounded',
+    colorScheme: 'dark',
+    dndTabIndicator: 'line',
 };

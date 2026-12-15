@@ -18,6 +18,7 @@ import { LayoutChangeEvent } from '../types';
 import { SplitviewPanel, ISplitviewPanel } from './splitviewPanel';
 import { Resizable } from '../resizable';
 import { Classnames } from '../dom';
+import { fromExtent, toExtent } from './gapShare';
 
 export interface SerializedSplitviewPanelData {
     id: string;
@@ -218,6 +219,15 @@ export class SplitviewComponent
 
         this._options = { ...this.options, ...options };
 
+        if ('margin' in options) {
+            this.splitview.margin = options.margin ?? 0;
+        }
+
+        if ('visibilityDistribution' in options) {
+            this.splitview.visibilityDistribution =
+                options.visibilityDistribution ?? 'last';
+        }
+
         this.splitview.layout(
             this.splitview.size,
             this.splitview.orthogonalSize
@@ -335,23 +345,36 @@ export class SplitviewComponent
     }
 
     toJSON(): SerializedSplitview {
-        const views: SerializedSplitviewPanel[] = this.splitview
-            .getViews<SplitviewPanel>()
-            .map((view, i) => {
-                // a hidden view reports size 0; its pre-hide size is cached
-                const cachedVisibleSize =
-                    this.splitview.getViewCachedVisibleSize(i);
-                const hidden = typeof cachedVisibleSize === 'number';
-                return {
-                    size: hidden
-                        ? cachedVisibleSize
-                        : this.splitview.getViewSize(i),
-                    data: view.toJSON(),
-                    snap: !!view.snap,
-                    priority: view.priority,
-                    ...(hidden ? { visible: false } : {}),
-                };
-            });
+        const panels = this.splitview.getViews<SplitviewPanel>();
+
+        // A view persists its extent: its rendered size plus an even share of
+        // the gaps between the visible views, so the sizes sum to the
+        // splitview's and do not depend on the theme's gap. A hidden view
+        // persists the extent it would take if shown.
+        const margin = this.splitview.margin;
+        const visibleCount = panels.filter((_, i) =>
+            this.splitview.isViewVisible(i)
+        ).length;
+
+        const views: SerializedSplitviewPanel[] = panels.map((view, i) => {
+            // a hidden view reports size 0; its pre-hide size is cached
+            const cachedVisibleSize =
+                this.splitview.getViewCachedVisibleSize(i);
+            const hidden = typeof cachedVisibleSize === 'number';
+            return {
+                size: hidden
+                    ? toExtent(cachedVisibleSize, margin, visibleCount + 1)
+                    : toExtent(
+                          this.splitview.getViewSize(i),
+                          margin,
+                          visibleCount
+                      ),
+                data: view.toJSON(),
+                snap: !!view.snap,
+                priority: view.priority,
+                ...(hidden ? { visible: false } : {}),
+            };
+        });
 
         return {
             views,
@@ -371,9 +394,19 @@ export class SplitviewComponent
         const width = this.width;
         const height = this.height;
 
+        // persisted sizes are extents (see `toJSON`); lay out at the rendered
+        // size they stand for
+        const margin = this.options.margin ?? 0;
+        const visibleCount = views.filter(
+            (view) => view.visible !== false
+        ).length;
+
         this.splitview = new Splitview(this.element, {
             orientation,
             proportionalLayout: this.options.proportionalLayout,
+            styles: this.options.styles,
+            margin: this.options.margin,
+            visibilityDistribution: this.options.visibilityDistribution,
             descriptor: {
                 size,
                 views: views.map((view) => {
@@ -413,7 +446,13 @@ export class SplitviewComponent
                     }, 0);
 
                     return {
-                        size: view.size,
+                        size: fromExtent(
+                            view.size,
+                            margin,
+                            view.visible === false
+                                ? visibleCount + 1
+                                : visibleCount
+                        ),
                         view: panel,
                         visible: view.visible,
                     };

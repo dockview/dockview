@@ -1,3 +1,4 @@
+import { themeSettingsOf } from '../../themeSettings';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import { CompositeDisposable } from '../../../lifecycle';
 import {
@@ -128,7 +129,10 @@ export class Tab extends CompositeDisposable {
             if (this.accessor.id === data?.viewId) {
                 // Smooth-reorder takes over the in-flight visual when active,
                 // so individual tab overlays are suppressed for internal drags.
-                if (this.accessor.options.theme?.tabAnimation === 'smooth') {
+                if (
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
+                ) {
                     return false;
                 }
 
@@ -207,7 +211,8 @@ export class Tab extends CompositeDisposable {
                 if (
                     !event.defaultPrevented &&
                     !(event instanceof PointerEvent) &&
-                    this.accessor.options.theme?.tabAnimation === 'smooth'
+                    themeSettingsOf(this.accessor.options.theme)
+                        .tabAnimation === 'smooth'
                 ) {
                     // Delay collapse to next frame so the browser
                     // captures the full drag image first.
@@ -365,21 +370,129 @@ export class Tab extends CompositeDisposable {
             this.group
         );
         if (custom) {
-            return custom;
+            return this._withEdgeLines(custom);
         }
         // 'line' themes render a 4px insertion strip at the tab edge via the
         // anchor container's small-boundary path.  'fill' themes render a
         // half-width highlighted area, so we disable the small-boundary path
         // entirely (boundary = 0 ⟹ isSmall always false).
         const smallBoundary =
-            this.accessor.options.theme?.dndTabIndicator === 'line'
+            themeSettingsOf(this.accessor.options.theme).dndTabIndicator ===
+            'line'
                 ? Number.POSITIVE_INFINITY
                 : 0;
-        return {
+        return this._withEdgeLines({
             activationSize: { value: 50, type: 'percentage' as const },
             smallWidthBoundary: smallBoundary,
             smallHeightBoundary: smallBoundary,
+        });
+    }
+
+    /**
+     * The right half of one tab and the left half of the next drop into the
+     * same slot, so their insertion lines are centred in the gap between the
+     * two and draw as one. A model that places its own lines keeps them.
+     */
+    private _withEdgeLines(
+        model: DroptargetOverlayModel
+    ): DroptargetOverlayModel {
+        return {
+            edgeLineOffset: (edge, size) => this._lineOffsetAt(edge, size),
+            ...model,
         };
+    }
+
+    /**
+     * How far outside `edge` the insertion line's centre sits: half the gap
+     * to the neighbour, snapped to a device pixel. Both tabs either side of a
+     * gap snap the same midpoint, so they draw the line on the same pixels.
+     */
+    private _lineOffsetAt(
+        edge: Position,
+        size: { width: number; height: number }
+    ): number | undefined {
+        const half = this._halfGapAt(edge);
+        if (half === undefined) {
+            return undefined;
+        }
+        const box = this._element.getBoundingClientRect();
+        const leading = edge === 'left' || edge === 'top';
+        // Trailing edges are measured from the box the overlay is laid out
+        // over, not the exact rendered size, or the line lands a fraction off
+        // its neighbour's.
+        let edgeAt: number;
+        switch (edge) {
+            case 'left':
+                edgeAt = box.left;
+                break;
+            case 'right':
+                edgeAt = box.left + size.width;
+                break;
+            case 'top':
+                edgeAt = box.top;
+                break;
+            default:
+                edgeAt = box.top + size.height;
+        }
+        const outward = leading ? -1 : 1;
+        const scale =
+            this._element.ownerDocument.defaultView?.devicePixelRatio || 1;
+        const centre = Math.round((edgeAt + outward * half) * scale) / scale;
+        return (centre - edgeAt) * outward;
+    }
+
+    /**
+     * This tab's drop target in a backend, for the strip to pass on the drags
+     * that land in the gap beside it.
+     */
+    dropTargetFor(backend: 'html5' | 'pointer'): IDropTarget {
+        return backend === 'html5' ? this.dropTarget : this.pointerDropTarget;
+    }
+
+    /**
+     * Half the gap between this tab's `edge` and the tab (or chip) next to it
+     * on that side, or `undefined` when nothing is next to that edge in the
+     * same row or column. Measured, so it follows the theme's tab gap and
+     * margins, either writing direction and vertical strips.
+     */
+    private _halfGapAt(edge: Position): number | undefined {
+        const box = this._element.getBoundingClientRect();
+        const acrossX = edge === 'left' || edge === 'right';
+        for (const sibling of [
+            this._element.previousElementSibling,
+            this._element.nextElementSibling,
+        ]) {
+            if (!(sibling instanceof HTMLElement)) {
+                continue;
+            }
+            const other = sibling.getBoundingClientRect();
+            const sameLine = acrossX
+                ? other.top < box.bottom && other.bottom > box.top
+                : other.left < box.right && other.right > box.left;
+            if (!sameLine) {
+                continue;
+            }
+            let gap: number;
+            switch (edge) {
+                case 'right':
+                    gap = other.left - box.right;
+                    break;
+                case 'left':
+                    gap = box.left - other.right;
+                    break;
+                case 'bottom':
+                    gap = other.top - box.bottom;
+                    break;
+                default:
+                    gap = box.top - other.bottom;
+            }
+            // A neighbour on the other side has a negative gap; allow a
+            // sub-pixel overlap from rounding.
+            if (gap > -1) {
+                return Math.max(0, gap) / 2;
+            }
+        }
+        return undefined;
     }
 
     public setDirection(direction: DockviewHeaderDirection): void {

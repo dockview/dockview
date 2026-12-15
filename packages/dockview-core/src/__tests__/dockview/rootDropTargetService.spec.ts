@@ -6,7 +6,10 @@ import {
 import { fireEvent } from '@testing-library/dom';
 import { DroptargetOverlayModel, Position } from '../../dnd/droptarget';
 import { DockviewComponentOptions } from '../../dockview/options';
-import { createOffsetDragOverEvent } from '../__test_utils__/utils';
+import {
+    createOffsetDragEnterEvent,
+    createOffsetDragOverEvent,
+} from '../__test_utils__/utils';
 
 function createHost(
     options: Partial<DockviewComponentOptions>
@@ -139,7 +142,7 @@ describe('RootDropTargetService', () => {
                 host.element.appendChild(container);
             }
 
-            fireEvent.dragEnter(target);
+            fireEvent(target, createOffsetDragEnterEvent({ clientX, clientY }));
             fireEvent(target, createOffsetDragOverEvent({ clientX, clientY }));
 
             service.dispose();

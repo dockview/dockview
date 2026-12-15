@@ -1,0 +1,138 @@
+{
+    "description": "A SplitviewComponent with margin 10: one panel resized with setSize, one hidden.",
+    "savedWithGap": 10,
+    "layout": {
+        "views": [
+            {
+                "size": 333,
+                "data": {
+                    "id": "a",
+                    "component": "x"
+                },
+                "snap": false
+            },
+            {
+                "size": 667,
+                "data": {
+                    "id": "b",
+                    "component": "x"
+                },
+                "snap": false
+            },
+            {
+                "size": 460.33333333333337,
+                "data": {
+                    "id": "c",
+                    "component": "x"
+                },
+                "snap": false,
+                "visible": false
+            }
+        ],
+        "activeView": "c",
+        "size": 1000,
+        "orientation": "HORIZONTAL"
+    },
+    "rendered": {
+        "0": {
+            "loaded": {
+                "panels": {
+                    "a": {
+                        "width": 333,
+                        "height": 500
+                    },
+                    "b": {
+                        "width": 667,
+                        "height": 500
+                    },
+                    "c": {
+                        "width": 0,
+                        "height": 500
+                    }
+                }
+            },
+            "shown": {
+                "panels": {
+                    "a": {
+                        "width": 333,
+                        "height": 500
+                    },
+                    "b": {
+                        "width": 206.66666666666652,
+                        "height": 500
+                    },
+                    "c": {
+                        "width": 460.33333333333337,
+                        "height": 500
+                    }
+                }
+            },
+            "resized": {
+                "panels": {
+                    "a": {
+                        "width": 400,
+                        "height": 600
+                    },
+                    "b": {
+                        "width": 248,
+                        "height": 600
+                    },
+                    "c": {
+                        "width": 552,
+                        "height": 600
+                    }
+                }
+            }
+        },
+        "10": {
+            "loaded": {
+                "panels": {
+                    "a": {
+                        "width": 333,
+                        "height": 500
+                    },
+                    "b": {
+                        "width": 667,
+                        "height": 500
+                    },
+                    "c": {
+                        "width": 0,
+                        "height": 500
+                    }
+                }
+            },
+            "shown": {
+                "panels": {
+                    "a": {
+                        "width": 333,
+                        "height": 500
+                    },
+                    "b": {
+                        "width": 206.66666666666652,
+                        "height": 500
+                    },
+                    "c": {
+                        "width": 460.33333333333337,
+                        "height": 500
+                    }
+                }
+            },
+            "resized": {
+                "panels": {
+                    "a": {
+                        "width": 400,
+                        "height": 600
+                    },
+                    "b": {
+                        "width": 248,
+                        "height": 600
+                    },
+                    "c": {
+                        "width": 552,
+                        "height": 600
+                    }
+                }
+            }
+        }
+    }
+}

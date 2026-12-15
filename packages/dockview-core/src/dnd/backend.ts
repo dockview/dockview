@@ -9,6 +9,7 @@ import { addGhostImage } from './ghost';
 import { PointerDropTarget } from './pointer/pointerDropTarget';
 import { PointerDragSource } from './pointer/pointerDragSource';
 import { PointerGhost } from './pointer/pointerGhost';
+import { Html5DropForwarder, PointerDropForwarder } from './dropForwarder';
 import { disableIframePointEvents } from '../dom';
 
 /**
@@ -31,6 +32,21 @@ export interface IDragBackend {
         element: HTMLElement,
         options: DragSourceOptions
     ): IDragSource;
+    /**
+     * Passes the drags that land on `container` itself to the target of this
+     * backend that `resolve` names for the point, if any.
+     */
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable;
+}
+
+export interface DropForwarderOptions {
+    /** The target that owns a point on the container, from this backend. */
+    resolve(x: number, y: number): IDropTarget | undefined;
+    /** Pointer backend: let hit-testing pass a point no target owns. */
+    isHitTestTransparent?: () => boolean;
 }
 
 /**
@@ -215,6 +231,15 @@ class Html5DragBackend implements IDragBackend {
     ): IDragSource {
         return new Html5DragSource(element, options);
     }
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable {
+        return new Html5DropForwarder(container, (x, y) => {
+            const target = options.resolve(x, y);
+            return target instanceof Droptarget ? target : undefined;
+        });
+    }
 }
 
 class PointerDragBackend implements IDragBackend {
@@ -273,6 +298,19 @@ class PointerDragBackend implements IDragBackend {
             source.setDisabled(true);
         }
         return source;
+    }
+    createDropForwarder(
+        container: HTMLElement,
+        options: DropForwarderOptions
+    ): IDisposable {
+        return new PointerDropForwarder(
+            container,
+            (x, y) => {
+                const target = options.resolve(x, y);
+                return target instanceof PointerDropTarget ? target : undefined;
+            },
+            options.isHitTestTransparent
+        );
     }
 }
 

@@ -23,6 +23,21 @@ You can intercept drag events to attach your own metadata using the `onWillDragP
 
 `onDidDrop` reports the group under the drop and the position within it, and for a drop on a group's tab bar, `index`: the tab index the drop landed at, which is where a panel added in response belongs (`addPanel`'s `index`, or `addGroupFromJSON` with `direction: 'within'`). `index` is `undefined` for a drop on a group's content or on a layout edge, where `group` is also `undefined`.
 
+`at` says the same as `index` in the form `addPanel`'s `position.at` takes: `{ tabGroup, index }` for a drop into a [tab group](/docs/core/panels/tabGroups), `{ index }` outside one, and `undefined` where `index` is. Pass it straight on to add the panel where the drop landed:
+
+```ts
+api.onDidDrop((event) => {
+    if (!event.group) {
+        return;
+    }
+    api.addPanel({
+        id: 'dropped',
+        component: 'default',
+        position: { referenceGroup: event.group, at: event.at },
+    });
+});
+```
+
 ## `nativeEvent` narrowing
 
 `event.nativeEvent` on drag-related events (`onWillDragPanel`, `onWillDragGroup`, `onWillDrop`, `onWillShowOverlay`, `onUnhandledDragOver`) is typed as `DragEvent | PointerEvent` to cover both the HTML5 and pointer-event ([touch / pen](/docs/core/dnd/strategy)) backends.

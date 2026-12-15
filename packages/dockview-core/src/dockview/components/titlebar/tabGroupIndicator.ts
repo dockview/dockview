@@ -53,6 +53,15 @@ export interface ITabGroupIndicator {
     dispose(): void;
 }
 
+function readLineThickness(element: HTMLElement): number {
+    const value = Number.parseFloat(
+        getComputedStyle(element).getPropertyValue?.(
+            '--dv-tab-group-line-height'
+        ) ?? ''
+    );
+    return Number.isFinite(value) && value >= 0 ? value : 2;
+}
+
 /**
  * Shared positioning logic for tab group indicators.
  * Subclasses implement `applyShape` to control the visual output.
@@ -66,6 +75,11 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
      */
     private readonly _continuationMarkers = new Map<string, HTMLElement[]>();
     private _rafId: number | null = null;
+    /**
+     * `--dv-tab-group-line-height`, read once per positioning request or
+     * tracking animation rather than every frame.
+     */
+    protected _lineThickness = 2;
     private _positionPending = false;
 
     get underlines(): ReadonlyMap<string, HTMLElement> {
@@ -83,6 +97,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
         this._positionPending = true;
         requestAnimationFrame(() => {
             this._positionPending = false;
+            this._lineThickness = readLineThickness(this._ctx.tabsList);
             this._positionUnderlinesSync();
         });
     }
@@ -98,6 +113,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
 
         const start = performance.now();
         const duration = 250; // slightly longer than transition to ensure we catch the end
+        this._lineThickness = readLineThickness(this._ctx.tabsList);
 
         const tick = () => {
             this._positionUnderlinesSync();
@@ -202,6 +218,9 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
     /**
      * Apply the visual shape to the underline element.
      * Called once per tab group per frame with the computed geometry.
+     * `containerRect` is the strip's box translated by its scroll offset (see
+     * `_contentOriginRect`), so offsets measured against it are in the strip's
+     * content coordinates, the space the underline is positioned in.
      */
     protected abstract applyShape(
         underline: HTMLElement,
@@ -214,8 +233,26 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
         isVertical: boolean
     ): void;
 
+    /**
+     * The tab strip's box translated by its scroll offset. Underlines and
+     * continuation markers are absolutely positioned children of the strip, so
+     * their `left`/`top` resolve from the strip's scrolled content origin,
+     * `scrollLeft`/`scrollTop` before its visible edge. Measuring tabs against
+     * this rect lands them under the tabs however far the strip has scrolled.
+     */
+    private _contentOriginRect(): DOMRect {
+        const tabsList = this._ctx.tabsList;
+        const rect = tabsList.getBoundingClientRect();
+        return new DOMRect(
+            rect.left - tabsList.scrollLeft,
+            rect.top - tabsList.scrollTop,
+            rect.width,
+            rect.height
+        );
+    }
+
     private _positionUnderlinesSync(): void {
-        const containerRect = this._ctx.tabsList.getBoundingClientRect();
+        const containerRect = this._contentOriginRect();
         const tabGroups = this._ctx.getTabGroups();
         const isVertical = this._ctx.getDirection() === 'vertical';
         // Multi-line wrap (`MultiRowTabsModule`): a group's tabs can span
@@ -405,7 +442,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
         tabMap: Map<string, IValueDisposable<Tab>>,
         isVertical: boolean
     ): void {
-        const t = 2; // line thickness
+        const t = this._lineThickness;
         const color = resolveTabGroupAccent(
             tg.color,
             this._ctx.getColorPalette()
@@ -688,7 +725,7 @@ export class WrapTabGroupIndicator extends BaseTabGroupIndicator {
         containerRect: DOMRect,
         isVertical: boolean
     ): void {
-        const t = 2; // line thickness in px
+        const t = this._lineThickness;
         const crossSize = containerCrossSize;
         const mainSize = groupSpan;
         const color = resolveTabGroupAccent(
@@ -860,7 +897,7 @@ export class NoneTabGroupIndicator extends BaseTabGroupIndicator {
         _containerRect: DOMRect,
         isVertical: boolean
     ): void {
-        const t = 2; // line thickness in px
+        const t = this._lineThickness;
         const color = resolveTabGroupAccent(
             tg.color,
             this._ctx.getColorPalette()

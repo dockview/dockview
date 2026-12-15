@@ -149,6 +149,86 @@ sizes in place at that moment as the proportions to preserve, rather than the
 proportions from before it was disabled. Passing `undefined` restores the
 default.
 
+Under a proportional layout a hidden group keeps its share of the row or column
+too: the size it comes back at when shown follows the container while it is
+hidden, rather than being the pixel size it had when it was hidden.
+
+## Hiding and showing groups
+
+When a group is hidden with `setVisible(false)`, the room it frees goes to the
+last group in its row or column, and when it is shown again it takes that room
+back from the last group, moving on to the group before it if that one reaches
+its minimum or maximum. This is how VS Code behaves, and the default.
+
+Set `visibilityDistribution="proportional"` to have every visible group in the
+row or column give or take a share in proportion to its size instead, so that
+showing a group does not squeeze one neighbour. A group's layout priority does
+not change its share; it decides where whatever the minimums, maximums and
+rounding leave over goes.
+
+```tsx
+visibilityDistribution="proportional"
+```
+
+<FrameworkSpecific framework='JavaScript'>
+```ts
+const api = createDockview(element, {
+    theme: themeAbyss,
+    visibilityDistribution: 'proportional',
+    createComponent: (options) => new MyPanel(),
+});
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='React'>
+```tsx
+<DockviewReact
+    visibilityDistribution="proportional"
+    onReady={onReady}
+    components={components}
+/>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```html
+<dockview-vue visibilityDistribution="proportional" @ready="onReady" />
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```html
+<dv-dockview visibilityDistribution="proportional" (ready)="onReady($event)" />
+```
+</FrameworkSpecific>
+
+The option applies to the nested layouts inside floating and popout windows
+too, and can be changed after initialization with
+`api.updateOptions({ visibilityDistribution })`; passing `undefined` restores
+the default.
+
+## Gaps between groups
+
+A theme can leave a [`gap`](/docs/core/theming#gap) between neighbouring groups.
+The gap is fixed space that belongs to no group, so every size you read or set
+is the group's own:
+
+- `api.width` / `api.height` and the dimensions passed to a panel are what the
+  group renders at, and `setSize` lands exactly on the size you ask for.
+- Minimum and maximum [constraints](/docs/core/groups/constraints) apply to the
+  group's rendered size, and a group never renders below its minimum.
+- The groups of a row or column plus the gaps between them fill it exactly.
+
+The gap a group brings with it comes out of the room it is given: splitting a
+group gives each half the same share of what the group had less one gap, and a
+hidden group that is shown again takes its room, gap included, from the group at
+the end of its row or column, so the other groups keep their sizes (or from every
+group in proportion, under `visibilityDistribution: 'proportional'`).
+
+Saved layouts do not depend on the gap. A layout saved under a theme with a gap
+loads the same under one without, and the other way round, and loading a layout
+and saving it again gives back the same JSON.
+
 ## Sizing groups after a drop
 
 By default, dropping a panel or group on another group's edge splits the target
@@ -215,3 +295,4 @@ api.updateOptions({
 
 - [Resizing](/docs/core/panels/resizing): set a panel or group's exact height and width programmatically
 - [Constraints](/docs/core/groups/constraints): set minimum and maximum group sizes
+- [Theming](/docs/core/theming#gap): the `gap` theme property

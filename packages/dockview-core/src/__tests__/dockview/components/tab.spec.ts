@@ -10,6 +10,9 @@ import { Tab } from '../../../dockview/components/tab/tab';
 import { IDockviewPanel } from '../../../dockview/dockviewPanel';
 import { PointerDragController } from '../../../dnd/pointer/pointerDragController';
 import { fromPartial } from '@total-typescript/shoehorn';
+import { renderInPlaceOverlay } from '../../../dnd/dropOverlay';
+import { Droptarget, DroptargetOverlayModel } from '../../../dnd/droptarget';
+import { PointerDropTarget } from '../../../dnd/pointer/pointerDropTarget';
 
 describe('tab', () => {
     test('that empty tab has inactive-tab class', () => {
@@ -296,7 +299,8 @@ describe('tab', () => {
         fireEvent.dragEnter(cut.element);
         fireEvent.dragOver(cut.element);
 
-        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(1);
+        // consulted on dragenter and again on dragover
+        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(2);
 
         expect(
             cut.element.getElementsByClassName('dv-drop-target-dropzone')
@@ -348,7 +352,8 @@ describe('tab', () => {
         fireEvent.dragEnter(cut.element);
         fireEvent.dragOver(cut.element);
 
-        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(1);
+        // consulted on dragenter and again on dragover
+        expect(groupView.canDisplayOverlay).toHaveBeenCalledTimes(2);
 
         expect(
             cut.element.getElementsByClassName('dv-drop-target-dropzone')
@@ -761,5 +766,177 @@ describe('tab', () => {
 
             cut.dispose();
         });
+    });
+
+    describe('line-mode drop lines', () => {
+        const box = (left: number, width: number, top = 0, height = 30) =>
+            ({
+                left,
+                right: left + width,
+                top,
+                bottom: top + height,
+                width,
+                height,
+            }) as DOMRect;
+
+        function createTab(): Tab {
+            const accessor = fromPartial<DockviewComponent>({
+                onDidOptionsChange: jest
+                    .fn()
+                    .mockReturnValue({ dispose: jest.fn() }),
+                options: {
+                    theme: {
+                        name: 't',
+                        className: 't',
+                        dndTabIndicator: 'line',
+                    },
+                },
+            });
+            return new Tab(
+                { id: 'panel' } as IDockviewPanel,
+                accessor,
+                fromPartial<DockviewGroupPanel>({})
+            );
+        }
+
+        const modelOf = (tab: Tab): DroptargetOverlayModel =>
+            (
+                tab as unknown as {
+                    _buildOverlayModel(): DroptargetOverlayModel;
+                }
+            )._buildOverlayModel();
+
+        // As a renderer calls it: with the box it lays the overlay out over,
+        // the target's size rounded to whole pixels like offsetWidth.
+        const lineOffset = (
+            tab: Tab,
+            edge: 'left' | 'right' | 'top' | 'bottom'
+        ) => {
+            const r = tab.element.getBoundingClientRect();
+            return modelOf(tab).edgeLineOffset?.(edge, {
+                width: Math.round(r.width),
+                height: Math.round(r.height),
+            });
+        };
+
+        test('the halves either side of a gap draw one line in one place', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            // a 12px gap between the two tabs
+            a.element.getBoundingClientRect = () => box(0, 100);
+            b.element.getBoundingClientRect = () => box(112, 80);
+
+            expect(lineOffset(a, 'right')).toBe(6);
+            expect(lineOffset(b, 'left')).toBe(6);
+
+            const aRight = document.createElement('div');
+            renderInPlaceOverlay(aRight, 'right', 100, 30, modelOf(a));
+            const bLeft = document.createElement('div');
+            renderInPlaceOverlay(bLeft, 'left', 80, 30, modelOf(b));
+
+            // both lines span 104-108 in the strip's coordinates
+            expect(0 + parseFloat(aRight.style.left)).toBe(104);
+            expect(112 + parseFloat(bLeft.style.left)).toBe(104);
+        });
+
+        test('fractional tab positions still put both lines on the same whole pixel', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            a.element.getBoundingClientRect = () => box(24, 68.67);
+            b.element.getBoundingClientRect = () => box(104.63, 70);
+            // The overlay is laid out over the rounded width (69), so the
+            // right edge it draws against is 24 + 69.
+
+            const centreOfA = 24 + 69 + (lineOffset(a, 'right') ?? 0);
+            const centreOfB = 104.63 - (lineOffset(b, 'left') ?? 0);
+            expect(centreOfA).toBeCloseTo(99, 6);
+            expect(centreOfB).toBeCloseTo(99, 6);
+        });
+
+        test('an edge with nothing next to it keeps the line inside the tab', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            a.element.getBoundingClientRect = () => box(0, 100);
+            b.element.getBoundingClientRect = () => box(112, 80);
+
+            expect(lineOffset(a, 'left')).toBeUndefined();
+            expect(lineOffset(b, 'right')).toBeUndefined();
+        });
+
+        test('a neighbour on another row is not next to the tab', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            // wrapped onto the next row
+            a.element.getBoundingClientRect = () => box(400, 100);
+            b.element.getBoundingClientRect = () => box(0, 80, 34);
+
+            expect(lineOffset(a, 'right')).toBeUndefined();
+        });
+
+        test('follows the layout when right-to-left', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            // the second tab sits to the left of the first
+            a.element.getBoundingClientRect = () => box(200, 100);
+            b.element.getBoundingClientRect = () => box(108, 80);
+
+            expect(lineOffset(a, 'left')).toBe(6);
+            expect(lineOffset(a, 'right')).toBeUndefined();
+        });
+
+        test('vertical strips measure along their column', () => {
+            const list = document.createElement('div');
+            const a = createTab();
+            const b = createTab();
+            list.append(a.element, b.element);
+            a.element.getBoundingClientRect = () => box(0, 30, 0, 100);
+            b.element.getBoundingClientRect = () => box(0, 30, 104, 80);
+
+            expect(lineOffset(a, 'bottom')).toBe(2);
+            expect(lineOffset(b, 'top')).toBe(2);
+        });
+
+        test("an app's own line placement wins", () => {
+            const accessor = fromPartial<DockviewComponent>({
+                onDidOptionsChange: jest
+                    .fn()
+                    .mockReturnValue({ dispose: jest.fn() }),
+                options: {},
+                resolveDropOverlayModel: () => ({ edgeLineOffset: () => 42 }),
+            });
+            const tab = new Tab(
+                { id: 'panel' } as IDockviewPanel,
+                accessor,
+                fromPartial<DockviewGroupPanel>({})
+            );
+            expect(lineOffset(tab, 'right')).toBe(42);
+        });
+    });
+
+    test('hands the strip its drop target in each backend', () => {
+        const accessor = fromPartial<DockviewComponent>({
+            onDidOptionsChange: jest
+                .fn()
+                .mockReturnValue({ dispose: jest.fn() }),
+            options: {},
+        });
+        const tab = new Tab(
+            { id: 'panel' } as IDockviewPanel,
+            accessor,
+            fromPartial<DockviewGroupPanel>({})
+        );
+        expect(tab.dropTargetFor('html5')).toBeInstanceOf(Droptarget);
+        expect(tab.dropTargetFor('pointer')).toBeInstanceOf(PointerDropTarget);
+        tab.dispose();
     });
 });

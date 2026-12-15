@@ -1,6 +1,6 @@
 {
   "name": "dockview-core",
-  "version": "8.10.0",
+  "version": "8.11.1",
   "description": "Zero dependency layout manager supporting tabs, groups, grids and splitviews for vanilla TypeScript",
   "keywords": [
     "splitview",
@@ -66,6 +66,18 @@
     "README.md",
     "LICENCE.md"
   ],
+  "nx": {
+    "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/docs/src/config/cssVariable.config.ts",
+          "{workspaceRoot}/packages/docs/src/components/themeBuilder/tokens.ts"
+        ]
+      }
+    }
+  },
   "scripts": {
     "build:bundle": "rolldown -c rolldown.config.mjs",
     "build:cjs": "tsc --build ./tsconfig.json --verbose --extendedDiagnostics",
