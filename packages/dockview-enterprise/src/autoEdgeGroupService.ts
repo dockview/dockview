@@ -15,6 +15,7 @@ import {
     EdgeGroupModule,
     IAutoEdgeGroupHost,
     IAutoEdgeGroupService,
+    type DockviewModule,
 } from 'dockview';
 
 /**
@@ -443,13 +444,11 @@ export class AutoEdgeGroupService
     }
 }
 
-export const AutoEdgeGroupModule = defineModule<
-    'autoEdgeGroupService',
-    IAutoEdgeGroupHost
->({
-    name: 'AutoEdgeGroup',
-    options: ['dockToEdgeGroups'],
-    serviceKey: 'autoEdgeGroupService',
-    dependsOn: [EdgeGroupModule],
-    create: (host) => new AutoEdgeGroupService(host),
-});
+export const AutoEdgeGroupModule: DockviewModule<IAutoEdgeGroupHost> =
+    defineModule<'autoEdgeGroupService', IAutoEdgeGroupHost>({
+        name: 'AutoEdgeGroup',
+        options: ['dockToEdgeGroups'],
+        serviceKey: 'autoEdgeGroupService',
+        dependsOn: [EdgeGroupModule],
+        create: (host) => new AutoEdgeGroupService(host),
+    });

@@ -5615,14 +5615,17 @@ export class DockviewComponent
      * member, in which case the caller is responsible for disposing the whole
      * window.
      */
-    private detachFromNestedWindow(group: DockviewGroupPanel): boolean {
+    private detachFromNestedWindow(
+        group: DockviewGroupPanel,
+        sizing: Sizing | undefined
+    ): boolean {
         const floating = this._floatingGroupService?.findByGroup(group);
         if (floating) {
             const members = this.nestedWindowMembers(group);
             if (members.length <= 1) {
                 return false;
             }
-            floating.gridview.remove(group);
+            floating.gridview.remove(group, sizing);
             if (floating.group === group) {
                 // The anchor left; promote a remaining member.
                 floating.setAnchorGroup(members.find((m) => m !== group)!);
@@ -5636,7 +5639,7 @@ export class DockviewComponent
             if (members.length <= 1) {
                 return false;
             }
-            popout.gridview.remove(group);
+            popout.gridview.remove(group, sizing);
             if (popout.popoutGroup === group) {
                 // The anchor left; promote a remaining member and rebind the
                 // window's anchor-relative state (focus routing) to it. The
@@ -5712,7 +5715,7 @@ export class DockviewComponent
                 throw new Error('dockview: failed to find floating group');
             }
 
-            if (this.detachFromNestedWindow(group)) {
+            if (this.detachFromNestedWindow(group, this.sizingForRemove())) {
                 // The floating window hosts other groups and stays alive, so
                 // finalize just this group.
                 if (options?.skipDispose) {
@@ -5746,7 +5749,7 @@ export class DockviewComponent
                 throw new Error('dockview: failed to find popout group');
             }
 
-            if (this.detachFromNestedWindow(group)) {
+            if (this.detachFromNestedWindow(group, this.sizingForRemove())) {
                 // The popout window hosts other groups and stays alive, so
                 // finalize just this group.
                 if (options?.skipDispose) {
@@ -5811,7 +5814,10 @@ export class DockviewComponent
             return group;
         }
 
-        const re = super.doRemoveGroup(group, options);
+        const re = super.doRemoveGroup(group, {
+            ...options,
+            sizing: this.sizingForRemove(),
+        });
 
         if (!options?.skipActive) {
             if (this.activePanel !== activePanel) {
@@ -6779,9 +6785,18 @@ export class DockviewComponent
                     }
                 }
             } else {
+                // a reorder is re-added below at its own size, which only
+                // nets out when the removal applies no sizing
+                const sizing = isReorderWithinBranch
+                    ? undefined
+                    : this.sizingForRemove();
+
                 switch (from.api.location.type) {
                     case 'grid':
-                        this.gridview.removeView(getGridLocation(from.element));
+                        this.gridview.removeView(
+                            getGridLocation(from.element),
+                            sizing
+                        );
                         break;
                     case 'floating': {
                         const selectedFloatingGroup =
@@ -6796,7 +6811,7 @@ export class DockviewComponent
                         // nested gridview, keeping the window (and its other
                         // groups) alive. If it was the only member, dispose the
                         // whole window.
-                        if (!this.detachFromNestedWindow(from)) {
+                        if (!this.detachFromNestedWindow(from, sizing)) {
                             selectedFloatingGroup.dispose();
                         }
                         break;
@@ -6814,7 +6829,7 @@ export class DockviewComponent
                         // nested gridview, keeping the window + its other groups
                         // alive. Destination containers/location are applied by
                         // the placement block below.
-                        if (this.detachFromNestedWindow(from)) {
+                        if (this.detachFromNestedWindow(from, sizing)) {
                             break;
                         }
 
@@ -7118,6 +7133,12 @@ export class DockviewComponent
         });
 
         return panel;
+    }
+
+    private sizingForRemove(): Sizing {
+        return this.options.removeSizing === 'adjacent'
+            ? Sizing.Adjacent
+            : Sizing.Distribute;
     }
 
     /**

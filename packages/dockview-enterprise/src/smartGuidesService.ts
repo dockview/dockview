@@ -15,6 +15,7 @@ import {
     FloatingGroupModule,
     ISmartGuidesHost,
     ISmartGuidesService,
+    type DockviewModule,
 } from 'dockview';
 
 /** Fraction of the perpendicular extents that must overlap for an edge to read
@@ -877,7 +878,7 @@ function half(r: Rect, side: 'left' | 'right' | 'top' | 'bottom'): Rect {
     }
 }
 
-export const SmartGuidesModule = defineModule<
+export const SmartGuidesModule: DockviewModule<ISmartGuidesHost> = defineModule<
     'smartGuidesService',
     ISmartGuidesHost
 >({

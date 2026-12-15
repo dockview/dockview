@@ -1,4 +1,3 @@
-import '@testing-library/jest-dom';
 import { PointerDragController } from './packages/dockview-core/src/dnd/pointer/pointerDragController';
 
 // `PointerDragController` is a module-level singleton — state leaks across

@@ -25,12 +25,12 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 ## Testing
 
 - `test` - Jest with `@swc/jest`, jsdom environment (not type-checked at run time; types are checked in the build via `tsc`)
+- `src/__tests__/gridview/gridview.fuzz.<n>.spec.ts` - Seeded random gridview operations checked against the tree invariants (`__test_utils__/gridviewFuzz.ts`), split across files so jest runs them in parallel. Replay a failing seed with `GRIDVIEW_FUZZ_SEED=<seed>`.
 - Config: `jest.config.ts` (project name: `dockview-core`)
 
 ## Config Files
 
 - `tsconfig.json` - CJS build config
-- `tsconfig.esm.json` - ESM build config
 - `jest.config.ts` - Jest configuration
 - `rolldown.config.mjs` - rolldown bundle configuration
 - `scripts/build-css.js` - Compiles + concatenates SCSS to `dist/styles/dockview.css` (`sass-embedded`)

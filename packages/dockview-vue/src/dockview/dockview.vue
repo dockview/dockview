@@ -6,6 +6,9 @@ import {
     PROPERTY_KEYS_DOCKVIEW,
     type DockviewFrameworkOptions,
     type DockviewIDisposable,
+    type DockviewReadyEvent,
+    type DockviewDidDropEvent,
+    type DockviewWillDropEvent,
     createDockview,
 } from 'dockview';
 import {
@@ -494,11 +497,15 @@ onMounted(() => {
     instance.value = markRaw(api);
 
     eventDisposables.push(
-        api.onDidDrop((event) => emit('didDrop', event)),
-        api.onWillDrop((event) => emit('willDrop', event))
+        api.onDidDrop((event: DockviewDidDropEvent) => emit('didDrop', event)),
+        api.onWillDrop((event: DockviewWillDropEvent) =>
+            emit('willDrop', event)
+        )
     );
 
-    emit('ready', { api });
+    // Typed here so the generated .d.ts imports them from 'dockview'.
+    const ready: DockviewReadyEvent = { api };
+    emit('ready', ready);
 });
 
 onBeforeUnmount(() => {

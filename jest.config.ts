@@ -11,7 +11,8 @@ const config: Config = {
     ],
     coverageDirectory: 'coverage',
     testResultsProcessor: 'jest-sonar-reporter',
-    maxWorkers: '50%', // Limit worker processes to prevent resource exhaustion
+    // All cores in CI; half locally, to leave room for the rest of the machine.
+    maxWorkers: process.env.CI ? '100%' : '50%',
     cacheDirectory: '<rootDir>/node_modules/.cache/jest',
 };
 

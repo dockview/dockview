@@ -11,6 +11,7 @@ import {
     LocalSelectionTransfer,
     PanelTransfer,
     TabDropResolution,
+    type DockviewModule,
 } from 'dockview';
 
 /**
@@ -735,7 +736,7 @@ export class PinnedTabsService
     }
 }
 
-export const PinnedTabsModule = defineModule<
+export const PinnedTabsModule: DockviewModule<IPinnedTabsHost> = defineModule<
     'pinnedTabsService',
     IPinnedTabsHost
 >({

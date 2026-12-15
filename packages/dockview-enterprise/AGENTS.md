@@ -42,6 +42,10 @@ calls `registerModules(Modules)` at import (a side effect — hence
 - These files import everything they need from **`dockview`** (which re-exports
   all of `dockview-core`) — NOT from `dockview-core` directly. No `dist/` deep
   imports.
+- Exported modules are typed `DockviewModule<IFooHost>`, imported from
+  `dockview`. Without that import in scope, `tsc` writes
+  `import("dockview-core")` into the published `.d.ts`, which pnpm users can't
+  resolve. CI's `bundle` job fails if any typings import `dockview-core`.
 - Registration is global + automatic: this package calls
   `registerModules(Modules)` at import, so `import 'dockview-enterprise'`
   activates the modules + license for every `DockviewComponent` in the process.
