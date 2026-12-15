@@ -1,0 +1,16 @@
+# Actions are pinned to commit SHAs; Dependabot proposes updates.
+version: 2
+updates:
+    - package-ecosystem: github-actions
+      directories:
+          - /
+          - /.github/actions/setup
+      schedule:
+          interval: weekly
+      # Gives a compromised release time to be caught first.
+      cooldown:
+          default-days: 7
+      groups:
+          github-actions:
+              patterns:
+                  - '*'

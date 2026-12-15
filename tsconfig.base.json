@@ -1,7 +1,7 @@
 {
     "compilerOptions": {
         "module": "commonjs",
-        "target": "es5",
+        "target": "es2015",
         "declaration": true,
         "declarationMap": false,
         "sourceMap": false,
@@ -10,7 +10,6 @@
         "allowUnreachableCode": false,
         "forceConsistentCasingInFileNames": true,
         "esModuleInterop": true,
-        "downlevelIteration": true,
         "incremental": true,
         "isolatedModules": true,
         "noImplicitReturns": true,

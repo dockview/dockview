@@ -113,7 +113,7 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 
 -   **NX** for monorepo orchestration (package-based, `useInferencePlugins: false`)
 -   **Yarn v1** for package management and workspaces
--   **TypeScript** (`tsc`) for CJS + ESM compilation
+-   **TypeScript** (`tsc`) for the `.d.ts` declarations; rolldown builds the JS bundles
 -   **Gulp** for SCSS processing (dockview-core only)
 -   **Rollup** for UMD bundles (dockview-core, dockview, dockview-react)
 -   **Vite** for Vue package builds
