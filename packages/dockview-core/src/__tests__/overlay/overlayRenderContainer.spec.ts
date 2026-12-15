@@ -2,6 +2,7 @@ import { Droptarget } from '../../dnd/droptarget';
 import { IDockviewPanel } from '../../dockview/dockviewPanel';
 import { Emitter } from '../../events';
 import {
+    floatingWindowClip,
     IRenderable,
     OverlayRenderContainer,
 } from '../../overlay/overlayRenderContainer';
@@ -2290,5 +2291,60 @@ describe('overlayRenderContainer', () => {
             expect(container.style.width).toBe('400px');
             expect(container.style.visibility).toBe('');
         });
+    });
+});
+
+describe('floatingWindowClip', () => {
+    const frame = { left: 0, top: 0, width: 400, height: 300 };
+    const radii = [0, 0, 6, 6] as const;
+
+    test('rounds the corners an overlay shares with the window', () => {
+        expect(
+            floatingWindowClip(
+                { left: 0, top: 30, width: 400, height: 270 },
+                frame,
+                radii
+            )
+        ).toBe('inset(0px 0px 0px 0px round 0px 0px 6px 6px)');
+    });
+
+    test('leaves a group stacked above another square at the seam', () => {
+        expect(
+            floatingWindowClip(
+                { left: 0, top: 30, width: 400, height: 120 },
+                frame,
+                radii
+            )
+        ).toBe('');
+    });
+
+    test('rounds only the side a split group shares with the window', () => {
+        expect(
+            floatingWindowClip(
+                { left: 200, top: 30, width: 200, height: 270 },
+                frame,
+                radii
+            )
+        ).toBe('inset(0px 0px 0px 0px round 0px 0px 6px 0px)');
+    });
+
+    test('trims an overlay that overhangs the window', () => {
+        expect(
+            floatingWindowClip(
+                { left: -10, top: 30, width: 420, height: 280 },
+                frame,
+                [0, 0, 0, 0]
+            )
+        ).toBe('inset(0px 10px 10px 10px)');
+    });
+
+    test('an inset window leaves the content corners alone', () => {
+        expect(
+            floatingWindowClip(
+                { left: 5, top: 30, width: 390, height: 265 },
+                frame,
+                radii
+            )
+        ).toBe('');
     });
 });

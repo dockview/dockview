@@ -1,0 +1,42 @@
+@use '../tokens' as dv;
+
+.dockview-base-colors {
+    @include dv.declare(dv.$color-tokens);
+    // A layout or theme keeps its own look by setting a `--_dv-layout-*`
+    // switch on its class; this part reads the switches and names no theme.
+    // Layouts without lines (spaced, sheet) keep them hidden.
+    --dv-separator-border: var(--_dv-layout-separator, #{dv.default('separator-border')});
+    --dv-tab-divider-color: var(--_dv-layout-tab-divider, #{dv.default('tab-divider-color')});
+    // The canvas and strip of a layout that paints them itself (the sheet).
+    --dv-group-view-background-color: var(
+        --_dv-layout-group-background,
+        #{dv.default('group-view-background-color')}
+    );
+    --dv-tabs-and-actions-container-background-color: var(
+        --_dv-layout-strip-background,
+        #{dv.default('tabs-and-actions-container-background-color')}
+    );
+    // Tab fills of a layout with its own tab look (the spaced pill, the sheet's
+    // merged tab, Graphite's labels).
+    --dv-activegroup-visiblepanel-tab-background-color: var(
+        --_dv-layout-selected-tab-background,
+        #{dv.default('activegroup-visiblepanel-tab-background-color')}
+    );
+    --dv-inactivegroup-visiblepanel-tab-background-color: var(
+        --_dv-layout-inactive-selected-tab-background,
+        #{dv.default('inactivegroup-visiblepanel-tab-background-color')}
+    );
+    --dv-activegroup-hiddenpanel-tab-background-color: var(
+        --_dv-layout-unselected-tab-background,
+        #{dv.default('activegroup-hiddenpanel-tab-background-color')}
+    );
+    --dv-inactivegroup-hiddenpanel-tab-background-color: var(
+        --_dv-layout-unselected-tab-background,
+        #{dv.default('inactivegroup-hiddenpanel-tab-background-color')}
+    );
+    // Themes that show drops as a border only.
+    --dv-drag-over-background-color: var(
+        --_dv-layout-drag-over-background,
+        #{dv.default('drag-over-background-color')}
+    );
+}

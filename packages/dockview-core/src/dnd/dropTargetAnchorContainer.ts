@@ -70,8 +70,16 @@ export class DropTargetAnchorContainer extends CompositeDisposable {
             clear: () => {
                 this._clearNow();
             },
-            scheduleClear: () => {
+            scheduleClear: (outline?: HTMLElement) => {
                 if (this._pendingClear !== undefined || !this._model) {
+                    return;
+                }
+                // Another target has drawn here since: not ours to clear.
+                if (
+                    outline !== undefined &&
+                    this._outline !== undefined &&
+                    this._outline !== outline
+                ) {
                     return;
                 }
                 this._pendingClear = setTimeout(() => {
@@ -88,8 +96,13 @@ export class DropTargetAnchorContainer extends CompositeDisposable {
                 // slides here instead of being torn down.
                 this._cancelPendingClear();
 
-                const changed = this._outline !== outline;
-                this._outline = outline;
+                // A call with no outline (a target being entered, before it
+                // draws) keeps the record of who the overlay belongs to.
+                const changed =
+                    outline !== undefined && this._outline !== outline;
+                if (outline !== undefined) {
+                    this._outline = outline;
+                }
 
                 if (this._model) {
                     this._model.changed = changed;

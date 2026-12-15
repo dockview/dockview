@@ -1,7 +1,12 @@
+@use '../theme/tokens' as dv;
+
 .dv-groupview {
     display: flex;
     height: 100%;
-    background-color: var(--dv-group-view-background-color);
+    // With overflow hidden this rounds the group's outer corners, whichever
+    // side the header is on.
+    border-radius: #{dv.ref('group-border-radius')};
+    background-color: #{dv.ref('group-view-background-color')};
     overflow: hidden;
     flex-direction: column;
 
@@ -29,5 +34,103 @@
 
     &.dv-groupview-edge.dv-edge-collapsed > .dv-content-container {
         display: none;
+    }
+
+    .dv-tabs-and-actions-container {
+        padding: 0 var(--dv-header-padding, 0px);
+
+        &.dv-groupview-header-vertical {
+            padding: var(--dv-header-padding, 0px) 0;
+        }
+    }
+}
+
+// A content area rounded on its own, inside the group's corners. Not scoped
+// to `.dv-groupview`: the auto-hide peek reparents the content container.
+.dv-content-container {
+    background-color: var(--dv-content-background-color, transparent);
+    border-radius: var(--dv-content-border-radius, 0px);
+    overflow: var(--dv-content-overflow, visible);
+}
+
+.dv-groupview.dv-groupview-edge.dv-edge-collapsed.dv-inactive-group
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container
+    > .dv-tab.dv-active-tab {
+    background-color: var(
+        --dv-collapsed-edge-visiblepanel-tab-background-color,
+        #{dv.ref('inactivegroup-visiblepanel-tab-background-color')}
+    );
+    color: var(
+        --dv-collapsed-edge-visiblepanel-tab-color,
+        #{dv.ref('inactivegroup-visiblepanel-tab-color')}
+    );
+    background-image: linear-gradient(
+        var(
+            --dv-collapsed-edge-tab-marker-color,
+            var(--dv-inactivegroup-tab-marker-color)
+        ),
+        var(
+            --dv-collapsed-edge-tab-marker-color,
+            var(--dv-inactivegroup-tab-marker-color)
+        )
+    );
+}
+
+// The dividers either side of that tab. A theme that draws it like any
+// other tab on a collapsed rail keeps them, so the rail stays evenly divided.
+.dv-groupview.dv-groupview-edge.dv-edge-collapsed.dv-inactive-group
+    > .dv-tabs-and-actions-container
+    .dv-tabs-container {
+    > .dv-tab.dv-active-tab::before,
+    > .dv-tab.dv-active-tab + .dv-tab::before {
+        background-color: var(
+            --dv-collapsed-edge-active-tab-divider-color,
+            var(--dv-active-tab-divider-color, #{dv.ref('tab-divider-color')})
+        );
+    }
+
+    &.dv-vertical > .dv-tab.dv-active-tab::before,
+    &.dv-vertical > .dv-tab.dv-active-tab + .dv-tab::before {
+        background-color: var(
+            --dv-collapsed-edge-active-tab-divider-color,
+            var(
+                --dv-active-tab-divider-color,
+                var(
+                    --dv-vertical-tab-divider-color,
+                    #{dv.ref('tab-divider-color')}
+                )
+            )
+        );
+    }
+
+    // A divider shared with a hovered tab follows the hover token first, as
+    // on the strip (tabs.scss).
+    > .dv-tab.dv-active-tab + .dv-tab:not(.dv-active-tab):hover::before,
+    > .dv-tab:not(.dv-active-tab):hover + .dv-tab.dv-active-tab::before {
+        background-color: var(
+            --dv-hover-tab-divider-color,
+            var(
+                --dv-collapsed-edge-active-tab-divider-color,
+                var(--dv-active-tab-divider-color, #{dv.ref('tab-divider-color')})
+            )
+        );
+    }
+
+    &.dv-vertical > .dv-tab.dv-active-tab + .dv-tab:not(.dv-active-tab):hover::before,
+    &.dv-vertical > .dv-tab:not(.dv-active-tab):hover + .dv-tab.dv-active-tab::before {
+        background-color: var(
+            --dv-hover-tab-divider-color,
+            var(
+                --dv-collapsed-edge-active-tab-divider-color,
+                var(
+                    --dv-active-tab-divider-color,
+                    var(
+                        --dv-vertical-tab-divider-color,
+                        #{dv.ref('tab-divider-color')}
+                    )
+                )
+            )
+        );
     }
 }

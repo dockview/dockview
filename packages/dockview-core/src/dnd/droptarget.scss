@@ -1,3 +1,5 @@
+@use '../theme/tokens' as dv;
+
 .dv-drop-target {
     position: relative;
     --dv-transition-duration: 70ms;
@@ -17,7 +19,8 @@
             height: 100%;
             width: 100%;
             border: var(--dv-drag-over-border);
-            background-color: var(--dv-drag-over-background-color);
+            border-radius: #{dv.ref('drop-target-border-radius')};
+            background-color: #{dv.ref('drag-over-background-color')};
 
             transition:
                 top var(--dv-transition-duration) ease-out,
@@ -30,25 +33,51 @@
 
             &.dv-drop-target-top {
                 &.dv-drop-target-small-vertical {
-                    border-top: 1px solid var(--dv-drag-over-border-color);
+                    border-top: 1px solid #{dv.ref('drag-over-border-color')};
                 }
             }
 
             &.dv-drop-target-bottom {
                 &.dv-drop-target-small-vertical {
-                    border-bottom: 1px solid var(--dv-drag-over-border-color);
+                    border-bottom: 1px solid #{dv.ref('drag-over-border-color')};
                 }
             }
 
             &.dv-drop-target-left {
                 &.dv-drop-target-small-horizontal {
-                    border-left: 1px solid var(--dv-drag-over-border-color);
+                    border-left: 1px solid #{dv.ref('drag-over-border-color')};
                 }
             }
 
             &.dv-drop-target-right {
                 &.dv-drop-target-small-horizontal {
-                    border-right: 1px solid var(--dv-drag-over-border-color);
+                    border-right: 1px solid #{dv.ref('drag-over-border-color')};
+                }
+            }
+
+            // Tabs place their lines themselves (centred in the gap to a
+            // neighbour, or inside an edge with none) and stroke the middle,
+            // so a line looks the same whichever tab draws it.
+            &.dv-drop-target-line-centred {
+                background-image: linear-gradient(
+                    #{dv.ref('drag-over-border-color')},
+                    #{dv.ref('drag-over-border-color')}
+                );
+                background-repeat: no-repeat;
+                background-position: center;
+
+                &.dv-drop-target-left,
+                &.dv-drop-target-right {
+                    border-left: var(--dv-drag-over-border);
+                    border-right: var(--dv-drag-over-border);
+                    background-size: 1px 100%;
+                }
+
+                &.dv-drop-target-top,
+                &.dv-drop-target-bottom {
+                    border-top: var(--dv-drag-over-border);
+                    border-bottom: var(--dv-drag-over-border);
+                    background-size: 100% 1px;
                 }
             }
         }
@@ -94,6 +123,6 @@
     // preview; sits beneath the compass cross (z below `.dv-dnd-compass`).
     z-index: 1000;
     box-sizing: border-box;
-    background-color: var(--dv-drag-over-background-color);
+    background-color: #{dv.ref('drag-over-background-color')};
     border: var(--dv-drag-over-border);
 }

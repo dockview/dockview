@@ -20,7 +20,10 @@ import { IDockviewPanel } from '../../dockview/dockviewPanel';
 import { IDockviewPanelModel } from '../../dockview/dockviewPanelModel';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { WatermarkRendererInitParameters } from '../../dockview/types';
-import { createOffsetDragOverEvent } from '../__test_utils__/utils';
+import {
+    createOffsetDragEnterEvent,
+    createOffsetDragOverEvent,
+} from '../__test_utils__/utils';
 import { OverlayRenderContainer } from '../../overlay/overlayRenderContainer';
 import { Emitter } from '../../events';
 import { fromPartial } from '@total-typescript/shoehorn';
@@ -1030,7 +1033,8 @@ describe('dockviewGroupPanelModel', () => {
         fireEvent.dragEnter(element);
         fireEvent.dragOver(element);
 
-        expect(counter).toBe(1);
+        // consulted on dragenter and again on dragover
+        expect(counter).toBe(2);
 
         expect(
             element.getElementsByClassName('dv-drop-target-dropzone')
@@ -1089,7 +1093,10 @@ describe('dockviewGroupPanelModel', () => {
         jest.spyOn(element, 'offsetWidth', 'get').mockImplementation(() => 100);
 
         function run(value: number) {
-            fireEvent.dragEnter(element);
+            fireEvent(
+                element,
+                createOffsetDragEnterEvent({ clientX: value, clientY: value })
+            );
             fireEvent(
                 element,
                 createOffsetDragOverEvent({ clientX: value, clientY: value })
@@ -1645,7 +1652,10 @@ describe('dockviewGroupPanelModel', () => {
             moveEvents.push(e);
         });
 
-        fireEvent.dragEnter(element);
+        fireEvent(
+            element,
+            createOffsetDragEnterEvent({ clientX: 95, clientY: 50 })
+        );
         fireEvent(
             element,
             createOffsetDragOverEvent({ clientX: 95, clientY: 50 })
@@ -1811,7 +1821,8 @@ describe('dockviewGroupPanelModel', () => {
         fireEvent.dragEnter(element);
         fireEvent.dragOver(element);
 
-        expect(counter).toBe(1);
+        // consulted on dragenter and again on dragover
+        expect(counter).toBe(2);
 
         expect(
             element.getElementsByClassName('dv-drop-target-dropzone')

@@ -1,7 +1,10 @@
 import { Droptarget } from '../../dnd/droptarget';
 import { DropTargetAnchorContainer } from '../../dnd/dropTargetAnchorContainer';
 import { fireEvent } from '@testing-library/dom';
-import { createOffsetDragOverEvent } from '../__test_utils__/utils';
+import {
+    createOffsetDragEnterEvent,
+    createOffsetDragOverEvent,
+} from '../__test_utils__/utils';
 
 /**
  * The HTML5 backend renders anchored drop overlays into a shared container and
@@ -41,7 +44,7 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
         });
         const { el, target } = makeTarget(container);
 
-        fireEvent.dragEnter(el);
+        fireEvent(el, createOffsetDragEnterEvent({ clientX: 80, clientY: 15 }));
         fireEvent(el, createOffsetDragOverEvent({ clientX: 80, clientY: 15 }));
         expect(container.model?.exists()).toBe(true);
 
@@ -67,7 +70,10 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
         const a = makeTarget(container);
         const b = makeTarget(container);
 
-        fireEvent.dragEnter(a.el);
+        fireEvent(
+            a.el,
+            createOffsetDragEnterEvent({ clientX: 80, clientY: 15 })
+        );
         fireEvent(
             a.el,
             createOffsetDragOverEvent({ clientX: 80, clientY: 15 })
@@ -76,7 +82,10 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
 
         // Cross from A to B (both render into the same container).
         fireEvent.dragLeave(a.el);
-        fireEvent.dragEnter(b.el);
+        fireEvent(
+            b.el,
+            createOffsetDragEnterEvent({ clientX: 20, clientY: 15 })
+        );
         fireEvent(
             b.el,
             createOffsetDragOverEvent({ clientX: 20, clientY: 15 })
@@ -110,7 +119,10 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
         const gridTab = makeTarget(gridContainer, { overrideDisabled: true });
 
         // Hover the floating tab -> anchored overlay in floatContainer.
-        fireEvent.dragEnter(floatTab.el);
+        fireEvent(
+            floatTab.el,
+            createOffsetDragEnterEvent({ clientX: 80, clientY: 15 })
+        );
         fireEvent(
             floatTab.el,
             createOffsetDragOverEvent({ clientX: 80, clientY: 15 })
@@ -119,7 +131,10 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
 
         // Move to the grid tab (in-place render, does not touch floatContainer).
         fireEvent.dragLeave(floatTab.el);
-        fireEvent.dragEnter(gridTab.el);
+        fireEvent(
+            gridTab.el,
+            createOffsetDragEnterEvent({ clientX: 20, clientY: 15 })
+        );
         fireEvent(
             gridTab.el,
             createOffsetDragOverEvent({ clientX: 20, clientY: 15 })
@@ -134,5 +149,34 @@ describe('Droptarget: deferred anchor-overlay clear on dragleave', () => {
         floatContainer.dispose();
         gridContainer.dispose();
         floatHost.remove();
+    });
+
+    test('a target left after its neighbour drew does not clear the neighbour', async () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const container = new DropTargetAnchorContainer(host, {
+            disabled: false,
+        });
+        const a = makeTarget(container);
+        const b = makeTarget(container);
+        const at = (x: number) => ({ clientX: x, clientY: 15 });
+
+        fireEvent(a.el, createOffsetDragEnterEvent(at(90)));
+        fireEvent(a.el, createOffsetDragOverEvent(at(90)));
+        expect(container.renderedOutline).toBe(a.el);
+
+        // Browser order: B is entered (and draws) before A is left.
+        fireEvent(b.el, createOffsetDragEnterEvent(at(10)));
+        expect(container.renderedOutline).toBe(b.el);
+        fireEvent.dragLeave(a.el);
+
+        await flush();
+        expect(container.model?.exists()).toBe(true);
+        expect(container.renderedOutline).toBe(b.el);
+
+        a.target.dispose();
+        b.target.dispose();
+        container.dispose();
+        host.remove();
     });
 });

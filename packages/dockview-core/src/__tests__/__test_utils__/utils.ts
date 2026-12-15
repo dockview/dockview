@@ -22,6 +22,24 @@ export function setMockRefElement(node: Partial<HTMLElement>): void {
     jest.spyOn(React, 'useRef').mockReturnValueOnce(mockRef);
 }
 
+/**
+ * A `dragenter` at a pointer position. A browser always sends the position with
+ * `dragenter`, and drop targets draw on it, so a test entering a target should
+ * enter where its first `dragover` lands.
+ */
+export function createOffsetDragEnterEvent(params: {
+    clientX: number;
+    clientY: number;
+}): Event {
+    const event = new Event('dragenter', {
+        bubbles: true,
+        cancelable: true,
+    });
+    Object.defineProperty(event, 'clientX', { get: () => params.clientX });
+    Object.defineProperty(event, 'clientY', { get: () => params.clientY });
+    return event;
+}
+
 export function createOffsetDragOverEvent(params: {
     clientX: number;
     clientY: number;
