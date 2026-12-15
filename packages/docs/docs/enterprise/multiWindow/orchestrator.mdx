@@ -11,7 +11,7 @@ sidebar_custom_props:
 `dockview-enterprise`. It doesn't use the DOM, so it runs anywhere JavaScript
 does: in an Electron main process, in a worker, in a test, or on a page with
 several dockviews. If your app's backend isn't JavaScript, see
-[Writing an orchestrator](/docs/multiWindow/customOrchestrator).
+[Writing an orchestrator](/docs/enterprise/multiWindow/customOrchestrator).
 
 ## Connecting windows
 
@@ -32,7 +32,7 @@ orchestrator.disconnect('main');
 
 When the orchestrator runs in another process, as in Electron, each window
 needs a transport of its own that forwards calls to the one `connect`
-returns. See [Electron](/docs/multiWindow/electron) for an example.
+returns. See [Electron](/docs/enterprise/multiWindow/electron) for an example.
 
 ## Saving the workspace
 
@@ -54,7 +54,7 @@ open a window for each window in it.
 
 ## Opening windows
 
-To support [dropping outside every window](/docs/multiWindow/dragAndDrop#dropping-outside-every-window),
+To support [dropping outside every window](/docs/enterprise/multiWindow/dragAndDrop#dropping-outside-every-window),
 pass `createWindow`. The orchestrator calls it with a new window id; open a
 window and connect it with that id.
 

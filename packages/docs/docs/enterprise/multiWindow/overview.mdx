@@ -66,7 +66,7 @@ const multiWindow = installMultiWindow(api, transport, {
 for it, for example the first time the app runs.
 
 The `layoutHistory` options are explained in
-[Undo across windows](/docs/multiWindow/undo).
+[Undo across windows](/docs/enterprise/multiWindow/undo).
 
 `groupIdGenerator` matters because by default each window numbers its groups
 from `"1"`, so a group moved into another window would clash with one already
@@ -79,13 +79,13 @@ when it moves.
 
 ## In this section
 
-- [Dragging between windows](/docs/multiWindow/dragAndDrop)
-- [Persisting the workspace](/docs/multiWindow/workspace)
-- [Undo across windows](/docs/multiWindow/undo)
-- [The orchestrator](/docs/multiWindow/orchestrator): using `MultiWindowOrchestrator`.
-- [Transports](/docs/multiWindow/transport): the transport interface and what an implementation must do.
-- [Electron](/docs/multiWindow/electron): a complete transport for Electron.
-- [Writing an orchestrator](/docs/multiWindow/customOrchestrator): for an app whose backend isn't JavaScript.
+- [Dragging between windows](/docs/enterprise/multiWindow/dragAndDrop)
+- [Persisting the workspace](/docs/enterprise/multiWindow/workspace)
+- [Undo across windows](/docs/enterprise/multiWindow/undo)
+- [The orchestrator](/docs/enterprise/multiWindow/orchestrator): using `MultiWindowOrchestrator`.
+- [Transports](/docs/enterprise/multiWindow/transport): the transport interface and what an implementation must do.
+- [Electron](/docs/enterprise/multiWindow/electron): a complete transport for Electron.
+- [Writing an orchestrator](/docs/enterprise/multiWindow/customOrchestrator): for an app whose backend isn't JavaScript.
 
 ## Limitations
 
@@ -94,7 +94,7 @@ when it moves.
   target ignores in-page drags that belong to another dockview. Dockviews in
   separate windows are not affected.
 - **Resizes can't be undone across windows.** See
-  [Undo across windows](/docs/multiWindow/undo#required-options).
+  [Undo across windows](/docs/enterprise/multiWindow/undo#required-options).
 - **Popout groups are not supported.** A popout belongs to the window that
   opened it, and neither the shared history nor the saved workspace knows
   about it, so an undo or a restore can reopen it. To give a group its own

@@ -7,7 +7,7 @@ sidebar_custom_props:
     enterprise: true
 ---
 
-In Electron, [`MultiWindowOrchestrator`](/docs/multiWindow/orchestrator) runs
+In Electron, [`MultiWindowOrchestrator`](/docs/enterprise/multiWindow/orchestrator) runs
 in the main process. Each window gets a transport that forwards its calls over
 IPC to the transport the orchestrator created for that window.
 
@@ -108,4 +108,4 @@ rejection, which `peekDrag`, `acceptDrag` and `reportLayout` rely on.
 To restore windows at the next start, save the workspace from
 `onDidChangeWorkspace`, pass it back as `workspace`, and open a window for
 each window in it. See
-[Saving the workspace](/docs/multiWindow/orchestrator#saving-the-workspace).
+[Saving the workspace](/docs/enterprise/multiWindow/orchestrator#saving-the-workspace).

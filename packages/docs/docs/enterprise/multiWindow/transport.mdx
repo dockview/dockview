@@ -61,13 +61,13 @@ a SharedWorker or a Node sidecar, run `MultiWindowOrchestrator` there. Each
 window's transport then forwards its calls to the transport that
 `connect(windowId)` returns for it: each method becomes a request, and each
 `on*` method a message channel. `MultiWindowOrchestrator` already behaves as
-the contract below describes. [Electron](/docs/multiWindow/electron) shows a
+the contract below describes. [Electron](/docs/enterprise/multiWindow/electron) shows a
 full example.
 
 **If the orchestrator is written in another language**, such as Rust in a
 Tauri app, the transport calls that backend's commands and listens to its
 events. The backend has to follow the contract below and the rules in
-[Writing an orchestrator](/docs/multiWindow/customOrchestrator).
+[Writing an orchestrator](/docs/enterprise/multiWindow/customOrchestrator).
 
 ### Contract
 
