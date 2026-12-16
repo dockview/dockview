@@ -38,7 +38,7 @@ const CloseIcon = () => (
 const DISMISS_KEY = 'dv-newsletter-dismissed';
 
 // Full-screen tool pages where the floating button would cover the workspace.
-const HIDDEN_ON = ['/theme-builder'];
+const HIDDEN_ON = ['/theme-builder', '/demo'];
 
 export default function NewsletterWidget() {
     // Start hidden during SSR / first paint, then reveal only if the visitor

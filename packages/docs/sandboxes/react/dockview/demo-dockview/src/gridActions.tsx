@@ -189,7 +189,7 @@ const PopoverComponent = (props: {
     );
 };
 
-function usePopover() {
+export function usePopover() {
     return {
         open: (Component: React.FC<{ close: () => void }>) => {
             const el = document.createElement('div');

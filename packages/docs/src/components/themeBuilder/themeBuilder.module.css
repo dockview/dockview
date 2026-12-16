@@ -99,14 +99,105 @@
 }
 
 .section > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     cursor: pointer;
     padding: 12px 0;
+    list-style: none;
+}
+
+.section > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Chevron on the right, so headings line up with the controls below them. */
+.section > summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin-right: 3px;
+    border-right: 1.5px solid var(--ifm-color-content-secondary);
+    border-bottom: 1.5px solid var(--ifm-color-content-secondary);
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+}
+
+.section[open] > summary::after {
+    transform: rotate(45deg);
+}
+
+.sectionTitle {
+    flex: 1;
     font-weight: 700;
-    font-size: 0.85rem;
-    letter-spacing: 0.02em;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ifm-color-content-secondary);
-    list-style-position: inside;
+}
+
+.editCount {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--dv-accent-soft);
+    color: var(--dv-accent);
+}
+
+/* Where the colours come from, with the switch to change it. */
+.source {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border-radius: var(--dv-radius-sm);
+    background: var(--ifm-background-surface-color);
+    border: 1px solid var(--dv-border);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.linkButton {
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--dv-accent);
+    cursor: pointer;
+}
+
+.linkButton:hover {
+    text-decoration: underline;
+}
+
+.fixed {
+    font-size: 0.8rem;
+    color: var(--ifm-color-content-secondary);
+}
+
+/* Foot of the panel: change count, share and export. */
+.footer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--dv-border);
+    background: var(--ifm-background-surface-color);
+}
+
+.footerStatus {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.78rem;
+    color: var(--ifm-color-content-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sectionBody {
@@ -121,7 +212,7 @@
 }
 
 .rowLabel {
-    flex: 0 0 110px;
+    flex: 0 0 120px;
     font-size: 0.85rem;
 }
 
@@ -445,9 +536,34 @@
     padding: 8px 10px;
 }
 
+/* Export opens over the lower part of the preview with room to read the code. */
+.exportDrawer {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    /* Above the preview's floating groups and their overlays. */
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    max-height: 55%;
+    padding: 10px 12px 12px;
+    border-radius: var(--dv-radius);
+    border: 1px solid var(--dv-border);
+    background: var(--ifm-background-color);
+    box-shadow: var(--dv-shadow-lg);
+}
+
+.exportDrawer .code {
+    flex: 1;
+    max-height: none;
+    min-height: 0;
+}
+
 /* ── Preview ──────────────────────────────────────────────────────────────── */
 
 .stage {
+    position: relative;
     display: flex;
     flex-direction: column;
     min-width: 0;

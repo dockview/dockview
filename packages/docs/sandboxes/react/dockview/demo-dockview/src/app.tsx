@@ -50,7 +50,7 @@ import {
     LIGHT_COLORS,
     usePanelColors,
 } from './panelTheme';
-import { Sidebar } from './themeBuilderModal';
+import { ControlsPanel } from './controlsPanel';
 
 // Set the docs license key here (not only in index.tsx): the docs /demo page
 // loads this module (app.tsx) directly via ExampleFrame, never index.tsx, so
@@ -1165,13 +1165,17 @@ const DockviewDemo = (props: {
                         </div>
                     </div>
                 )}
-                <Sidebar
+                <ControlsPanel
                     open={props.showSidebar ?? false}
                     onClose={props.onCloseSidebar ?? (() => {})}
-                    theme={effectiveTheme}
+                    layout={
+                        new URLSearchParams(window.location.search).get(
+                            'sidebar'
+                        ) === 'tabs'
+                            ? 'tabs'
+                            : 'stack'
+                    }
                     api={api}
-                    panels={panels}
-                    groups={groups}
                     activePanel={activePanel}
                     activeGroup={activeGroup}
                     hasCustomWatermark={watermark}
@@ -1190,7 +1194,6 @@ const DockviewDemo = (props: {
                     onToggleDebug={() => setDebug(!debug)}
                     showLogs={showLogs}
                     onToggleShowLogs={() => setShowLogs(!showLogs)}
-                    onClearLogs={() => setLogLines([])}
                 />
             </div>
         </div>
