@@ -32,6 +32,7 @@ import { DockviewTheme } from './theme';
 import { ITabGroup } from './tabGroup';
 import { CspNonceProvider } from '../dom';
 export { type CspNonceProvider };
+import type { PopoutWindowFactory } from '../popoutWindow';
 import { DockviewTabGroupColorEntry } from './tabGroupAccent';
 
 export interface IHeaderActionsRenderer extends IDisposable {
@@ -424,6 +425,25 @@ export interface DockviewOptions {
      */
     floatingGroupDragHandle?: 'titlebar' | 'tabbar';
     popoutUrl?: string;
+    /**
+     * Supplies the popout `Window` in place of `window.open`, for apps that
+     * pre-open, reuse or track their windows, and for tests. The window must
+     * be same-origin. Return `null` or throw to report the popout as blocked
+     * (`onDidOpenPopoutWindowFail`). Read each time a popout opens. In
+     * Electron, keep `window.open` and use `popoutWindowFeatures` instead: the
+     * main process can't hand a `Window` to the renderer. See
+     * {@link PopoutWindowFactory} for when the window is used.
+     */
+    popoutWindowFactory?: PopoutWindowFactory;
+    /**
+     * Extra `window.open` features for every popout, including ones restored
+     * by `fromJSON`, such as a marker for Electron's `setWindowOpenHandler`.
+     * Per-call `extraWindowFeatures` override these. Booleans are written as
+     * 1/0. Geometry keys (and their aliases, in any case), `noopener`,
+     * `noreferrer` and entries containing ',', '=' or whitespace are dropped
+     * with a warning.
+     */
+    popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
     defaultHeaderPosition?: DockviewHeaderPosition;
@@ -850,6 +870,8 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         smartGuides: undefined,
         floatingGroupDragHandle: undefined,
         popoutUrl: undefined,
+        popoutWindowFactory: undefined,
+        popoutWindowFeatures: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
         defaultHeaderPosition: undefined,

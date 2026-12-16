@@ -238,6 +238,11 @@ export interface DockviewPopoutGroupOptions {
      * it. Scoped to this call; `onWillClosePopoutWindow` covers every popout.
      */
     onWillClose?: (event: PopoutWindowEvent) => void;
+    /**
+     * Extra `window.open` features for this popout, over
+     * `popoutWindowFeatures`. Not restored with the layout.
+     */
+    extraWindowFeatures?: Record<string, string | number | boolean>;
 }
 
 interface DockviewPopoutGroupOptionsInternal
@@ -2209,6 +2214,15 @@ export class DockviewComponent
                 },
                 nonce: this.options?.nonce,
                 styleRoot: () => this.element.getRootNode(),
+                extraFeatures:
+                    this.options?.popoutWindowFeatures ||
+                    options?.extraWindowFeatures
+                        ? {
+                              ...this.options?.popoutWindowFeatures,
+                              ...options?.extraWindowFeatures,
+                          }
+                        : undefined,
+                windowFactory: this.options?.popoutWindowFactory,
             }
         );
 
