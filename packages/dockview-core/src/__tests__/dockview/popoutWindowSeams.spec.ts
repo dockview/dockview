@@ -58,8 +58,14 @@ function loadedDocumentAt(url: string): Document {
 }
 
 type MockPopoutWindow = Window & {
-    /** Replace the document and fire `load`, as a finished navigation does. */
-    navigate(doc: Document): void;
+    /**
+     * Replace the document, as a finished navigation does. A navigation away
+     * from a loaded page gives the browsing context a new Window object, so
+     * listeners added to the old one are dropped and never see its `load`;
+     * only a fresh window's first navigation from about:blank
+     * (`fromInitialBlank`) keeps them and fires `load` on them.
+     */
+    navigate(doc: Document, options?: { fromInitialBlank?: boolean }): void;
 };
 
 /**
@@ -94,8 +100,13 @@ function mockPopoutWindow(
         screenY: 0,
         innerWidth: 500,
         innerHeight: 400,
-        navigate: (doc: Document) => {
+        navigate: (doc: Document, options = {}) => {
             listeners['beforeunload']?.forEach((f) => f());
+            if (!options.fromInitialBlank) {
+                for (const type of Object.keys(listeners)) {
+                    delete listeners[type];
+                }
+            }
             (win as { document: Document }).document = doc;
             listeners['load']?.forEach((f) => f());
         },
@@ -130,6 +141,9 @@ describe('popout window seams', () => {
 
     afterEach(() => {
         window.open = originalOpen;
+        // A failed or timed-out test never reaches its own mockRestore();
+        // restore here so its console spy can't skew later tests' counts.
+        jest.restoreAllMocks();
     });
 
     describe('extraWindowFeatures', () => {
@@ -279,7 +293,7 @@ describe('popout window seams', () => {
             dockview.dispose();
         });
 
-        test('an already-loaded window at another url waits for load: a reused window navigating to the popout', async () => {
+        test('a reused window navigating from another page is attached once the popout url has loaded, though its load listener is lost', async () => {
             // The factory points a reused window at request.url and returns
             // at once; the old page still reports 'complete'. Attaching there
             // would put the group into a document about to be replaced.
@@ -311,10 +325,12 @@ describe('popout window seams', () => {
             dockview.dispose();
         });
 
-        test('a factory that reloads a window already at the popout url and awaits load: the group lands in the new page', async () => {
+        test('a factory that reloads a window already at the popout url and waits for the new page: the group lands in it', async () => {
             // The documented contract for reloading in place: the old page
             // reports 'complete' at the same url until the reload commits,
-            // so the factory resolves only after the window's load.
+            // so the factory resolves once a new document has loaded. It
+            // checks the document, as the docs show, because the reload
+            // drops any load listener added before it.
             const oldDocument = loadedDocumentAt(POPOUT_URL);
             const newDocument = loadedDocumentAt(POPOUT_URL);
             const win = mockPopoutWindow({
@@ -323,10 +339,14 @@ describe('popout window seams', () => {
             });
             const dockview = createComponent({
                 popoutWindowFactory: async () => {
-                    await new Promise<void>((resolve) => {
-                        win.addEventListener('load', () => resolve());
-                        setTimeout(() => win.navigate(newDocument), 0);
-                    });
+                    const previous = win.document;
+                    setTimeout(() => win.navigate(newDocument), 0);
+                    while (
+                        win.document === previous ||
+                        win.document.readyState !== 'complete'
+                    ) {
+                        await new Promise((resolve) => setTimeout(resolve, 5));
+                    }
                     return win;
                 },
             });
@@ -381,6 +401,7 @@ describe('popout window seams', () => {
                 expect(consoleWarn).toHaveBeenCalledTimes(1);
 
                 win.navigate(loadedDocumentAt(POPOUT_URL));
+                await jest.advanceTimersByTimeAsync(100);
                 await expect(opened).resolves.toBe(true);
                 expect(panel.api.location.type).toBe('popout');
                 dockview.dispose();
@@ -404,7 +425,10 @@ describe('popout window seams', () => {
                 });
                 const opened = dockview.addPopoutGroup(p1);
                 await jest.advanceTimersByTimeAsync(2_000);
-                loading.navigate(loadedDocumentAt(POPOUT_URL));
+                // A fresh window's first navigation keeps its listeners.
+                loading.navigate(loadedDocumentAt(POPOUT_URL), {
+                    fromInitialBlank: true,
+                });
                 await expect(opened).resolves.toBe(true);
 
                 const p2 = dockview.addPanel({

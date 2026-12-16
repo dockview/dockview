@@ -57,16 +57,18 @@ export interface PopoutWindowOpenRequest {
  * same-process and same-origin: dockview drives its normal pipeline against
  * it (load → move DOM container → clone styles). A window that has already
  * finished loading `request.url` is attached to immediately; any other
- * window is attached on its next `load`, so a factory that reuses a window
- * should point it at `request.url` (or hand it over already there). The
- * match is exact, query and hash included; a window still waiting for `load`
- * after 10 seconds gets a console warning naming both urls.
+ * window is attached once it has finished loading `request.url`, so a
+ * factory that reuses a window can point it at `request.url` and return it
+ * straight away. The match is exact, query and hash included; a window still
+ * waiting after 10 seconds gets a console warning naming both urls.
  *
  * A factory that navigates or reloads a window that is ALREADY at
- * `request.url` must resolve only after that window's `load` event. Until
- * the navigation commits, the outgoing page still reports itself loaded at
- * the same url, so dockview would attach to it and the popout would close
- * when it unloads; nothing on the window says a reload is pending.
+ * `request.url` must resolve only once the new page has loaded. Until the
+ * navigation commits, the outgoing page still reports itself loaded at the
+ * same url, so dockview would attach to it and the popout would close when
+ * it unloads; nothing on the window says a reload is pending. Wait for a new
+ * document rather than a `load` listener: a reloaded page gets a new Window
+ * object, so a listener added before the reload never fires.
  *
  * A window resolved after the popout was disposed is closed.
  */
@@ -209,6 +211,25 @@ const CLOSED_POLL_INTERVAL_MS = 250;
  * dockview warns that it may never come.
  */
 const FACTORY_LOAD_WARNING_MS = 10_000;
+
+/**
+ * How often a window from a `popoutWindowFactory` is checked for a finished
+ * document at the popout url while dockview waits for it.
+ */
+const FACTORY_LOAD_POLL_MS = 100;
+
+/**
+ * Whether `win` is showing a document that has finished loading `url`.
+ * False while the document can't be read, as can happen mid-navigation.
+ */
+function hasFinishedLoading(win: Window, url: string): boolean {
+    try {
+        const doc = win.document;
+        return doc?.readyState === 'complete' && doc.URL === url;
+    } catch {
+        return false;
+    }
+}
 
 /** The url a popout window is showing, for diagnostics. */
 function describeWindowUrl(win: Window): string {
@@ -530,10 +551,10 @@ export class PopoutWindow extends CompositeDisposable {
             // reused window the factory has just pointed at `request.url`.
             // Attaching there would put the group into a document the
             // navigation is about to replace (and its `beforeunload` would
-            // close the popout), so those wait for 'load' like the
-            // window.open path does. A reload of a window already at the
+            // close the popout), so those wait for the popout url to finish
+            // loading (below). A reload of a window already at the
             // popout url cannot be told apart from a loaded one; the factory
-            // contract requires it to resolve after that load instead.
+            // contract requires it to resolve once the new page has loaded.
             if (this.options.windowFactory) {
                 try {
                     const doc = externalWindow.document;
@@ -579,21 +600,50 @@ export class PopoutWindow extends CompositeDisposable {
                 })
             );
 
-            // A factory window that never loads `request.url` (one
-            // pre-opened at a slightly different url, say `?x=1` or a
-            // `#hash`, or one left at about:blank) waits here until it is
-            // closed, holding `addPopoutGroup` open with no other sign of
-            // why. A window that is navigating loads well within this, so
-            // warn only once the wait has gone on long enough to look stuck.
+            // A window that navigates away from a loaded page gets a new
+            // Window object, and listeners added to the old one never fire;
+            // only a fresh window's first navigation from about:blank keeps
+            // them. So a factory window (one the factory has just pointed at
+            // `request.url`, say) is also polled for a finished document at
+            // `request.url`. Whichever of the poll and `load` comes first
+            // attaches.
+            let attached = false;
             let loadWarning: ReturnType<typeof setTimeout> | undefined;
+            let loadPoll: ReturnType<typeof setInterval> | undefined;
+            const attachOnce = (): void => {
+                if (attached) {
+                    return;
+                }
+                attached = true;
+                clearTimeout(loadWarning);
+                clearInterval(loadPoll);
+                attach();
+            };
+
             if (this.options.windowFactory) {
+                loadPoll = setInterval(() => {
+                    if (hasFinishedLoading(externalWindow, resolvedUrl)) {
+                        attachOnce();
+                    }
+                }, FACTORY_LOAD_POLL_MS);
+
+                // A factory window that never loads `request.url` (one
+                // pre-opened at a slightly different url, say `?x=1` or a
+                // `#hash`, or one left at about:blank) waits here until it is
+                // closed, holding `addPopoutGroup` open with no other sign of
+                // why. A window that is navigating loads well within this, so
+                // warn only once the wait has gone on long enough to look
+                // stuck.
                 loadWarning = setTimeout(() => {
                     console.warn(
-                        `dockview: the popout window from popoutWindowFactory has not loaded ${resolvedUrl} after ${FACTORY_LOAD_WARNING_MS / 1000}s; it is showing ${describeWindowUrl(externalWindow)}. A window that has already loaded is used straight away only when its url matches request.url exactly, query and hash included; any other window is used on its next load event. Point the window at request.url, or close it to cancel the popout.`
+                        `dockview: the popout window from popoutWindowFactory has not loaded ${resolvedUrl} after ${FACTORY_LOAD_WARNING_MS / 1000}s; it is showing ${describeWindowUrl(externalWindow)}. A window is used once it has finished loading request.url, matched exactly, query and hash included. Point the window at request.url, or close it to cancel the popout.`
                     );
                 }, FACTORY_LOAD_WARNING_MS);
                 disposable.addDisposables(
-                    Disposable.from(() => clearTimeout(loadWarning))
+                    Disposable.from(() => {
+                        clearTimeout(loadWarning);
+                        clearInterval(loadPoll);
+                    })
                 );
             }
 
@@ -601,8 +651,7 @@ export class PopoutWindow extends CompositeDisposable {
                 /**
                  * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/load_event
                  */
-                clearTimeout(loadWarning);
-                attach();
+                attachOnce();
             });
         });
     }

@@ -443,7 +443,7 @@ export interface DockviewOptions {
      * `updateOptions`; the factory is consulted each time a popout opens.
      *
      * A factory that navigates or reloads a window already at the popout
-     * url must resolve only after that window's `load` event; see
+     * url must resolve only once the new page has loaded; see
      * {@link PopoutWindowFactory}.
      */
     popoutWindowFactory?: PopoutWindowFactory;

@@ -182,27 +182,37 @@ same-process and same-origin: Dockview waits for it to load, moves the group's
 DOM into it and copies the page's styles across, exactly as it does for a
 window it opened itself. A window that has already finished loading
 `request.url` is used straight away. Any other window, including a reused one
-you have just pointed at `request.url`, is used once its next `load` event
-fires. The URL must match exactly, query and hash included, so a window
-pre-opened at `/popout.html?x=1` waits for a `load` that may never come. If a
+you have just pointed at `request.url`, is used once it has finished loading
+`request.url`. The URL must match exactly, query and hash included, so a window
+pre-opened at `/popout.html?x=1` is never used. If a
 window from the factory is still waiting after 10 seconds, Dockview logs a
 warning naming the URL it expected and the one the window is showing. If the
 popout is disposed before an async factory settles, Dockview closes the window
 it returns.
 
 If the factory reloads or navigates a window that is already at `request.url`,
-resolve only after that window's `load` event. Until the new page has loaded,
-the old one still reports itself loaded at the same URL, so Dockview would
-move the group into a page that is about to be replaced.
+resolve only once the new page has loaded. Until then, the old page still
+reports itself loaded at the same URL, so Dockview would move the group into a
+page that is about to be replaced. Check for a new document rather than adding
+a `load` listener: a reloaded page gets a new `Window` object, so a listener
+added before the reload never fires.
 
 ```ts
 const api = createDockview(element, {
     popoutWindowFactory: async (request) => {
         const win = myReusableWindow;
-        await new Promise((resolve) => {
-            win.addEventListener('load', resolve, { once: true });
-            win.location.reload();
-        });
+        const previous = win.document;
+        win.location.reload();
+        // Wait until the reloaded page has replaced the old one.
+        while (
+            win.document === previous ||
+            win.document.readyState !== 'complete'
+        ) {
+            if (win.closed) {
+                return null;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         return win;
     },
 });
