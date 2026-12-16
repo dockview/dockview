@@ -239,10 +239,8 @@ export interface DockviewPopoutGroupOptions {
      */
     onWillClose?: (event: PopoutWindowEvent) => void;
     /**
-     * Extra window.open feature entries for this popout, merged over the
-     * component-level `popoutWindowFeatures`. Not replayed when a layout is
-     * restored, so keep host-level markers in the component option. Booleans
-     * serialize as 1/0.
+     * Extra `window.open` features for this popout, over
+     * `popoutWindowFeatures`. Not restored with the layout.
      */
     extraWindowFeatures?: Record<string, string | number | boolean>;
 }
@@ -2216,9 +2214,6 @@ export class DockviewComponent
                 },
                 nonce: this.options?.nonce,
                 styleRoot: () => this.element.getRootNode(),
-                // Component-level features apply to every popout (including
-                // fromJSON-restored ones, which replay no per-call options);
-                // per-call entries merge over them.
                 extraFeatures:
                     this.options?.popoutWindowFeatures ||
                     options?.extraWindowFeatures

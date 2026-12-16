@@ -16,10 +16,7 @@ class TestPanel implements IContentRenderer {
     }
 }
 
-/**
- * The jsdom document, reporting `readyState: 'loading'`: a window whose
- * navigation is still in flight, so the pipeline must wait for `load`.
- */
+/** The jsdom document, reporting `readyState: 'loading'`. */
 function loadingDocument(): Document {
     return new Proxy(document, {
         get: (target, prop) => {
@@ -36,10 +33,7 @@ function loadingDocument(): Document {
 /** Where jsdom's default popout url resolves to. */
 const POPOUT_URL = new URL('/popout.html', globalThis.location.href).href;
 
-/**
- * A fresh document reporting `readyState: 'complete'` at `url`: a window that
- * has finished loading that page.
- */
+/** A fresh document that has finished loading `url`. */
 function loadedDocumentAt(url: string): Document {
     const doc = document.implementation.createHTMLDocument('popout');
     return new Proxy(doc, {
@@ -59,21 +53,17 @@ function loadedDocumentAt(url: string): Document {
 
 type MockPopoutWindow = Window & {
     /**
-     * Replace the document, as a finished navigation does. A navigation away
-     * from a loaded page gives the browsing context a new Window object, so
-     * listeners added to the old one are dropped and never see its `load`;
-     * only a fresh window's first navigation from about:blank
-     * (`fromInitialBlank`) keeps them and fires `load` on them.
+     * Swap in a loaded document. Like a browser, drops all listeners (a new
+     * Window object) unless `fromInitialBlank`, which keeps them and fires
+     * `load`.
      */
     navigate(doc: Document, options?: { fromInitialBlank?: boolean }): void;
 };
 
 /**
- * Minimal popout window mock: fires `load` on registration (the popout
- * pipeline resolves inside the load handler) and honours `close()` →
- * `beforeunload` so teardown mirrors a real window. `loaded` hands over a
- * document that has already finished loading the popout url, as a pre-opened
- * window would; `document` hands over a specific one.
+ * Popout window mock. Fires `load` as soon as it is listened for unless
+ * `autoLoad` is false; `close()` fires `beforeunload`. `loaded` starts it at
+ * the popout url, `document` at a given one.
  */
 function mockPopoutWindow(
     init: { autoLoad?: boolean; loaded?: boolean; document?: Document } = {}
@@ -141,8 +131,7 @@ describe('popout window seams', () => {
 
     afterEach(() => {
         window.open = originalOpen;
-        // A failed or timed-out test never reaches its own mockRestore();
-        // restore here so its console spy can't skew later tests' counts.
+        // So a failed test's console spy can't leak into the next test.
         jest.restoreAllMocks();
     });
 
@@ -199,8 +188,6 @@ describe('popout window seams', () => {
             expect(requests).toHaveLength(1);
             const request = requests[0];
             expect(request.id).toContain(dockview.id);
-            // resolved absolute, so a factory forwarding the request to
-            // another process gets a usable URL
             expect(request.url).toBe(`${window.location.origin}/popout.html`);
             // jsdom rects are 0x0 at 0,0 → the request box and features agree
             expect(request.box).toEqual({
@@ -280,8 +267,6 @@ describe('popout window seams', () => {
         });
 
         test('a pre-opened, already-loaded window works: no hang waiting for load', async () => {
-            // load never re-fires on an already-loaded window; the pipeline
-            // must attach immediately instead of waiting forever.
             const dockview = createComponent({
                 popoutWindowFactory: () =>
                     mockPopoutWindow({ autoLoad: false, loaded: true }),
@@ -294,9 +279,7 @@ describe('popout window seams', () => {
         });
 
         test('a reused window navigating from another page is attached once the popout url has loaded, though its load listener is lost', async () => {
-            // The factory points a reused window at request.url and returns
-            // at once; the old page still reports 'complete'. Attaching there
-            // would put the group into a document about to be replaced.
+            // The old page still reports 'complete' until the new one loads.
             const oldDocument = loadedDocumentAt(
                 new URL('/previous.html', globalThis.location.href).href
             );
@@ -326,11 +309,7 @@ describe('popout window seams', () => {
         });
 
         test('a factory that reloads a window already at the popout url and waits for the new page: the group lands in it', async () => {
-            // The documented contract for reloading in place: the old page
-            // reports 'complete' at the same url until the reload commits,
-            // so the factory resolves once a new document has loaded. It
-            // checks the document, as the docs show, because the reload
-            // drops any load listener added before it.
+            // The documented pattern: wait for a new document, not 'load'.
             const oldDocument = loadedDocumentAt(POPOUT_URL);
             const newDocument = loadedDocumentAt(POPOUT_URL);
             const win = mockPopoutWindow({
@@ -568,8 +547,7 @@ describe('popout window seams', () => {
             const consoleWarn = jest
                 .spyOn(console, 'warn')
                 .mockImplementation(() => undefined);
-            // window.open returns null when the features ask for noopener or
-            // noreferrer, as browsers do.
+            // As browsers do.
             openSpy.mockImplementation(
                 (_url: string, _target: string, features: string) =>
                     /(^|,)(noopener|noreferrer)(=|,|$)/i.test(features)

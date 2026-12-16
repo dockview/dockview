@@ -51,37 +51,23 @@ export interface PopoutWindowOpenRequest {
 }
 
 /**
- * Supply the popout `Window` yourself instead of dockview calling
- * `window.open`. Return `null` (or throw) to signal "blocked"; dockview then
- * runs its existing blocked-popout recovery. The returned `Window` must be
- * same-process and same-origin: dockview drives its normal pipeline against
- * it (load → move DOM container → clone styles). A window that has already
- * finished loading `request.url` is attached to immediately; any other
- * window is attached once it has finished loading `request.url`, so a
- * factory that reuses a window can point it at `request.url` and return it
- * straight away. The match is exact, query and hash included; a window still
- * waiting after 10 seconds gets a console warning naming both urls.
+ * Supplies the popout `Window` in place of `window.open`. Return `null` or
+ * throw to report the popout as blocked. The window must be same-origin and
+ * scriptable from this page.
  *
- * A factory that navigates or reloads a window that is ALREADY at
- * `request.url` must resolve only once the new page has loaded. Until the
- * navigation commits, the outgoing page still reports itself loaded at the
- * same url, so dockview would attach to it and the popout would close when
- * it unloads; nothing on the window says a reload is pending. Wait for a new
- * document rather than a `load` listener: a reloaded page gets a new Window
- * object, so a listener added before the reload never fires.
- *
- * A window resolved after the popout was disposed is closed.
+ * A window already showing `request.url` is used at once; any other is used
+ * when it finishes loading `request.url` (exact match, query and hash
+ * included). A factory that reloads a window already at `request.url` must
+ * resolve after the new document loads, because the old one looks ready
+ * until then. A window returned after the popout was disposed is closed.
  */
 export type PopoutWindowFactory = (
     request: PopoutWindowOpenRequest
 ) => Window | null | Promise<Window | null>;
 
 /**
- * Feature names derived from the placement box; not overridable. Lowercase,
- * because browsers lowercase feature names, and including the aliases the
- * HTML spec maps onto the same four settings (screenx → left, screeny → top,
- * innerwidth → width, innerheight → height). The last entry for a setting
- * wins, so any of these appended after the box would replace it.
+ * Features set from the placement box, lowercased, with the HTML spec's
+ * aliases for them.
  */
 const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'top',
@@ -94,12 +80,7 @@ const GEOMETRY_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'innerheight',
 ]);
 
-/**
- * Feature names that make `window.open` return `null` (`noreferrer` implies
- * `noopener`). Dockview needs the window handle to move the group into it,
- * so a popout opened with either always failed and was reported as a
- * blocked popup, sending the host looking for a popup blocker.
- */
+/** Features that make `window.open` return `null`. */
 const OPENER_FEATURE_KEYS: ReadonlySet<string> = new Set([
     'noopener',
     'noreferrer',
@@ -109,15 +90,9 @@ const OPENER_FEATURE_KEYS: ReadonlySet<string> = new Set([
 const FEATURE_DELIMITERS = /[,=\t\n\f\r ]/;
 
 /**
- * The `window.open` features string: the placement box, then the host's
- * extra entries. Geometry keys come from the box, so an override would make
- * the string disagree with the box a factory receives. ',', '=' and ASCII
- * whitespace are the string's delimiters (the HTML features tokenizer splits
- * on all three), so an entry carrying them would corrupt or inject other
- * entries: `{ tag: 'my app' }` would become `tag=my` and `app`, and
- * `{ x: '1 noopener' }` would inject `noopener`. `noopener` and
- * `noreferrer` leave dockview without a window handle. All of these are
- * dropped with a warning.
+ * The placement box plus the host's extra features. Entries that would
+ * override the box, withhold the window handle or break the string's syntax
+ * are dropped with a warning.
  */
 function buildWindowFeatures(
     box: Box,
@@ -169,12 +144,9 @@ export type PopoutWindowOptions = {
     styleRoot?: () => Node;
     windowFactory?: PopoutWindowFactory;
     /**
-     * Extra window.open feature entries appended to the features string —
-     * e.g. a marker for an Electron `setWindowOpenHandler` to match on, or
-     * nonstandard features a host honours. Booleans serialize as 1/0 (the
-     * form window features expect). Geometry keys, `noopener`/`noreferrer`
-     * and entries containing ',', '=' or whitespace are ignored with a
-     * warning.
+     * Extra `window.open` features. Booleans are written as 1/0. Geometry
+     * keys, `noopener`/`noreferrer` and entries containing ',', '=' or
+     * whitespace are dropped with a warning.
      */
     extraFeatures?: Record<string, string | number | boolean>;
 } & Box;
@@ -206,22 +178,13 @@ const UNSAFE_POPOUT_PROTOCOLS = new Set([
 /** How often an open popout window's `closed` flag is checked. */
 const CLOSED_POLL_INTERVAL_MS = 250;
 
-/**
- * How long a window from a `popoutWindowFactory` may wait for `load` before
- * dockview warns that it may never come.
- */
+/** How long a factory window may wait to load before dockview warns. */
 const FACTORY_LOAD_WARNING_MS = 10_000;
 
-/**
- * How often a window from a `popoutWindowFactory` is checked for a finished
- * document at the popout url while dockview waits for it.
- */
+/** How often a factory window is checked for the loaded popout url. */
 const FACTORY_LOAD_POLL_MS = 100;
 
-/**
- * Whether `win` is showing a document that has finished loading `url`.
- * False while the document can't be read, as can happen mid-navigation.
- */
+/** Whether `win` has finished loading `url`; false while unreadable. */
 function hasFinishedLoading(win: Window, url: string): boolean {
     try {
         const doc = win.document;
@@ -374,8 +337,6 @@ export class PopoutWindow extends CompositeDisposable {
 
         const url = `${this.options.url}`;
         assertSameOriginPopoutUrl(url);
-        // Absolute, so a factory gets a URL it can use or compare as is,
-        // whatever page it runs in or passes it on to.
         const resolvedUrl = new URL(url, globalThis.location.href).href;
 
         const box: Box = {
@@ -399,9 +360,7 @@ export class PopoutWindow extends CompositeDisposable {
                     features,
                 });
             } catch (err) {
-                // A throwing factory settles like a blocked popup: the
-                // recovery re-docks the group and reports the failure, rather
-                // than a silent rejection that would orphan a restored group.
+                // Reported as blocked so the group returns to the grid.
                 this._failure = {
                     reason: 'blocked',
                     error: err instanceof Error ? err : new Error(String(err)),
@@ -409,11 +368,7 @@ export class PopoutWindow extends CompositeDisposable {
                 return null;
             }
 
-            // Disposed while the factory was pending (the component torn
-            // down, or the popout abandoned): `close()` ran with no window to
-            // close, so nothing would ever take or close this one. Close it
-            // here, as `close()` would have, rather than attaching a popout
-            // that no longer exists.
+            // Disposed while the factory ran: close the window, don't attach.
             if (this.isDisposed) {
                 try {
                     externalWindow?.close();
@@ -542,19 +497,9 @@ export class PopoutWindow extends CompositeDisposable {
                 }
             };
 
-            // A factory may hand over a window that has ALREADY loaded
-            // (pre-opened / reused windows are an advertised use); 'load'
-            // never re-fires there, so waiting would hang forever. Attach
-            // immediately — but only when the loaded document is the popout
-            // url itself. Any other document that reports 'complete' may be
-            // on its way out: a fresh window's initial about:blank, or a
-            // reused window the factory has just pointed at `request.url`.
-            // Attaching there would put the group into a document the
-            // navigation is about to replace (and its `beforeunload` would
-            // close the popout), so those wait for the popout url to finish
-            // loading (below). A reload of a window already at the
-            // popout url cannot be told apart from a loaded one; the factory
-            // contract requires it to resolve once the new page has loaded.
+            // A window already showing the popout url won't fire 'load' again,
+            // so attach now. Any other ready document (about:blank, or a page
+            // being navigated away from) is about to be replaced: wait below.
             if (this.options.windowFactory) {
                 try {
                     const doc = externalWindow.document;
@@ -600,13 +545,8 @@ export class PopoutWindow extends CompositeDisposable {
                 })
             );
 
-            // A window that navigates away from a loaded page gets a new
-            // Window object, and listeners added to the old one never fire;
-            // only a fresh window's first navigation from about:blank keeps
-            // them. So a factory window (one the factory has just pointed at
-            // `request.url`, say) is also polled for a finished document at
-            // `request.url`. Whichever of the poll and `load` comes first
-            // attaches.
+            // Navigating away from a loaded page replaces the Window object and
+            // drops its listeners, so factory windows are also polled.
             let attached = false;
             let loadWarning: ReturnType<typeof setTimeout> | undefined;
             let loadPoll: ReturnType<typeof setInterval> | undefined;
@@ -627,16 +567,10 @@ export class PopoutWindow extends CompositeDisposable {
                     }
                 }, FACTORY_LOAD_POLL_MS);
 
-                // A factory window that never loads `request.url` (one
-                // pre-opened at a slightly different url, say `?x=1` or a
-                // `#hash`, or one left at about:blank) waits here until it is
-                // closed, holding `addPopoutGroup` open with no other sign of
-                // why. A window that is navigating loads well within this, so
-                // warn only once the wait has gone on long enough to look
-                // stuck.
+                // Otherwise a window that never loads the url waits silently.
                 loadWarning = setTimeout(() => {
                     console.warn(
-                        `dockview: the popout window from popoutWindowFactory has not loaded ${resolvedUrl} after ${FACTORY_LOAD_WARNING_MS / 1000}s; it is showing ${describeWindowUrl(externalWindow)}. A window is used once it has finished loading request.url, matched exactly, query and hash included. Point the window at request.url, or close it to cancel the popout.`
+                        `dockview: the popoutWindowFactory window has not loaded ${resolvedUrl} after ${FACTORY_LOAD_WARNING_MS / 1000}s (it shows ${describeWindowUrl(externalWindow)}). Point it at request.url exactly, or close it.`
                     );
                 }, FACTORY_LOAD_WARNING_MS);
                 disposable.addDisposables(

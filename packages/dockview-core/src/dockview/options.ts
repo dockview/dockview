@@ -426,38 +426,22 @@ export interface DockviewOptions {
     floatingGroupDragHandle?: 'titlebar' | 'tabbar';
     popoutUrl?: string;
     /**
-     * Supply the popout `Window` yourself instead of dockview calling
-     * `window.open` — e.g. an app that pre-opens or reuses windows, one that
-     * tracks every window it opens, or a test injecting a window. In
-     * Electron, open the window in the renderer and shape it from the main
-     * process's `setWindowOpenHandler` (see `popoutWindowFeatures`): a
-     * `BrowserWindow` the main process creates is not a `Window` the
-     * renderer can return here. Return `null` (or throw) to signal "blocked":
-     * dockview then runs its existing blocked-popout recovery
-     * (`onDidOpenPopoutWindowFail`).
-     *
-     * The returned `Window` MUST be same-process and same-origin — dockview
-     * drives its normal pipeline against it (load → move DOM container →
-     * clone styles). The popout URL is validated by the same-origin check
-     * regardless of who opens the window. Honoured live via
-     * `updateOptions`; the factory is consulted each time a popout opens.
-     *
-     * A factory that navigates or reloads a window already at the popout
-     * url must resolve only once the new page has loaded; see
-     * {@link PopoutWindowFactory}.
+     * Supplies the popout `Window` in place of `window.open`, for apps that
+     * pre-open, reuse or track their windows, and for tests. The window must
+     * be same-origin. Return `null` or throw to report the popout as blocked
+     * (`onDidOpenPopoutWindowFail`). Read each time a popout opens. In
+     * Electron, keep `window.open` and use `popoutWindowFeatures` instead: the
+     * main process can't hand a `Window` to the renderer. See
+     * {@link PopoutWindowFactory} for when the window is used.
      */
     popoutWindowFactory?: PopoutWindowFactory;
     /**
-     * Extra window.open feature entries applied to EVERY popout window this
-     * component opens, including popouts recreated by `fromJSON` — the
-     * right home for a host-level marker such as `{ dockviewPopout: 1 }`
-     * that an Electron `setWindowOpenHandler` matches on (a per-call
-     * `extraWindowFeatures` is not replayed on layout restore). Per-call
-     * entries are merged over these. Booleans serialize as 1/0; the
-     * geometry keys (top/left/width/height and their screenX/screenY/
-     * innerWidth/innerHeight aliases, in any case), `noopener` and
-     * `noreferrer` (with either, window.open returns no window), and entries
-     * containing ',', '=' or whitespace are ignored with a warning.
+     * Extra `window.open` features for every popout, including ones restored
+     * by `fromJSON`, such as a marker for Electron's `setWindowOpenHandler`.
+     * Per-call `extraWindowFeatures` override these. Booleans are written as
+     * 1/0. Geometry keys (and their aliases, in any case), `noopener`,
+     * `noreferrer` and entries containing ',', '=' or whitespace are dropped
+     * with a warning.
      */
     popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;

@@ -152,10 +152,8 @@ still possible. `onDidAddPopoutGroup` is the opening half of the same pair.
 
 ## Opening the window yourself
 
-By default Dockview calls `window.open` to create a popout window. A host that
-owns its windows, such as an app that pre-opens or reuses windows, one that
-keeps track of every window it opens, or a test that injects a window, can
-supply the `Window` instead with the `popoutWindowFactory` option.
+By default Dockview opens popouts with `window.open`. To open, reuse or track
+the windows yourself, or to inject one in a test, pass `popoutWindowFactory`.
 
 ```ts
 const popouts = new Set<Window>();
@@ -172,30 +170,22 @@ const api = createDockview(element, {
 });
 ```
 
-Dockview calls the factory inside the click or keypress that asked for the
-popout. If the factory opens a new window, call `window.open` before any
-`await`: once the factory waits, the browser no longer treats the call as a
-response to the user and may block the popup.
+The factory runs inside the click or keypress that asked for the popout. Call
+`window.open` before any `await`, or the browser may block the popup.
 
-The factory may return the `Window` or a promise of one. The window must be
-same-process and same-origin: Dockview waits for it to load, moves the group's
-DOM into it and copies the page's styles across, exactly as it does for a
-window it opened itself. A window that has already finished loading
-`request.url` is used straight away. Any other window, including a reused one
-you have just pointed at `request.url`, is used once it has finished loading
-`request.url`. The URL must match exactly, query and hash included, so a window
-pre-opened at `/popout.html?x=1` is never used. If a
-window from the factory is still waiting after 10 seconds, Dockview logs a
-warning naming the URL it expected and the one the window is showing. If the
-popout is disposed before an async factory settles, Dockview closes the window
-it returns.
+The factory returns a `Window`, or a promise of one, that is same-origin with
+the page. Return `null` or throw if there is no window: the group stays in the
+grid and `onDidOpenPopoutWindowFail` fires with `reason: 'blocked'`.
 
-If the factory reloads or navigates a window that is already at `request.url`,
-resolve only once the new page has loaded. Until then, the old page still
-reports itself loaded at the same URL, so Dockview would move the group into a
-page that is about to be replaced. Check for a new document rather than adding
-a `load` listener: a reloaded page gets a new `Window` object, so a listener
-added before the reload never fires.
+Dockview uses the window once it has finished loading `request.url`, straight
+away if it already has. The URL must match exactly, query and hash included. A
+window still waiting after 10 seconds gets a console warning. If the popout is
+closed before an async factory settles, Dockview closes the window it returns.
+
+To reload a window that is already at `request.url`, resolve only once the new
+page has loaded; until then the old page looks ready. Check for a new document
+rather than listening for `load`, which does not fire on the reloaded page's
+new `Window`.
 
 ```ts
 const api = createDockview(element, {
@@ -203,7 +193,6 @@ const api = createDockview(element, {
         const win = myReusableWindow;
         const previous = win.document;
         win.location.reload();
-        // Wait until the reloaded page has replaced the old one.
         while (
             win.document === previous ||
             win.document.readyState !== 'complete'
@@ -218,24 +207,18 @@ const api = createDockview(element, {
 });
 ```
 
-Return `null`, or throw, to report that the window could not be
-opened: the group stays in the grid and `onDidOpenPopoutWindowFail` fires with
-`reason: 'blocked'`. The same-origin check on the popout URL applies whoever
-opens the window.
+### Window features
 
-Hosts that keep `window.open` can still shape the call. `popoutWindowFeatures`
-adds entries to the features string of every popout window the component
-opens, including the ones restored from a saved layout, so it is the place for
-a marker such as `{ dockviewPopout: true }` that an Electron
-`setWindowOpenHandler` matches on. `extraWindowFeatures` on `addPopoutGroup`
-does the same for a single call and is merged over the component-level
-entries. Booleans are written as `1` and `0`. The geometry keys (`top`, `left`,
-`width`, `height`, and their aliases `screenX`, `screenY`, `innerWidth` and
-`innerHeight`, in any letter case) come from the window's placement and cannot
-be overridden. `noopener` and `noreferrer` are ignored, because with either one
-`window.open` returns no window for Dockview to move the group into. Entries
-containing `,`, `=` or whitespace are ignored too, since the browser splits the
-features string on all three.
+`popoutWindowFeatures` adds entries to the `window.open` features string of
+every popout, including ones restored from a saved layout. `extraWindowFeatures`
+on `addPopoutGroup` adds them for one call and overrides the component-level
+entries. Booleans are written as `1` and `0`.
+
+Some entries are dropped with a warning: the geometry keys (`top`, `left`,
+`width`, `height` and their aliases, in any letter case), which come from the
+popout's placement; `noopener` and `noreferrer`, which stop `window.open`
+returning the window; and anything containing `,`, `=` or whitespace, which the
+browser treats as separators.
 
 ```ts
 const api = createDockview(element, {
@@ -247,15 +230,11 @@ api.addPopoutGroup(group, { extraWindowFeatures: { frame: false } });
 
 ### Electron
 
-In Electron, open popouts from the renderer and shape them from the main
-process. For a same-origin URL, `window.open` in the renderer returns a
-`Window` in the same process, which is what Dockview needs to move a group
-into. The main process cannot open the window for the renderer: a
-`BrowserWindow` it creates has no `Window` the renderer can reach, so a
-`popoutWindowFactory` that asks the main process for a window has nothing to
-return. Instead, mark popout windows with `popoutWindowFeatures` and match on
-the marker in `setWindowOpenHandler`. Electron also reads window options such as
-`frame` from the features string.
+Open popouts from the renderer and shape them in the main process. A
+`BrowserWindow` that the main process creates is not a `Window` the renderer can
+return from `popoutWindowFactory`. Instead, mark popouts with
+`popoutWindowFeatures` and match the marker in `setWindowOpenHandler`. Electron
+also reads options such as `frame` from the features string.
 
 ```ts
 // main process
