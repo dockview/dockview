@@ -14,7 +14,7 @@ import {
     populateEdgeGroups,
     setupEdgeGroups,
 } from './defaultLayout';
-import { usePopover } from './gridActions';
+import { usePopover } from './popover';
 import { PanelBuilder } from './panelBuilder';
 
 // The demo's side panel, organised by what the visitor is trying to do:
@@ -22,9 +22,8 @@ import { PanelBuilder } from './panelBuilder';
 //   Layout     - add things, edge groups, save / restore
 //   Docking    - dockview features to switch on and off
 //   Developer  - debug overlay and event log
-//   Shortcuts  - keyboard reference
-// `layout="tabs"` shows one section at a time behind a tab strip;
-// `layout="stack"` shows them all in one scrolling column.
+//   Shortcuts  - keyboard reference, behind the keyboard button in the header
+// The first four stack in one scrolling column.
 
 const STORAGE_KEY = 'dv-demo-state-v9';
 
@@ -34,7 +33,6 @@ export type ControlsPanelProps = {
     api?: DockviewApi;
     activePanel?: string;
     activeGroup?: string;
-    layout?: 'stack' | 'tabs';
     hasCustomWatermark: boolean;
     toggleCustomWatermark: () => void;
     hasCustomGhost: boolean;
@@ -926,18 +924,13 @@ const ShortcutsSection = () => (
 
 // ── Panel shell ──────────────────────────────────────────────────────────────
 
-type TabId = 'selection' | 'layout' | 'options' | 'keys';
-
 export const ControlsPanel = (props: ControlsPanelProps) => {
-    const [tab, setTab] = React.useState<TabId>('selection');
+    const [showKeys, setShowKeys] = React.useState(false);
     if (!props.open) return null;
-    const mode = props.layout ?? 'stack';
 
-    const sections: { id: TabId; title: string; icon: string; body: React.ReactNode }[] = [
+    const sections: { title: string; body: React.ReactNode }[] = [
         {
-            id: 'selection',
             title: 'Selection',
-            icon: 'select',
             body: (
                 <SelectionSection
                     api={props.api}
@@ -946,41 +939,7 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
                 />
             ),
         },
-        {
-            id: 'layout',
-            title: 'Layout',
-            icon: 'dashboard_customize',
-            body: <LayoutSection api={props.api} />,
-        },
-        {
-            id: 'options',
-            title: 'Options',
-            icon: 'toggle_on',
-            body: (
-                <>
-                    <DockingSection {...props} />
-                    <div
-                        style={{
-                            margin: '12px 0 4px',
-                            borderTop: `1px solid ${SB.border}`,
-                        }}
-                    />
-                    <SubLabel>Developer</SubLabel>
-                    <DeveloperSection {...props} />
-                </>
-            ),
-        },
-        {
-            id: 'keys',
-            title: 'Keyboard',
-            icon: 'keyboard',
-            body: <ShortcutsSection />,
-        },
-    ];
-
-    const stackSections: { title: string; body: React.ReactNode }[] = [
-        { title: 'Selection', body: sections[0].body },
-        { title: 'Layout', body: sections[1].body },
+        { title: 'Layout', body: <LayoutSection api={props.api} /> },
         { title: 'Docking options', body: <DockingSection {...props} /> },
         { title: 'Developer', body: <DeveloperSection {...props} /> },
     ];
@@ -1019,75 +978,26 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
                 >
                     Controls
                 </span>
-                {mode === 'stack' && (
-                    <IconBtn
-                        icon="keyboard"
-                        title="Keyboard shortcuts"
-                        active={tab === 'keys'}
-                        onClick={() =>
-                            setTab((t) => (t === 'keys' ? 'selection' : 'keys'))
-                        }
-                    />
-                )}
+                <IconBtn
+                    icon="keyboard"
+                    title="Keyboard shortcuts"
+                    active={showKeys}
+                    onClick={() => setShowKeys((v) => !v)}
+                />
                 <IconBtn onClick={props.onClose} icon="close" title="Close" />
             </div>
-
-            {mode === 'tabs' && (
-                <div
-                    role="tablist"
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                        borderBottom: `1px solid ${SB.border}`,
-                        flexShrink: 0,
-                    }}
-                >
-                    {sections.map((s) => {
-                        const on = s.id === tab;
-                        return (
-                            <button
-                                key={s.id}
-                                role="tab"
-                                aria-selected={on}
-                                onClick={() => setTab(s.id)}
-                                style={{
-                                    height: 'auto', // the demo fixes buttons at 25px
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    alignItems: 'center',
-                                    gap: 2,
-                                    padding: '8px 0 7px',
-                                    fontSize: 11,
-                                    fontWeight: on ? 700 : 500,
-                                    fontFamily: SB.ui,
-                                    background: 'none',
-                                    border: 'none',
-                                    borderBottom: `2px solid ${on ? SB.accent : 'transparent'}`,
-                                    color: on ? SB.heading : SB.muted,
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <Icon name={s.icon} size={18} />
-                                {s.title}
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
 
             <div
                 className="dv-trade-scroll"
                 style={{ flexGrow: 1, overflowY: 'auto' }}
             >
-                {mode === 'tabs' ? (
-                    <Section last>{sections.find((s) => s.id === tab)!.body}</Section>
-                ) : tab === 'keys' ? (
+                {showKeys ? (
                     <Section last>
                         <SectionHeading
                             right={
                                 <button
                                     type="button"
-                                    onClick={() => setTab('selection')}
+                                    onClick={() => setShowKeys(false)}
                                     style={{
                                         height: 'auto', // the demo fixes buttons at 25px
                                         background: 'none',
@@ -1108,8 +1018,8 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
                         <ShortcutsSection />
                     </Section>
                 ) : (
-                    stackSections.map((s, i) => (
-                        <Section key={s.title} last={i === stackSections.length - 1}>
+                    sections.map((s, i) => (
+                        <Section key={s.title} last={i === sections.length - 1}>
                             <SectionHeading>{s.title}</SectionHeading>
                             {s.body}
                         </Section>

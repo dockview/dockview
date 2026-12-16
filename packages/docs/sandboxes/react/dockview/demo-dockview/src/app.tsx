@@ -1168,13 +1168,6 @@ const DockviewDemo = (props: {
                 <ControlsPanel
                     open={props.showSidebar ?? false}
                     onClose={props.onCloseSidebar ?? (() => {})}
-                    layout={
-                        new URLSearchParams(window.location.search).get(
-                            'sidebar'
-                        ) === 'tabs'
-                            ? 'tabs'
-                            : 'stack'
-                    }
                     api={api}
                     activePanel={activePanel}
                     activeGroup={activeGroup}
