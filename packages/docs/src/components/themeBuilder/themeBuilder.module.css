@@ -139,8 +139,8 @@
 .editCount {
     font-size: 0.7rem;
     font-weight: 600;
-    padding: 1px 7px;
-    border-radius: 999px;
+    padding: 0 5px;
+    border-radius: 3px;
     background: var(--dv-accent-soft);
     color: var(--dv-accent);
 }

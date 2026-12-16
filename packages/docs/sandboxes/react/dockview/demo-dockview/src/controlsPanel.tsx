@@ -7,7 +7,6 @@ import {
     IDockviewPanel,
 } from 'dockview-react';
 import { SB } from './sidebarTheme';
-import { IconBtn } from './sidebarKit';
 import {
     defaultConfig,
     nextId,
@@ -17,15 +16,19 @@ import {
 import { usePopover } from './popover';
 import { PanelBuilder } from './panelBuilder';
 
-// The demo's side panel, organised by what the visitor is trying to do:
-//   Selection  - act on the focused tab and its group
-//   Layout     - add things, edge groups, save / restore
-//   Docking    - dockview features to switch on and off
-//   Developer  - debug overlay and event log
-//   Shortcuts  - keyboard reference, behind the keyboard button in the header
-// The first four stack in one scrolling column.
+// The demo's side panel, laid out like an inspector:
+//   Selection  - the focused tab and its group, with their actions
+//   Layout     - add panels and groups, edge groups, save / restore
+//   Options    - dockview options, each labelled with the prop it sets
+//   Developer  - demo-only debugging aids
+// Keyboard shortcuts sit behind the keyboard button in the header.
+//
+// Buttons carry `dv-cp-*` classes for hover and focus states (see app.scss);
+// everything else is inline so the panel also works in the CodeSandbox build.
 
 const STORAGE_KEY = 'dv-demo-state-v9';
+
+const RADIUS = 4;
 
 export type ControlsPanelProps = {
     open: boolean;
@@ -51,152 +54,138 @@ export type ControlsPanelProps = {
 
 // ── Primitives ───────────────────────────────────────────────────────────────
 
-const Icon = (props: { name: string; size?: number; color?: string }) => (
-    <span
-        className="material-symbols-outlined"
-        aria-hidden="true"
+// The demo styles every <button> (fixed height, fill, outline). Each button
+// here resets those inline so only the panel's own look applies.
+const buttonReset: React.CSSProperties = {
+    height: 'auto',
+    margin: 0,
+    outline: 'none',
+    border: 'none',
+    background: 'none',
+    fontFamily: SB.ui,
+    cursor: 'pointer',
+};
+
+const Code = (props: { children: React.ReactNode }) => (
+    <code
         style={{
-            fontSize: props.size ?? 16,
-            color: props.color,
-            lineHeight: 1,
+            fontFamily: SB.mono,
+            fontSize: 11,
+            color: SB.muted,
+            background: 'none',
+            border: 'none',
+            padding: 0,
         }}
     >
-        {props.name}
-    </span>
+        {props.children}
+    </code>
 );
 
-const SectionHeading = (props: {
+const Section = (props: {
+    title: string;
     children: React.ReactNode;
-    right?: React.ReactNode;
+    last?: boolean;
 }) => (
-    <div
+    <section
         style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            margin: '0 0 8px',
+            padding: '12px 14px 14px',
+            borderBottom: props.last ? 'none' : `1px solid ${SB.border}`,
         }}
     >
         <h3
             style={{
-                margin: 0,
-                flex: 1,
+                margin: '0 0 10px',
                 fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
+                fontWeight: 600,
+                letterSpacing: '0.04em',
                 textTransform: 'uppercase',
                 color: SB.muted,
                 fontFamily: SB.ui,
             }}
         >
-            {props.children}
+            {props.title}
         </h3>
-        {props.right}
-    </div>
-);
-
-const Section = (props: { children: React.ReactNode; last?: boolean }) => (
-    <section
-        style={{
-            padding: '14px 14px 16px',
-            borderBottom: props.last ? 'none' : `1px solid ${SB.border}`,
-        }}
-    >
         {props.children}
     </section>
 );
 
-const SubLabel = (props: { children: React.ReactNode }) => (
-    <div
-        style={{
-            fontSize: 11.5,
-            color: SB.muted,
-            fontFamily: SB.ui,
-            margin: '12px 0 6px',
-        }}
-    >
-        {props.children}
-    </div>
-);
-
-type ActionTone = 'default' | 'danger';
-
-// A labelled action. Icon above a short label, so a row of them reads as a
-// toolbar without relying on hover titles.
-const Action = (props: {
-    icon: string;
-    label: string;
-    onClick: () => void;
-    pressed?: boolean;
-    disabled?: boolean;
-    tone?: ActionTone;
-    title?: string;
-}) => {
-    const pressed = !!props.pressed;
-    const danger = props.tone === 'danger';
-    return (
-        <button
-            type="button"
-            onClick={props.onClick}
-            disabled={props.disabled}
-            aria-pressed={props.pressed === undefined ? undefined : pressed}
-            title={props.title ?? props.label}
-            style={{
-                height: 'auto', // the demo fixes buttons at 25px
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                padding: '7px 4px 6px',
-                minWidth: 0,
-                fontSize: 10.5,
-                fontWeight: 600,
-                fontFamily: SB.ui,
-                borderRadius: SB.radiusSm,
-                border: `1px solid ${pressed ? SB.accent : SB.border}`,
-                background: pressed ? SB.accentSoft : SB.surface,
-                color: props.disabled
-                    ? SB.faint
-                    : pressed
-                      ? SB.accent
-                      : danger
-                        ? 'var(--ifm-color-danger, #e5484d)'
-                        : SB.text,
-                cursor: props.disabled ? 'default' : 'pointer',
-                opacity: props.disabled ? 0.6 : 1,
-                whiteSpace: 'nowrap',
-            }}
-        >
-            <Icon name={props.icon} size={17} />
-            <span
-                style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    maxWidth: '100%',
-                }}
-            >
-                {props.label}
-            </span>
-        </button>
-    );
-};
-
-const ActionGrid = (props: { children: React.ReactNode; columns?: number }) => (
+// A label column on the left, the value or control on the right.
+const Row = (props: { label: string; children: React.ReactNode }) => (
     <div
         style={{
             display: 'grid',
-            gridTemplateColumns: `repeat(${props.columns ?? 4}, minmax(0, 1fr))`,
-            gap: 6,
+            gridTemplateColumns: '44px minmax(0, 1fr)',
+            alignItems: 'center',
+            columnGap: 10,
+            minHeight: 26,
+            margin: '6px 0',
+            fontFamily: SB.ui,
+            fontSize: 12,
+        }}
+    >
+        <span style={{ color: SB.muted }}>{props.label}</span>
+        <div style={{ minWidth: 0 }}>{props.children}</div>
+    </div>
+);
+
+// Adjoining text buttons sharing one border, like an editor toolbar.
+const ButtonGroup = (props: { children: React.ReactNode; label: string }) => (
+    <div
+        role="group"
+        aria-label={props.label}
+        style={{
+            display: 'flex',
+            border: `1px solid ${SB.borderStrong}`,
+            borderRadius: RADIUS,
+            overflow: 'hidden',
         }}
     >
         {props.children}
     </div>
 );
 
-const Toggle = (props: {
+const GroupButton = (props: {
     label: string;
-    description?: string;
+    onClick: () => void;
+    title?: string;
+    pressed?: boolean;
+    disabled?: boolean;
+    danger?: boolean;
+}) => (
+    <button
+        type="button"
+        className={`dv-cp-btn${props.danger ? ' dv-cp-danger' : ''}`}
+        onClick={props.onClick}
+        disabled={props.disabled}
+        title={props.title}
+        aria-pressed={props.pressed}
+        style={{
+            ...buttonReset,
+            flex: '1 1 0',
+            minWidth: 0,
+            padding: '5px 4px',
+            fontSize: 11.5,
+            fontWeight: 500,
+            whiteSpace: 'nowrap',
+            borderLeft: `1px solid ${SB.borderStrong}`,
+            marginLeft: -1,
+            background: props.pressed ? SB.accentSoft : 'transparent',
+            color: props.disabled
+                ? SB.faint
+                : props.pressed
+                  ? SB.accent
+                  : SB.text,
+            cursor: props.disabled ? 'default' : 'pointer',
+        }}
+    >
+        {props.label}
+    </button>
+);
+
+const Switch = (props: {
+    label: string;
+    code?: string;
+    hint: string;
     checked: boolean;
     onChange: () => void;
 }) => (
@@ -204,58 +193,53 @@ const Toggle = (props: {
         type="button"
         role="switch"
         aria-checked={props.checked}
+        className="dv-cp-row"
         onClick={props.onChange}
+        title={props.hint}
         style={{
-            height: 'auto', // the demo fixes buttons at 25px
+            ...buttonReset,
             display: 'flex',
-            alignItems: 'flex-start',
-            gap: 12,
-            width: '100%',
-            padding: '7px 0',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
+            alignItems: 'center',
+            gap: 10,
+            width: 'calc(100% + 12px)',
+            margin: '0 -6px',
+            padding: '5px 6px',
+            borderRadius: RADIUS,
             textAlign: 'left',
-            fontFamily: SB.ui,
         }}
     >
         <span style={{ flex: 1, minWidth: 0 }}>
             <span
                 style={{
                     display: 'block',
-                    fontSize: 12.5,
-                    fontWeight: 600,
+                    fontSize: 12,
                     color: SB.heading,
                 }}
             >
                 {props.label}
             </span>
-            {props.description && (
-                <span
-                    style={{
-                        display: 'block',
-                        fontSize: 11.5,
-                        lineHeight: 1.4,
-                        color: SB.muted,
-                        marginTop: 1,
-                    }}
-                >
-                    {props.description}
-                </span>
-            )}
+            <span style={{ display: 'block', lineHeight: 1.5 }}>
+                {props.code ? (
+                    <Code>{props.code}</Code>
+                ) : (
+                    <span style={{ fontSize: 11, color: SB.muted }}>
+                        {props.hint}
+                    </span>
+                )}
+            </span>
         </span>
         <span
             aria-hidden="true"
             style={{
-                marginTop: 2,
-                width: 30,
-                height: 18,
+                width: 26,
+                height: 14,
                 borderRadius: 999,
                 flexShrink: 0,
                 position: 'relative',
-                background: props.checked ? SB.accent : SB.surface,
+                boxSizing: 'border-box',
+                background: props.checked ? SB.accent : 'transparent',
                 border: `1px solid ${props.checked ? SB.accent : SB.borderStrong}`,
-                transition: 'background 0.15s, border-color 0.15s',
+                transition: 'background 0.12s, border-color 0.12s',
             }}
         >
             <span
@@ -263,11 +247,11 @@ const Toggle = (props: {
                     position: 'absolute',
                     top: 2,
                     left: props.checked ? 14 : 2,
-                    width: 12,
-                    height: 12,
+                    width: 8,
+                    height: 8,
                     borderRadius: 999,
                     background: props.checked ? SB.accentContrast : SB.muted,
-                    transition: 'left 0.15s',
+                    transition: 'left 0.12s',
                 }}
             />
         </span>
@@ -277,72 +261,54 @@ const Toggle = (props: {
 const Segments = <T extends string>(props: {
     label: string;
     value: T;
-    options: { value: T; label: string; icon?: string }[];
+    options: { value: T; label: string }[];
     onChange: (v: T) => void;
 }) => (
-    <div
-        role="radiogroup"
-        aria-label={props.label}
-        style={{
-            display: 'grid',
-            gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))`,
-            gap: 2,
-            padding: 2,
-            borderRadius: SB.radiusSm,
-            border: `1px solid ${SB.border}`,
-            background: SB.surface,
-        }}
-    >
-        {props.options.map((o) => {
-            const on = o.value === props.value;
-            return (
-                <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => props.onChange(o.value)}
-                    style={{
-                        height: 'auto', // the demo fixes buttons at 25px
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 4,
-                        padding: '4px 6px',
-                        fontSize: 11,
-                        fontWeight: on ? 600 : 500,
-                        fontFamily: SB.ui,
-                        border: 'none',
-                        borderRadius: 6,
-                        cursor: 'pointer',
-                        background: on ? SB.card : 'transparent',
-                        color: on ? SB.heading : SB.muted,
-                        boxShadow: on ? SB.shadowSm : 'none',
-                    }}
-                >
-                    {o.icon && <Icon name={o.icon} size={14} />}
-                    {o.label}
-                </button>
-            );
-        })}
-    </div>
+    <ButtonGroup label={props.label}>
+        {props.options.map((o) => (
+            <GroupButton
+                key={o.value}
+                label={o.label}
+                pressed={o.value === props.value}
+                onClick={() => props.onChange(o.value)}
+            />
+        ))}
+    </ButtonGroup>
 );
 
-const EmptyHint = (props: { children: React.ReactNode }) => (
-    <div
+const HeaderButton = (props: {
+    icon: string;
+    title: string;
+    onClick: () => void;
+    pressed?: boolean;
+}) => (
+    <button
+        type="button"
+        className="dv-cp-btn"
+        onClick={props.onClick}
+        title={props.title}
+        aria-label={props.title}
+        aria-pressed={props.pressed}
         style={{
-            padding: '12px',
-            borderRadius: SB.radiusSm,
-            border: `1px dashed ${SB.border}`,
-            fontSize: 12,
-            lineHeight: 1.45,
-            color: SB.muted,
-            fontFamily: SB.ui,
-            textAlign: 'center',
+            ...buttonReset,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 26,
+            height: 26,
+            borderRadius: RADIUS,
+            color: props.pressed ? SB.accent : SB.muted,
+            background: props.pressed ? SB.accentSoft : 'transparent',
         }}
     >
-        {props.children}
-    </div>
+        <span
+            className="material-symbols-outlined"
+            aria-hidden="true"
+            style={{ fontSize: 17 }}
+        >
+            {props.icon}
+        </span>
+    </button>
 );
 
 // Re-render whenever the layout changes, so titles, counts and locations stay
@@ -364,69 +330,7 @@ function useLayoutTick(api?: DockviewApi) {
 
 // ── Selection ────────────────────────────────────────────────────────────────
 
-const locationLabel = (group: DockviewGroupPanel) => {
-    switch (group.api.location.type) {
-        case 'floating':
-            return 'Floating';
-        case 'popout':
-            return 'Popout window';
-        default:
-            return 'Docked';
-    }
-};
-
-const SelectionCard = (props: {
-    kind: string;
-    title: string;
-    meta: string;
-}) => (
-    <div
-        style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: 8,
-            marginBottom: 8,
-            fontFamily: SB.ui,
-        }}
-    >
-        <span
-            style={{
-                fontSize: 10.5,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                color: SB.faint,
-                width: 40,
-                flexShrink: 0,
-            }}
-        >
-            {props.kind}
-        </span>
-        <span
-            style={{
-                fontSize: 13,
-                fontWeight: 700,
-                color: SB.heading,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                minWidth: 0,
-            }}
-        >
-            {props.title}
-        </span>
-        <span
-            style={{
-                marginLeft: 'auto',
-                fontSize: 11,
-                color: SB.muted,
-                whiteSpace: 'nowrap',
-            }}
-        >
-            {props.meta}
-        </span>
-    </div>
-);
+const locationOf = (group: DockviewGroupPanel) => group.api.location.type;
 
 const SelectionSection = (props: {
     api?: DockviewApi;
@@ -444,10 +348,16 @@ const SelectionSection = (props: {
 
     if (!api || (!panel && !group)) {
         return (
-            <EmptyHint>
-                Click a tab to select it. Its panel and group actions appear
-                here.
-            </EmptyHint>
+            <p
+                style={{
+                    margin: 0,
+                    fontSize: 12,
+                    color: SB.muted,
+                    fontFamily: SB.ui,
+                }}
+            >
+                Click a tab in the dock to inspect it.
+            </p>
         );
     }
 
@@ -455,47 +365,78 @@ const SelectionSection = (props: {
         <>
             {panel && (
                 <>
-                    <SelectionCard
-                        kind="Tab"
-                        title={panel.title ?? panel.id}
-                        meta={`id: ${panel.id}`}
-                    />
-                    <ActionGrid columns={3}>
-                        <Action
-                            icon="ad_group"
+                    <Row label="Panel">
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'baseline',
+                                gap: 8,
+                            }}
+                        >
+                            <span
+                                style={{
+                                    color: SB.heading,
+                                    fontWeight: 600,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                {panel.title ?? panel.id}
+                            </span>
+                            <span style={{ marginLeft: 'auto' }}>
+                                <Code>{panel.id}</Code>
+                            </span>
+                        </div>
+                    </Row>
+                    <ButtonGroup label="Panel actions">
+                        <GroupButton
                             label="Float"
-                            title="Move this tab into a floating group"
+                            title="api.addFloatingGroup(panel)"
                             onClick={() => api.addFloatingGroup(panel)}
                         />
-                        <Action
-                            icon="open_in_new"
+                        <GroupButton
                             label="Pop out"
-                            title="Move this tab into a new browser window"
+                            title="api.addPopoutGroup(panel)"
                             onClick={() => api.addPopoutGroup(panel)}
                         />
-                        <Action
-                            icon="close"
+                        <GroupButton
                             label="Close"
-                            tone="danger"
+                            title="panel.api.close()"
+                            danger
                             onClick={() => panel.api.close()}
                         />
-                    </ActionGrid>
+                    </ButtonGroup>
                 </>
             )}
 
             {group && (
-                <div style={{ marginTop: panel ? 16 : 0 }}>
-                    <SelectionCard
-                        kind="Group"
-                        title={`${group.panels.length} tab${group.panels.length === 1 ? '' : 's'}`}
-                        meta={locationLabel(group)}
-                    />
-                    <ActionGrid columns={5}>
-                        <Action
-                            icon="ad_group"
+                <div style={{ marginTop: panel ? 14 : 0 }}>
+                    <Row label="Group">
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'baseline',
+                                gap: 8,
+                                color: SB.text,
+                            }}
+                        >
+                            <span>
+                                {group.panels.length}{' '}
+                                {group.panels.length === 1 ? 'panel' : 'panels'}
+                                <span style={{ color: SB.faint }}> · </span>
+                                <Code>{locationOf(group)}</Code>
+                            </span>
+                            <span style={{ marginLeft: 'auto' }}>
+                                <Code>{group.id}</Code>
+                            </span>
+                        </div>
+                    </Row>
+                    <ButtonGroup label="Group actions">
+                        <GroupButton
                             label="Float"
-                            title="Float the whole group"
-                            pressed={group.api.location.type === 'floating'}
+                            title="api.addFloatingGroup(group)"
+                            pressed={locationOf(group) === 'floating'}
                             onClick={() =>
                                 api.addFloatingGroup(group, {
                                     position: { bottom: 50, right: 50 },
@@ -504,21 +445,15 @@ const SelectionSection = (props: {
                                 })
                             }
                         />
-                        <Action
-                            icon="open_in_new"
+                        <GroupButton
                             label="Pop out"
-                            title="Move the whole group into a new window"
-                            pressed={group.api.location.type === 'popout'}
+                            title="api.addPopoutGroup(group)"
+                            pressed={locationOf(group) === 'popout'}
                             onClick={() => api.addPopoutGroup(group)}
                         />
-                        <Action
-                            icon={
-                                group.api.isMaximized()
-                                    ? 'fullscreen_exit'
-                                    : 'fullscreen'
-                            }
-                            label={group.api.isMaximized() ? 'Restore' : 'Expand'}
-                            title="Maximise the group to fill the dock"
+                        <GroupButton
+                            label="Expand"
+                            title="group.api.maximize()"
                             pressed={group.api.isMaximized()}
                             onClick={() =>
                                 group.api.isMaximized()
@@ -526,34 +461,34 @@ const SelectionSection = (props: {
                                     : group.api.maximize()
                             }
                         />
-                        <Action
-                            icon="visibility_off"
+                        <GroupButton
                             label="Hide"
-                            title="Hide the group (it keeps its place in the layout)"
+                            title="group.api.setVisible(false)"
                             pressed={!group.api.isVisible}
                             onClick={() =>
                                 group.api.setVisible(!group.api.isVisible)
                             }
                         />
-                        <Action
-                            icon="close"
+                        <GroupButton
                             label="Close"
-                            tone="danger"
+                            title="group.api.close()"
+                            danger
                             onClick={() => group.api.close()}
                         />
-                    </ActionGrid>
-                    <SubLabel>Tab bar position</SubLabel>
-                    <Segments<DockviewHeaderPosition>
-                        label="Tab bar position"
-                        value={group.api.getHeaderPosition()}
-                        options={[
-                            { value: 'top', label: 'Top' },
-                            { value: 'bottom', label: 'Bottom' },
-                            { value: 'left', label: 'Left' },
-                            { value: 'right', label: 'Right' },
-                        ]}
-                        onChange={(v) => group.api.setHeaderPosition(v)}
-                    />
+                    </ButtonGroup>
+                    <Row label="Tab bar">
+                        <Segments<DockviewHeaderPosition>
+                            label="Tab bar position"
+                            value={group.api.getHeaderPosition()}
+                            options={[
+                                { value: 'top', label: 'Top' },
+                                { value: 'bottom', label: 'Bottom' },
+                                { value: 'left', label: 'Left' },
+                                { value: 'right', label: 'Right' },
+                            ]}
+                            onChange={(v) => group.api.setHeaderPosition(v)}
+                        />
+                    </Row>
                 </div>
             )}
         </>
@@ -564,7 +499,7 @@ const SelectionSection = (props: {
 
 const EDGES: EdgeGroupPosition[] = ['top', 'right', 'bottom', 'left'];
 
-// A miniature of the dock: click an edge bar to add or remove that edge group.
+// A miniature of the dock: click an edge to add or remove that edge group.
 const EdgeDiagram = (props: { api: DockviewApi }) => {
     useLayoutTick(props.api);
     const on = (p: EdgeGroupPosition) =>
@@ -589,10 +524,7 @@ const EdgeDiagram = (props: { api: DockviewApi }) => {
         });
     };
 
-    const bar = (
-        position: EdgeGroupPosition,
-        style: React.CSSProperties
-    ) => {
+    const bar = (position: EdgeGroupPosition, style: React.CSSProperties) => {
         const active = on(position);
         return (
             <button
@@ -601,68 +533,61 @@ const EdgeDiagram = (props: { api: DockviewApi }) => {
                 role="switch"
                 aria-checked={active}
                 aria-label={`${position} edge group`}
-                title={`${active ? 'Remove' : 'Add'} the ${position} edge group`}
+                title={`api.${active ? 'removeEdgeGroup' : 'addEdgeGroup'}('${position}')`}
+                className="dv-cp-edge"
                 onClick={() => toggle(position)}
                 style={{
-                    height: 'auto', // the demo fixes buttons at 25px
+                    ...buttonReset,
                     position: 'absolute',
-                    border: `1px solid ${active ? SB.accent : SB.muted}`,
-                    background: active ? SB.accent : 'transparent',
-                    borderStyle: active ? 'solid' : 'dashed',
-                    borderRadius: 4,
-                    cursor: 'pointer',
                     padding: 0,
+                    boxSizing: 'border-box',
+                    borderRadius: 2,
+                    border: active
+                        ? `1px solid ${SB.accent}`
+                        : `1px dashed ${SB.muted}`,
+                    background: active ? SB.accent : 'transparent',
                     ...style,
                 }}
             />
         );
     };
 
-    const count = EDGES.filter(on).length;
+    const active = EDGES.filter(on);
 
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div
                 style={{
                     position: 'relative',
-                    width: 96,
-                    height: 66,
+                    width: 64,
+                    height: 44,
                     flexShrink: 0,
-                    borderRadius: 6,
-                    background: SB.surface,
-                    border: `1px solid ${SB.border}`,
+                    boxSizing: 'border-box',
+                    borderRadius: RADIUS,
+                    border: `1px solid ${SB.borderStrong}`,
                 }}
             >
-                {bar('top', { top: 4, left: 18, right: 18, height: 9 })}
-                {bar('bottom', { bottom: 4, left: 18, right: 18, height: 9 })}
-                {bar('left', { left: 4, top: 4, bottom: 4, width: 10 })}
-                {bar('right', { right: 4, top: 4, bottom: 4, width: 10 })}
+                {bar('top', { top: 3, left: 12, right: 12, height: 7 })}
+                {bar('bottom', { bottom: 3, left: 12, right: 12, height: 7 })}
+                {bar('left', { left: 3, top: 3, bottom: 3, width: 7 })}
+                {bar('right', { right: 3, top: 3, bottom: 3, width: 7 })}
+            </div>
+            <span style={{ lineHeight: 1.45, minWidth: 0 }}>
+                {active.length === 0 ? (
+                    <span style={{ color: SB.muted }}>None</span>
+                ) : (
+                    <Code>{active.join(', ')}</Code>
+                )}
                 <span
-                    aria-hidden="true"
                     style={{
-                        position: 'absolute',
-                        left: 18,
-                        right: 18,
-                        top: 17,
-                        bottom: 17,
-                        borderRadius: 3,
-                        background: SB.border,
+                        display: 'block',
+                        fontSize: 11,
+                        color: SB.muted,
                     }}
-                />
-            </div>
-            <div
-                style={{
-                    fontSize: 11.5,
-                    lineHeight: 1.45,
-                    color: SB.muted,
-                    fontFamily: SB.ui,
-                }}
-            >
-                <div style={{ color: SB.heading, fontWeight: 600 }}>
-                    {count === 0 ? 'No edge groups' : `${count} of 4 edges on`}
-                </div>
-                Click an edge to add or remove a collapsible edge group.
-            </div>
+                >
+                    Click an edge to toggle it
+                </span>
+            </span>
         </div>
     );
 };
@@ -673,10 +598,10 @@ const LayoutSection = (props: { api?: DockviewApi }) => {
     const [hasSaved, setHasSaved] = React.useState(
         () => !!localStorage.getItem(STORAGE_KEY)
     );
-    const [flash, setFlash] = React.useState<string | null>(null);
+    const [status, setStatus] = React.useState<string | null>(null);
     const say = (text: string) => {
-        setFlash(text);
-        window.setTimeout(() => setFlash(null), 1600);
+        setStatus(text);
+        window.setTimeout(() => setStatus(null), 1600);
     };
 
     if (!api) return null;
@@ -692,7 +617,7 @@ const LayoutSection = (props: { api?: DockviewApi }) => {
     const save = () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(api.toJSON()));
         setHasSaved(true);
-        say('Layout saved in this browser');
+        say('Saved to localStorage');
     };
 
     const restore = () => {
@@ -700,7 +625,7 @@ const LayoutSection = (props: { api?: DockviewApi }) => {
         if (!state) return;
         try {
             api.fromJSON(JSON.parse(state));
-            say('Saved layout restored');
+            say('Restored');
         } catch (err) {
             console.error('failed to load state', err);
             localStorage.removeItem(STORAGE_KEY);
@@ -714,112 +639,126 @@ const LayoutSection = (props: { api?: DockviewApi }) => {
             setupEdgeGroups(api);
             defaultConfig(api);
             populateEdgeGroups(api);
-            say('Default layout restored');
+            say('Default layout loaded');
         } catch {}
     };
 
     return (
         <>
-            <SubLabel>Add</SubLabel>
-            <ActionGrid columns={4}>
-                <Action icon="tab" label="Tab" onClick={() => addPanel()} />
-                <Action
-                    icon="dashboard"
-                    label="Nested"
-                    title="Add a tab that contains its own dockview"
-                    onClick={() => addPanel(true)}
-                />
-                <Action
-                    icon="add_box"
-                    label="Group"
-                    title="Add an empty group"
-                    onClick={() => api.addGroup()}
-                />
-                <Action
-                    icon="edit_note"
-                    label="Custom…"
-                    title="Choose the id, title, position and renderer"
-                    onClick={() =>
-                        popover.open(({ close }) => (
-                            <PanelBuilder api={api} done={close} />
-                        ))
-                    }
-                />
-            </ActionGrid>
-
-            <SubLabel>Edge groups</SubLabel>
-            <EdgeDiagram api={api} />
-
-            <SubLabel>
-                Saved layout
-                {flash && (
-                    <span style={{ color: SB.accent, marginLeft: 8 }}>
-                        {flash}
-                    </span>
-                )}
-            </SubLabel>
-            <ActionGrid columns={4}>
-                <Action icon="save" label="Save" onClick={save} />
-                <Action
-                    icon="history"
-                    label="Restore"
-                    disabled={!hasSaved}
-                    title={
-                        hasSaved
-                            ? 'Load the layout you saved'
-                            : 'Save a layout first'
-                    }
-                    onClick={restore}
-                />
-                <Action
-                    icon="restart_alt"
-                    label="Default"
-                    title="Go back to the layout the demo started with"
-                    onClick={resetToDefault}
-                />
-                <Action
-                    icon="delete_sweep"
-                    label="Clear"
-                    tone="danger"
-                    title="Remove every panel"
-                    onClick={() => api.clear()}
-                />
-            </ActionGrid>
+            <Row label="Add">
+                <ButtonGroup label="Add">
+                    <GroupButton
+                        label="Panel"
+                        title="api.addPanel({ ... })"
+                        onClick={() => addPanel()}
+                    />
+                    <GroupButton
+                        label="Nested"
+                        title="A panel that hosts its own dockview"
+                        onClick={() => addPanel(true)}
+                    />
+                    <GroupButton
+                        label="Group"
+                        title="api.addGroup()"
+                        onClick={() => api.addGroup()}
+                    />
+                    <GroupButton
+                        label="Custom"
+                        title="Set the id, title, position and renderer"
+                        onClick={() =>
+                            popover.open(({ close }) => (
+                                <PanelBuilder api={api} done={close} />
+                            ))
+                        }
+                    />
+                </ButtonGroup>
+            </Row>
+            <Row label="Edges">
+                <EdgeDiagram api={api} />
+            </Row>
+            <Row label="State">
+                <ButtonGroup label="Layout state">
+                    <GroupButton
+                        label="Save"
+                        title="api.toJSON() to localStorage"
+                        onClick={save}
+                    />
+                    <GroupButton
+                        label="Restore"
+                        title={
+                            hasSaved
+                                ? 'api.fromJSON(saved)'
+                                : 'Nothing saved yet'
+                        }
+                        disabled={!hasSaved}
+                        onClick={restore}
+                    />
+                    <GroupButton
+                        label="Default"
+                        title="Rebuild the layout the demo starts with"
+                        onClick={resetToDefault}
+                    />
+                    <GroupButton
+                        label="Clear"
+                        title="api.clear()"
+                        danger
+                        onClick={() => api.clear()}
+                    />
+                </ButtonGroup>
+            </Row>
+            {status && (
+                <div
+                    role="status"
+                    style={{
+                        paddingLeft: 54,
+                        fontSize: 11,
+                        color: SB.muted,
+                        fontFamily: SB.ui,
+                    }}
+                >
+                    {status}
+                </div>
+            )}
         </>
     );
 };
 
-// ── Docking options / developer ──────────────────────────────────────────────
+// ── Options / developer ──────────────────────────────────────────────────────
 
-const DockingSection = (props: ControlsPanelProps) => (
+const OptionsSection = (props: ControlsPanelProps) => (
     <>
-        <Toggle
+        <Switch
             label="Smart guides"
-            description="Snap lines when moving and resizing floating groups."
+            code="smartGuides"
+            hint="Snap lines while moving and resizing floating groups"
             checked={props.smartGuides}
             onChange={props.onToggleSmartGuides}
         />
-        <Toggle
+        <Switch
             label="Drop compass"
-            description="Show a compass of drop targets while dragging a tab."
+            code="dndCompass"
+            hint="Show drop targets as a compass while dragging a tab"
             checked={props.dndCompass}
             onChange={props.onToggleDndCompass}
         />
-        <Toggle
+        <Switch
             label="Proportional resizing"
-            description="Groups keep their share of space when the window resizes."
+            code="proportionalLayout"
+            hint="Groups keep their share of space when the window resizes"
             checked={props.proportionalLayout}
             onChange={props.onToggleProportionalLayout}
         />
-        <Toggle
+        <Switch
             label="Custom drag ghost"
-            description="Replace the browser's drag image with your own element."
+            code="groupDragGhostComponent"
+            hint="Your own element as the drag image when dragging a group"
             checked={props.hasCustomGhost}
             onChange={props.toggleCustomGhost}
         />
-        <Toggle
+        <Switch
             label="Custom watermark"
-            description="What an empty dock shows. Clear the layout to see it."
+            code="watermarkComponent"
+            hint="What an empty dock shows. Clear the layout to see it."
             checked={props.hasCustomWatermark}
             onChange={props.toggleCustomWatermark}
         />
@@ -828,15 +767,15 @@ const DockingSection = (props: ControlsPanelProps) => (
 
 const DeveloperSection = (props: ControlsPanelProps) => (
     <>
-        <Toggle
+        <Switch
             label="Debug overlay"
-            description="Outline groups and show their ids and sizes."
+            hint="Outline groups with their ids and sizes"
             checked={props.debug}
             onChange={props.onToggleDebug}
         />
-        <Toggle
+        <Switch
             label="Event log"
-            description="Stream dockview events into a side panel."
+            hint="Stream dockview events into a side panel"
             checked={props.showLogs}
             onChange={props.onToggleShowLogs}
         />
@@ -847,15 +786,15 @@ const Kbd = (props: { children: React.ReactNode }) => (
     <kbd
         style={{
             display: 'inline-block',
-            padding: '1px 6px',
-            fontSize: 10,
+            padding: '0 5px',
+            fontSize: 10.5,
             fontFamily: SB.mono,
-            lineHeight: '16px',
-            border: `1px solid ${SB.border}`,
-            borderBottomWidth: 2,
-            borderRadius: 4,
-            background: SB.surface,
-            color: SB.muted,
+            lineHeight: '17px',
+            border: `1px solid ${SB.borderStrong}`,
+            borderRadius: 3,
+            background: 'transparent',
+            boxShadow: 'none',
+            color: SB.text,
             whiteSpace: 'nowrap',
         }}
     >
@@ -870,7 +809,7 @@ const SHORTCUT_GROUPS: {
     rows: { label: string; keys: string[] }[];
 }[] = [
     {
-        title: 'Move focus',
+        title: 'Focus',
         rows: [
             { label: 'Next / previous group', keys: ['F6', '⇧ F6'] },
             { label: 'Group in a direction', keys: ['Ctrl ⇧ ←↑↓→'] },
@@ -893,8 +832,20 @@ const SHORTCUT_GROUPS: {
 const ShortcutsSection = () => (
     <>
         {SHORTCUT_GROUPS.map((g, i) => (
-            <div key={g.title} style={{ marginTop: i === 0 ? 0 : 12 }}>
-                <SubLabel>{g.title}</SubLabel>
+            <div key={g.title} style={{ marginTop: i === 0 ? 0 : 16 }}>
+                <h3
+                    style={{
+                        margin: '0 0 6px',
+                        fontSize: 11,
+                        fontWeight: 600,
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        color: SB.muted,
+                        fontFamily: SB.ui,
+                    }}
+                >
+                    {g.title}
+                </h3>
                 {g.rows.map((row) => (
                     <div
                         key={row.label}
@@ -940,7 +891,7 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
             ),
         },
         { title: 'Layout', body: <LayoutSection api={props.api} /> },
-        { title: 'Docking options', body: <DockingSection {...props} /> },
+        { title: 'Options', body: <OptionsSection {...props} /> },
         { title: 'Developer', body: <DeveloperSection {...props} /> },
     ];
 
@@ -948,7 +899,7 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
         <div
             className="dv-sb-panel"
             style={{
-                width: 320,
+                width: 312,
                 background: SB.bg,
                 color: SB.text,
                 borderLeft: `1px solid ${SB.border}`,
@@ -960,31 +911,36 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
         >
             <div
                 style={{
-                    padding: '10px 10px 10px 14px',
+                    height: 40,
+                    padding: '0 8px 0 14px',
                     borderBottom: `1px solid ${SB.border}`,
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 8,
+                    gap: 2,
                     flexShrink: 0,
                 }}
             >
                 <span
                     style={{
                         marginRight: 'auto',
-                        fontSize: 13,
-                        fontWeight: 700,
+                        fontSize: 12.5,
+                        fontWeight: 600,
                         color: SB.heading,
                     }}
                 >
-                    Controls
+                    {showKeys ? 'Keyboard shortcuts' : 'Controls'}
                 </span>
-                <IconBtn
+                <HeaderButton
                     icon="keyboard"
                     title="Keyboard shortcuts"
-                    active={showKeys}
+                    pressed={showKeys}
                     onClick={() => setShowKeys((v) => !v)}
                 />
-                <IconBtn onClick={props.onClose} icon="close" title="Close" />
+                <HeaderButton
+                    icon="close"
+                    title="Close"
+                    onClick={props.onClose}
+                />
             </div>
 
             <div
@@ -992,35 +948,16 @@ export const ControlsPanel = (props: ControlsPanelProps) => {
                 style={{ flexGrow: 1, overflowY: 'auto' }}
             >
                 {showKeys ? (
-                    <Section last>
-                        <SectionHeading
-                            right={
-                                <button
-                                    type="button"
-                                    onClick={() => setShowKeys(false)}
-                                    style={{
-                                        height: 'auto', // the demo fixes buttons at 25px
-                                        background: 'none',
-                                        border: 'none',
-                                        color: SB.accent,
-                                        fontSize: 11.5,
-                                        fontWeight: 600,
-                                        cursor: 'pointer',
-                                        fontFamily: SB.ui,
-                                    }}
-                                >
-                                    Back
-                                </button>
-                            }
-                        >
-                            Keyboard shortcuts
-                        </SectionHeading>
+                    <section style={{ padding: '12px 14px' }}>
                         <ShortcutsSection />
-                    </Section>
+                    </section>
                 ) : (
                     sections.map((s, i) => (
-                        <Section key={s.title} last={i === sections.length - 1}>
-                            <SectionHeading>{s.title}</SectionHeading>
+                        <Section
+                            key={s.title}
+                            title={s.title}
+                            last={i === sections.length - 1}
+                        >
                             {s.body}
                         </Section>
                     ))
