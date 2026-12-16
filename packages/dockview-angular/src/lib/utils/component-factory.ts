@@ -62,7 +62,10 @@ export class AngularFrameworkComponentFactory {
         this.defaultTabComponent = maps.defaultTabComponent;
     }
 
-    createDockviewComponent(options: CreateComponentOptions): IContentRenderer {
+    createDockviewComponent(
+        options: CreateComponentOptions,
+        bindPanelParams = false
+    ): IContentRenderer {
         const component = this.components[options.name];
         if (!component) {
             throw new Error(
@@ -74,6 +77,7 @@ export class AngularFrameworkComponentFactory {
             component,
             injector: this.injector,
             environmentInjector: this.environmentInjector,
+            bindPanelParams,
         });
 
         renderer.init(options);
