@@ -299,7 +299,7 @@ describe('popout window seams', () => {
             const opened = dockview.addPopoutGroup(panel);
             await new Promise((resolve) => setTimeout(resolve, 0));
 
-            expect(oldDocument.body.children.length).toBe(0);
+            expect(oldDocument.body.children).toHaveLength(0);
             expect(win.close).not.toHaveBeenCalled();
 
             win.navigate(newDocument);
@@ -307,7 +307,7 @@ describe('popout window seams', () => {
             await expect(opened).resolves.toBe(true);
             expect(panel.api.location.type).toBe('popout');
             expect(newDocument.body.contains(panel.group.element)).toBe(true);
-            expect(oldDocument.body.children.length).toBe(0);
+            expect(oldDocument.body.children).toHaveLength(0);
             dockview.dispose();
         });
 
@@ -336,7 +336,7 @@ describe('popout window seams', () => {
 
             expect(panel.api.location.type).toBe('popout');
             expect(newDocument.body.contains(panel.group.element)).toBe(true);
-            expect(oldDocument.body.children.length).toBe(0);
+            expect(oldDocument.body.children).toHaveLength(0);
             expect(win.close).not.toHaveBeenCalled();
             dockview.dispose();
         });
