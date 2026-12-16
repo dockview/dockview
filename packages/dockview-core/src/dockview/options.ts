@@ -427,9 +427,12 @@ export interface DockviewOptions {
     popoutUrl?: string;
     /**
      * Supply the popout `Window` yourself instead of dockview calling
-     * `window.open` — e.g. an Electron app routing window creation through
-     * its own logic, an app that pre-opens or reuses windows, or a test
-     * injecting a window. Return `null` (or throw) to signal "blocked":
+     * `window.open` — e.g. an app that pre-opens or reuses windows, one that
+     * tracks every window it opens, or a test injecting a window. In
+     * Electron, open the window in the renderer and shape it from the main
+     * process's `setWindowOpenHandler` (see `popoutWindowFeatures`): a
+     * `BrowserWindow` the main process creates is not a `Window` the
+     * renderer can return here. Return `null` (or throw) to signal "blocked":
      * dockview then runs its existing blocked-popout recovery
      * (`onDidOpenPopoutWindowFail`).
      *

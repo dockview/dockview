@@ -353,8 +353,8 @@ export class PopoutWindow extends CompositeDisposable {
 
         const url = `${this.options.url}`;
         assertSameOriginPopoutUrl(url);
-        // Absolute, so a factory forwarding the request to another process
-        // (an Electron main process, say) receives a usable URL.
+        // Absolute, so a factory gets a URL it can use or compare as is,
+        // whatever page it runs in or passes it on to.
         const resolvedUrl = new URL(url, globalThis.location.href).href;
 
         const box: Box = {

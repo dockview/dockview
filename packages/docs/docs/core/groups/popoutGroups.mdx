@@ -153,18 +153,29 @@ still possible. `onDidAddPopoutGroup` is the opening half of the same pair.
 ## Opening the window yourself
 
 By default Dockview calls `window.open` to create a popout window. A host that
-owns its windows, such as an Electron app routing window creation through its
-main process, an app that pre-opens or reuses windows, or a test that injects a
-window, can supply the `Window` instead with the `popoutWindowFactory` option.
+owns its windows, such as an app that pre-opens or reuses windows, one that
+keeps track of every window it opens, or a test that injects a window, can
+supply the `Window` instead with the `popoutWindowFactory` option.
 
 ```ts
+const popouts = new Set<Window>();
+
 const api = createDockview(element, {
     popoutWindowFactory: (request) => {
         // request.id, request.url (absolute), request.box, request.features
-        return myShell.openWindow(request);
+        const win = window.open(request.url, request.id, request.features);
+        if (win) {
+            popouts.add(win);
+        }
+        return win;
     },
 });
 ```
+
+Dockview calls the factory inside the click or keypress that asked for the
+popout. If the factory opens a new window, call `window.open` before any
+`await`: once the factory waits, the browser no longer treats the call as a
+response to the user and may block the popup.
 
 The factory may return the `Window` or a promise of one. The window must be
 same-process and same-origin: Dockview waits for it to load, moves the group's
@@ -222,6 +233,31 @@ const api = createDockview(element, {
 });
 
 api.addPopoutGroup(group, { extraWindowFeatures: { frame: false } });
+```
+
+### Electron
+
+In Electron, open popouts from the renderer and shape them from the main
+process. For a same-origin URL, `window.open` in the renderer returns a
+`Window` in the same process, which is what Dockview needs to move a group
+into. The main process cannot open the window for the renderer: a
+`BrowserWindow` it creates has no `Window` the renderer can reach, so a
+`popoutWindowFactory` that asks the main process for a window has nothing to
+return. Instead, mark popout windows with `popoutWindowFeatures` and match on
+the marker in `setWindowOpenHandler`. Electron also reads window options such as
+`frame` from the features string.
+
+```ts
+// main process
+mainWindow.webContents.setWindowOpenHandler(({ features }) => {
+    if (features.split(',').includes('dockviewPopout=1')) {
+        return {
+            action: 'allow',
+            overrideBrowserWindowOptions: { autoHideMenuBar: true },
+        };
+    }
+    return { action: 'deny' };
+});
 ```
 
 ## See also
