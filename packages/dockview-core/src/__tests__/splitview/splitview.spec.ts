@@ -1064,6 +1064,35 @@ describe('splitview', () => {
         splitview.dispose();
     });
 
+    test('overlapping sash drags restore text selection when both end', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+        splitview.layout(600, 500);
+        splitview.addView(new Testview(0, 1000), 200);
+        splitview.addView(new Testview(0, 1000), 200);
+        splitview.addView(new Testview(0, 1000), 200);
+
+        const root = document.documentElement;
+        root.style.userSelect = '';
+
+        // e.g. two fingers, one on each sash
+        const [first, second] = Array.from(
+            container.querySelectorAll('.dv-sash')
+        ) as HTMLElement[];
+        first.dispatchEvent(new MouseEvent('pointerdown'));
+        second.dispatchEvent(new MouseEvent('pointerdown'));
+
+        // one pointerup ends both drags, in the order they started
+        document.dispatchEvent(new MouseEvent('pointerup'));
+
+        expect(root.style.userSelect).toBe('');
+        const after = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        splitview.dispose();
+    });
+
     test('dnd: pointer events to move sash', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,

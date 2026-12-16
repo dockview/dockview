@@ -474,28 +474,78 @@ function allTagsNamesInclusiveOfShadowDoms(
     return iframes;
 }
 
+/**
+ * Iframes held by an active `disableIframePointEvents` call, with how many
+ * calls hold each one and the value to restore when the last one releases.
+ *
+ * Drags can overlap (two fingers on two sashes), and they end in the order
+ * they started, not the reverse. Snapshotting per call would let the later
+ * call restore the `none` the earlier one set, leaving the iframe dead.
+ */
+const iframeShields = new WeakMap<
+    HTMLElement,
+    { count: number; original: string }
+>();
+
 export function disableIframePointEvents(rootNode: ParentNode = document) {
     const iframes = allTagsNamesInclusiveOfShadowDoms(
         ['IFRAME', 'WEBVIEW'],
         rootNode
     );
 
-    const original = new WeakMap<HTMLElement, string>(); // don't hold onto HTMLElement references longer than required
-
     for (const iframe of iframes) {
-        original.set(iframe, iframe.style.pointerEvents);
-        iframe.style.pointerEvents = 'none';
+        const shield = iframeShields.get(iframe);
+        if (shield) {
+            shield.count++;
+        } else {
+            iframeShields.set(iframe, {
+                count: 1,
+                original: iframe.style.pointerEvents,
+            });
+            iframe.style.pointerEvents = 'none';
+        }
     }
+
+    let released = false;
 
     return {
         release: () => {
+            if (released) {
+                return;
+            }
+            released = true;
+
             for (const iframe of iframes) {
-                iframe.style.pointerEvents = original.get(iframe) ?? 'auto';
+                const shield = iframeShields.get(iframe);
+                if (!shield || --shield.count > 0) {
+                    continue;
+                }
+                iframeShields.delete(iframe);
+                iframe.style.pointerEvents = shield.original;
             }
             iframes.splice(0, iframes.length); // don't hold onto HTMLElement references longer than required
         },
     };
 }
+
+/**
+ * Documents held by an active `disableTextSelection` call, with how many calls
+ * hold each one. The original style is restored, and the `selectstart`
+ * listener removed, only when the last call releases, so overlapping drags
+ * that end in the order they started don't leave `user-select: none` behind.
+ */
+const selectionShields = new WeakMap<
+    Document,
+    {
+        count: number;
+        previous: [string, string][];
+        onSelectStart: (event: Event) => void;
+    }
+>();
+
+// Set through `setProperty` so the prefixed form is a plain CSS property
+// rather than the deprecated `style.webkitUserSelect` IDL attribute.
+const USER_SELECT_PROPERTIES = ['user-select', '-webkit-user-select'];
 
 /**
  * Suppress text selection for the duration of a pointer drag.
@@ -523,25 +573,44 @@ export function disableTextSelection(rootNode: ParentNode = document) {
         return { release: () => undefined };
     }
 
-    // Set through `setProperty` so the prefixed form is a plain CSS property
-    // rather than the deprecated `style.webkitUserSelect` IDL attribute.
-    const properties = ['user-select', '-webkit-user-select'];
-    const previous = properties.map((name) => [
-        name,
-        root.style.getPropertyValue(name),
-    ]);
+    const existing = selectionShields.get(doc);
+    if (existing) {
+        existing.count++;
+    } else {
+        const previous = USER_SELECT_PROPERTIES.map(
+            (name): [string, string] => [
+                name,
+                root.style.getPropertyValue(name),
+            ]
+        );
 
-    for (const name of properties) {
-        root.style.setProperty(name, 'none');
+        for (const name of USER_SELECT_PROPERTIES) {
+            root.style.setProperty(name, 'none');
+        }
+
+        const onSelectStart = (event: Event) => event.preventDefault();
+        doc.addEventListener('selectstart', onSelectStart);
+
+        selectionShields.set(doc, { count: 1, previous, onSelectStart });
     }
 
-    const onSelectStart = (event: Event) => event.preventDefault();
-    doc.addEventListener('selectstart', onSelectStart);
+    let released = false;
 
     return {
         release: () => {
-            doc.removeEventListener('selectstart', onSelectStart);
-            for (const [name, value] of previous) {
+            if (released) {
+                return;
+            }
+            released = true;
+
+            const shield = selectionShields.get(doc);
+            if (!shield || --shield.count > 0) {
+                return;
+            }
+            selectionShields.delete(doc);
+
+            doc.removeEventListener('selectstart', shield.onSelectStart);
+            for (const [name, value] of shield.previous) {
                 if (value) {
                     root.style.setProperty(name, value);
                 } else {
