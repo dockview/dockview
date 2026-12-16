@@ -506,8 +506,15 @@ export function disableIframePointEvents(rootNode: ParentNode = document) {
         }
     }
 
+    let released = false;
+
     return {
         release: () => {
+            if (released) {
+                return;
+            }
+            released = true;
+
             for (const iframe of iframes) {
                 const shield = iframeShields.get(iframe);
                 if (!shield || --shield.count > 0) {
@@ -516,7 +523,7 @@ export function disableIframePointEvents(rootNode: ParentNode = document) {
                 iframeShields.delete(iframe);
                 iframe.style.pointerEvents = shield.original;
             }
-            iframes.splice(0, iframes.length); // don't hold onto HTMLElement references longer than required; also makes release idempotent
+            iframes.splice(0, iframes.length); // don't hold onto HTMLElement references longer than required
         },
     };
 }

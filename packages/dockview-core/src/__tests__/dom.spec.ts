@@ -84,6 +84,17 @@ describe('dom', () => {
     });
 
     describe('disableTextSelection', () => {
+        afterEach(() => {
+            // Shields share module-level state per document: a test that
+            // leaves one held would make later tests start mid-drag.
+            expect(
+                document.documentElement.style.getPropertyValue('user-select')
+            ).toBe('');
+            const event = new Event('selectstart', { cancelable: true });
+            document.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
         test('suppresses selection for the duration of a drag', () => {
             const root = document.documentElement;
             root.style.userSelect = 'text';
