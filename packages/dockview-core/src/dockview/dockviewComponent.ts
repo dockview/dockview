@@ -3084,6 +3084,11 @@ export class DockviewComponent
             }
         );
 
+        // The source group's removal above re-evaluated the watermark while
+        // the floated group still reported a `grid` location; re-check now it
+        // is floating, in case the grid is left without visible groups.
+        this._watermarkService?.update();
+
         for (const { panel, from } of movedPanels) {
             this.fireDidMovePanel(panel, from);
         }
