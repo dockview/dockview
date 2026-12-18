@@ -916,10 +916,7 @@ export class Splitview {
         );
     }
 
-    private findVisibleView(
-        from: number,
-        step: 1 | -1
-    ): ViewItem | undefined {
+    private findVisibleView(from: number, step: 1 | -1): ViewItem | undefined {
         for (let i = from; i >= 0 && i < this.viewItems.length; i += step) {
             if (this.viewItems[i].visible) {
                 return this.viewItems[i];
