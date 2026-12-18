@@ -45,7 +45,7 @@ describe('TabStrip', () => {
         test('a tab group the strip does not hold never counts', () => {
             const s = strip(['a', 'b']);
             const other = new TabGroup('other');
-            other.addPanel('a');
+            other.insertMember('a');
             expect(s.tabGroupOf('a')).toBeUndefined();
         });
 

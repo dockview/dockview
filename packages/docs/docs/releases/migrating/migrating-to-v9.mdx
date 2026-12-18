@@ -1,0 +1,75 @@
+---
+title: Migrating to v9
+sidebar_position: 1
+description: "How to upgrade from Dockview v8 to v9: tab groups in tab order, two removed tab group methods, and panel.isPinned reading false while pinning is off."
+---
+
+v9 is a small release. It removes the tab group and pinned tabs API that v8
+deprecated, removes one unused hook and changes two defaults. Most projects upgrade with no code changes; search your code for the
+names below.
+
+## `getTabGroups` lists tab groups in tab order
+
+`api.getTabGroups({ groupId })` now returns a group's tab groups in the order
+they appear in its tab strip, with empty tab groups last. In v8 it returned
+them in the order they were created, unless you passed `order: 'tab'`. The
+`order` option is removed.
+
+```diff
+- const tabGroups = api.getTabGroups({ groupId, order: 'tab' });
++ const tabGroups = api.getTabGroups({ groupId });
+```
+
+If you relied on creation order, for example to match a list you keep
+yourself, sort the result by your own record of it.
+
+## `ITabGroup.addPanel` and `removePanel` are removed
+
+Both were deprecated in v8. Change membership through the API instead, which
+keeps the tab strip in order and fires the tab group events:
+
+```diff
+- tabGroup.addPanel('panel-1', 0);
++ api.addPanelToTabGroup({ groupId, tabGroupId: tabGroup.id, panelId: 'panel-1', index: 0 });
+
+- tabGroup.removePanel('panel-1');
++ api.removePanelFromTabGroup({ groupId, panelId: 'panel-1' });
+```
+
+To move a tab into a tab group in one step, use
+`panel.api.moveTo({ group, at: { tabGroup, index } })`.
+
+## `panel.isPinned` reads `false` while pinning is off
+
+In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
+was turned off, unlike `panel.api.isPinned`. In v9 the two always agree: both
+say whether the tab is pinned now, so both read `false` while pinning is off.
+
+The pin itself is still kept while pinning is off, saved with the layout, and
+comes back when pinning is turned on again. If your code read `panel.isPinned`
+to find tabs that will be pinned again later, read `pinned` from the panel's
+entry in `api.toJSON()` instead.
+
+## Pinned tabs module contracts
+
+These only matter if you replace the pinned tabs module with your own
+implementation of `IPinnedTabsService` or read `IPinnedTabsHost`:
+
+- `IPinnedTabsService.resolveDropIndex` is removed. Implement `resolveDrop`,
+  which returns `{ index, pinned? }` and changes nothing itself.
+- `IPinnedTabsService.enforceOrder` and `isExcludedFromOverflow` are removed.
+  The tab strip keeps pinned tabs first and out of overflow itself.
+- `IPinnedTabsHost.onDidRemovePanel` and `onDidMovePanel` are removed.
+
+## `setOverflowExclude` is removed
+
+The tab header's `setOverflowExclude` hook, reachable as
+`group.model.header.setOverflowExclude`, kept chosen tabs out of the overflow
+dropdown. Nothing in dockview set it, and pinned tabs are now the only tabs
+kept out of overflow. Pin a tab to keep it out of the dropdown.
+
+## Unchanged
+
+- Moving a tab without `at`, or with `at: { index }`, places it outside any
+  tab group, as in v8. Name the tab group in `at` to keep it in one.
+- Saved layouts load as before.

@@ -147,7 +147,7 @@ function createManager(
 function makeGroup(id: string, panelIds: string[], opts?: any): TabGroup {
     const tg = new TabGroup(id, opts);
     for (const pid of panelIds) {
-        tg.addPanel(pid);
+        tg.insertMember(pid);
     }
     return tg;
 }
@@ -245,7 +245,7 @@ describe('TabGroupManager', () => {
                 tabs[1].value.element.classList.contains('dv-tab--grouped')
             ).toBe(true);
 
-            tg.removePanel('p2');
+            tg.removeMember('p2');
             manager.update();
 
             expect(

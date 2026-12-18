@@ -52,10 +52,6 @@ export interface ITabGroup {
     }>;
     readonly onDidCollapseChange: Event<boolean>;
     readonly onDidDestroy: Event<void>;
-    /** @deprecated Use `api.addPanelToTabGroup`. */
-    addPanel(panelId: string, index?: number): void;
-    /** @deprecated Use `api.removePanelFromTabGroup`. */
-    removePanel(panelId: string): boolean;
     indexOfPanel(panelId: string): number;
     containsPanel(panelId: string): boolean;
     setLabel(value: string): void;
@@ -68,14 +64,7 @@ export interface ITabGroup {
     dispose(): void;
 }
 
-/** Applies membership changes requested through a tab group's public API. */
-export interface TabGroupOwner {
-    addPanel(panelId: string, index?: number): void;
-    removePanel(panelId: string): boolean;
-}
-
 export class TabGroup extends CompositeDisposable implements ITabGroup {
-    private _owner: TabGroupOwner | undefined;
     private _label: string;
     private _color: string | undefined;
     private _collapsed = false;
@@ -171,40 +160,6 @@ export class TabGroup extends CompositeDisposable implements ITabGroup {
             this._onDidCollapseChange,
             this._onDidDestroy
         );
-    }
-
-    /** Route `addPanel`/`removePanel` through `owner`, which keeps the tab
-     *  strip in order. */
-    setOwner(owner: TabGroupOwner | undefined): void {
-        this._owner = owner;
-    }
-
-    addPanel(panelId: string, index?: number): void {
-        if (this.isDisposed) {
-            return;
-        }
-        if (this._owner) {
-            this._owner.addPanel(panelId, index);
-            return;
-        }
-        if (!this._panelIds.includes(panelId)) {
-            this.insertMember(panelId, index);
-            this.notifyPanelChange(panelId, 'add');
-        }
-    }
-
-    removePanel(panelId: string): boolean {
-        if (this.isDisposed) {
-            return false;
-        }
-        if (this._owner) {
-            return this._owner.removePanel(panelId);
-        }
-        const removed = this.removeMember(panelId);
-        if (removed) {
-            this.notifyPanelChange(panelId, 'remove');
-        }
-        return removed;
     }
 
     /** Insert into the member list only, without firing `onDidPanelChange`.

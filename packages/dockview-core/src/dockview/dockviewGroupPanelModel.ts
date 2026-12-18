@@ -221,9 +221,6 @@ export class DockviewWillDropEvent extends DockviewDidDropEvent {
 export interface IHeader {
     hidden: boolean;
     direction: DockviewHeaderDirection;
-    /** Register a predicate that keeps matching panels out of the overflow
-     *  dropdown (used by the PinnedTabs module). No-op default. */
-    setOverflowExclude(fn: (panelId: string) => boolean): void;
     /** Register a predicate that forces matching panels into the overflow
      *  dropdown regardless of horizontal fit (used by the MultiRowTabs module
      *  for the surplus rows beyond `overflow.maxRows`). No-op default. */
@@ -881,18 +878,6 @@ export class DockviewGroupPanelModel
         });
         this._tabGroups.push(tabGroup);
         this._tabGroupMap.set(id, tabGroup);
-        tabGroup.setOwner({
-            addPanel: (panelId, index) =>
-                this.addPanelToTabGroup(id, panelId, index),
-            removePanel: (panelId) => {
-                if (this._strip.tabGroupOf(panelId) !== tabGroup) {
-                    return false;
-                }
-                this.removePanelFromTabGroup(panelId);
-                return true;
-            },
-        });
-
         this._tabGroupDisposables.set(
             id,
             new CompositeDisposable(
@@ -1049,14 +1034,14 @@ export class DockviewGroupPanelModel
     /** Unpin a panel about to join a tab group: tab groups live only in the
      *  unpinned section. */
     private _unpinToJoin(panel: IDockviewPanel | undefined): void {
-        if (!panel?.isPinned) {
+        if (!panel?.hasStoredPin) {
             return;
         }
         if (this._isPinned(panel)) {
             panel.api.setPinned(false);
         } else {
-            // pinning is off: clear the flag so the tab stays in its tab
-            // group when pinning comes back
+            // pinning is off: clear the stored pin so the tab stays in its
+            // tab group when pinning comes back
             panel.setPinned(false);
         }
     }
@@ -1230,7 +1215,6 @@ export class DockviewGroupPanelModel
         if (index !== -1) {
             this._tabGroups.splice(index, 1);
             this._tabGroupMap.delete(tabGroup.id);
-            tabGroup.setOwner(undefined);
             // Any members stay where they are, as top-level tabs; disposed
             // directly, as when dissolved, each one leaves first (not while
             // the group itself is being disposed).

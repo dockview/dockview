@@ -57,8 +57,8 @@ describe('TabGroup', () => {
 
     test('should add panel at end', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p2');
+        group.insertMember('p1');
+        group.insertMember('p2');
         expect(group.panelIds).toEqual(['p1', 'p2']);
         expect(group.size).toBe(2);
         expect(group.isEmpty).toBe(false);
@@ -67,36 +67,36 @@ describe('TabGroup', () => {
 
     test('should add panel at specific index', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p2');
-        group.addPanel('p3', 1);
+        group.insertMember('p1');
+        group.insertMember('p2');
+        group.insertMember('p3', 1);
         expect(group.panelIds).toEqual(['p1', 'p3', 'p2']);
         group.dispose();
     });
 
     test('should clamp add index to valid range', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p2', -5);
+        group.insertMember('p1');
+        group.insertMember('p2', -5);
         expect(group.panelIds).toEqual(['p2', 'p1']);
-        group.addPanel('p3', 100);
+        group.insertMember('p3', 100);
         expect(group.panelIds).toEqual(['p2', 'p1', 'p3']);
         group.dispose();
     });
 
     test('should not add duplicate panel', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p1');
+        group.insertMember('p1');
+        group.insertMember('p1');
         expect(group.panelIds).toEqual(['p1']);
         group.dispose();
     });
 
     test('should remove panel', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p2');
-        const removed = group.removePanel('p1');
+        group.insertMember('p1');
+        group.insertMember('p2');
+        const removed = group.removeMember('p1');
         expect(removed).toBe(true);
         expect(group.panelIds).toEqual(['p2']);
         group.dispose();
@@ -104,15 +104,15 @@ describe('TabGroup', () => {
 
     test('should return false when removing non-existent panel', () => {
         const group = new TabGroup('g1');
-        const removed = group.removePanel('non-existent');
+        const removed = group.removeMember('non-existent');
         expect(removed).toBe(false);
         group.dispose();
     });
 
     test('should find panel index', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
-        group.addPanel('p2');
+        group.insertMember('p1');
+        group.insertMember('p2');
         expect(group.indexOfPanel('p1')).toBe(0);
         expect(group.indexOfPanel('p2')).toBe(1);
         expect(group.indexOfPanel('p3')).toBe(-1);
@@ -121,7 +121,7 @@ describe('TabGroup', () => {
 
     test('should check if panel is contained', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
+        group.insertMember('p1');
         expect(group.containsPanel('p1')).toBe(true);
         expect(group.containsPanel('p2')).toBe(false);
         group.dispose();
@@ -194,21 +194,21 @@ describe('TabGroup', () => {
         group.dispose();
     });
 
-    test('should fire onDidPanelChange on add', () => {
+    test('fires onDidPanelChange when notified of an add', () => {
         const group = new TabGroup('g1');
         const events: { panelId: string; type: 'add' | 'remove' }[] = [];
         group.onDidPanelChange((e) => events.push(e));
-        group.addPanel('p1');
+        group.notifyPanelChange('p1', 'add');
         expect(events).toEqual([{ panelId: 'p1', type: 'add' }]);
         group.dispose();
     });
 
-    test('should fire onDidPanelChange on remove', () => {
+    test('fires onDidPanelChange when notified of a remove', () => {
         const group = new TabGroup('g1');
-        group.addPanel('p1');
+        group.insertMember('p1');
         const events: { panelId: string; type: 'add' | 'remove' }[] = [];
         group.onDidPanelChange((e) => events.push(e));
-        group.removePanel('p1');
+        group.notifyPanelChange('p1', 'remove');
         expect(events).toEqual([{ panelId: 'p1', type: 'remove' }]);
         group.dispose();
     });
@@ -230,8 +230,8 @@ describe('TabGroup', () => {
             color: 'red',
             componentParams: { icon: 'star' },
         });
-        group.addPanel('p1');
-        group.addPanel('p2');
+        group.insertMember('p1');
+        group.insertMember('p2');
         group.collapse();
         const json = group.toJSON();
         expect(json).toEqual({
