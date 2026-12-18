@@ -176,6 +176,29 @@ describe('DV-122: isVisible at init and during batches', () => {
     });
 });
 
+describe('group visibility counts for newly active panels', () => {
+    // On master this reports true: runEvents ignored group visibility.
+    test('activating a panel inside a hidden grid group keeps it hidden', () => {
+        const dv = create();
+        dv.addPanel({ id: 'p1', component: 'x' });
+        dv.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        dv.addPanel({
+            id: 'p3',
+            component: 'x',
+            inactive: true,
+            position: { referencePanel: 'p1', direction: 'within' },
+        });
+        dv.getGroupPanel('p1')!.group.api.setVisible(false);
+        dv.getGroupPanel('p3')!.api.setActive();
+        expect(visible(dv, 'p3')).toBe(false);
+        dv.dispose();
+    });
+});
+
 describe('DV-121: edge group collapse and peek', () => {
     test('collapse hides the active panel and the group; expand shows them', () => {
         const dv = create();
