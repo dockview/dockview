@@ -109,6 +109,31 @@
         outline: 2px solid var(--ifm-color-primary, #5d94f4) !important;
         outline-offset: 1px;
     }
+
+    // Controls panel (controlsPanel.tsx). Base styles are inline; these add the
+    // states inline styles can't express. !important beats the inline base.
+    .dv-cp-btn:hover:not(:disabled),
+    .dv-cp-row:hover {
+        background: var(--ifm-hover-overlay, rgba(127, 127, 127, 0.1)) !important;
+    }
+
+    .dv-cp-btn[aria-pressed='true']:hover {
+        background: var(--dv-accent-soft, rgba(93, 148, 244, 0.16)) !important;
+    }
+
+    // Destructive actions look like the others until you point at them.
+    .dv-cp-danger:hover:not(:disabled) {
+        color: var(--ifm-color-danger, #e5484d) !important;
+    }
+
+    .dv-cp-edge:hover {
+        border-color: var(--ifm-color-primary, #5d94f4) !important;
+        border-style: solid !important;
+    }
+
+    .dv-cp-btn:focus-visible {
+        outline-offset: -2px !important;
+    }
 }
 
 .dockview-demo {

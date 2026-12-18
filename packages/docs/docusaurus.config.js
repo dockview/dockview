@@ -329,11 +329,6 @@ const config = {
                         position: 'right',
                     },
                     {
-                        to: '/newsletter',
-                        label: 'Newsletter',
-                        position: 'right',
-                    },
-                    {
                         type: 'doc',
                         docId: 'overview/introduction',
                         position: 'right',
@@ -345,13 +340,13 @@ const config = {
                         sidebarId: 'api',
                         label: 'API',
                     },
-                    { to: '/blog', label: 'Blog', position: 'right' },
                     {
                         to: '/examples',
                         label: 'Examples',
                         position: 'right',
                     },
                     { to: '/demo', label: 'Demo', position: 'right' },
+                    { to: '/blog', label: 'Blog', position: 'right' },
                     {
                         // The in-site licensing / edition-comparison page. Its
                         // "Purchase a licence" CTA links out to the separate
@@ -425,6 +420,10 @@ const config = {
                     {
                         title: 'Follow',
                         items: [
+                            {
+                                label: 'Newsletter',
+                                to: '/newsletter',
+                            },
                             {
                                 label: 'GitHub',
                                 href: 'https://github.com/dockview/dockview',

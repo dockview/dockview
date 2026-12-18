@@ -1,82 +1,70 @@
-/* ── Wrapper ─────────────────────────────────────────────────────────────────── */
+/* A small neutral tab in the bottom-right corner. It uses the page surface
+   colour and a thin border so it reads as part of the docs, not as a
+   promotion. Dismissing it hides it for good (see NewsletterWidget.tsx). */
 
 .wrapper {
     position: fixed;
-    bottom: 24px;
-    right: 24px;
+    bottom: 20px;
+    right: 20px;
     z-index: 9998;
     display: flex;
     align-items: stretch;
-    border-radius: 999px;
-    /* Brand-tinted glow so the pill reads on both light and dark backgrounds
-       (a flat black shadow disappears in dark mode). */
-    box-shadow:
-        0 6px 18px -4px color-mix(in srgb, var(--ifm-color-primary) 42%, transparent),
-        0 2px 6px rgba(17, 20, 45, 0.14);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    height: 34px;
+    background: var(--ifm-background-surface-color);
+    border: 1px solid var(--ifm-toc-border-color);
+    border-radius: 6px;
+    box-shadow: 0 4px 14px -6px rgba(15, 18, 40, 0.2);
+    font-size: 0.8125rem;
 }
 
-.wrapper:hover {
-    transform: translateY(-1px);
-    box-shadow:
-        0 14px 30px -6px color-mix(in srgb, var(--ifm-color-primary) 55%, transparent),
-        0 4px 10px rgba(17, 20, 45, 0.16);
+[data-theme='dark'] .wrapper {
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.6);
 }
-
-.wrapper:active {
-    transform: translateY(0);
-    transition-duration: 0.05s;
-}
-
-/* ── Sticky trigger ─────────────────────────────────────────────────────────── */
 
 .trigger {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 20px;
-    background: var(--ifm-color-primary);
-    color: #fff;
-    border: none;
-    border-radius: 999px 0 0 999px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.15s ease;
+    gap: 7px;
+    padding: 0 12px;
+    color: var(--ifm-font-color-base);
+    font-weight: 500;
     text-decoration: none;
+    border-radius: 5px 0 0 5px;
+    transition: background-color 0.15s ease;
+}
+
+.trigger svg {
+    color: var(--ifm-color-primary);
 }
 
 .trigger:hover {
-    background: var(--ifm-color-primary-dark);
-    color: #fff;
+    color: var(--ifm-font-color-base);
     text-decoration: none;
+    background: var(--ifm-hover-overlay);
 }
-
-/* ── Dismiss button ──────────────────────────────────────────────────────────── */
 
 .dismiss {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
+    width: 32px;
     padding: 0;
-    background: color-mix(in srgb, var(--ifm-color-primary) 78%, black);
-    color: #fff;
+    background: none;
+    color: var(--ifm-color-emphasis-600);
     border: none;
-    border-left: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 0 999px 999px 0;
+    border-left: 1px solid var(--ifm-toc-border-color);
+    border-radius: 0 5px 5px 0;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .dismiss:hover {
-    background: color-mix(in srgb, var(--ifm-color-primary) 62%, black);
+    color: var(--ifm-font-color-base);
+    background: var(--ifm-hover-overlay);
 }
-
-/* ── Keyboard focus ──────────────────────────────────────────────────────────── */
 
 .trigger:focus-visible,
 .dismiss:focus-visible {
     outline: 2px solid var(--ifm-color-primary);
-    outline-offset: 2px;
+    outline-offset: -2px;
 }
