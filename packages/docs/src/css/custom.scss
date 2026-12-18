@@ -621,7 +621,7 @@ html.dv-demo-route .main-wrapper {
     display: none;
 }
 
-@media (min-width: 1500px) {
+@media (min-width: 1200px) {
     .toc-display {
         display: block;
     }
@@ -661,6 +661,43 @@ html.dv-demo-route .main-wrapper {
 
 .blog-list-page .hero {
     display: none;
+}
+
+/* Blog titles match the docs headings instead of large link-blue text. */
+.blog-wrapper article header {
+    h1,
+    h2 {
+        font-size: 1.75rem;
+        line-height: 1.25;
+    }
+
+    h2 a {
+        color: var(--ifm-heading-color);
+
+        &:hover {
+            color: var(--ifm-heading-color);
+            text-decoration: underline;
+        }
+    }
+}
+
+.blog-post-page article header h1 {
+    font-size: 2.25rem;
+}
+
+/* Hide the "Recent posts" sidebar until it lists at least three posts, and
+   centre the posts at reading width while it is hidden. */
+.blog-wrapper
+    .row:has(> aside.col--3):not(:has(> aside.col--3 li:nth-child(3))) {
+    > aside.col--3 {
+        display: none;
+    }
+
+    > main.col {
+        flex: 1 1 auto;
+        max-width: 760px;
+        margin: 0 auto;
+    }
 }
 
 .theme-code-block {

@@ -17,6 +17,8 @@ const frameworks: FrameworkDescriptor[] = [
     { value: 'Angular', label: 'Angular', icon: 'img/angular-icon.svg' },
 ];
 
+export const FRAMEWORK_OPTIONS: readonly FrameworkDescriptor[] = frameworks;
+
 const STORAGE_KEY = 'dv-docs-framework';
 const FRAMEWORK_EVENT = 'dv-framework-change';
 
