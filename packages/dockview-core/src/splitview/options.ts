@@ -36,6 +36,7 @@ export const PROPERTY_KEYS_SPLITVIEW: (keyof SplitviewOptions)[] = (() => {
         styles: undefined,
         margin: undefined,
         visibilityDistribution: undefined,
+        disableSashDoubleClick: undefined,
         disableAutoResizing: undefined,
         className: undefined,
     };

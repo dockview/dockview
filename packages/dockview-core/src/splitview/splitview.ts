@@ -54,6 +54,12 @@ export interface SplitViewOptions {
     styles?: ISplitviewStyles;
     margin?: number;
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click: by default a double-click on a sash
+     * shares the space of the two views beside it evenly, and a
+     * shift-double-click shares the space of every resizable view evenly.
+     */
+    disableSashDoubleClick?: boolean;
 }
 
 export enum LayoutPriority {
@@ -169,6 +175,7 @@ export class Splitview {
     private _endSnappingEnabled = true;
     private _disabled = false;
     private _margin = 0;
+    private _disableSashDoubleClick = false;
 
     private readonly _onDidSashEnd = new Emitter<void>();
     readonly onDidSashEnd = this._onDidSashEnd.event;
@@ -318,6 +325,14 @@ export class Splitview {
         return this._margin;
     }
 
+    get disableSashDoubleClick(): boolean {
+        return this._disableSashDoubleClick;
+    }
+
+    set disableSashDoubleClick(value: boolean) {
+        this._disableSashDoubleClick = value;
+    }
+
     private get visibleViewCount(): number {
         let count = 0;
         for (const item of this.viewItems) {
@@ -373,6 +388,7 @@ export class Splitview {
                 ? true
                 : !!options.proportionalLayout;
         this._visibilityDistribution = options.visibilityDistribution ?? 'last';
+        this._disableSashDoubleClick = !!options.disableSashDoubleClick;
 
         this.viewContainer = this.createViewContainer();
         this.sashContainer = this.createSashContainer();
@@ -699,13 +715,15 @@ export class Splitview {
                     };
                 }
 
-                const onPointerMove = (event: PointerEvent) => {
-                    const current =
-                        this._orientation === Orientation.HORIZONTAL
-                            ? event.clientX
-                            : event.clientY;
-                    const delta = current - start;
+                // DV-132: at most one layout per animation frame. Pointer
+                // moves only record the latest delta; the frame applies it.
+                // The frame is requested from the sash's own window so a
+                // drag inside a popout is paced by that window.
+                const win = doc.defaultView ?? window;
+                let pendingDelta: number | undefined;
+                let frame: number | undefined;
 
+                const applyDelta = (delta: number) => {
                     this.resize(
                         sashIndex,
                         delta,
@@ -721,7 +739,36 @@ export class Splitview {
                     this.layoutViews();
                 };
 
+                const flush = () => {
+                    frame = undefined;
+                    if (pendingDelta === undefined) {
+                        return;
+                    }
+                    const delta = pendingDelta;
+                    pendingDelta = undefined;
+                    applyDelta(delta);
+                };
+
+                const onPointerMove = (event: PointerEvent) => {
+                    const current =
+                        this._orientation === Orientation.HORIZONTAL
+                            ? event.clientX
+                            : event.clientY;
+                    pendingDelta = current - start;
+
+                    if (frame === undefined) {
+                        frame = win.requestAnimationFrame(flush);
+                    }
+                };
+
                 const end = () => {
+                    // the release applies the last position at once, so the
+                    // final sizes do not wait for (or depend on) a frame
+                    if (frame !== undefined) {
+                        win.cancelAnimationFrame(frame);
+                    }
+                    flush();
+
                     for (const item of this.viewItems) {
                         item.enabled = true;
                     }
@@ -745,12 +792,26 @@ export class Splitview {
                 doc.addEventListener('contextmenu', end);
             };
 
+            const onDoubleClick = (event: MouseEvent) => {
+                const sashIndex = firstIndex(
+                    this.sashes,
+                    (s) => s.container === sash
+                );
+                if (event.shiftKey) {
+                    this.distributeSashViews();
+                } else {
+                    this.evenSashNeighbours(sashIndex);
+                }
+            };
+
             sash.addEventListener('pointerdown', onPointerStart);
+            sash.addEventListener('dblclick', onDoubleClick);
 
             const sashItem: ISashItem = {
                 container: sash,
                 disposable: () => {
                     sash.removeEventListener('pointerdown', onPointerStart);
+                    sash.removeEventListener('dblclick', onDoubleClick);
                     sash.remove();
                 },
             };
@@ -772,6 +833,99 @@ export class Splitview {
         }
 
         this._onDidAddView.fire(view);
+    }
+
+    /**
+     * DV-133: shares the space of the nearest visible view on each side of
+     * the sash at `sashIndex` evenly between them, within their limits, as a
+     * finished sash drag would: one layout, the proportions saved, and
+     * `onDidSashEnd`. Does nothing when the splitview is disabled (locked),
+     * double-click is turned off, or either view cannot be resized.
+     *
+     * @returns whether the sizes changed
+     */
+    evenSashNeighbours(sashIndex: number): boolean {
+        if (!this.canDoubleClickSash(sashIndex)) {
+            return false;
+        }
+
+        const before = this.findVisibleView(sashIndex, -1);
+        const after = this.findVisibleView(sashIndex + 1, 1);
+        if (!before || !after) {
+            return false;
+        }
+
+        const flexible = (item: ViewItem) =>
+            item.maximumSize - item.minimumSize > 0;
+        if (!flexible(before) || !flexible(after)) {
+            return false;
+        }
+
+        const total = before.size + after.size;
+        // `before` takes half, kept inside its own limits and inside what
+        // `after`'s limits leave it
+        const lower = Math.max(before.minimumSize, total - after.maximumSize);
+        const upper = Math.min(before.maximumSize, total - after.minimumSize);
+        if (lower > upper) {
+            return false;
+        }
+        const size = clamp(this.roundToExtent(total / 2), lower, upper);
+
+        if (Math.abs(size - before.size) < 1e-6) {
+            return false;
+        }
+
+        before.size = size;
+        after.size = total - size;
+
+        this.layoutViews();
+        this.saveProportions();
+        this._onDidSashEnd.fire(undefined);
+        return true;
+    }
+
+    /**
+     * DV-133: shift-double-click. Every resizable view in the splitview gets
+     * an even share (`distributeViewSizes`), then `onDidSashEnd` fires as for
+     * a finished drag.
+     *
+     * @returns whether the sizes changed
+     */
+    distributeSashViews(): boolean {
+        if (!this.canDoubleClickSash(0)) {
+            return false;
+        }
+
+        const previous = this.viewItems.map((item) => item.size);
+        this.distributeViewSizes();
+        const changed = this.viewItems.some(
+            (item, i) => Math.abs(item.size - previous[i]) >= 1e-6
+        );
+        if (changed) {
+            this._onDidSashEnd.fire(undefined);
+        }
+        return changed;
+    }
+
+    private canDoubleClickSash(sashIndex: number): boolean {
+        return (
+            !this._disabled &&
+            !this._disableSashDoubleClick &&
+            sashIndex >= 0 &&
+            sashIndex < this.sashes.length
+        );
+    }
+
+    private findVisibleView(
+        from: number,
+        step: 1 | -1
+    ): ViewItem | undefined {
+        for (let i = from; i >= 0 && i < this.viewItems.length; i += step) {
+            if (this.viewItems[i].visible) {
+                return this.viewItems[i];
+            }
+        }
+        return undefined;
     }
 
     distributeViewSizes(): void {
