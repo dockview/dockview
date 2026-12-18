@@ -198,6 +198,7 @@ export class ContentContainer
                 container = this._element;
                 break;
             case 'always':
+            case 'lazy':
                 if (
                     panel.view.content.element.parentElement === this._element
                 ) {

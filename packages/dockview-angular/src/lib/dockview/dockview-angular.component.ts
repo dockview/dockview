@@ -130,6 +130,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() scrollbars?: 'native' | 'custom';
     @Input() disableTabsOverflowList?: boolean;
     @Input() defaultRenderer?: DockviewPanelRenderer;
+    @Input() deferContent?: DockviewOptions['deferContent'];
     @Input() defaultHeaderPosition?: DockviewHeaderPosition;
     @Input() disableDnd?: boolean;
     @Input() dndStrategy?: DockviewDndStrategy;
@@ -156,6 +157,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     // Typed via indexed access so they track the core option shape.
     @Input() overflow?: DockviewOptions['overflow'];
     @Input() pinnedTabs?: DockviewOptions['pinnedTabs'];
+    @Input() keepAlive?: DockviewOptions['keepAlive'];
     @Input() smartGuides?: DockviewOptions['smartGuides'];
     @Input() dndCompass?: DockviewOptions['dndCompass'];
     @Input() dropPositionResolver?: DockviewOptions['dropPositionResolver'];

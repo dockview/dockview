@@ -61,7 +61,15 @@ class PositionCache {
     }
 }
 
-export type DockviewPanelRenderer = 'onlyWhenVisible' | 'always';
+/**
+ * - `'onlyWhenVisible'`: the content's element is in the DOM only while the
+ *   panel is shown.
+ * - `'always'`: the content's element stays in the DOM, in an overlay, while
+ *   the panel is hidden.
+ * - `'lazy'`: like `'always'`, but the content is created the first time the
+ *   panel is shown (needs dockview-enterprise; otherwise `'always'`).
+ */
+export type DockviewPanelRenderer = 'onlyWhenVisible' | 'always' | 'lazy';
 
 export interface IRenderable {
     readonly element: HTMLElement;

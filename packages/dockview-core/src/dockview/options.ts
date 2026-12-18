@@ -446,6 +446,12 @@ export interface DockviewOptions {
     popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
+    /**
+     * Called for each panel as it is added or restored, before its content is
+     * created. Return `true` to leave the content uncreated until
+     * `panel.api.createContent()` is called. Read each time a panel is added.
+     */
+    deferContent?: (panel: IDockviewPanel) => boolean;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -736,6 +742,22 @@ export interface DockviewOptions {
      * module; dormant unless `enabled` is set.
      */
     pinnedTabs?: PinnedTabsOptions;
+    /**
+     * Limits on how many hidden panels keep their content. Applies to
+     * `renderer: 'lazy'` panels; a released panel's content is created again
+     * the next time it is shown. Needs dockview-enterprise.
+     */
+    keepAlive?: KeepAliveOptions;
+}
+
+export interface KeepAliveOptions {
+    /** Release a hidden panel's content once it has been hidden this long. */
+    maxHiddenMs?: number;
+    /**
+     * Keep the content of at most this many hidden panels, releasing the
+     * least recently shown first.
+     */
+    maxHidden?: number;
 }
 
 export interface PinnedTabsOptions {
@@ -874,6 +896,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         popoutWindowFeatures: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
+        deferContent: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,
@@ -909,6 +932,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         tabGroupColors: undefined,
         tabGroupAccent: undefined,
         pinnedTabs: undefined,
+        keepAlive: undefined,
     };
 
     return Object.keys(properties) as (keyof DockviewOptions)[];

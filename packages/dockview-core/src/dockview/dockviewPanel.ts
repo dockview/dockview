@@ -39,6 +39,10 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     setTitle(title: string): void;
     update(event: PanelUpdateEvent): void;
     runEvents(): void;
+    /** See {@link DockviewPanelApi.createContent}. */
+    createContent(): void;
+    /** See {@link DockviewPanelApi.releaseContent}. */
+    releaseContent(): void;
 }
 
 export class DockviewPanel
@@ -52,6 +56,7 @@ export class DockviewPanel
     private _title: string | undefined;
     private _renderer: DockviewPanelRenderer | undefined;
     private _pinned = false;
+    private _releasing = false;
 
     private _minimumWidth: number | undefined;
     private _minimumHeight: number | undefined;
@@ -138,13 +143,57 @@ export class DockviewPanel
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
 
-        this.view.init({
-            ...params,
-            api: this.api,
-            containerApi: this.containerApi,
-        });
+        this.view.init(
+            {
+                ...params,
+                api: this.api,
+                containerApi: this.containerApi,
+            },
+            { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
+        );
 
         this.setTitle(params.title);
+    }
+
+    createContent(): void {
+        if (this.api.isDisposed || this.view.isContentCreated) {
+            return;
+        }
+        this.view.createContent();
+        this.contentChanged();
+    }
+
+    releaseContent(): void {
+        if (
+            this._releasing ||
+            this.api.isDisposed ||
+            !this.view.isContentCreated
+        ) {
+            return;
+        }
+        this._releasing = true;
+        try {
+            this.api._onWillReleaseContent.fire({ panel: this });
+        } finally {
+            this._releasing = false;
+        }
+        // a listener may have released or disposed the panel already
+        if (this.api.isDisposed || !this.view.isContentCreated) {
+            return;
+        }
+        this.view.releaseContent();
+        this.contentChanged();
+    }
+
+    private contentChanged(): void {
+        // Mount the new element (or placeholder) the way the panel's renderer
+        // mounts content.
+        if (this.group.model.containsPanel(this)) {
+            this.group.model.rerender(this);
+        }
+        this.api._onDidContentChange.fire({
+            isCreated: this.view.isContentCreated,
+        });
     }
 
     focus(): void {

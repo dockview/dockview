@@ -968,6 +968,20 @@ export class DockviewComponent
         return this.options.defaultRenderer ?? 'onlyWhenVisible';
     }
 
+    /**
+     * Whether a panel being added or restored starts without content: the
+     * content lifecycle service decides first, then `options.deferContent`.
+     */
+    shouldDeferContent(panel: IDockviewPanel): boolean {
+        return (
+            this._moduleRegistry.services.contentLifecycleService?.deferContent(
+                panel
+            ) ??
+            this.options.deferContent?.(panel) ??
+            false
+        );
+    }
+
     get defaultHeaderPosition(): DockviewHeaderPosition {
         return this.options.defaultHeaderPosition ?? 'top';
     }

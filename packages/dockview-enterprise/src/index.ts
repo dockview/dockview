@@ -10,6 +10,7 @@ import { PinnedTabsModule } from './pinnedTabsService';
 import { AdvancedOverflowModule } from './advancedOverflowService';
 import { KeyboardDockingModule } from './keyboardDockingService';
 import { LicenseModule } from './licenseService';
+import { KeepAliveModule } from './keepAliveService';
 
 // Re-export the full dockview (free) API so `dockview-enterprise` is a drop-in
 // superset of `dockview`.
@@ -54,6 +55,7 @@ export {
     KeyboardDockingModule,
 } from './keyboardDockingService';
 export { LicenseService, LicenseModule } from './licenseService';
+export { KeepAliveService, KeepAliveModule } from './keepAliveService';
 export { LicenseManager } from './licenseRegistry';
 export type {
     ILicenseService,
@@ -79,6 +81,7 @@ export const Modules: DockviewModule<any>[] = [
     PinnedTabsModule,
     AdvancedOverflowModule,
     KeyboardDockingModule,
+    KeepAliveModule,
     LicenseModule,
 ];
 

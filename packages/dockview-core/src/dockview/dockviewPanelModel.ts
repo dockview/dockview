@@ -12,24 +12,65 @@ import { TabLocation } from './framework';
 export interface IDockviewPanelModel extends IDisposable {
     readonly contentComponent: string;
     readonly tabComponent?: string;
+    /**
+     * The content renderer. While the content is deferred this is an empty
+     * placeholder owned by dockview, swapped for the real renderer by
+     * `createContent()`.
+     */
     readonly content: IContentRenderer;
+    /** Whether `createComponent` has run for the current content. */
+    readonly isContentCreated: boolean;
     readonly tab: ITabRenderer;
     update(event: PanelUpdateEvent): void;
     layout(width: number, height: number): void;
-    init(params: GroupPanelPartInitParameters): void;
+    init(
+        params: GroupPanelPartInitParameters,
+        options?: { deferContent?: boolean }
+    ): void;
+    /**
+     * Create and initialise the content (replaying the latest params, update
+     * and layout). No-op when already created or before `init`.
+     */
+    createContent(): void;
+    /** Dispose the content and return to the placeholder. */
+    releaseContent(): void;
     createTabRenderer(tabLocation: TabLocation): ITabRenderer;
     setTitle(title: string): void;
 }
 
+/** Stands in for a panel's content until it is created. */
+class PendingContent implements IContentRenderer {
+    readonly element: HTMLElement;
+
+    constructor() {
+        this.element = document.createElement('div');
+        this.element.className = 'dv-content-pending';
+    }
+
+    init(): void {
+        // nothing to initialise
+    }
+}
+
 export class DockviewPanelModel implements IDockviewPanelModel {
-    private readonly _content: IContentRenderer;
+    private _content: IContentRenderer | undefined;
+    private _pending: PendingContent | undefined;
     private readonly _tab: ITabRenderer;
 
     private _params: GroupPanelPartInitParameters | undefined;
     private _updateEvent: PanelUpdateEvent | undefined;
+    private _size: { width: number; height: number } | undefined;
 
     get content(): IContentRenderer {
-        return this._content;
+        if (this._content) {
+            return this._content;
+        }
+        this._pending ??= new PendingContent();
+        return this._pending;
+    }
+
+    get isContentCreated(): boolean {
+        return this._content !== undefined;
     }
 
     get tab(): ITabRenderer {
@@ -42,7 +83,6 @@ export class DockviewPanelModel implements IDockviewPanelModel {
         readonly contentComponent: string,
         readonly tabComponent?: string
     ) {
-        this._content = this.createContentComponent(this.id, contentComponent);
         this._tab = this.createTabComponent(this.id, tabComponent);
     }
 
@@ -58,11 +98,48 @@ export class DockviewPanelModel implements IDockviewPanelModel {
         return cmp;
     }
 
-    init(params: GroupPanelPartInitParameters): void {
+    init(
+        params: GroupPanelPartInitParameters,
+        options?: { deferContent?: boolean }
+    ): void {
         this._params = params;
 
-        this.content.init(params);
+        if (!options?.deferContent) {
+            this.createContent();
+        }
         this.tab.init({ ...params, tabLocation: 'header' });
+    }
+
+    createContent(): void {
+        if (this._content || !this._params) {
+            return;
+        }
+        const content = this.createContentComponent(
+            this.id,
+            this.contentComponent
+        );
+        // `params` in the init parameters is the latest set, so a re-created
+        // renderer starts from the panel's current state.
+        content.init({
+            ...this._params,
+            params: this._updateEvent?.params ?? this._params.params,
+        });
+        if (this._size) {
+            content.layout?.(this._size.width, this._size.height);
+        }
+        this._pending?.element.remove();
+        this._pending = undefined;
+        this._content = content;
+    }
+
+    releaseContent(): void {
+        const content = this._content;
+        if (!content) {
+            return;
+        }
+        this._content = undefined;
+        content.element.remove();
+        content.dispose?.();
     }
 
     setTitle(title: string): void {
@@ -75,18 +152,19 @@ export class DockviewPanelModel implements IDockviewPanelModel {
     }
 
     layout(width: number, height: number): void {
-        this.content.layout?.(width, height);
+        this._size = { width, height };
+        this._content?.layout?.(width, height);
     }
 
     update(event: PanelUpdateEvent): void {
         this._updateEvent = event;
 
-        this.content.update?.(event);
+        this._content?.update?.(event);
         this.tab.update?.(event);
     }
 
     dispose(): void {
-        this.content.dispose?.();
+        this._content?.dispose?.();
         this.tab.dispose?.();
     }
 
