@@ -1,0 +1,99 @@
+---
+title: Undo across windows
+description: One undo history for every window, including moves between windows, and the layout history options it needs.
+sidebar_position: 4
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+Each dockview's [layout history](/docs/core/state/history) only knows about
+changes in its own window. If you move a tab from window A to window B and
+press Ctrl+Z in A, A's history can't bring it back.
+
+`installMultiWindow` keeps one history for all windows instead. Undo and redo
+step through changes in the order they happened, whichever window they
+happened in, and that includes moves between windows.
+
+## Using it
+
+```ts
+multiWindow.undo();
+multiWindow.redo();
+
+multiWindow.history; // { canUndo, canRedo, undoCount, redoCount, nextUndo?, nextRedo? }
+multiWindow.onDidChangeHistory((info) => {
+    // update undo and redo buttons
+});
+```
+
+Use `multiWindow.undo()` rather than `api.undo()` for undo buttons and
+shortcuts. `api.undo()` only undoes this window's own changes, out of order
+with the rest.
+
+To keep undo local to each window, pass `history: false`. `multiWindow.undo()`
+and `multiWindow.redo()` then call the api's own.
+
+## Keyboard shortcuts
+
+As with the layout history, dockview doesn't bind any keys. To send Ctrl+Z and
+Ctrl+Shift+Z to the shared history:
+
+```ts
+document.addEventListener('keydown', (event) => {
+    const target = event.target as HTMLElement;
+    if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== 'z' ||
+        // Leave the key to a panel that handled it, and to text undo in
+        // inputs and editors.
+        event.defaultPrevented ||
+        target.closest?.('input, textarea, select, [contenteditable]')
+    ) {
+        return;
+    }
+    event.preventDefault();
+    if (event.shiftKey) {
+        multiWindow.redo();
+    } else {
+        multiWindow.undo();
+    }
+});
+```
+
+## Required options
+
+The shared history needs each window's own history to stay in step with it,
+which takes these `layoutHistory` options in every window:
+
+- `clearOnFromJSON: false`. Undoing or redoing a move loads a layout with
+  `fromJSON`, which by default clears the window's history.
+- `recordResize: false`. Dockview records a series of sash drags as one step,
+  but only after the dragging stops. An undo that arrives before then misses
+  the step, and the late step can later restore a layout from before a move.
+  This is why resizes can't be undone across windows.
+- `undoableProgrammaticMutations: false`, the default. Moves between windows
+  add and remove panels through the api, and those changes must not become
+  undo steps of their own.
+- `depth` of at least the orchestrator's history depth. Both default to 25.
+
+If one of the first three is set otherwise, the window logs a warning the
+first time it causes a problem.
+
+## How it works
+
+Each window still keeps its own layout history, and reports each new step to
+the orchestrator. The orchestrator keeps a single stack in which each entry is
+either a step in one window, or a move between two windows with the layout of
+both windows before and after it.
+
+To undo a step, the orchestrator tells that window to undo its own latest
+step. To undo a move, it sends both windows their layouts from before the
+move, destination first, so the panels are never in both windows at once.
+
+Because the stack is ordered, a window's older steps can only be undone after
+any later move has been undone, so a step is never replayed against a layout
+it doesn't belong to.
+
+When a window starts or reloads, its own history is empty, so it tells the
+orchestrator to drop any steps it still holds for that window.

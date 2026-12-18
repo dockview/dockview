@@ -1,0 +1,78 @@
+---
+title: The orchestrator
+description: Use MultiWindowOrchestrator, the orchestrator included in dockview-enterprise, to connect your windows.
+sidebar_position: 5
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+`MultiWindowOrchestrator` is the orchestrator included in
+`dockview-enterprise`. It doesn't use the DOM, so it runs anywhere JavaScript
+does: in an Electron main process, in a worker, in a test, or on a page with
+several dockviews. If your app's backend isn't JavaScript, see
+[Writing an orchestrator](/docs/enterprise/multiWindow/customOrchestrator).
+
+## Connecting windows
+
+Call `connect` with a window's id to get that window's transport, and
+`disconnect` when the window closes.
+
+```ts
+import { MultiWindowOrchestrator } from 'dockview-enterprise';
+
+const orchestrator = new MultiWindowOrchestrator();
+
+const transport = orchestrator.connect('main');
+installMultiWindow(api, transport);
+
+// when the window closes
+orchestrator.disconnect('main');
+```
+
+`disconnect` also removes the window and its layout from the workspace. When
+the whole app is quitting, don't disconnect its windows, so they are still in
+the saved workspace at the next start.
+
+When the orchestrator runs in another process, as in Electron, each window
+needs a transport of its own that forwards calls to the one `connect`
+returns. See [Electron](/docs/enterprise/multiWindow/electron) for an example.
+
+## Saving the workspace
+
+`onDidChangeWorkspace` fires with the whole workspace each time it changes.
+Save it, and pass it back as `workspace` on the next start:
+
+```ts
+const orchestrator = new MultiWindowOrchestrator({
+    workspace: JSON.parse(localStorage.getItem('workspace') ?? 'null') ?? undefined,
+});
+
+orchestrator.onDidChangeWorkspace((state) =>
+    localStorage.setItem('workspace', JSON.stringify(state))
+);
+```
+
+`orchestrator.snapshot()` returns the same state on demand. On the next start,
+open a window for each window in it.
+
+## Opening windows
+
+To support [dropping outside every window](/docs/enterprise/multiWindow/dragAndDrop#dropping-outside-every-window),
+pass `createWindow`. The orchestrator calls it with a new window id; open a
+window and connect it with that id.
+
+```ts
+const orchestrator = new MultiWindowOrchestrator({
+    createWindow: (windowId) => openWindow(windowId),
+});
+```
+
+Without `createWindow`, a drag dropped outside every window is discarded.
+
+## Undo and history
+
+The orchestrator has the same `undo()`, `redo()` and `history` as each
+window's `multiWindow` handle, for a host that wants to drive them itself, for
+example from an application menu. `historyDepth` sets the length of the shared
+history (25 by default).
