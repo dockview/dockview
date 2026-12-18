@@ -3580,6 +3580,7 @@ export class DockviewComponent
                 layout: (width, height) => group.layout(width, height),
             };
             this._shellManager!.addEdgeView(position, options, host);
+            this.syncEdgeGroupVisibility(group);
 
             return group.api;
         });
@@ -3727,6 +3728,29 @@ export class DockviewComponent
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
         this._shellManager!.setEdgeGroupVisible(position, visible);
+        const group = this._edgeGroupService?.get(position);
+        if (group) {
+            this.syncEdgeGroupVisibility(group);
+        }
+    }
+
+    /**
+     * An edge group's `api.isVisible` is whether its content area is on
+     * screen: the edge is shown and expanded. A collapsed group shows only its
+     * tab strip, so it reports `false` (DV-121). Its panels follow through
+     * their group visibility listener.
+     */
+    private syncEdgeGroupVisibility(group: DockviewGroupPanel): void {
+        const position = this._edgeGroupService?.findPositionOf(group);
+        if (!position) {
+            return;
+        }
+        const isVisible =
+            this._shellManager!.isEdgeGroupVisible(position) &&
+            !this._shellManager!.isEdgeGroupCollapsed(position);
+        if (group.api.isVisible !== isVisible) {
+            group.api._onDidVisibilityChange.fire({ isVisible });
+        }
     }
 
     isEdgeGroupVisible(position: EdgeGroupPosition): boolean {
@@ -3786,6 +3810,7 @@ export class DockviewComponent
             return;
         }
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
+        this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
     }
 
@@ -4524,6 +4549,25 @@ export class DockviewComponent
             }
         }
 
+        const edgeGroupsBefore = Array.from(
+            this._edgeGroupService?.entries() ?? [],
+            ([, group]) => ({
+                group,
+                collapsed: this.isEdgeGroupCollapsed(group),
+            })
+        );
+        this._shellManager!.fromJSON(edgeGroups);
+        // Apply collapse and visibility before the panels open, so a
+        // collapsed group's active panel never reports visible (DV-121). The
+        // shell applies them directly; report them.
+        for (const { group, collapsed } of edgeGroupsBefore) {
+            this.syncEdgeGroupVisibility(group);
+            const isCollapsed = this.isEdgeGroupCollapsed(group);
+            if (isCollapsed !== collapsed) {
+                group.api._onDidCollapsedChange.fire({ isCollapsed });
+            }
+        }
+
         // Restore panel contents of edge groups
         for (const [position, edgeGroup] of edgeService.entries()) {
             const edgeData = edgeGroups[position];
@@ -4606,7 +4650,6 @@ export class DockviewComponent
             }
         }
 
-        this._shellManager!.fromJSON(edgeGroups);
     }
 
     private deserializeFloatingWindows(
