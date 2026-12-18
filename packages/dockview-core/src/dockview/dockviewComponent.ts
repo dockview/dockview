@@ -140,6 +140,7 @@ import {
     DockviewPanelRenderer,
     OverlayRenderContainer,
 } from '../overlay/overlayRenderContainer';
+import { PopoutStyleMirror } from '../popoutStyleMirror';
 import {
     getPopoutUrlError,
     PopoutWindow,
@@ -594,6 +595,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
         item: IDockviewPanel | DockviewGroupPanel,
         options?: DockviewPopoutGroupOptions
     ): Promise<boolean>;
+    refreshPopoutStyles(): void;
     fromJSON(data: any, options?: { reuseExistingPanels: boolean }): void;
     addEdgeGroup(
         position: EdgeGroupPosition,
@@ -728,6 +730,9 @@ export class DockviewComponent
     // every popout window not yet closed, opening or open; updateTheme
     // keeps their themes in step with the main window's
     private readonly _livePopoutWindows = new Set<PopoutWindow>();
+    // DV-127: mirrors main-document / shadow-root styles into open popouts;
+    // observes only while at least one popout document is attached.
+    private _popoutStyleMirror: PopoutStyleMirror | undefined;
     // Current operation origin. Defaults to `'user'`; the DockviewApi boundary
     // flips it to `'api'` for the duration of a programmatic call via
     // `withOrigin`. Nested operations inherit the outermost origin (tracked by
@@ -2214,6 +2219,16 @@ export class DockviewComponent
                 },
                 nonce: this.options?.nonce,
                 styleRoot: () => this.element.getRootNode(),
+                styleMirror: (this._popoutStyleMirror ??=
+                    new PopoutStyleMirror({
+                        styleRoot: () => this.element.getRootNode(),
+                        nonce: (doc) => {
+                            const nonce = this.options?.nonce;
+                            return typeof nonce === 'function'
+                                ? nonce(doc)
+                                : nonce;
+                        },
+                    })),
                 extraFeatures:
                     this.options?.popoutWindowFeatures ||
                     options?.extraWindowFeatures
@@ -7219,6 +7234,14 @@ export class DockviewComponent
         return location.length % 2 == 1
             ? rootOrientation
             : orthogonal(rootOrientation);
+    }
+
+    /**
+     * Re-copies every stylesheet into every open popout, for changes no DOM
+     * mutation reports (`insertRule`, `sheet.disabled`, `adoptedStyleSheets`).
+     */
+    refreshPopoutStyles(): void {
+        this._popoutStyleMirror?.refresh();
     }
 
     /** The custom properties the theme object sets inline on the shell. */
