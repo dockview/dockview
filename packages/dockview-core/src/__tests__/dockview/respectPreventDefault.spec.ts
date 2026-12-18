@@ -1,0 +1,199 @@
+import { fireEvent } from '@testing-library/dom';
+import { fromPartial } from '@total-typescript/shoehorn';
+import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
+import { IContentRenderer } from '../../dockview/types';
+import { FloatingTitleBar } from '../../dockview/components/titlebar/floatingTitleBar';
+import { VoidContainer } from '../../dockview/components/titlebar/voidContainer';
+import { TabGroupChip } from '../../dockview/components/titlebar/tabGroupChip';
+import { DefaultHeader } from '../../paneview/defaultPaneviewHeader';
+import { ITabGroup } from '../../dockview/tabGroup';
+
+class TestPanel implements IContentRenderer {
+    element = document.createElement('div');
+    init(): void {
+        // noop
+    }
+    layout(): void {
+        // noop
+    }
+    dispose(): void {
+        // noop
+    }
+}
+
+/**
+ * DV-134: core input handlers skip their default action when a host listener
+ * that ran first already called `preventDefault()`.
+ */
+describe('core handlers respect preventDefault', () => {
+    /** Adds a one-shot listener on `el` that calls `preventDefault()`. */
+    function vetoOn(el: Element, type: string): void {
+        el.addEventListener(type, (e) => e.preventDefault(), { once: true });
+    }
+
+    describe('tab contextmenu (tab.ts)', () => {
+        function setup() {
+            const container = document.createElement('div');
+            const dockview = new DockviewComponent(container, {
+                createComponent: () => new TestPanel(),
+                createTabComponent: () => ({
+                    element: document.createElement('span'),
+                    init: () => {
+                        // noop
+                    },
+                }),
+            });
+            dockview.layout(1000, 600);
+            dockview.addPanel({
+                id: 'p1',
+                component: 'default',
+                tabComponent: 'custom',
+            });
+            const tab = dockview.element.querySelector('.dv-tab')!;
+            const inner = tab.querySelector('span')!;
+            const show = jest.spyOn(dockview.contextMenuService!, 'show');
+            return { inner, show };
+        }
+
+        test('opens the menu without a veto', () => {
+            const { inner, show } = setup();
+            fireEvent.contextMenu(inner);
+            expect(show).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault stops the built-in menu', () => {
+            const { inner, show } = setup();
+            vetoOn(inner, 'contextmenu');
+            fireEvent.contextMenu(inner);
+            expect(show).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('tab group chip (tabGroupChip.ts)', () => {
+        function setup() {
+            const chip = new TabGroupChip();
+            const toggle = jest.fn();
+            chip.init({
+                tabGroup: fromPartial<ITabGroup>({
+                    id: 'tg',
+                    collapsed: false,
+                    toggle,
+                    onDidChange: () => ({ dispose: jest.fn() }),
+                    onDidCollapseChange: () => ({ dispose: jest.fn() }),
+                }),
+                api: fromPartial({}),
+            });
+            const menu = jest.fn();
+            chip.onContextMenu(menu);
+            const label = chip.element.firstElementChild ?? chip.element;
+            return { chip, toggle, menu, label };
+        }
+
+        test('click toggles without a veto', () => {
+            const { chip, toggle } = setup();
+            fireEvent.click(chip.element);
+            expect(toggle).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault stops the toggle', () => {
+            const { chip, toggle, label } = setup();
+            vetoOn(label, 'click');
+            fireEvent.click(label);
+            expect(toggle).not.toHaveBeenCalled();
+            expect(chip).toBeTruthy();
+        });
+
+        test('contextmenu fires without a veto', () => {
+            const { chip, menu } = setup();
+            fireEvent.contextMenu(chip.element);
+            expect(menu).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault stops the chip menu', () => {
+            const { menu, label } = setup();
+            vetoOn(label, 'contextmenu');
+            fireEvent.contextMenu(label);
+            expect(menu).not.toHaveBeenCalled();
+        });
+    });
+
+    // Custom chip renderer contextmenu (tabGroups.ts) is covered in
+    // components/titlebar/tabGroups.spec.ts.
+
+    describe.each([
+        ['floating title bar', FloatingTitleBar],
+        ['void container', VoidContainer],
+    ] as const)('%s pointerdown', (_name, Ctor) => {
+        function setup() {
+            const doSetGroupActive = jest.fn();
+            const accessor = fromPartial<DockviewComponent>({
+                options: {},
+                doSetGroupActive,
+                onDidOptionsChange: () => ({ dispose: jest.fn() }),
+            });
+            const group = fromPartial<DockviewGroupPanel>({
+                id: 'g',
+                size: 1,
+                api: fromPartial({ location: { type: 'grid' } }),
+            });
+            const cut = new (Ctor as any)(accessor, group);
+            return { cut, doSetGroupActive };
+        }
+
+        test('activates the group without a veto', () => {
+            const { cut, doSetGroupActive } = setup();
+            fireEvent.pointerDown(cut.element);
+            expect(doSetGroupActive).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault stops the activation', () => {
+            const { cut, doSetGroupActive } = setup();
+            vetoOn(cut.element, 'pointerdown');
+            // Host listener registered after dockview's own on the same
+            // element runs later; a real host vetoes from an ancestor capture
+            // listener, so model that.
+            const parent = document.createElement('div');
+            parent.appendChild(cut.element);
+            parent.addEventListener('pointerdown', (e) => e.preventDefault(), {
+                capture: true,
+                once: true,
+            });
+            fireEvent.pointerDown(cut.element);
+            expect(doSetGroupActive).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('paneview default header click (defaultPaneviewHeader.ts)', () => {
+        function setup() {
+            const header = new DefaultHeader();
+            const setExpanded = jest.fn();
+            header.init(
+                fromPartial({
+                    title: 't',
+                    api: fromPartial({
+                        isExpanded: true,
+                        setExpanded,
+                        onDidExpansionChange: () => ({ dispose: jest.fn() }),
+                    }),
+                })
+            );
+            const child = document.createElement('span');
+            header.element.appendChild(child);
+            return { header, setExpanded, child };
+        }
+
+        test('toggles without a veto', () => {
+            const { header, setExpanded } = setup();
+            fireEvent.click(header.element);
+            expect(setExpanded).toHaveBeenCalledWith(false);
+        });
+
+        test('a host preventDefault stops the toggle', () => {
+            const { setExpanded, child } = setup();
+            vetoOn(child, 'click');
+            fireEvent.click(child);
+            expect(setExpanded).not.toHaveBeenCalled();
+        });
+    });
+});

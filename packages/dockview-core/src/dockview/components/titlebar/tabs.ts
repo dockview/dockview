@@ -1,3 +1,8 @@
+import { DockviewKeyBinding, matchesBinding } from '../../../keybinding';
+import {
+    canGestureCloseTab,
+    DEFAULT_TAB_CLOSE_KEYS,
+} from '../tab/tabCloseGestures';
 import { themeSettingsOf } from '../../themeSettings';
 import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {
@@ -761,6 +766,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private _onKeyDown(event: KeyboardEvent): void {
+        // A host listener that ran first (on the tab element, or in the capture
+        // phase on an ancestor) vetoes dockview's handling of this key.
+        if (event.defaultPrevented) {
+            return;
+        }
         // Only handle when a tab element itself is focused; never hijack keys
         // typed inside a custom tab renderer's own controls (inputs etc.).
         const index = this._tabs.findIndex(
@@ -800,14 +810,21 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     this._tabs[index].value.panel.api.setActive()
                 );
                 break;
-            case 'Delete':
-            case 'Backspace':
-                // Close the focused tab (Backspace covers macOS, where the
-                // primary delete key reports as Backspace).
-                event.preventDefault();
-                this._closeTab(index);
+            default:
+                if (
+                    matchesBinding(event, this._closeKeys) &&
+                    canGestureCloseTab(this.accessor, this.group)
+                ) {
+                    event.preventDefault();
+                    this._closeTab(index);
+                }
                 break;
         }
+    }
+
+    private get _closeKeys(): DockviewKeyBinding {
+        const keys = this.accessor.options.tabCloseGestures?.keys;
+        return keys === undefined ? DEFAULT_TAB_CLOSE_KEYS : keys;
     }
 
     /**

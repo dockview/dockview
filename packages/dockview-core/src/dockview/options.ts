@@ -1,3 +1,4 @@
+import type { DockviewKeyBinding } from '../keybinding';
 import { DockviewApi } from '../api/component.api';
 import { Direction } from '../gridview/baseComponentGridview';
 import { IGridView } from '../gridview/gridview';
@@ -138,6 +139,21 @@ export interface DockviewKeybindings {
      * unless the pinned-tabs feature is enabled (`pinnedTabs.enabled`).
      */
     togglePin: string;
+}
+
+/**
+ * Ways to close a tab besides its close button. See
+ * {@link DockviewOptions.tabCloseGestures}.
+ */
+export interface TabCloseGestures {
+    /**
+     * Keys that close the focused tab, in keymap string format (see
+     * {@link DockviewKeyBinding}). `false` turns keyboard close off.
+     * Default `'delete'`.
+     */
+    keys?: DockviewKeyBinding;
+    /** Middle-click a tab to close it. Default `true`. */
+    middleClick?: boolean;
 }
 
 export interface KeyboardNavigationOptions {
@@ -669,6 +685,13 @@ export interface DockviewOptions {
      */
     keyboardNavigation?: boolean | KeyboardNavigationOptions;
     /**
+     * Ways to close a tab besides its close button: keys on the focused tab
+     * (default `Delete`) and middle-click (default on). Neither closes a tab
+     * when the layout or the tab's group is `locked`, or when a host listener
+     * has called `preventDefault()` on the event first.
+     */
+    tabCloseGestures?: TabCloseGestures;
+    /**
      * Undo / redo for layout mutations (close / move / float / popout / add /
      * maximize / tab-group changes). Off by default; set `{ enabled: true }`
      * to record. Drive it via `api.undo()` / `api.redo()`; dockview binds no
@@ -902,6 +925,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         announcer: undefined,
         messages: undefined,
         keyboardNavigation: undefined,
+        tabCloseGestures: undefined,
         layoutHistory: undefined,
         autoHideEdgeGroups: undefined,
         dockToEdgeGroups: undefined,
