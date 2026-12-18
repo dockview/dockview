@@ -29,6 +29,10 @@ export interface ActiveGroupEvent {
     readonly isActive: boolean;
 }
 
+export interface WindowVisibilityEvent {
+    readonly isWindowVisible: boolean;
+}
+
 export interface GroupChangedEvent {
     // empty
 }
@@ -68,6 +72,19 @@ export interface DockviewPanelApi
     readonly onDidRendererChange: Event<RendererChangedEvent>;
     readonly location: DockviewGroupLocation;
     readonly onDidLocationChange: Event<DockviewGroupPanelLocationChangeEvent>;
+    /**
+     * Whether the window the panel lives in is visible: the main document, or
+     * the popout window while the panel is popped out (`visibilityState` of
+     * that window's document). Independent of `isVisible`, which is about the
+     * layout: a panel can be `isVisible` in a hidden browser tab. A panel is
+     * on screen when `isVisible && isWindowVisible`.
+     */
+    readonly isWindowVisible: boolean;
+    /**
+     * Fires when `isWindowVisible` changes, including when the panel moves
+     * into or out of a popout window whose state differs.
+     */
+    readonly onDidWindowVisibilityChange: Event<WindowVisibilityEvent>;
     close(): void;
     setTitle(title: string): void;
     /**
@@ -114,6 +131,18 @@ export class DockviewPanelApiImpl
         this._onDidLocationChange.event;
 
     private readonly groupEventsDisposable = new MutableDisposable();
+
+    private readonly _onDidWindowVisibilityChange =
+        new Emitter<WindowVisibilityEvent>();
+    readonly onDidWindowVisibilityChange: Event<WindowVisibilityEvent> =
+        this._onDidWindowVisibilityChange.event;
+    private readonly windowVisibilityDisposable = new MutableDisposable();
+    private _windowDocument: Document | undefined;
+    private _isWindowVisible = true;
+
+    get isWindowVisible(): boolean {
+        return this._isWindowVisible;
+    }
 
     get location(): DockviewGroupLocation {
         return this.group.api.location;
@@ -185,9 +214,12 @@ export class DockviewPanelApiImpl
 
         this._group = group;
         this.setupGroupEventListeners();
+        this.updateWindowVisibility();
 
         this.addDisposables(
             this.groupEventsDisposable,
+            this.windowVisibilityDisposable,
+            this._onDidWindowVisibilityChange,
             this._onDidRendererChange,
             this._onDidTitleChange,
             this._onDidChangePinned,
@@ -275,8 +307,37 @@ export class DockviewPanelApiImpl
                 return;
             }
 
+            // The window can only change with the location (popout in or
+            // out), and this runs once the panel has settled in its group.
+            this.updateWindowVisibility();
             this._onDidLocationChange.fire({ location: this.location });
         });
+    }
+
+    /**
+     * Follow the `visibilitychange` of the document the panel's group lives
+     * in. The group element is adopted into the popout's document when it
+     * pops out, so its `ownerDocument` is the window the panel is in.
+     */
+    private updateWindowVisibility(): void {
+        const doc: Document | undefined = this.group.element?.ownerDocument;
+        if (!doc) {
+            return;
+        }
+        if (doc !== this._windowDocument) {
+            this._windowDocument = doc;
+            const onChange = () => this.updateWindowVisibility();
+            doc.addEventListener('visibilitychange', onChange);
+            this.windowVisibilityDisposable.value = {
+                dispose: () =>
+                    doc.removeEventListener('visibilitychange', onChange),
+            };
+        }
+        const isWindowVisible = doc.visibilityState !== 'hidden';
+        if (isWindowVisible !== this._isWindowVisible) {
+            this._isWindowVisible = isWindowVisible;
+            this._onDidWindowVisibilityChange.fire({ isWindowVisible });
+        }
     }
 
     private setupGroupEventListeners() {

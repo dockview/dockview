@@ -12,6 +12,7 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
             },
@@ -61,6 +62,7 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
             },
@@ -100,6 +102,9 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest
+                    .fn()
+                    .mockReturnValue({ dispose: jest.fn() }),
+                onDidPeekChange: jest
                     .fn()
                     .mockReturnValue({ dispose: jest.fn() }),
                 onDidLocationChange: jest
@@ -143,6 +148,7 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
             },
@@ -180,6 +186,7 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
                 setSize: jest.fn(),
@@ -220,6 +227,7 @@ describe('dockviewPanel', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
             },

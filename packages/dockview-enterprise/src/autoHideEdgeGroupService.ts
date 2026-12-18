@@ -446,8 +446,15 @@ class EdgeGroupController extends CompositeDisposable {
             parent,
             panel,
         };
-        this._positionOverlay();
+        const contentBox = this._positionOverlay();
         this._armCloseListeners();
+        // DV-121: size the panel to the peek before it reports visible, so a
+        // renderer reading api.width/height on `isVisible: true` sees the
+        // peek, not the collapsed strip. The group's next layout (expand, or
+        // the strip's own) puts the dimensions back.
+        if (contentBox && contentBox.width > 0 && contentBox.height > 0) {
+            panel.layout(contentBox.width, contentBox.height);
+        }
         this.host.setEdgeGroupPeeking(this.group, true);
         this._animateIn(overlay);
         this._focusPeekContent();
@@ -513,10 +520,10 @@ class EdgeGroupController extends CompositeDisposable {
     /** Anchor the title bar (top band) and the clip frame (content, inset below
      *  the title bar) to the strip's inner edge, sized to the group's expanded
      *  size, relative to the overlay root. No grid reflow. */
-    private _positionOverlay(): void {
+    private _positionOverlay(): { width: number; height: number } | undefined {
         const position = this._position;
         if (!position || !this._peek) {
-            return;
+            return undefined;
         }
         const strip = this.group.element.getBoundingClientRect();
         const host = this.host.overlayRoot.getBoundingClientRect();
@@ -578,6 +585,7 @@ class EdgeGroupController extends CompositeDisposable {
             width: box.width,
             height: box.height - bar,
         });
+        return { width: box.width, height: box.height - bar };
     }
 
     /** Is the point within the peek (overlay or title bar) or the strip
