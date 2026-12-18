@@ -1,12 +1,12 @@
 import {
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewGroupPanel,
+    DockviewHeaderPosition,
     IDockviewPanel,
     EdgeGroupPosition,
     EdgeGroupPeekOptions,
     defineModule,
     EdgeGroupModule,
-    createCloseButton,
     createDismissableLayer,
     createPinButton,
     getActiveElement,
@@ -36,11 +36,12 @@ function resolveOptions(o: EdgeGroupPeekOptions | undefined): {
  * triggers, with **no hover**:
  *
  * - **Click a tab** → that tab's panel slides out as a non-reflowing overlay
- *   with a **title bar** (active title left; pin + close right). The content
+ *   with a **title bar** (active title left; pin right). The content
  *   container is reparented out (state preserved) and the grid is not reflowed.
  * - **Click the same tab again**, or **click outside** the strip+peek, or
  *   **Esc** → hide. Clicking empty space inside the tab strip does nothing.
- * - **Pin** → re-dock (expand) the group. **Close** → close the panel.
+ * - **Pin** → re-dock (expand) the group. There is no title-bar Close: an X
+ *   on an overlay reads as "dismiss", so panels close from their tab.
  *
  * Both render modes slide out: it reparents the content container (not the
  * panel content). For `onlyWhenVisible` the content rides inside it; for
@@ -63,7 +64,8 @@ class EdgeGroupController extends CompositeDisposable {
         | undefined;
     private _closeListeners: CompositeDisposable | undefined;
     /** The docked (pinned) tool-window chrome: a title bar at the top of the
-     *  expanded group, with the tab strip moved to the bottom. Present only
+     *  expanded group, with the tab strip at the bottom or on the group's edge
+     *  (`pinnedTabPosition`). Present only
      *  while the group is expanded (pinned); torn down when it auto-hides. */
     private _docked: { bar: HTMLElement; title: HTMLElement } | undefined;
 
@@ -80,8 +82,15 @@ class EdgeGroupController extends CompositeDisposable {
         // handler bails on a default-prevented click) so click peeks instead.
         // Capture phase so it runs before the tab's own bubble-phase handler.
         const onClick = (e: Event): void => {
-            const panel = this._resolveTabPanel((e as MouseEvent).target);
+            const target = (e as MouseEvent).target;
+            const panel = this._resolveTabPanel(target);
             if (!panel || !this._gate()) {
+                return;
+            }
+            // A control inside the tab (the default renderer's close button, a
+            // <button> in a custom renderer) does its own thing; peeking here
+            // would preventDefault it, so the tab's close would never close.
+            if (this._isTabControl(target)) {
                 return;
             }
             e.preventDefault();
@@ -140,9 +149,20 @@ class EdgeGroupController extends CompositeDisposable {
                 }
                 this._updateDocked();
             }),
+            // A per-group pinnedTabPosition change (runtime or a restore):
+            // move a pinned group's tabs.
+            this.host.onDidEdgeGroupPinnedTabPositionChange((group) => {
+                if (group === this.group) {
+                    this._applyDockedHeaderPosition();
+                }
+            }),
             // Chrome backgrounds are resolved colours set inline, so a theme
             // switch must re-resolve them.
-            this.host.onDidOptionsChange(() => this._refreshChrome()),
+            this.host.onDidOptionsChange(() => {
+                this._refreshChrome();
+                // `edgeGroupPeek.pinnedTabPosition` may have changed.
+                this._applyDockedHeaderPosition();
+            }),
             {
                 dispose: () => {
                     strip.removeEventListener('click', onClick, true);
@@ -223,6 +243,19 @@ class EdgeGroupController extends CompositeDisposable {
         return this.group.model.getPanelForTab(target);
     }
 
+    /** Whether `target` is an interactive control nested inside a strip tab
+     *  (not the tab itself). */
+    private _isTabControl(target: EventTarget | null): boolean {
+        if (!(target instanceof Element)) {
+            return false;
+        }
+        const control = target.closest(
+            'button, a[href], input, select, textarea, [role="button"]'
+        );
+        const tab = target.closest('.dv-tab');
+        return !!control && !!tab && control !== tab && tab.contains(control);
+    }
+
     /** Click/activate a tab: hide if it's the peeked one, switch if a different
      *  one is peeked, else open it. */
     private _toggle(panel: IDockviewPanel): void {
@@ -237,15 +270,13 @@ class EdgeGroupController extends CompositeDisposable {
 
     // --- shared title bar (peek overlay + docked tool window) ---
 
-    /** Build the tool-window title bar: panel title (left), pin + close (right).
+    /** Build the tool-window title bar: panel title (left), pin (right).
      *  Used by both the peek overlay and the docked group chrome; only the
      *  mounting/positioning and the pin action differ. */
     private _buildTitleBar(opts: {
         title: string;
         pinLabel: string;
-        closeLabel: string;
         onPin: () => void;
-        onClose: () => void;
         background: string;
     }): { element: HTMLElement; title: HTMLElement } {
         const doc = this.group.element.ownerDocument;
@@ -283,12 +314,6 @@ class EdgeGroupController extends CompositeDisposable {
             bar.appendChild(btn);
         };
         mk('dv-edge-peek-pin', createPinButton(), opts.pinLabel, opts.onPin);
-        mk(
-            'dv-edge-peek-close',
-            createCloseButton(),
-            opts.closeLabel,
-            opts.onClose
-        );
         return { element: bar, title: titleEl };
     }
 
@@ -306,10 +331,33 @@ class EdgeGroupController extends CompositeDisposable {
         }
     }
 
+    /** The header position a pinned group uses: `'bottom'`, or the group's
+     *  own edge when its resolved `pinnedTabPosition` is `'edge'`. */
+    private _dockedHeaderPosition(): DockviewHeaderPosition {
+        const edge = this._position ?? 'top';
+        return this.host.getEdgeGroupPinnedTabPosition(this.group) === 'edge'
+            ? edge
+            : 'bottom';
+    }
+
+    /** Re-apply the pinned header position after a setting change. */
+    private _applyDockedHeaderPosition(): void {
+        if (!this._docked) {
+            return;
+        }
+        const next = this._dockedHeaderPosition();
+        if (this.group.api.getHeaderPosition() !== next) {
+            this.group.api.setHeaderPosition(next);
+        }
+    }
+
     private _setupDocked(): void {
-        // Tabs to the bottom (existing per-group capability); the strip's edge
-        // orientation is restored on teardown.
-        this.group.api.setHeaderPosition('bottom');
+        // Tabs to the bottom or kept on the edge (existing per-group
+        // capability); the strip's edge orientation is restored on teardown.
+        const headerPosition = this._dockedHeaderPosition();
+        if (this.group.api.getHeaderPosition() !== headerPosition) {
+            this.group.api.setHeaderPosition(headerPosition);
+        }
 
         const title = this.group.activePanel?.title ?? '';
         const { element, title: titleEl } = this._buildTitleBar({
@@ -318,12 +366,9 @@ class EdgeGroupController extends CompositeDisposable {
             // Generic labels: the title element carries the panel name and
             // updates on switch, so the button names never go stale.
             pinLabel: 'Auto-hide',
-            closeLabel: 'Close',
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
-            onClose: () => this.group.activePanel?.api.close(),
             background: this._titleBarBackground(),
         });
-        element.style.flexShrink = '0';
         element.style.height = `${TITLEBAR_HEIGHT}px`;
         // Mark the group as a docked tool window so the spaced themes can
         // reshape its rounding (title bar caps the top; tab strip caps the
@@ -331,10 +376,11 @@ class EdgeGroupController extends CompositeDisposable {
         // otherwise carve notches mid-card now the header is at the bottom — is
         // dropped). Removed on teardown.
         this.group.element.classList.add('dv-edge-tool-window');
-        // Appended last → under the group's `column-reverse` (header-bottom)
-        // flow it lands at the visual top, above the content, with the tab
-        // strip at the bottom.
+        // `.dv-edge-tool-window` lays the group out as a grid that puts the
+        // bar above the content for every header position (and spans a side
+        // rail). Reserve its height so panels get the real content box.
         this.group.element.appendChild(element);
+        this.group.model.setChromeHeight(TITLEBAR_HEIGHT);
         this._docked = { bar: element, title: titleEl };
     }
 
@@ -345,6 +391,7 @@ class EdgeGroupController extends CompositeDisposable {
         this._docked.bar.remove();
         this._docked = undefined;
         this.group.element.classList.remove('dv-edge-tool-window');
+        this.group.model.setChromeHeight(0);
         // Restore the strip's edge orientation (left/right/top/bottom).
         this.group.api.setHeaderPosition(this._position ?? 'top');
     }
@@ -412,9 +459,7 @@ class EdgeGroupController extends CompositeDisposable {
         const { element: header, title: titleEl } = this._buildTitleBar({
             title,
             pinLabel: 'Pin',
-            closeLabel: 'Close',
             onPin: () => this.pin(),
-            onClose: () => this.close(),
             background: titleBarBackground,
         });
         header.style.position = 'absolute';
@@ -693,19 +738,12 @@ class EdgeGroupController extends CompositeDisposable {
             this.host.announce(`${title} pinned`);
         }
     }
-
-    /** Close the peeked (active) panel and tear the peek down. */
-    close(): void {
-        const panel = this._peek?.panel ?? this.group.activePanel;
-        this._closePeek();
-        panel?.api.close();
-    }
 }
 
 /**
  * Auto-hide ("pinnable") edge groups, modelled on Visual Studio tool windows. A
  * collapsed edge group's native tabs are click triggers: clicking a tab slides
- * the panel out as a non-reflowing overlay with a title bar (pin + close);
+ * the panel out as a non-reflowing overlay with a title bar (title + pin);
  * pinning re-docks the group. Opt-in via `autoHideEdgeGroups` (default off →
  * collapsed edge groups behave as today).
  */

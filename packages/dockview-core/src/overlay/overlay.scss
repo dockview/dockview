@@ -99,7 +99,7 @@
 
 // The title bar is a sibling overlay so it can sit above an `always` panel's
 // render overlay. It occupies the top band of the peek (the content is inset
-// below it), with the panel title to the left and pin + close to the right.
+// below it), with the panel title to the left and the pin to the right.
 .dv-edge-peek-header {
     display: flex;
     align-items: center;
@@ -118,8 +118,7 @@
     // background highlight. Nesting keeps the two-class selector (specificity
     // 0,2,0) winning over broad app `button {}` rules (e.g. `.app button`,
     // 0,1,1) that would otherwise paint a border/outline on the chrome icons.
-    .dv-edge-peek-pin,
-    .dv-edge-peek-close {
+    .dv-edge-peek-pin {
         flex: 0 0 auto;
         display: inline-flex;
         align-items: center;

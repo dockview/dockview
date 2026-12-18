@@ -21,8 +21,8 @@ class TestPanel implements IContentRenderer {
 /**
  * Auto-hide ("pinnable") edge groups follow the VS tool-window model. A collapsed
  * edge group's native tabs are click triggers (no hover): click a tab → peek it as a
- * non-reflowing overlay with a title bar (title + pin + close); click it again /
- * outside / Esc → hide; pin → dock; close → close the panel.
+ * non-reflowing overlay with a title bar (title + pin); click it again /
+ * outside / Esc → hide; pin → dock. There is no title-bar close (DV-120).
  */
 describe('auto-hide edge groups', () => {
     let container: HTMLElement;
@@ -101,7 +101,7 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('the peek has a title bar with the title, a pin and a close button', () => {
+    test('the peek has a title bar with the title and a pin, but no close button', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d, 'Explorer');
         d.api.peekEdgeGroup('left', true);
@@ -111,7 +111,7 @@ describe('auto-hide edge groups', () => {
         const close = container.querySelector('.dv-edge-peek-close');
         expect(title?.textContent).toBe('Explorer');
         expect(pin?.getAttribute('aria-label')).toBe('Pin');
-        expect(close?.getAttribute('aria-label')).toBe('Close');
+        expect(close).toBeNull();
 
         d.dispose();
     });
@@ -125,19 +125,6 @@ describe('auto-hide edge groups', () => {
 
         expect(collapsed(d)).toBe(false);
         expect(peek()).toBeNull();
-
-        d.dispose();
-    });
-
-    test('the close button closes the panel and removes the peek', () => {
-        const d = make(true);
-        collapsedEdgeWithPanel(d);
-        d.api.peekEdgeGroup('left', true);
-
-        (container.querySelector('.dv-edge-peek-close') as HTMLElement).click();
-
-        expect(peek()).toBeNull();
-        expect(d.panels.find((p) => p.id === 'p1')).toBeUndefined();
 
         d.dispose();
     });
@@ -411,19 +398,12 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
-        test('the docked close button closes the active panel', () => {
+        test('the docked title bar has no close button', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);
-            d.api.peekEdgeGroup('left', true);
-            (
-                container.querySelector('.dv-edge-peek-pin') as HTMLElement
-            ).click(); // dock
-
-            (
-                strip(d).querySelector('.dv-edge-peek-close') as HTMLElement
-            ).click();
-            expect(d.panels.find((p) => p.id === 'p1')).toBeUndefined();
-
+            d.api.pinEdgeGroup('left');
+            expect(strip(d).querySelector('.dv-edge-peek-header')).toBeTruthy();
+            expect(strip(d).querySelector('.dv-edge-peek-close')).toBeNull();
             d.dispose();
         });
     });

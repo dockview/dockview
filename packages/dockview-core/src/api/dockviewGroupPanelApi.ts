@@ -10,6 +10,7 @@ import {
 import {
     DockviewHeaderDirection,
     DockviewHeaderPosition,
+    EdgeGroupPinnedTabPosition,
 } from '../dockview/options';
 import { Emitter, Event } from '../events';
 import {
@@ -128,6 +129,14 @@ export interface DockviewGroupPanelApi extends GridviewPanelApi {
      * edge. Always returns false for non-edge groups.
      */
     isAutoHide(): boolean;
+    /**
+     * Where this edge group puts its tabs while pinned as an auto-hide tool
+     * window, overriding `edgeGroupPeek.pinnedTabPosition`. Pass `undefined`
+     * to inherit. No-op for non-edge groups or without the auto-hide module.
+     */
+    setPinnedTabPosition(value: EdgeGroupPinnedTabPosition | undefined): void;
+    /** The resolved pinned tab position of this edge group. */
+    getPinnedTabPosition(): EdgeGroupPinnedTabPosition;
 }
 
 export interface DockviewGroupPanelLocationChangeEvent {
@@ -393,6 +402,20 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             return false;
         }
         return this.accessor.isEdgeGroupAutoHide(this._group);
+    }
+
+    setPinnedTabPosition(value: EdgeGroupPinnedTabPosition | undefined): void {
+        if (!this._group) {
+            return;
+        }
+        this.accessor.setEdgeGroupPinnedTabPosition(this._group, value);
+    }
+
+    getPinnedTabPosition(): EdgeGroupPinnedTabPosition {
+        if (!this._group) {
+            return 'bottom';
+        }
+        return this.accessor.getEdgeGroupPinnedTabPosition(this._group);
     }
 
     initialize(group: DockviewGroupPanel): void {

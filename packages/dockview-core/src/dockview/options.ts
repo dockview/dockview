@@ -790,10 +790,24 @@ export interface LayoutHistoryOptions {
     coalesceMs?: number;
 }
 
+/**
+ * Where a pinned (expanded) auto-hide edge group puts its tabs.
+ * - `'bottom'`: below the content, under the title bar (Visual Studio style).
+ * - `'edge'`: on the group's own edge, where the collapsed strip was (left
+ *   and right edges keep a vertical rail; a top edge keeps its tabs above the
+ *   title bar; a bottom edge is the same as `'bottom'`).
+ */
+export type EdgeGroupPinnedTabPosition = 'bottom' | 'edge';
+
 export interface EdgeGroupPeekOptions {
     /** Slide the peek overlay in. Default true; ignored when the OS requests
      *  reduced motion. */
     animate?: boolean;
+    /**
+     * Where a pinned auto-hide edge group puts its tabs. Default `'bottom'`.
+     * A per-group `pinnedTabPosition` (on `addEdgeGroup`) overrides it.
+     */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
 }
 
 /**

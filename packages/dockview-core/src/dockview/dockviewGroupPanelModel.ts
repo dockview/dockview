@@ -331,6 +331,9 @@ export class DockviewGroupPanelModel
     private _isGroupActive = false;
     private _locked: DockviewGroupPanelLocked = false;
     private _headerPosition: DockviewHeaderPosition | undefined;
+    /** Height of extra chrome a module mounts across the top of the group,
+     *  outside the header (the auto-hide tool-window title bar). */
+    private _chromeHeight = 0;
     private _headerDirection: DockviewHeaderDirection | undefined;
     private _location: DockviewGroupLocation = { type: 'grid' };
     /**
@@ -1853,6 +1856,23 @@ export class DockviewGroupPanelModel
         return horizontal ? headerEl.offsetHeight : headerEl.offsetWidth;
     }
 
+    /**
+     * Reserve `height` px across the top of the group for chrome a module
+     * mounts outside the header (the auto-hide tool-window title bar), so the
+     * content box handed to panels and to `always` overlays excludes it.
+     * @internal
+     */
+    setChromeHeight(height: number): void {
+        const next = Math.max(0, height);
+        if (next === this._chromeHeight) {
+            return;
+        }
+        this._chromeHeight = next;
+        if (this.panels.length > 0) {
+            this.layoutContent();
+        }
+    }
+
     private invalidateHeaderSize(): void {
         this._cachedHeaderSize = undefined;
     }
@@ -1868,9 +1888,11 @@ export class DockviewGroupPanelModel
             width: horizontal
                 ? this._width
                 : Math.max(0, this._width - headerSize),
-            height: horizontal
-                ? Math.max(0, this._height - headerSize)
-                : this._height,
+            height: Math.max(
+                0,
+                (horizontal ? this._height - headerSize : this._height) -
+                    this._chromeHeight
+            ),
         };
     }
 

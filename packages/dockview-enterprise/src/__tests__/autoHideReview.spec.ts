@@ -37,25 +37,22 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
     };
     afterEach(() => container?.remove());
 
-    test.each(POSITIONS)(
-        'baseline: pinned %s edge group puts tabs at the bottom; unpin restores the edge',
-        async (pos) => {
-            const d = make();
-            addEdge(d, pos);
-            d.autoHideEdgeGroup(pos);
-            const g = d.getEdgeGroupPanel(pos)!;
-            expect(g.api.getHeaderPosition()).toBe(pos);
-            d.api.pinEdgeGroup(pos);
-            expect(g.api.isCollapsed()).toBe(false);
-            expect(g.api.getHeaderPosition()).toBe('bottom');
-            expect(
-                g.element.querySelector('.dv-edge-peek-header')
-            ).toBeTruthy();
-            d.autoHideEdgeGroup(pos);
-            expect(g.api.getHeaderPosition()).toBe(pos);
-            d.dispose();
-        }
-    );
+    test.each(
+        POSITIONS
+    )('baseline: pinned %s edge group puts tabs at the bottom; unpin restores the edge', async (pos) => {
+        const d = make();
+        addEdge(d, pos);
+        d.autoHideEdgeGroup(pos);
+        const g = d.getEdgeGroupPanel(pos)!;
+        expect(g.api.getHeaderPosition()).toBe(pos);
+        d.api.pinEdgeGroup(pos);
+        expect(g.api.isCollapsed()).toBe(false);
+        expect(g.api.getHeaderPosition()).toBe('bottom');
+        expect(g.element.querySelector('.dv-edge-peek-header')).toBeTruthy();
+        d.autoHideEdgeGroup(pos);
+        expect(g.api.getHeaderPosition()).toBe(pos);
+        d.dispose();
+    });
 
     test('baseline: an edge group added expanded (not collapsed) docks on the next microtask', async () => {
         const d = make();
@@ -126,7 +123,7 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         d2.dispose();
     });
 
-    test('BUG: fromJSON collapsing a pre-added docked (empty) group leaves stale chrome on the strip', async () => {
+    test('FIXED: fromJSON collapsing a pre-added docked (empty) group tears the chrome down', async () => {
         const d0 = make();
         addEdge(d0, 'left');
         d0.autoHideEdgeGroup('left');
@@ -141,12 +138,12 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         await flush();
         const g = d.getEdgeGroupPanel('left')!;
         expect(g.api.isCollapsed()).toBe(true);
-        expect(g.element.querySelector('.dv-edge-peek-header')).toBeTruthy();
-        expect(g.api.getHeaderPosition()).toBe('bottom');
+        expect(g.element.querySelector('.dv-edge-peek-header')).toBeNull();
+        expect(g.api.getHeaderPosition()).toBe('left');
         d.dispose();
     });
 
-    test('BUG: fromJSON on the same live dock (pinned -> pinned) loses the docked chrome', async () => {
+    test('FIXED: fromJSON on the same live dock (pinned -> pinned) keeps the docked chrome', async () => {
         const d = make();
         addEdge(d, 'left');
         d.autoHideEdgeGroup('left');
@@ -157,7 +154,8 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         await flush();
         const g = d.getEdgeGroupPanel('left')!;
         expect(g.api.isCollapsed()).toBe(false);
-        expect(g.element.querySelector('.dv-edge-peek-header')).toBeNull();
+        expect(g.element.querySelector('.dv-edge-peek-header')).toBeTruthy();
+        expect(g.api.getHeaderPosition()).toBe('bottom');
         d.dispose();
     });
 
@@ -184,7 +182,7 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         d.dispose();
     });
 
-    test('BUG: clicking the close button of a collapsed auto-hide strip tab peeks instead of closing', () => {
+    test('FIXED: clicking the close button of a collapsed auto-hide strip tab closes the panel', () => {
         const d = make();
         addEdge(d, 'left');
         d.autoHideEdgeGroup('left');
@@ -194,8 +192,8 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         ) as HTMLElement;
         expect(action).toBeTruthy();
         fireEvent.click(action);
-        expect(d.panels.map((p) => p.id)).toContain('p-left');
-        expect(container.querySelector('.dv-edge-peek')).toBeTruthy();
+        expect(d.panels.map((p) => p.id)).not.toContain('p-left');
+        expect(container.querySelector('.dv-edge-peek')).toBeNull();
         d.dispose();
     });
 
@@ -227,15 +225,18 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         d.dispose();
     });
 
-    test('BUG: the 28px docked title bar is not subtracted from the content box', () => {
+    test('FIXED: the 28px docked title bar is subtracted from the content box', () => {
         const d = make();
         addEdge(d, 'left');
         d.autoHideEdgeGroup('left');
         d.api.pinEdgeGroup('left');
         const g = d.getEdgeGroupPanel('left')!;
         const panel = g.activePanel!;
-        // jsdom: header offsetHeight is 0, so the content box == group box.
-        expect(panel.api.height).toBe(g.height);
+        // jsdom: header offsetHeight is 0, so only the title bar is taken off.
+        expect(panel.api.height).toBe(g.height - 28);
+        d.autoHideEdgeGroup('left');
+        d.api.pinEdgeGroup('left');
+        expect(panel.api.height).toBe(g.height - 28);
         d.dispose();
     });
 
@@ -280,9 +281,9 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         const d = make();
         addEdge(d, 'left');
         d.autoHideEdgeGroup('left');
-        const tab = d.getEdgeGroupPanel('left')!.element.querySelector(
-            '.dv-tab'
-        ) as HTMLElement;
+        const tab = d
+            .getEdgeGroupPanel('left')!
+            .element.querySelector('.dv-tab') as HTMLElement;
         fireEvent.keyDown(tab, { key: 'Delete' });
         expect(d.panels.map((p) => p.id)).not.toContain('p-left');
         d.dispose();

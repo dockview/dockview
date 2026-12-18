@@ -1,6 +1,7 @@
 import { IDisposable } from '../lifecycle';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { EdgeGroupPosition } from './dockviewShell';
+import type { EdgeGroupPinnedTabPosition } from './options';
 import { defineModule } from './modules';
 
 /**
@@ -38,6 +39,18 @@ export interface IEdgeGroupService extends IDisposable {
     isAutoHide(group: DockviewGroupPanel): boolean | undefined;
 
     /**
+     * Per-group pinned tab position. `undefined` = inherit the global
+     * `edgeGroupPeek.pinnedTabPosition`.
+     */
+    setPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void;
+    getPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition | undefined;
+
+    /**
      * Per-group "auto-reveal" flag. When set, an edge group tears itself down
      * to zero footprint when emptied (instead of collapsing to a strip). This
      * is the state used by drag-revealed edges.
@@ -61,6 +74,10 @@ export class EdgeGroupService implements IEdgeGroupService {
     // position bookkeeping and are dropped when the group is GC'd.
     private readonly _autoHide = new WeakMap<DockviewGroupPanel, boolean>();
     private readonly _autoReveal = new WeakMap<DockviewGroupPanel, boolean>();
+    private readonly _pinnedTabPosition = new WeakMap<
+        DockviewGroupPanel,
+        EdgeGroupPinnedTabPosition
+    >();
 
     // No constructor needed; the host is currently unused.
 
@@ -123,6 +140,23 @@ export class EdgeGroupService implements IEdgeGroupService {
 
     isAutoHide(group: DockviewGroupPanel): boolean | undefined {
         return this._autoHide.get(group);
+    }
+
+    setPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void {
+        if (value === undefined) {
+            this._pinnedTabPosition.delete(group);
+        } else {
+            this._pinnedTabPosition.set(group, value);
+        }
+    }
+
+    getPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition | undefined {
+        return this._pinnedTabPosition.get(group);
     }
 
     setAutoReveal(group: DockviewGroupPanel, value: boolean): void {

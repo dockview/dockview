@@ -27,6 +27,7 @@ import { TabGroupColorPalette } from './tabGroupAccent';
 import { PopupService } from './components/popupService';
 import {
     DockviewComponentOptions,
+    EdgeGroupPinnedTabPosition,
     FloatingGroupDragContext,
     SmartGuidesOptions,
 } from './options';
@@ -469,6 +470,14 @@ export interface IAutoHideEdgeGroupHost {
      *  `autoHideEdgeGroups` option. Lets static and auto-hiding edge groups
      *  co-exist. */
     isEdgeGroupAutoHide(group: DockviewGroupPanel): boolean;
+    /** Where a pinned auto-hide edge group puts its tabs: the per-group
+     *  override resolved against `edgeGroupPeek.pinnedTabPosition`. */
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition;
+    /** Fires when a group's per-group `pinnedTabPosition` override changes
+     *  (runtime setter or a layout restore). */
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel>;
     /** Fires when a group's resolved auto-hide state changes at runtime
      *  (per-group `setAutoHide`), so a controller can dock/undock retroactively. */
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;

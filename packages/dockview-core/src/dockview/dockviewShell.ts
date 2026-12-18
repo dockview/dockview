@@ -7,7 +7,10 @@ import {
     Splitview,
 } from '../splitview/splitview';
 import { isInDocument, watchElementResize } from '../dom';
-import { DockviewHeaderPosition } from './options';
+import type {
+    DockviewHeaderPosition,
+    EdgeGroupPinnedTabPosition,
+} from './options';
 import { fromExtent, toExtent } from '../splitview/gapShare';
 
 export type EdgeGroupPosition = 'top' | 'bottom' | 'left' | 'right';
@@ -68,6 +71,12 @@ export interface AddEdgeGroupOptions extends EdgeGroupOptions {
      * by drag-revealed edges.
      */
     autoReveal?: boolean;
+    /**
+     * Where this group's tabs go while it is pinned as an auto-hide tool
+     * window, overriding `edgeGroupPeek.pinnedTabPosition`. Leave unset to
+     * inherit. Requires the auto-hide module to have any effect.
+     */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
 }
 
 export interface SerializedEdgeGroup {
@@ -80,6 +89,9 @@ export interface SerializedEdgeGroup {
     autoHide?: boolean;
     /** Per-group "tear down to zero footprint when emptied" flag. */
     autoReveal?: boolean;
+    /** Per-group pinned tab position override. Absent = inherit
+     *  `edgeGroupPeek.pinnedTabPosition`. */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
     /** User-configured geometry constraints (as passed to `addEdgeGroup`), so
      *  they survive the auto-create fromJSON path. Absent = use the defaults. */
     minimumSize?: number;
