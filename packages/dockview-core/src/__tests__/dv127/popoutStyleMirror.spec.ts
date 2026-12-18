@@ -297,3 +297,18 @@ describe('DockviewApi.refreshPopoutStyles (DV-127 prototype)', () => {
         dv.dispose();
     });
 });
+
+describe('PopoutStyleMirror feedback guards', () => {
+    test('attaching the main document itself is a no-op (no feedback loop)', async () => {
+        const s = document.createElement('style');
+        s.textContent = '.a {}';
+        document.head.appendChild(s);
+        const mirror = new PopoutStyleMirror();
+        mirror.attach(document);
+        document.head.appendChild(document.createElement('style'));
+        await new Promise((r) => setTimeout(r, 0));
+        expect(document.head.querySelectorAll('style')).toHaveLength(2);
+        mirror.dispose();
+        document.head.innerHTML = '';
+    });
+});

@@ -104,6 +104,8 @@ export class PopoutStyleMirror implements IDisposable {
     private readonly _targets = new Set<Target>();
     private _observer: MutationObserver | undefined;
     private _observed = new WeakSet<Node>();
+    /** Elements this mirror created, never treated as sources. */
+    private readonly _ownCopies = new WeakSet<Node>();
     /** Sources whose spec must be recomputed at the next sync. */
     private readonly _dirty = new Set<SourceKey>();
     private readonly _specs = new Map<SourceKey, CopySpec>();
@@ -120,6 +122,11 @@ export class PopoutStyleMirror implements IDisposable {
      * returned disposable runs.
      */
     attach(doc: Document): IDisposable {
+        if (doc === document) {
+            // Copying the page into itself would feed the observer its own
+            // output; test mocks hand back the main document as the popout's.
+            return { dispose: () => {} };
+        }
         const { nonce } = this.options;
         const target: Target = {
             doc,
@@ -198,7 +205,7 @@ export class PopoutStyleMirror implements IDisposable {
             for (const el of Array.from(
                 root.querySelectorAll<SourceElement>(STYLE_SELECTOR)
             )) {
-                if (!isSourceElement(el)) {
+                if (!isSourceElement(el) || this._ownCopies.has(el)) {
                     continue;
                 }
                 this.observeElement(el);
@@ -297,6 +304,7 @@ export class PopoutStyleMirror implements IDisposable {
             }
             if (!entry) {
                 const el = doc.createElement(spec.tag);
+                this._ownCopies.add(el);
                 entry = { el, spec };
                 copies.set(key, entry);
                 this.applySpec(el, spec, target);
@@ -379,7 +387,7 @@ export class PopoutStyleMirror implements IDisposable {
                         ...Array.from(record.addedNodes),
                         ...Array.from(record.removedNodes),
                     ]) {
-                        if (isSourceElement(node)) {
+                        if (isSourceElement(node) && !this._ownCopies.has(node)) {
                             this._dirty.add(node);
                             relevant = true;
                         }

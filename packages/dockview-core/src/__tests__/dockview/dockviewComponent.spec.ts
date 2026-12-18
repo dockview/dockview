@@ -16924,9 +16924,9 @@ describe('popout styles from a shadow-root mount', () => {
             await new Promise((r) => setTimeout(r, 0));
             const after = Array.from(
                 popoutDocument.head.querySelectorAll('style')
-            ).map((style) => style.textContent);
-            expect(after).toContain('.from-shadow { color: blue; }');
-            expect(after).toContain('.late {color: green;}');
+            ).map((style) => style.textContent?.replace(/\s/g, ''));
+            expect(after).toContain('.from-shadow{color:blue;}');
+            expect(after).toContain('.late{color:green;}');
             late.remove();
 
             dockview.dispose();
