@@ -5,8 +5,8 @@ import styles from './NewsletterWidget.module.css';
 
 const MailIcon = () => (
     <svg
-        width="20"
-        height="20"
+        width="15"
+        height="15"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -21,8 +21,8 @@ const MailIcon = () => (
 
 const CloseIcon = () => (
     <svg
-        width="14"
-        height="14"
+        width="12"
+        height="12"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

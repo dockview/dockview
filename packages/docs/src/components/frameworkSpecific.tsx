@@ -85,12 +85,16 @@ const ChevronDown = () => (
     </svg>
 );
 
-const FrameworkSelector1 = () => {
+type SelectorPlacement = 'title' | 'toc';
+
+const FrameworkSelector1 = (props: { placement: SelectorPlacement }) => {
     const [activeFramework, setActiveFramework] = useActiveFramework();
 
     return (
         <DropdownMenu.Root>
-            <div className="framework-selector-wrapper">
+            <div
+                className={`framework-selector-wrapper framework-selector-wrapper--${props.placement}`}
+            >
                 <span className="framework-selector-label">Framework</span>
                 <DropdownMenu.Trigger asChild={true}>
                     <div className="framework-menu-item-select">
@@ -106,7 +110,7 @@ const FrameworkSelector1 = () => {
             </div>
             <DropdownMenu.Content
                 side="bottom"
-                align="end"
+                align={props.placement === 'toc' ? 'start' : 'end'}
                 sideOffset={8}
                 className="DropdownMenuContent"
             >
@@ -133,8 +137,18 @@ const FrameworkSelector1 = () => {
     );
 };
 
-export const FrameworkSelector = () => {
-    return <BrowserOnly>{() => <FrameworkSelector1 />}</BrowserOnly>;
+/**
+ * `title` sits beside the page title; `toc` sits at the top of the
+ * "On this page" column. Doc pages render both and CSS shows one, depending
+ * on whether that column is visible.
+ */
+export const FrameworkSelector = (props: { placement?: SelectorPlacement }) => {
+    const placement = props.placement ?? 'title';
+    return (
+        <BrowserOnly>
+            {() => <FrameworkSelector1 placement={placement} />}
+        </BrowserOnly>
+    );
 };
 
 const FrameworkSpecific1 = (props: {

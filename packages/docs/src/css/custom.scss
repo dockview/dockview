@@ -625,6 +625,29 @@ html.dv-demo-route .main-wrapper {
     .toc-display {
         display: block;
     }
+
+    /* The selector moves to the top of the "On this page" column. */
+    .doc-has-toc .framework-selector-wrapper--title {
+        display: none;
+    }
+}
+
+/* Selector and contents list stick together as one block. */
+.toc-sticky {
+    position: sticky;
+    top: calc(var(--ifm-navbar-height) + 1rem);
+
+    .theme-doc-toc-desktop {
+        position: static;
+        top: auto;
+        max-height: calc(100vh - var(--ifm-navbar-height) - 8rem);
+    }
+}
+
+.toc-framework {
+    padding: 0 0 12px var(--ifm-toc-padding-horizontal, 0.5rem);
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--ifm-toc-border-color);
 }
 
 .theme-admonition {
