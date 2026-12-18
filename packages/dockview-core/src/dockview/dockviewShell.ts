@@ -608,6 +608,15 @@ export class ShellManager implements IDisposable {
 
                 const width = Math.round(entry.contentRect.width);
                 const height = Math.round(entry.contentRect.height);
+
+                // A visible but collapsed container (a flex or grid parent
+                // that has not resolved, a zero-height slot) has no size
+                // either: keep the last one, as `layoutFromElement` does
+                // (DV-128).
+                if (width === 0 || height === 0) {
+                    return;
+                }
+
                 if (
                     width === this._currentWidth &&
                     height === this._currentHeight

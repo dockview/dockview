@@ -3449,6 +3449,21 @@ export class DockviewComponent
         height: number,
         forceResize?: boolean | undefined
     ): void {
+        // A zero size is no size (DV-128): keep the last usable one rather
+        // than clamping the shell and the grid to their minimums. Before the
+        // first usable size there is nothing to keep, and sizes asked for
+        // meanwhile are held by the splitviews until it arrives.
+        if (
+            (width <= 0 || height <= 0) &&
+            !this._inShellLayout &&
+            this._hasUsableSize
+        ) {
+            return;
+        }
+        if (width > 0 && height > 0 && !this._inShellLayout) {
+            this._hasUsableSize = true;
+        }
+
         if (this._shellManager && !this._inShellLayout) {
             this._shellManager.layout(width, height);
         } else {
@@ -3461,6 +3476,9 @@ export class DockviewComponent
         // layout(0, 0) before subclass field initialisers run).
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
     }
+
+    /** Whether the component has been laid out at a non-zero size. */
+    private _hasUsableSize = false;
 
     private _syncFloatingOverlayHost(): void {
         if (!this._floatingOverlayHost || !this._shellManager) {
@@ -4226,8 +4244,14 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
-            const width = this.width;
-            const height = this.height;
+            // Before the first usable size there is nothing to lay the
+            // restored grid out at but the size it was saved at; laying it
+            // out at the current (clamped) size would make any change before
+            // the real size arrives save clamped proportions (DV-128).
+            const restoreAtSavedSize =
+                !this._hasUsableSize && grid.width > 0 && grid.height > 0;
+            const width = restoreAtSavedSize ? grid.width : this.width;
+            const height = restoreAtSavedSize ? grid.height : this.height;
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState
@@ -5062,12 +5086,15 @@ export class DockviewComponent
                 );
                 const group = this.createGroupAtLocation(
                     relativeLocation,
-                    this.orientationAtLocation(
-                        relativeLocation,
-                        referenceGridview
-                    ) === Orientation.VERTICAL
-                        ? initial?.height
-                        : initial?.width,
+                    this.sizingForAdd(
+                        this.orientationAtLocation(
+                            relativeLocation,
+                            referenceGridview
+                        ) === Orientation.VERTICAL
+                            ? initial?.height
+                            : initial?.width,
+                        location
+                    ),
                     undefined,
                     referenceGridview
                 );
@@ -5108,9 +5135,11 @@ export class DockviewComponent
         } else {
             const group = this.createGroupAtLocation(
                 [0],
-                this.gridview.orientation === Orientation.VERTICAL
-                    ? initial?.height
-                    : initial?.width
+                this.sizingForAdd(
+                    this.gridview.orientation === Orientation.VERTICAL
+                        ? initial?.height
+                        : initial?.width
+                )
             );
             panel = this.createPanel(options, group);
             group.model.openPanel(panel, {
@@ -5537,7 +5566,7 @@ export class DockviewComponent
                     : options.initialWidth;
             const group = this.createGroupAtLocation(
                 relativeLocation,
-                size,
+                this.sizingForAdd(size, location),
                 options,
                 referenceGridview
             );
@@ -7096,6 +7125,27 @@ export class DockviewComponent
         });
 
         return panel;
+    }
+
+    /**
+     * Sizing for a group added through the API with `initialWidth` /
+     * `initialHeight` next to the group at `referenceLocation`: exactly that
+     * size, taken from the reference group first, then outward (DV-136).
+     * Without a size the add distributes, as before.
+     */
+    private sizingForAdd(
+        size: number | undefined,
+        referenceLocation?: number[]
+    ): Sizing | undefined {
+        if (size === undefined) {
+            return undefined;
+        }
+        return Sizing.Exact(
+            size,
+            referenceLocation && referenceLocation.length > 0
+                ? referenceLocation[referenceLocation.length - 1]
+                : undefined
+        );
     }
 
     private sizingForRemove(): Sizing {
