@@ -288,4 +288,17 @@ describe('auto-hide review (DV-119/120/129 baseline)', () => {
         expect(d.panels.map((p) => p.id)).not.toContain('p-left');
         d.dispose();
     });
+
+    test('BUG: the built-in title bar does not follow a title change of the active panel', () => {
+        const d = make();
+        addEdge(d, 'left');
+        d.autoHideEdgeGroup('left');
+        d.api.pinEdgeGroup('left');
+        const g = d.getEdgeGroupPanel('left')!;
+        g.activePanel!.api.setTitle('Renamed');
+        expect(
+            g.element.querySelector('.dv-edge-peek-title')!.textContent
+        ).toBe('Panel left');
+        d.dispose();
+    });
 });
