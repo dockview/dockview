@@ -68,9 +68,17 @@ export class DefaultTab extends CompositeDisposable implements ITabRenderer {
                 }
 
                 ev.preventDefault();
+                // DV-114 prototype: re-check at click time.
+                if (params.api.capabilities?.closable === false) {
+                    return;
+                }
                 params.api.close();
             })
         );
+
+        // DV-114 prototype: hide the button for a non-closable panel. The real
+        // implementation re-runs this on onDidCapabilitiesChange.
+        this.action.hidden = params.api.capabilities?.closable === false;
 
         this.render();
     }

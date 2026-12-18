@@ -1,3 +1,4 @@
+import type { DockviewPanelCapabilities } from '../dockview/capabilities';
 import { Emitter, Event } from '../events';
 import { GridviewPanelApiImpl, GridviewPanelApi } from './gridviewPanelApi';
 import { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
@@ -69,6 +70,8 @@ export interface DockviewPanelApi
     readonly location: DockviewGroupLocation;
     readonly onDidLocationChange: Event<DockviewGroupPanelLocationChangeEvent>;
     close(): void;
+    /** DV-114 prototype: what the stock UI may do with this panel (read-only). */
+    readonly capabilities: DockviewPanelCapabilities;
     setTitle(title: string): void;
     /**
      * Pin or unpin this panel's tab. No-op (warns once) when the PinnedTabs
@@ -235,6 +238,11 @@ export class DockviewPanelApiImpl
 
     setRenderer(renderer: DockviewPanelRenderer): void {
         this.panel.setRenderer(renderer);
+    }
+
+    /** DV-114 prototype: what the stock UI may do with this panel. */
+    get capabilities(): DockviewPanelCapabilities {
+        return this.accessor.getPanelCapabilities(this.panel);
     }
 
     close(): void {

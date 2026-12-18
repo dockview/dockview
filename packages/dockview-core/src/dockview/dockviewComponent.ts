@@ -168,6 +168,11 @@ import {
 } from './dockviewShell';
 import { DockviewGroupPanelApi } from '../api/dockviewGroupPanelApi';
 import {
+    DockviewCapabilityResolver,
+    DockviewPanelCapabilities,
+    resolvePanelCapabilities,
+} from './capabilities';
+import {
     DEFAULT_TAB_GROUP_COLORS,
     DockviewTabGroupColorEntry,
     TabGroupColorPalette,
@@ -1267,6 +1272,25 @@ export class DockviewComponent
      * module's compass resolver (undefined when the compass is disabled). Read
      * live by the content drop targets; undefined ⇒ default cursor-quadrant.
      */
+    /**
+     * DV-114 prototype: module slot. Registered after the host option, so a
+     * module can only narrow further.
+     */
+    private readonly _capabilityResolvers = new Set<DockviewCapabilityResolver>();
+
+    registerCapabilityResolver(resolver: DockviewCapabilityResolver): IDisposable {
+        this._capabilityResolvers.add(resolver);
+        return Disposable.from(() => this._capabilityResolvers.delete(resolver));
+    }
+
+    /** DV-114 prototype: resolved per call (no cache, no change event yet). */
+    getPanelCapabilities(panel: IDockviewPanel): DockviewPanelCapabilities {
+        return resolvePanelCapabilities(panel, [
+            this.options.resolveCapabilities,
+            ...this._capabilityResolvers,
+        ]);
+    }
+
     getDropPositionResolver(): PositionResolver | undefined {
         if (this.options.dropPositionResolver) {
             return this.options.dropPositionResolver;

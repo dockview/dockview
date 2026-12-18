@@ -34,6 +34,7 @@ import { CspNonceProvider } from '../dom';
 export { type CspNonceProvider };
 import type { PopoutWindowFactory } from '../popoutWindow';
 import { DockviewTabGroupColorEntry } from './tabGroupAccent';
+import type { DockviewCapabilityResolver } from './capabilities';
 
 export interface IHeaderActionsRenderer extends IDisposable {
     readonly element: HTMLElement;
@@ -489,6 +490,11 @@ export interface DockviewOptions {
     // #end dnd
     locked?: boolean;
     /**
+     * DV-114 prototype: narrow what the stock UI may do with a panel or group.
+     * Flags not returned stay allowed. Never serialised.
+     */
+    resolveCapabilities?: DockviewCapabilityResolver;
+    /**
      * Classes for the dock. Theme classes (`dockview-theme-*`,
      * `dockview-spaced`, `dockview-tabs-connected`, `dockview-base-colors`)
      * go on the shell with the theme; others go on the component root. A
@@ -877,6 +883,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,
+        resolveCapabilities: undefined,
         disableDnd: undefined,
         dndStrategy: undefined,
         className: undefined,

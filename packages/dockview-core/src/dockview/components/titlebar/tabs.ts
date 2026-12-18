@@ -804,6 +804,14 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             case 'Backspace':
                 // Close the focused tab (Backspace covers macOS, where the
                 // primary delete key reports as Backspace).
+                // DV-114 prototype: a non-closable panel keeps the key
+                // unhandled (no preventDefault) so the host can still see it.
+                if (
+                    this._tabs[index].value.panel.api.capabilities?.closable ===
+                    false
+                ) {
+                    break;
+                }
                 event.preventDefault();
                 this._closeTab(index);
                 break;

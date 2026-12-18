@@ -75,6 +75,11 @@ function buildItem(
     return el;
 }
 
+/** DV-114 prototype: menu close items skip non-closable panels. */
+function closable(panel: IDockviewPanel): boolean {
+    return panel.api.capabilities?.closable !== false;
+}
+
 function buildSeparator(): HTMLElement {
     const el = document.createElement('div');
     el.className = 'dv-context-menu-separator';
@@ -301,16 +306,23 @@ export class ContextMenuController implements IContextMenuService {
             case 'separator':
                 return buildSeparator();
             case 'close':
-                return buildItem('Close', close, () => panel.api.close());
+                return buildItem(
+                    'Close',
+                    close,
+                    () => panel.api.close(),
+                    !closable(panel)
+                );
             case 'closeOthers':
                 return buildItem('Close Others', close, () => {
                     group.panels
-                        .filter((p) => p !== panel)
+                        .filter((p) => p !== panel && closable(p))
                         .forEach((p) => p.api.close());
                 });
             case 'closeAll':
                 return buildItem('Close All', close, () => {
-                    [...group.panels].forEach((p) => p.api.close());
+                    group.panels
+                        .filter(closable)
+                        .forEach((p) => p.api.close());
                 });
             case 'closeLeft': {
                 const index = group.panels.indexOf(panel);
@@ -319,7 +331,7 @@ export class ContextMenuController implements IContextMenuService {
                     close,
                     () => {
                         group.panels
-                            .filter((_, i) => i < index)
+                            .filter((p, i) => i < index && closable(p))
                             .forEach((p) => p.api.close());
                     },
                     index <= 0
@@ -332,7 +344,7 @@ export class ContextMenuController implements IContextMenuService {
                     close,
                     () => {
                         group.panels
-                            .filter((_, i) => i > index)
+                            .filter((p, i) => i > index && closable(p))
                             .forEach((p) => p.api.close());
                     },
                     index === -1 || index >= group.panels.length - 1
