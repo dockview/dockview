@@ -366,6 +366,164 @@ describe('tab tooltips', () => {
         });
     });
 
+    describe('cut off by the edge of the tab list', () => {
+        /** jsdom has no layout: fake an element's box. */
+        function fakeRect(
+            el: Element,
+            left: number,
+            top: number,
+            width: number,
+            height: number
+        ): void {
+            el.getBoundingClientRect = () =>
+                ({
+                    left,
+                    top,
+                    width,
+                    height,
+                    right: left + width,
+                    bottom: top + height,
+                    x: left,
+                    y: top,
+                    toJSON: () => ({}),
+                }) as DOMRect;
+        }
+
+        function list(id: string): HTMLElement {
+            return tabOf(id).closest<HTMLElement>('.dv-tabs-container')!;
+        }
+
+        /** Strip 300px wide at x=0; place the tab at [left, left + width). */
+        function place(id: string, left: number, width = 100): void {
+            fakeRect(list(id), 0, 0, 300, 30);
+            fakeRect(tabOf(id), left, 0, width, 30);
+        }
+
+        test('full title when the tab is cut off at the end of the strip', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50); // label itself fits
+            place('a', 250);
+            expect(hover('a')).toBe('Alpha');
+        });
+
+        test('full title when the tab is cut off at the start of a scrolled strip', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50);
+            place('a', -40);
+            expect(hover('a')).toBe('Alpha');
+        });
+
+        test('no tooltip when the tab is entirely inside the strip', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50);
+            place('a', 100);
+            expect(hover('a')).toBeNull();
+        });
+
+        test('re-evaluated on hover: removed once the tab is scrolled into view', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50);
+            place('a', 250);
+            expect(hover('a')).toBe('Alpha');
+            place('a', 0);
+            expect(hover('a')).toBeNull();
+        });
+
+        test('a tab that is not laid out (zero size) does not count', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50);
+            fakeRect(list('a'), 0, 0, 300, 30);
+            fakeRect(tabOf('a'), 500, 0, 0, 0);
+            expect(hover('a')).toBeNull();
+        });
+
+        test('works for a custom tab with no renderer code', () => {
+            create();
+            dockview.addPanel({
+                id: 'a',
+                component: 'x',
+                tabComponent: 'custom',
+                title: 'Alpha',
+            });
+            place('a', 250);
+            expect(hover('a')).toBe('Alpha');
+        });
+
+        test('shouldDisplay replaces only the label check: a cut-off tab still shows', () => {
+            create();
+            dockview.addPanel({
+                id: 'a',
+                component: 'x',
+                tabComponent: 'custom',
+                title: 'Alpha',
+            });
+            CustomTab.instances[0].params.setTooltip(undefined, () => false);
+            place('a', 100);
+            expect(hover('a')).toBeNull();
+            place('a', 250);
+            expect(hover('a')).toBe('Alpha');
+        });
+
+        test('renderer text with shouldDisplay shows when the tab is cut off', () => {
+            create();
+            dockview.addPanel({
+                id: 'a',
+                component: 'x',
+                tabComponent: 'custom',
+                title: 'Alpha',
+            });
+            CustomTab.instances[0].params.setTooltip('Custom', () => false);
+            place('a', 100);
+            expect(hover('a')).toBeNull();
+            place('a', 250);
+            expect(hover('a')).toBe('Custom');
+        });
+
+        test('the function form receives truncated: true for a cut-off tab', () => {
+            const fn = jest.fn(() => 'text');
+            create({ tabTooltip: fn });
+            dockview.addPanel({
+                id: 'a',
+                component: 'x',
+                tabComponent: 'custom',
+                title: 'Alpha',
+            });
+            place('a', 100);
+            hover('a');
+            expect(fn).toHaveBeenLastCalledWith(
+                expect.objectContaining({ truncated: undefined })
+            );
+            place('a', 250);
+            hover('a');
+            expect(fn).toHaveBeenLastCalledWith(
+                expect.objectContaining({ truncated: true })
+            );
+        });
+
+        test('vertical strip: cut off at the bottom', () => {
+            create();
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            fakeOverflow(label('a'), 50, 50);
+            fakeRect(list('a'), 0, 0, 30, 300);
+            fakeRect(tabOf('a'), 0, 260, 30, 100);
+            expect(hover('a')).toBe('Alpha');
+            fakeRect(tabOf('a'), 0, 100, 30, 100);
+            expect(hover('a')).toBeNull();
+        });
+
+        test("'never' ignores a cut-off tab", () => {
+            create({ tabTooltip: 'never' });
+            dockview.addPanel({ id: 'a', component: 'x', title: 'Alpha' });
+            place('a', 250);
+            expect(hover('a')).toBeNull();
+        });
+    });
+
     describe('popout documents', () => {
         test('the tab element keeps its listeners when adopted into another document', () => {
             create();

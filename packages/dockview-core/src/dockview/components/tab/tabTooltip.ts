@@ -24,24 +24,59 @@ export function isLabelTruncated(label: HTMLElement): boolean {
 }
 
 /**
+ * Whether a tab is cut off by the edge of its tab list: the same check the
+ * overflow dropdown uses to decide which tabs to list. A tab that isn't laid
+ * out (zero size, e.g. `display: none`) or isn't in a tab list doesn't count.
+ */
+export function isTabCutOffByList(
+    tab: HTMLElement,
+    isEntirelyVisible: (child: HTMLElement, parent: HTMLElement) => boolean
+): boolean {
+    const list = tab.closest<HTMLElement>('.dv-tabs-container');
+    if (!list) {
+        return false;
+    }
+    const rect = tab.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+        return false;
+    }
+    return !isEntirelyVisible(tab, list);
+}
+
+export interface TabTruncationMeasures {
+    /** Is the tab cut off by the edge of the tab list? */
+    cutOffByList: () => boolean;
+    /** Is the default tab's label shortened? `undefined` when there's no default label. */
+    labelTruncated: () => boolean | undefined;
+}
+
+/**
  * The tooltip text for a tab, or `undefined` for none.
  *
- * @param measureDefault measures the default tab's label; `undefined` when
- * the tab has no default label to measure.
+ * A tab is truncated when it's cut off by the edge of the tab list, or when
+ * its label is shortened. A renderer's `shouldDisplay` replaces the label
+ * check; the tab-list check always applies.
  */
 export function resolveTabTooltip(
     option: TabTooltipOption | undefined,
     panel: IDockviewPanel,
     state: TabTooltipState | undefined,
-    measureDefault: () => boolean | undefined
+    measures: TabTruncationMeasures
 ): string | undefined {
     const mode = option ?? 'truncated';
     if (mode === 'never') {
         return undefined;
     }
 
+    // Measured only now, on hover/focus: no per-tab ResizeObserver.
+    const truncated = (): boolean | undefined =>
+        measures.cutOffByList() ||
+        (state?.shouldDisplay
+            ? state.shouldDisplay()
+            : measures.labelTruncated());
+
     if (state?.value !== undefined) {
-        const show = state.shouldDisplay ? state.shouldDisplay() : true;
+        const show = state.shouldDisplay ? truncated() === true : true;
         return show ? nonEmpty(state.value) : undefined;
     }
 
@@ -49,15 +84,11 @@ export function resolveTabTooltip(
         return nonEmpty(panel.title);
     }
 
-    // Measured only now, on hover/focus: no per-tab ResizeObserver.
-    const truncated = state?.shouldDisplay
-        ? state.shouldDisplay()
-        : measureDefault();
-
+    const isTruncated = truncated();
     if (mode === 'truncated') {
-        return truncated === true ? nonEmpty(panel.title) : undefined;
+        return isTruncated === true ? nonEmpty(panel.title) : undefined;
     }
-    return nonEmpty(mode({ panel, truncated }));
+    return nonEmpty(mode({ panel, truncated: isTruncated }));
 }
 
 function nonEmpty(value: string | undefined): string | undefined {

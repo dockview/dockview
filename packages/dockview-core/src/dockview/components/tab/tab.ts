@@ -6,7 +6,7 @@ import {
     LocalSelectionTransfer,
     PanelTransfer,
 } from '../../../dnd/dataTransfer';
-import { toggleClass } from '../../../dom';
+import { isChildEntirelyVisibleWithinParent, toggleClass } from '../../../dom';
 import { createPinButton } from '../../../svg';
 import { DockviewComponent } from '../../dockviewComponent';
 import { ITabRenderer } from '../../types';
@@ -28,7 +28,11 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewHeaderDirection } from '../../options';
 import { resolveDndCapabilities } from '../../dndCapabilities';
-import { isLabelTruncated, resolveTabTooltip } from './tabTooltip';
+import {
+    isLabelTruncated,
+    isTabCutOffByList,
+    resolveTabTooltip,
+} from './tabTooltip';
 
 let _tabId = 0;
 /** Stable DOM id referenced by the tabpanel's `aria-labelledby`. */
@@ -332,11 +336,19 @@ export class Tab extends CompositeDisposable {
             this.accessor.options.tabTooltip,
             this.panel,
             this.panel.view?.tabTooltip,
-            () => {
-                const label = this.content?.element.querySelector<HTMLElement>(
-                    '.dv-default-tab-content'
-                );
-                return label ? isLabelTruncated(label) : undefined;
+            {
+                cutOffByList: () =>
+                    isTabCutOffByList(
+                        this._element,
+                        isChildEntirelyVisibleWithinParent
+                    ),
+                labelTruncated: () => {
+                    const label =
+                        this.content?.element.querySelector<HTMLElement>(
+                            '.dv-default-tab-content'
+                        );
+                    return label ? isLabelTruncated(label) : undefined;
+                },
             }
         );
         if (text === undefined) {
