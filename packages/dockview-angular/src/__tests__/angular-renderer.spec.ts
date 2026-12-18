@@ -306,6 +306,28 @@ describe('AngularRenderer', () => {
         );
     });
 
+    it('forwards the setTooltip function from tab init parameters', () => {
+        const renderer = new AngularRenderer<TestComponent>({
+            component: TestComponent,
+            injector,
+            environmentInjector,
+        });
+        const setTooltip = jest.fn();
+
+        renderer.init({
+            params: {},
+            api: {},
+            containerApi: {},
+            tabLocation: 'header',
+            setTooltip,
+        });
+
+        const instance = renderer.component!.instance as any;
+        expect(instance.setTooltip).toBe(setTooltip);
+        instance.setTooltip('text');
+        expect(setTooltip).toHaveBeenCalledWith('text');
+    });
+
     it('forwards extraInputs that are present and skips those that are not', () => {
         const renderer = new AngularRenderer<TestComponent>({
             component: TestComponent,

@@ -547,6 +547,20 @@ export interface DockviewOptions {
      */
     scrollbars?: 'native' | 'custom';
     /**
+     * Native tooltip (`title`) shown when hovering a tab in the header strip.
+     *
+     * - `'truncated'` (default): the panel title, only when the label is cut
+     *   off. Known for the default tab; a custom tab reports it through
+     *   `setTooltip(undefined, shouldDisplay)`, otherwise nothing is shown.
+     * - `'always'`: the panel title.
+     * - `'never'`: no tooltips, including text a tab renderer set.
+     * - a function: return the text, or `undefined` for none.
+     *
+     * Text a tab renderer sets with `setTooltip(value)` wins over this option.
+     * Tabs in the overflow dropdown never get a tooltip.
+     */
+    tabTooltip?: TabTooltipOption;
+    /**
      * Return the items to display in the tab context menu on right-click.
      *
      * Use built-in string shortcuts or provide a `ContextMenuItemConfig`
@@ -853,6 +867,26 @@ export class DockviewUnhandledDragOverEvent
     }
 }
 
+export interface TabTooltipParams {
+    panel: IDockviewPanel;
+    /**
+     * Whether the tab's label is cut off: `true`/`false` when known (the
+     * default tab, or a renderer that passed `shouldDisplay` to
+     * `setTooltip`), `undefined` when it isn't.
+     */
+    truncated: boolean | undefined;
+}
+
+export type TabTooltipFunction = (
+    params: TabTooltipParams
+) => string | undefined;
+
+export type TabTooltipOption =
+    | 'truncated'
+    | 'always'
+    | 'never'
+    | TabTooltipFunction;
+
 export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
     /**
      * by readong the keys from an empty value object TypeScript will error
@@ -892,6 +926,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         disableTabsOverflowList: undefined,
         overflow: undefined,
         scrollbars: undefined,
+        tabTooltip: undefined,
         getTabContextMenuItems: undefined,
         getTabGroupChipContextMenuItems: undefined,
         createTabGroupChipComponent: undefined,

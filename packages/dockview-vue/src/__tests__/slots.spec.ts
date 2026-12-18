@@ -526,6 +526,31 @@ describe('tab slots', () => {
         expect(text('.fancy-tab')).toBe('Title|header|2');
     });
 
+    test('a tab slot receives setTooltip, which drives the tab title', async () => {
+        const { api } = await mountHost(
+            `<DockviewVue @ready="onReady">
+                <template #panel-editor><div /></template>
+                <template #tab-fancy="{ setTooltip }">
+                    <span class="fancy-tab">{{ typeof setTooltip }}{{ setTooltip('from slot') }}</span>
+                </template>
+            </DockviewVue>`
+        );
+
+        api.addPanel({
+            id: 'p1',
+            component: 'editor',
+            tabComponent: 'fancy',
+            title: 'Title',
+        });
+        await settle();
+        expect(text('.fancy-tab')).toBe('function');
+        const tab = document.querySelector<HTMLElement>(
+            '.dv-tab[data-tab-panel-id="p1"]'
+        )!;
+        tab.dispatchEvent(new Event('pointerenter'));
+        expect(tab.getAttribute('title')).toBe('from slot');
+    });
+
     test('a tab slot takes precedence over a tabComponents entry', async () => {
         const Tab = defineComponent({
             props: ['params'],

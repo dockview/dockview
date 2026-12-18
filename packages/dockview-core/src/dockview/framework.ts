@@ -18,7 +18,11 @@ export type TabLocation = 'header' | 'headerOverflow';
 
 export type IDockviewPanelHeaderProps<
     T extends { [index: string]: any } = any,
-> = IGroupPanelBaseProps<T> & { tabLocation: TabLocation };
+> = IGroupPanelBaseProps<T> & {
+    tabLocation: TabLocation;
+    /** See {@link TabPartInitParameters.setTooltip}. */
+    setTooltip: (value?: string, shouldDisplay?: () => boolean) => void;
+};
 
 export type IDockviewPanelProps<T extends { [index: string]: any } = any> =
     IGroupPanelBaseProps<T>;

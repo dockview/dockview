@@ -9,6 +9,16 @@ import { IDockviewComponent } from './dockviewComponent';
 import { PanelUpdateEvent } from '../panel/types';
 import { TabLocation } from './framework';
 
+/** What the header tab renderer last passed to `setTooltip`. */
+export interface TabTooltipState {
+    value?: string;
+    shouldDisplay?: () => boolean;
+}
+
+const NOOP_SET_TOOLTIP = (): void => {
+    // overflow-dropdown renderers get no tooltip
+};
+
 export interface IDockviewPanelModel extends IDisposable {
     readonly contentComponent: string;
     readonly tabComponent?: string;
@@ -19,6 +29,12 @@ export interface IDockviewPanelModel extends IDisposable {
     init(params: GroupPanelPartInitParameters): void;
     createTabRenderer(tabLocation: TabLocation): ITabRenderer;
     setTitle(title: string): void;
+    /**
+     * The header tab renderer's `setTooltip` state. Kept on the model, not
+     * the `Tab`, because the strip recreates `Tab`s (moves, reorders) while
+     * the renderer lives on.
+     */
+    readonly tabTooltip?: TabTooltipState | undefined;
 }
 
 export class DockviewPanelModel implements IDockviewPanelModel {
@@ -27,6 +43,11 @@ export class DockviewPanelModel implements IDockviewPanelModel {
 
     private _params: GroupPanelPartInitParameters | undefined;
     private _updateEvent: PanelUpdateEvent | undefined;
+    private _tabTooltip: TabTooltipState | undefined;
+
+    get tabTooltip(): TabTooltipState | undefined {
+        return this._tabTooltip;
+    }
 
     get content(): IContentRenderer {
         return this._content;
@@ -49,7 +70,11 @@ export class DockviewPanelModel implements IDockviewPanelModel {
     createTabRenderer(tabLocation: TabLocation): ITabRenderer {
         const cmp = this.createTabComponent(this.id, this.tabComponent);
         if (this._params) {
-            cmp.init({ ...this._params, tabLocation });
+            cmp.init({
+                ...this._params,
+                tabLocation,
+                setTooltip: NOOP_SET_TOOLTIP,
+            });
         }
         if (this._updateEvent) {
             cmp.update?.(this._updateEvent);
@@ -62,7 +87,16 @@ export class DockviewPanelModel implements IDockviewPanelModel {
         this._params = params;
 
         this.content.init(params);
-        this.tab.init({ ...params, tabLocation: 'header' });
+        this.tab.init({
+            ...params,
+            tabLocation: 'header',
+            setTooltip: (value?: string, shouldDisplay?: () => boolean) => {
+                this._tabTooltip =
+                    value === undefined && shouldDisplay === undefined
+                        ? undefined
+                        : { value, shouldDisplay };
+            },
+        });
     }
 
     setTitle(title: string): void {

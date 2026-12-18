@@ -40,6 +40,7 @@ export class ReactPanelHeaderPart implements ITabRenderer {
                 api: parameters.api,
                 containerApi: parameters.containerApi,
                 tabLocation: parameters.tabLocation,
+                setTooltip: parameters.setTooltip,
             }
         );
     }

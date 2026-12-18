@@ -82,11 +82,17 @@
         display: flex;
         align-items: center;
         white-space: nowrap;
-        text-overflow: ellipsis;
+        min-inline-size: 0;
 
         .dv-default-tab-content {
             flex-grow: 1;
             margin-inline-end: 4px;
+            // Let a long title shrink to an ellipsis when the tab is narrower
+            // than it (a capped tab size). Logical, so it follows a vertical
+            // rail's writing mode. The `tabTooltip` option measures this.
+            min-inline-size: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .dv-default-tab-action {

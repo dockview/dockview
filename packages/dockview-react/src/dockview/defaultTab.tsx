@@ -63,6 +63,7 @@ export const DockviewDefaultTab: React.FunctionComponent<
     onPointerUp,
     onPointerLeave,
     tabLocation,
+    setTooltip: _setTooltip,
     ...rest
 }) => {
     const title = useTitle(api);

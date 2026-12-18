@@ -37,6 +37,20 @@ export interface IWatermarkRenderer
 
 export interface TabPartInitParameters extends GroupPanelPartInitParameters {
     tabLocation: TabLocation;
+    /**
+     * Set this tab's tooltip. Read when the tab is hovered or focused, so
+     * `shouldDisplay` sees the current size and title.
+     *
+     * - `value`: text to show; wins over the `tabTooltip` option. Omit to keep
+     *   the option's text.
+     * - `shouldDisplay`: whether to show it, e.g. whether the label is cut
+     *   off. Also passed to a `tabTooltip` function as `truncated`. Omit to
+     *   always show `value`.
+     *
+     * `setTooltip()` with no arguments clears it. A no-op in the overflow
+     * dropdown (`tabLocation === 'headerOverflow'`).
+     */
+    setTooltip: (value?: string, shouldDisplay?: () => boolean) => void;
 }
 
 export interface ITabRenderer

@@ -28,6 +28,7 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewHeaderDirection } from '../../options';
 import { resolveDndCapabilities } from '../../dndCapabilities';
+import { isLabelTruncated, resolveTabTooltip } from './tabTooltip';
 
 let _tabId = 0;
 /** Stable DOM id referenced by the tabpanel's `aria-labelledby`. */
@@ -280,6 +281,14 @@ export class Tab extends CompositeDisposable {
             addDisposableListener(this._element, 'pointerdown', (event) => {
                 this._onPointDown.fire(event);
             }),
+            // Browsers read `title` when their tooltip timer fires, after the
+            // pointer settles, so setting it on enter is early enough.
+            addDisposableListener(this._element, 'pointerenter', () => {
+                this.updateTooltip();
+            }),
+            addDisposableListener(this._element, 'focus', () => {
+                this.updateTooltip();
+            }),
             addDisposableListener(this._element, 'click', (event) => {
                 this._onTabClick.fire(event);
             }),
@@ -312,6 +321,29 @@ export class Tab extends CompositeDisposable {
             this.pointerDropTarget,
             this.pointerDragSource
         );
+    }
+
+    /**
+     * Resolve the tooltip now and set or remove the native `title`. Runs on
+     * hover and focus, so it sees the current title, size and options.
+     */
+    updateTooltip(): void {
+        const text = resolveTabTooltip(
+            this.accessor.options.tabTooltip,
+            this.panel,
+            this.panel.view?.tabTooltip,
+            () => {
+                const label = this.content?.element.querySelector<HTMLElement>(
+                    '.dv-default-tab-content'
+                );
+                return label ? isLabelTruncated(label) : undefined;
+            }
+        );
+        if (text === undefined) {
+            this._element.removeAttribute('title');
+        } else {
+            this._element.setAttribute('title', text);
+        }
     }
 
     private _updatePinnedClasses(): void {

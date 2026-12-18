@@ -35,6 +35,7 @@ export const FORWARDED_INIT_KEYS: readonly string[] = [
     'api',
     'containerApi',
     'tabLocation',
+    'setTooltip',
     // context menu item renderers: tab menu (`panel`), chip menu (`tabGroup`)
     'panel',
     'tabGroup',
