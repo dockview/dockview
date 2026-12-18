@@ -633,7 +633,11 @@ const LayoutSection = (props: { api?: DockviewApi }) => {
         }
     };
 
+    // Also drops the saved layout, so the next page load starts from the
+    // default rather than restoring it.
     const resetToDefault = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        setHasSaved(false);
         try {
             api.clear();
             setupEdgeGroups(api);
