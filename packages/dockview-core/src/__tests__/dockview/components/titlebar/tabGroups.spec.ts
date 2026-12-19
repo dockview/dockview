@@ -381,7 +381,7 @@ describe('TabGroupManager', () => {
             expect(callbacks.onChipContextMenu).toHaveBeenCalledWith(tg, event);
         });
 
-        test('a host preventDefault on a custom chip vetoes the chip menu (DV-134)', () => {
+        test('a host preventDefault on a custom chip vetoes the chip menu', () => {
             const tabs = [createTab('p1')];
             const tg = makeGroup('g1', ['p1']);
             const chip = mockChipRenderer();

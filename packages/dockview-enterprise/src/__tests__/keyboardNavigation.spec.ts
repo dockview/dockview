@@ -399,7 +399,7 @@ describe('accessibility: tab keyboard navigation', () => {
             (document.activeElement as HTMLElement).classList.contains('dv-tab')
         ).toBe(true);
 
-        // v9: plain Backspace no longer closes (opt back in via
+        // Plain Backspace is not a default close key (see
         // `tabCloseGestures.keys`).
         const focused = document.activeElement as HTMLElement;
         fireEvent.keyDown(focused, { key: 'Backspace' });

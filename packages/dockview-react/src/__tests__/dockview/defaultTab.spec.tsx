@@ -236,7 +236,7 @@ describe('defaultTab', () => {
         expect(element.querySelector('.dv-tab-pin')).toBeNull();
     });
 
-    test('leaves middle-click close to core (no close from the renderer itself)', async () => {
+    test('that a middle-click is left to core and does not close from the renderer', async () => {
         const api = fromPartial<DockviewPanelApi>({
             close: jest.fn(),
             onDidTitleChange: jest
@@ -269,7 +269,7 @@ describe('defaultTab', () => {
         expect(api.close).not.toHaveBeenCalled();
     });
 
-    test('forwards host pointer handlers', async () => {
+    test('that host pointer handlers are forwarded', async () => {
         const onPointerDown = jest.fn();
         const api = fromPartial<DockviewPanelApi>({
             onDidTitleChange: jest

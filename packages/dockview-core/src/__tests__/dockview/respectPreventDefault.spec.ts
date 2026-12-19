@@ -22,10 +22,6 @@ class TestPanel implements IContentRenderer {
     }
 }
 
-/**
- * DV-134: core input handlers skip their default action when a host listener
- * that ran first already called `preventDefault()`.
- */
 function present<T>(value: T | null | undefined): T {
     if (value === null || value === undefined) {
         throw new Error('expected a value');
@@ -38,6 +34,10 @@ type TitleBarPart = new (
     group: DockviewGroupPanel
 ) => { element: HTMLElement };
 
+/**
+ * DV-134: core input handlers skip their default action when a host listener
+ * that ran first already called `preventDefault()`.
+ */
 describe('core handlers respect preventDefault', () => {
     /** Adds a one-shot listener on `el` that calls `preventDefault()`. */
     function vetoOn(el: Element, type: string): void {
@@ -113,11 +113,10 @@ describe('core handlers respect preventDefault', () => {
         });
 
         test('a host preventDefault stops the toggle', () => {
-            const { chip, toggle, label } = setup();
+            const { toggle, label } = setup();
             vetoOn(label, 'click');
             fireEvent.click(label);
             expect(toggle).not.toHaveBeenCalled();
-            expect(chip).toBeTruthy();
         });
 
         test('contextmenu fires without a veto', () => {
@@ -165,8 +164,8 @@ describe('core handlers respect preventDefault', () => {
 
         test('a host preventDefault stops the activation', () => {
             const { cut, doSetGroupActive } = setup();
-            // A listener added to the element now would run after dockview's
-            // own, so veto from an ancestor in the capture phase.
+            // A listener on the element would run after dockview's, so veto
+            // from an ancestor in the capture phase.
             const parent = document.createElement('div');
             parent.appendChild(cut.element);
             parent.addEventListener('pointerdown', (e) => e.preventDefault(), {

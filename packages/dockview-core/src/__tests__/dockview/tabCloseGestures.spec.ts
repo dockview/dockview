@@ -16,11 +16,6 @@ class TestPanel implements IContentRenderer {
     }
 }
 
-/**
- * DV-125: closing a tab with a key on the focused tab or a middle-click is
- * configurable (`tabCloseGestures`), vetoable with `preventDefault()`, and
- * stopped by `locked`. The close button and context menu are unaffected.
- */
 function present<T>(value: T | null | undefined): T {
     if (value === null || value === undefined) {
         throw new Error('expected a value');
@@ -28,6 +23,11 @@ function present<T>(value: T | null | undefined): T {
     return value;
 }
 
+/**
+ * DV-125: closing a tab with a key on the focused tab or a middle-click is
+ * configurable (`tabCloseGestures`), vetoable with `preventDefault()`, and
+ * stopped by `locked`. The close button and context menu are unaffected.
+ */
 describe('tabCloseGestures', () => {
     let container: HTMLElement;
 
@@ -97,7 +97,7 @@ describe('tabCloseGestures', () => {
             expect(panelIds(dockview)).toEqual(['p1', 'p3']);
         });
 
-        test('Backspace no longer closes by default (v9)', () => {
+        test('plain Backspace does not close by default', () => {
             const dockview = createDockview();
             fireEvent.keyDown(tabOf(dockview, 'p2'), { key: 'Backspace' });
             expect(panelIds(dockview)).toEqual(['p1', 'p2', 'p3']);
@@ -138,7 +138,7 @@ describe('tabCloseGestures', () => {
             expect(panelIds(dockview)).toEqual(['p1', 'p2', 'p3']);
         });
 
-        test('honoured live via updateOptions', () => {
+        test('updateOptions applies to later key presses', () => {
             const dockview = createDockview();
             dockview.updateOptions({ tabCloseGestures: { keys: false } });
             fireEvent.keyDown(tabOf(dockview, 'p2'), { key: 'Delete' });
@@ -170,8 +170,7 @@ describe('tabCloseGestures', () => {
         });
 
         test('a host preventDefault in a bubble listener on document is too late', () => {
-            // Documents the limit: dockview's listener is on the tab list, so
-            // a document-level bubble listener runs after it.
+            // dockview listens on the tab list, so this runs after it.
             const dockview = createDockview();
             const veto = (e: KeyboardEvent) => e.preventDefault();
             document.addEventListener('keydown', veto);
@@ -276,7 +275,7 @@ describe('tabCloseGestures', () => {
             expect(panelIds(dockview)).toEqual(['c2']);
         });
 
-        test('a left-button auxclick does nothing', () => {
+        test('a right-button auxclick does nothing', () => {
             const dockview = createDockview();
             fireEvent(
                 tabOf(dockview, 'p2'),

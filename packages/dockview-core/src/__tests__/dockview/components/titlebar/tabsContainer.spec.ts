@@ -2359,7 +2359,7 @@ describe('tabsContainer', () => {
             expect(body.querySelectorAll('.dv-tab')).toHaveLength(2);
         });
 
-        describe('preventDefault (DV-134)', () => {
+        describe('preventDefault', () => {
             function setup() {
                 const popupService = {
                     openPopover: jest.fn(),
