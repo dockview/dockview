@@ -335,6 +335,63 @@ Change it at runtime with `api.updateOptions({ removeSizing: 'adjacent' })`.
 The change applies to subsequent removals; it does not resize the current
 layout. Use `'distribute'` or `undefined` to restore the default.
 
+## Double-clicking a sash
+
+Double-click a sash to give the groups on either side of it the same size,
+within their minimum and maximum sizes. Shift-double-click a sash to give every
+resizable group in its row or column the same size; groups with a fixed size
+keep it, and nested rows and columns keep their own split. On a touch screen,
+double-tap the sash.
+
+Hidden groups are skipped: the double-click evens the nearest visible group on
+each side. Nothing changes when the layout is `locked`, when either group can't
+be resized, or when the groups are already even. The sashes beside an
+[edge group](/docs/core/groups/edgeGroups) are left alone, so a sidebar never
+takes half the screen.
+
+A double-click is reported like a finished drag: one layout change, and the new
+sizes are what a saved layout keeps. A click on a sash that moves nothing
+reports no change.
+
+It is on by default. Set `disableSashDoubleClick` to turn it off:
+
+<FrameworkSpecific framework='JavaScript'>
+```ts
+const api = createDockview(element, {
+    theme: themeAbyss,
+    disableSashDoubleClick: true,
+    createComponent: (options) => new MyPanel(),
+});
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='React'>
+```tsx
+<DockviewReact
+    disableSashDoubleClick={true}
+    onReady={onReady}
+    components={components}
+/>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```html
+<dockview-vue :disableSashDoubleClick="true" @ready="onReady" />
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```html
+<dv-dockview [disableSashDoubleClick]="true" (ready)="onReady($event)" />
+```
+</FrameworkSpecific>
+
+The option applies to floating and popout windows too, and can be changed after
+initialization with `api.updateOptions({ disableSashDoubleClick })`. Gridview,
+splitview and paneview take the same option. In a paneview, a double-click looks
+past collapsed panes to the nearest expanded pane on each side.
+
 ## Hiding borders
 
 By default, Dockview renders thin borders between groups in the grid. The `hideBorders` option removes them. See [Hiding borders](/docs/core/theming#hiding-borders) on the theming page for the full example.
