@@ -285,17 +285,13 @@ export class DockviewPanelApiImpl
         let _trackGroupActive = this.isGroupActive;
 
         this.groupEventsDisposable.value = new CompositeDisposable(
-            this.group.api.onDidVisibilityChange((event) => {
-                const hasBecomeHidden = !event.isVisible && this.isVisible;
-                const hasBecomeVisible = event.isVisible && !this.isVisible;
-
-                const isActivePanel = this.group.model.isPanelActive(
-                    this.panel
-                );
-
-                if (hasBecomeHidden || (hasBecomeVisible && isActivePanel)) {
-                    this._onDidVisibilityChange.fire(event);
-                }
+            // Group visibility covers grid / floating hide and edge collapse
+            // or hide; peek shows a collapsed edge group's active panel.
+            this.group.api.onDidVisibilityChange(() => {
+                this.panel.updateVisibility();
+            }),
+            this.group.api.onDidPeekChange(() => {
+                this.panel.updateVisibility();
             }),
             this.group.api.onDidLocationChange(() => {
                 if (this.group !== this.panel.group) {

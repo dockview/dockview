@@ -39,6 +39,7 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     setTitle(title: string): void;
     update(event: PanelUpdateEvent): void;
     runEvents(): void;
+    updateVisibility(): void;
 }
 
 export class DockviewPanel
@@ -286,6 +287,29 @@ export class DockviewPanel
         // visibility is reported by `runEvents`, once the group has the panel
     }
 
+    /**
+     * Whether the panel is on screen in the layout: the active panel of a
+     * visible group, or of a collapsed edge group that is peeking. A collapsed
+     * or hidden edge group reports `isVisible: false` itself.
+     */
+    private computeIsVisible(): boolean {
+        const group = this._group;
+        if (!group.model.isPanelActive(this)) {
+            return false;
+        }
+        if (group.api.isVisible) {
+            return true;
+        }
+        return group.api.location.type === 'edge' && group.api.isPeeking();
+    }
+
+    updateVisibility(): void {
+        const isVisible = this.computeIsVisible();
+        if (this.api.isVisible !== isVisible) {
+            this.api._onDidVisibilityChange.fire({ isVisible });
+        }
+    }
+
     runEvents(): void {
         const isPanelActive = this._group.model.isPanelActive(this);
         const isActive = this.group.api.isActive && isPanelActive;
@@ -294,14 +318,7 @@ export class DockviewPanel
             this.api._onDidActiveChange.fire({ isActive });
         }
 
-        // the active panel of a hidden group is not on screen either
-        const isPanelVisible = isPanelActive && this.group.api.isVisible;
-
-        if (this.api.isVisible !== isPanelVisible) {
-            this.api._onDidVisibilityChange.fire({
-                isVisible: isPanelVisible,
-            });
-        }
+        this.updateVisibility();
     }
 
     public layout(width: number, height: number): void {

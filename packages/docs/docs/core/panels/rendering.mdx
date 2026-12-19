@@ -75,6 +75,8 @@ Hidden panels are hidden via `visibility: hidden` rather than being removed from
 
 A panel's `api.isVisible` is `false` when its component is created, including during `fromJSON`. It becomes `true`, with a single `onDidVisibilityChange` event, once the panel is shown: the active panel of a visible group. A component can read it at creation to decide whether to render its content yet.
 
+In an edge group, the active panel is visible only while the group is expanded or peeking. Collapsing or hiding the group sets it to `false`. The edge group's own `api.isVisible` is `true` only while the group is shown and expanded.
+
 <FrameworkSpecific framework='React'>
 ```tsx title="Only rendering the React Component when the panel is visible, otherwise rendering a null React Component"
 import { IDockviewPanelProps } from 'dockview-react';

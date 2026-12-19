@@ -1,4 +1,6 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
+import type { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
+import type { IDockviewPanel } from '../../dockview/dockviewPanel';
 import type {
     GroupPanelPartInitParameters,
     GroupviewPanelState,
@@ -215,5 +217,211 @@ describe('panel isVisible at init (DV-122)', () => {
         p3?.group.api.setVisible(true);
         expect(p3?.api.isVisible).toBe(true);
         expect(seen.p3).toEqual([false, true]);
+    });
+});
+
+describe('edge group collapse and peek visibility (DV-121)', () => {
+    let dockview: DockviewComponent;
+
+    function panel(id: string): IDockviewPanel {
+        const found = dockview.getGroupPanel(id);
+        if (!found) {
+            throw new Error(`no panel ${id}`);
+        }
+        return found;
+    }
+
+    function leftEdge(): DockviewGroupPanel {
+        const found = dockview.getEdgeGroupPanel('left');
+        if (!found) {
+            throw new Error('no left edge group');
+        }
+        return found;
+    }
+
+    function withLeftEdge(ids: string[]): void {
+        dockview.addPanel({ id: 'c1', component: 'x' });
+        dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+        for (const id of ids) {
+            dockview.addPanel({
+                id,
+                component: 'x',
+                position: { referenceGroup: 'edge', direction: 'within' },
+            });
+        }
+    }
+
+    beforeEach(() => {
+        seen = {};
+        dockview = create();
+    });
+
+    afterEach(() => {
+        dockview.dispose();
+    });
+
+    test('collapse hides the active panel and the group, and expand shows them', () => {
+        withLeftEdge(['e1', 'e2']);
+        const edge = leftEdge();
+        seen.e1 = [];
+        seen.e2 = [];
+
+        edge.api.collapse();
+        expect(panel('e2').api.isVisible).toBe(false);
+        expect(edge.api.isVisible).toBe(false);
+
+        edge.api.expand();
+        expect(panel('e2').api.isVisible).toBe(true);
+        expect(edge.api.isVisible).toBe(true);
+
+        expect(seen.e2).toEqual([false, true]);
+        expect(seen.e1).toEqual([]);
+    });
+
+    test('switching tabs in a collapsed edge group keeps the panel hidden', () => {
+        withLeftEdge(['e1', 'e2']);
+        leftEdge().api.collapse();
+        seen.e1 = [];
+
+        panel('e1').api.setActive();
+        expect(panel('e1').api.isVisible).toBe(false);
+        expect(seen.e1).toEqual([]);
+    });
+
+    test('fromJSON with a collapsed edge group: nothing in it reports visible', () => {
+        dockview.fromJSON({
+            activeGroup: 'center',
+            grid: rowOf([{ id: 'center', views: ['c1'], activeView: 'c1' }]),
+            panels: panelsState(['c1', 'e1', 'e2', 'e3']),
+            edgeGroups: {
+                left: {
+                    size: 200,
+                    visible: true,
+                    collapsed: true,
+                    group: {
+                        id: 'left-group',
+                        views: ['e1', 'e2', 'e3'],
+                        activeView: 'e2',
+                    },
+                },
+            },
+        });
+        const edge = leftEdge();
+        expect(edge.api.isCollapsed()).toBe(true);
+        expect(edge.api.isVisible).toBe(false);
+        expect(panel('e2').api.isVisible).toBe(false);
+        expect(seen.e2).toEqual([false]);
+        expect(seen.c1).toEqual([false, true]);
+    });
+
+    test('fromJSON collapsing a live edge group fires onDidCollapsedChange', () => {
+        withLeftEdge(['e1']);
+        const json = dockview.toJSON();
+        const left = json.edgeGroups?.left;
+        if (!left) {
+            throw new Error('no serialized left edge group');
+        }
+        left.collapsed = true;
+        const edge = leftEdge();
+        const events: boolean[] = [];
+        edge.api.onDidCollapsedChange((event) => {
+            events.push(event.isCollapsed);
+        });
+
+        dockview.fromJSON(json);
+        expect(leftEdge()).toBe(edge);
+        expect(edge.api.isCollapsed()).toBe(true);
+        expect(events).toEqual([true]);
+    });
+
+    test('fromJSON creating a collapsed edge group fires onDidCollapsedChange', () => {
+        const events: boolean[] = [];
+        dockview.onDidAddGroup((group) => {
+            group.api.onDidCollapsedChange((event) => {
+                events.push(event.isCollapsed);
+            });
+        });
+
+        dockview.fromJSON({
+            grid: rowOf([{ id: 'center', views: ['c1'], activeView: 'c1' }]),
+            panels: panelsState(['c1', 'e1']),
+            edgeGroups: {
+                left: {
+                    size: 200,
+                    visible: true,
+                    collapsed: true,
+                    group: {
+                        id: 'left-group',
+                        views: ['e1'],
+                        activeView: 'e1',
+                    },
+                },
+            },
+        });
+        expect(leftEdge().api.isCollapsed()).toBe(true);
+        expect(events).toEqual([true]);
+    });
+
+    test('fromJSON restoring an expanded edge group over a live one ends expanded', () => {
+        withLeftEdge(['e1']);
+        const json = dockview.toJSON();
+        const edge = leftEdge();
+        const events: boolean[] = [];
+        edge.api.onDidCollapsedChange((event) => {
+            events.push(event.isCollapsed);
+        });
+
+        dockview.fromJSON(json);
+        expect(leftEdge()).toBe(edge);
+        expect(edge.api.isCollapsed()).toBe(false);
+        expect(events[events.length - 1] ?? false).toBe(false);
+        expect(panel('e1').api.isVisible).toBe(true);
+    });
+
+    test('moving a panel from a collapsed edge group to the grid shows it, and moving it back hides it', () => {
+        withLeftEdge(['e1', 'e2']);
+        const edge = leftEdge();
+        edge.api.collapse();
+        const e2 = panel('e2');
+
+        e2.api.moveTo({ group: panel('c1').group });
+        expect(e2.api.isVisible).toBe(true);
+
+        e2.api.moveTo({ group: edge });
+        expect(e2.api.isVisible).toBe(false);
+    });
+
+    test('peek shows the active panel, and tab switches and closing follow it', () => {
+        withLeftEdge(['e1', 'e2']);
+        const edge = leftEdge();
+        edge.api.collapse();
+        seen.e1 = [];
+        seen.e2 = [];
+
+        dockview.setEdgeGroupPeeking(edge, true);
+        expect(panel('e2').api.isVisible).toBe(true);
+
+        panel('e1').api.setActive();
+        expect(panel('e1').api.isVisible).toBe(true);
+        expect(panel('e2').api.isVisible).toBe(false);
+
+        dockview.setEdgeGroupPeeking(edge, false);
+        expect(panel('e1').api.isVisible).toBe(false);
+
+        expect(seen.e2).toEqual([true, false]);
+        expect(seen.e1).toEqual([true, false]);
+    });
+
+    test('hiding an edge group hides its panel and the group', () => {
+        withLeftEdge(['e1']);
+        const edge = leftEdge();
+
+        dockview.setEdgeGroupVisible('left', false);
+        expect(edge.api.isVisible).toBe(false);
+        expect(panel('e1').api.isVisible).toBe(false);
+
+        dockview.setEdgeGroupVisible('left', true);
+        expect(edge.api.isVisible).toBe(true);
+        expect(panel('e1').api.isVisible).toBe(true);
     });
 });
