@@ -119,8 +119,8 @@ export function runGridviewFuzz(seed: number): void {
         items[Math.floor(random() * items.length)];
     const between = (min: number, max: number): number =>
         min + Math.floor(random() * (max - min + 1));
-    // undersized layouts draw from their own stream, so every seed's other
-    // operations stay as they were before these were added
+    // undersized layouts draw from their own stream so they don't change
+    // the other operations a seed produces
     const undersizedRandom = mulberry32(seed ^ 0x5eed);
     const undersizedSize = (): number =>
         undersizedRandom() < 0.5 ? 0 : 1 + Math.floor(undersizedRandom() * 200);

@@ -181,7 +181,7 @@ describe('sizes held while the splitview has no usable size', () => {
         expect(sizes(splitview)).toEqual([360, 1140, 500]);
     });
 
-    test('below the views minimums is no usable size either', () => {
+    test("below the views' minimums is no usable size either", () => {
         const splitview = create();
         splitview.layout(80, 100);
         splitview.addView(new View(), Sizing.Distribute, 0);
