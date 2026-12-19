@@ -559,8 +559,14 @@ export class Splitview {
             return;
         }
 
-        size = typeof size === 'number' ? size : item.size;
-        size = clamp(size, item.minimumSize, item.maximumSize);
+        const requested = typeof size === 'number';
+        size = clamp(size ?? item.size, item.minimumSize, item.maximumSize);
+
+        // a size asked for while there is no usable size waits for the
+        // first layout that fits, as in `resizeView`
+        if (requested && this.isUndersized && item.visible) {
+            this._pendingSizes.set(item, size);
+        }
 
         item.size = size;
 

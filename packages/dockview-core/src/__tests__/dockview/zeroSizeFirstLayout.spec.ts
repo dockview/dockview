@@ -193,6 +193,25 @@ describe('layout changes made before dockview has a size', () => {
             expect(sizes(dockview)).toBe(sizes(control));
         });
 
+        test('group.api.setSize is applied at the first layout', () => {
+            const build = (dockview: DockviewComponent) => {
+                dockview.addPanel({ id: 'A', component: 'default' });
+                addPanelBeside(dockview, 'B', 'A');
+                addPanelBeside(dockview, 'C', 'B');
+                addPanelBeside(dockview, 'D', 'C', 'below');
+                dockview.getGroupPanel('B')?.group.api.setSize({ width: 450 });
+                dockview.getGroupPanel('D')?.group.api.setSize({ height: 200 });
+            };
+            const dockview = create();
+            build(dockview);
+            dockview.layout(1000, 800);
+
+            // the requested sizes hold; the other groups share the rest
+            expect(sizes(dockview)).toBe(
+                '1:275x800 2:450x800 3:275x600 4:275x200'
+            );
+        });
+
         test('edge groups keep their sizes', () => {
             const build = (dockview: DockviewComponent) => {
                 dockview.addPanel({ id: 'A', component: 'default' });
