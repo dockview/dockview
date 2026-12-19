@@ -329,6 +329,7 @@ export class GridviewComponent
         options: AddGridviewComponentOptions<T>
     ): IGridviewPanel {
         let relativeLocation: number[] = options.location ?? [0];
+        let referenceIndex: number | undefined;
 
         if (options.position?.referencePanel) {
             const referenceGroup = this._groups.get(
@@ -351,6 +352,7 @@ export class GridviewComponent
                     location,
                     target
                 );
+                referenceIndex = location[location.length - 1];
             }
         }
 
@@ -371,7 +373,15 @@ export class GridviewComponent
             isVisible: true,
         });
 
-        this.doAddGroup(view, relativeLocation, options.size);
+        // An exact size takes its space from the reference panel first, then
+        // outward, rather than from the end of the row.
+        this.doAddGroup(
+            view,
+            relativeLocation,
+            options.size === undefined
+                ? undefined
+                : Sizing.Exact(options.size, referenceIndex)
+        );
         this.registerPanel(view);
         this.doSetGroupActive(view);
 
