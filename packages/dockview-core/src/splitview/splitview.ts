@@ -643,9 +643,8 @@ export class Splitview {
             sash.className = 'dv-sash';
 
             const onPointerStart = (event: PointerEvent) => {
-                // a second pointer on a sash (another finger) finishes the
-                // drag in progress first, so its sizes are saved and
-                // reported, and this drag starts from them
+                // a second pointer finishes the drag in progress first, so
+                // this drag starts from its saved sizes
                 this._sashDrag?.end();
 
                 for (const item of this.viewItems) {
@@ -738,10 +737,9 @@ export class Splitview {
                     };
                 }
 
-                // At most one layout per animation frame: a pointer move only
-                // records the latest delta, and the frame applies it. The
-                // frame comes from the sash's own window, so a drag in a
-                // popout is paced by that window.
+                // at most one layout per animation frame: a pointer move only
+                // records the latest delta and the frame applies it. The
+                // frame comes from the sash's own window (popouts).
                 const win = doc.defaultView ?? window;
                 let pendingDelta: number | undefined;
                 let frame: number | undefined;
@@ -1726,8 +1724,6 @@ export class Splitview {
     }
 
     public dispose(): void {
-        // a drag in progress stops where it is: its pending frame is
-        // cancelled and its document listeners removed
         this._sashDrag?.stop();
 
         this._onDidSashEnd.dispose();

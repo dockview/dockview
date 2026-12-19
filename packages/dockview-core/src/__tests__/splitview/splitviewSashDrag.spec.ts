@@ -183,6 +183,7 @@ describe('a live sash drag lays out at most once per frame', () => {
         // view 2's maximum (250) stops the sash before view 1's minimum
         expect(sizes(splitview)).toEqual([150, 250]);
     });
+
     test('a second pointer on a sash finishes the drag in progress first', () => {
         const frames = mockAnimationFrames();
         const views = [new TestView(), new TestView(), new TestView()];

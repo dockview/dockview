@@ -78,10 +78,7 @@ class Testview implements IView {
     }
 }
 
-/**
- * Replaces `requestAnimationFrame` with a queue the test flushes, since a
- * live sash drag lays out once per frame (DV-132).
- */
+/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
 function mockAnimationFrames(): { flush: () => number; pending: () => number } {
     let callbacks = new Map<number, FrameRequestCallback>();
     let next = 1;
