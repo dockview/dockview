@@ -107,8 +107,35 @@ choose a new location.
 Floating overlays, including drag-target indicators, the tab context menu, and tab group chip popovers (color picker, rename), render inside the DOM of the window that hosts them. When a group lives in a popout window, those overlays render in the popout window's document, not the parent. This means:
 
 - Custom chip components and context menu components are mounted in the popout window's DOM tree.
-- CSS that you load into the main page is automatically copied into popout windows; if you ship custom styles outside the standard import pipeline (for example, lazily injected stylesheets), make sure they are also available in the popout window.
+- CSS from the main page is copied into popout windows and kept in step while they are open. See [Styles in popout windows](#styles-in-popout-windows).
 - Event handlers and portals inside custom components should not assume the document is the main window; use the element's `ownerDocument` when you need a reference.
+
+## Styles in popout windows
+
+When a popout opens, Dockview copies the page's stylesheets into it: each `<link rel="stylesheet">` as a `<link>`, each `<style>` as a `<style>`, and constructed stylesheets (`adoptedStyleSheets`) as one `<style>` per document or shadow root. A copy keeps its source's `media` and disabled state. If Dockview is mounted inside a shadow root, the stylesheets of that root and of every shadow root around it are copied too.
+
+While a popout is open, Dockview follows changes to those stylesheets, so CSS that a bundler injects later (for example with a lazily loaded component) reaches the popout without any work on your part:
+
+- `<style>` and `<link>` elements added to or removed from `<head>`, as direct children of `<body>`, or in the shadow roots Dockview is mounted in.
+- Edits to a `<style>` element's text.
+- Changes to a `<link>` element's `href`, `media`, `rel` or `disabled` attribute.
+
+Some changes produce no DOM mutation, so Dockview cannot see them. After one of these, call `refreshPopoutStyles()`:
+
+- Rules added or removed with `insertRule` or `deleteRule`. CSS-in-JS libraries such as Emotion and styled-components do this in production builds.
+- Setting `sheet.disabled` on a stylesheet.
+- Changing a document's or shadow root's `adoptedStyleSheets`.
+- Adding a `<style>` element deeper inside `<body>` than a direct child.
+
+```ts
+api.refreshPopoutStyles();
+```
+
+It re-reads every stylesheet and updates only the copies that changed, so `<link>` copies are not reloaded.
+
+A `<style>` copy is placed in the popout's own document, so a relative `url()` or `@import` inside it resolves against the popout page's URL. Keep `popoutUrl` in the same directory as your app page, or use absolute URLs in inline styles. `<link>` copies are not affected.
+
+If you need full control over the popout window, supply it yourself with `popoutWindowFactory` (see [Opening the window yourself](#opening-the-window-yourself)).
 
 ## Popout window events
 

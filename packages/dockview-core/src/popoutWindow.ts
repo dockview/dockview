@@ -1,7 +1,8 @@
-import { addStyles, Classnames, CspNonceProvider, isShadowRoot } from './dom';
+import { Classnames } from './dom';
 import { Emitter, addDisposableListener } from './events';
 import { CompositeDisposable, Disposable, IDisposable } from './lifecycle';
 import { Box } from './types';
+import { PopoutStyleMirror } from './popoutStyleMirror';
 
 /**
  * A popout window at a lifecycle boundary. `id` is the target name dockview
@@ -136,13 +137,12 @@ export type PopoutWindowOptions = {
     url: string;
     onDidOpen?: (event: PopoutWindowEvent) => void;
     onWillClose?: (event: PopoutWindowEvent) => void;
-    nonce?: CspNonceProvider;
-    /** The root node dockview is mounted in, read when the popout loads.
-     *  When it is a shadow root its stylesheets are copied too, since they are
-     *  not in `document.styleSheets`. Rules that target the shadow host
-     *  (`:host`, `::slotted`) match nothing in the popout. */
-    styleRoot?: () => Node;
     windowFactory?: PopoutWindowFactory;
+    /**
+     * Copies the page's stylesheets into the popout and keeps them in step
+     * while it is open. Without one the popout gets no styles.
+     */
+    styleMirror?: PopoutStyleMirror;
     /**
      * Extra `window.open` features. Booleans are written as 1/0. Geometry
      * keys, `noopener`/`noreferrer` and entries containing ',', '=' or
@@ -441,38 +441,11 @@ export class PopoutWindow extends CompositeDisposable {
 
                     externalDocument.body.appendChild(container);
 
-                    // Constructed sheets (`adoptedStyleSheets`) are not in
-                    // `styleSheets`, and a build that ships its CSS that way
-                    // would otherwise pop out unstyled.
-                    addStyles(
-                        externalDocument,
-                        [
-                            ...Array.from(globalThis.document.styleSheets),
-                            ...(globalThis.document.adoptedStyleSheets ?? []),
-                        ],
-                        {
-                            nonce: this.options.nonce,
-                        }
-                    );
-
-                    // Walk out through every host: a dock inside a component
-                    // nested in another component is styled by each root it
-                    // sits under, not just the innermost.
-                    const sheets: CSSStyleSheet[] = [];
-                    for (
-                        let root = this.options.styleRoot?.();
-                        isShadowRoot(root);
-                        root = root.host.getRootNode()
-                    ) {
-                        sheets.push(
-                            ...Array.from(root.styleSheets ?? []),
-                            ...(root.adoptedStyleSheets ?? [])
+                    if (this.options.styleMirror) {
+                        // detached when the window closes
+                        disposable.addDisposables(
+                            this.options.styleMirror.attach(externalDocument)
                         );
-                    }
-                    if (sheets.length > 0) {
-                        addStyles(externalDocument, sheets, {
-                            nonce: this.options.nonce,
-                        });
                     }
 
                     /**

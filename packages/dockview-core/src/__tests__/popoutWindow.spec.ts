@@ -3,6 +3,7 @@ import {
     assertSameOriginPopoutUrl,
     getPopoutUrlError,
 } from '../popoutWindow';
+import { PopoutStyleMirror } from '../popoutStyleMirror';
 
 describe('PopoutWindow', () => {
     function makeFakeExternalWindow() {
@@ -396,326 +397,212 @@ describe('PopoutWindow', () => {
         });
     });
 
-    function withParentStyleSheet<T>(cssText: string, fn: () => T): T {
-        const styleEl = document.createElement('style');
-        styleEl.appendChild(document.createTextNode(cssText));
-        document.head.appendChild(styleEl);
-        try {
-            return fn();
-        } finally {
-            styleEl.remove();
+    describe('styles', () => {
+        const added: Node[] = [];
+
+        function addStyle(cssText: string, parent: Node = document.head) {
+            const style = document.createElement('style');
+            style.textContent = cssText;
+            parent.appendChild(style);
+            added.push(style);
+            return style;
         }
-    }
 
-    test('forwards nonce from options through addStyles into the popout document', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        try {
-            await withParentStyleSheet('.dv { color: red; }', async () => {
-                const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                    url: '/popout.html',
-                    top: 0,
-                    left: 0,
-                    width: 100,
-                    height: 100,
-                    nonce: 'popout-nonce-123',
-                });
-
-                const opened = popout.open();
-                fireLoad();
-                await opened;
-
-                const styles = externalDoc.head.querySelectorAll('style');
-                expect(styles.length).toBeGreaterThan(0);
-                styles.forEach((s) => {
-                    expect(s.getAttribute('nonce')).toBe('popout-nonce-123');
-                });
-
-                popout.dispose();
-            });
-        } finally {
-            openSpy.mockRestore();
+        function shadowRootIn(parent: Node): ShadowRoot {
+            const host = document.createElement('div');
+            parent.appendChild(host);
+            if (parent === document.body) {
+                added.push(host);
+            }
+            return host.attachShadow({ mode: 'open' });
         }
-    });
 
-    test('copies the stylesheets of a shadow-root style root into the popout document', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        const host = document.createElement('div');
-        document.body.appendChild(host);
-        const shadowRoot = host.attachShadow({ mode: 'open' });
-        // jsdom implements neither on shadow roots; browsers expose both.
-        const sheet = (cssText: string) =>
-            ({
-                href: null,
-                cssRules: [{ cssText }],
-            }) as unknown as CSSStyleSheet;
-        Object.assign(shadowRoot, {
-            styleSheets: [sheet('.from-shadow-style { color: red; }')],
-            adoptedStyleSheets: [sheet('.from-adopted { color: blue; }')],
-        });
-
-        try {
+        /** Opens a popout whose styles come from a mirror with `options`. */
+        async function open(
+            options: ConstructorParameters<typeof PopoutStyleMirror>[0] = {}
+        ) {
+            const { externalWindow, externalDoc, fireLoad } =
+                makeFakeExternalWindow();
+            const openSpy = jest
+                .spyOn(window, 'open')
+                .mockReturnValue(externalWindow as Window);
+            const mirror = new PopoutStyleMirror(options);
             const popout = new PopoutWindow('target-id', 'dv-test-class', {
                 url: '/popout.html',
                 top: 0,
                 left: 0,
                 width: 100,
                 height: 100,
+                styleMirror: mirror,
+            });
+            const opened = popout.open();
+            fireLoad();
+            await opened;
+            openSpy.mockRestore();
+
+            const styles = () =>
+                Array.from(externalDoc.head.querySelectorAll('style'));
+            return {
+                externalDoc,
+                mirror,
+                popout,
+                styles,
+                texts: () => styles().map((el) => el.textContent),
+            };
+        }
+
+        afterEach(() => {
+            for (const node of added.splice(0)) {
+                node.parentNode?.removeChild(node);
+            }
+        });
+
+        test('copies the page styles with the nonce, and detaches on close', async () => {
+            addStyle('.dv { color: red; }');
+            const { mirror, popout, styles } = await open({
+                nonce: 'popout-nonce-123',
+            });
+
+            expect(styles()).toHaveLength(1);
+            expect(styles()[0].getAttribute('nonce')).toBe('popout-nonce-123');
+            expect(mirror.isObserving).toBe(true);
+
+            popout.dispose();
+            expect(mirror.isObserving).toBe(false);
+        });
+
+        test('without a style mirror the popout gets no styles', async () => {
+            addStyle('.dv { color: red; }');
+            const { externalWindow, externalDoc, fireLoad } =
+                makeFakeExternalWindow();
+            const openSpy = jest
+                .spyOn(window, 'open')
+                .mockReturnValue(externalWindow as Window);
+            const popout = new PopoutWindow('target-id', 'dv-test-class', {
+                url: '/popout.html',
+                top: 0,
+                left: 0,
+                width: 100,
+                height: 100,
+            });
+            const opened = popout.open();
+            fireLoad();
+            await opened;
+            openSpy.mockRestore();
+
+            expect(externalDoc.head.querySelectorAll('style')).toHaveLength(0);
+            popout.dispose();
+        });
+
+        test('copies the styles of a shadow-root style root', async () => {
+            const shadowRoot = shadowRootIn(document.body);
+            addStyle('.from-shadow-style { color: red; }', shadowRoot);
+            const { popout, styles, texts } = await open({
                 nonce: 'shadow-nonce',
                 styleRoot: () => shadowRoot,
             });
 
-            const opened = popout.open();
-            fireLoad();
-            await opened;
-
-            const css = Array.from(externalDoc.head.querySelectorAll('style'));
-            const texts = css.map((s) => s.textContent);
-            expect(texts).toContain('.from-shadow-style { color: red; }');
-            expect(texts).toContain('.from-adopted { color: blue; }');
-            expect(css.map((s) => s.getAttribute('nonce'))).toEqual(
-                css.map(() => 'shadow-nonce')
-            );
-
+            expect(texts()).toContain('.from-shadow-style { color: red; }');
+            expect(styles().map((s) => s.getAttribute('nonce'))).toEqual([
+                'shadow-nonce',
+            ]);
             popout.dispose();
-        } finally {
-            openSpy.mockRestore();
-            host.remove();
-        }
-    });
-
-    test('copies the parent document\u2019s adopted stylesheets', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        // A build that ships its CSS as constructed sheets has nothing in
-        // `document.styleSheets` at all.
-        const adopted = [
-            {
-                href: null,
-                cssRules: [{ cssText: '.from-doc-adopted { color: teal; }' }],
-            } as unknown as CSSStyleSheet,
-        ];
-        const original = (document as Partial<Document>).adoptedStyleSheets;
-        Object.defineProperty(document, 'adoptedStyleSheets', {
-            value: adopted,
-            configurable: true,
         });
 
-        try {
-            const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                url: '/popout.html',
-                top: 0,
-                left: 0,
-                width: 100,
-                height: 100,
-            });
-
-            const opened = popout.open();
-            fireLoad();
-            await opened;
-
-            const texts = Array.from(
-                externalDoc.head.querySelectorAll('style')
-            ).map((el) => el.textContent);
-            expect(texts).toContain('.from-doc-adopted { color: teal; }');
-
-            popout.dispose();
-        } finally {
-            openSpy.mockRestore();
-            if (original === undefined) {
-                delete (document as Partial<Document>).adoptedStyleSheets;
-            } else {
-                Object.defineProperty(document, 'adoptedStyleSheets', {
-                    value: original,
-                    configurable: true,
-                });
-            }
-        }
-    });
-
-    test('copies the stylesheets of every shadow root the dock sits under', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        const sheet = (cssText: string) =>
-            ({
-                href: null,
-                cssRules: [{ cssText }],
-            }) as unknown as CSSStyleSheet;
-
-        const outerHost = document.createElement('div');
-        document.body.appendChild(outerHost);
-        const outerRoot = outerHost.attachShadow({ mode: 'open' });
-        const innerHost = document.createElement('div');
-        outerRoot.appendChild(innerHost);
-        const innerRoot = innerHost.attachShadow({ mode: 'open' });
-        Object.assign(outerRoot, {
-            styleSheets: [sheet('.from-outer { color: green; }')],
-        });
-        Object.assign(innerRoot, {
-            styleSheets: [sheet('.from-inner { color: red; }')],
-        });
-
-        try {
-            const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                url: '/popout.html',
-                top: 0,
-                left: 0,
-                width: 100,
-                height: 100,
+        test('copies the styles of every shadow root the dock sits under', async () => {
+            const outerRoot = shadowRootIn(document.body);
+            const innerRoot = shadowRootIn(outerRoot);
+            addStyle('.from-outer { color: green; }', outerRoot);
+            addStyle('.from-inner { color: red; }', innerRoot);
+            const { popout, texts } = await open({
                 styleRoot: () => innerRoot,
             });
 
+            expect(texts()).toContain('.from-inner { color: red; }');
+            expect(texts()).toContain('.from-outer { color: green; }');
+            popout.dispose();
+        });
+
+        test('copies the parent document\u2019s adopted stylesheets', async () => {
+            // A build that ships its CSS as constructed sheets has no
+            // <style> or <link> at all.
+            Object.defineProperty(document, 'adoptedStyleSheets', {
+                value: [
+                    {
+                        cssRules: [
+                            { cssText: '.from-doc-adopted { color: teal; }' },
+                        ],
+                    },
+                ],
+                configurable: true,
+            });
+            try {
+                const { popout, texts } = await open();
+                expect(texts()).toEqual(['.from-doc-adopted { color: teal; }']);
+                popout.dispose();
+            } finally {
+                delete (document as { adoptedStyleSheets?: unknown })
+                    .adoptedStyleSheets;
+            }
+        });
+
+        test('a style root that is the document is copied once', async () => {
+            addStyle('.dv { color: red; }');
+            const { popout, texts } = await open({
+                styleRoot: () => document,
+            });
+
+            expect(texts().filter((t) => t?.includes('.dv'))).toHaveLength(1);
+            popout.dispose();
+        });
+
+        test('resolves a nonce function against the popout document', async () => {
+            addStyle('.dv { color: red; }');
+            const nonce = jest.fn(
+                (doc: Document) =>
+                    doc
+                        .querySelector<HTMLMetaElement>(
+                            'meta[name="csp-nonce"]'
+                        )
+                        ?.getAttribute('content') ?? undefined
+            );
+            const { externalWindow, externalDoc, fireLoad } =
+                makeFakeExternalWindow();
+            const meta = externalDoc.createElement('meta');
+            meta.setAttribute('name', 'csp-nonce');
+            meta.setAttribute('content', 'from-popout-meta');
+            externalDoc.head.appendChild(meta);
+            const openSpy = jest
+                .spyOn(window, 'open')
+                .mockReturnValue(externalWindow as Window);
+            const popout = new PopoutWindow('target-id', 'dv-test-class', {
+                url: '/popout.html',
+                top: 0,
+                left: 0,
+                width: 100,
+                height: 100,
+                styleMirror: new PopoutStyleMirror({ nonce }),
+            });
             const opened = popout.open();
             fireLoad();
             await opened;
+            openSpy.mockRestore();
 
-            const texts = Array.from(
-                externalDoc.head.querySelectorAll('style')
-            ).map((el) => el.textContent);
-            expect(texts).toContain('.from-inner { color: red; }');
-            expect(texts).toContain('.from-outer { color: green; }');
-
+            expect(nonce).toHaveBeenCalledWith(externalDoc);
+            const styles = externalDoc.head.querySelectorAll('style');
+            expect(styles).toHaveLength(1);
+            expect(styles[0].getAttribute('nonce')).toBe('from-popout-meta');
             popout.dispose();
-        } finally {
-            openSpy.mockRestore();
-            outerHost.remove();
-        }
-    });
+        });
 
-    test('ignores a style root that is the document', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
+        test('sets no nonce attribute without a nonce option', async () => {
+            addStyle('.dv { color: red; }');
+            const { popout, styles } = await open();
 
-        try {
-            await withParentStyleSheet('.dv { color: red; }', async () => {
-                const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                    url: '/popout.html',
-                    top: 0,
-                    left: 0,
-                    width: 100,
-                    height: 100,
-                    styleRoot: () => document,
-                });
-
-                const opened = popout.open();
-                fireLoad();
-                await opened;
-
-                // Copied once, from document.styleSheets only.
-                const texts = Array.from(
-                    externalDoc.head.querySelectorAll('style')
-                ).map((s) => s.textContent);
-                expect(texts.filter((t) => t?.includes('.dv')).length).toBe(1);
-
-                popout.dispose();
-            });
-        } finally {
-            openSpy.mockRestore();
-        }
-    });
-
-    test('resolves nonce function against the popout document', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const meta = externalDoc.createElement('meta');
-        meta.setAttribute('name', 'csp-nonce');
-        meta.setAttribute('content', 'from-popout-meta');
-        externalDoc.head.appendChild(meta);
-
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        try {
-            await withParentStyleSheet('.dv { color: red; }', async () => {
-                const nonceFn = jest.fn(
-                    (doc: Document) =>
-                        doc
-                            .querySelector<HTMLMetaElement>(
-                                'meta[name="csp-nonce"]'
-                            )
-                            ?.getAttribute('content') ?? undefined
-                );
-
-                const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                    url: '/popout.html',
-                    top: 0,
-                    left: 0,
-                    width: 100,
-                    height: 100,
-                    nonce: nonceFn,
-                });
-
-                const opened = popout.open();
-                fireLoad();
-                await opened;
-
-                expect(nonceFn).toHaveBeenCalledWith(externalDoc);
-                const styles = externalDoc.head.querySelectorAll('style');
-                expect(styles.length).toBeGreaterThan(0);
-                styles.forEach((s) => {
-                    expect(s.getAttribute('nonce')).toBe('from-popout-meta');
-                });
-
-                popout.dispose();
-            });
-        } finally {
-            openSpy.mockRestore();
-        }
-    });
-
-    test('does not set a nonce attribute when no nonce option is supplied', async () => {
-        const { externalWindow, externalDoc, fireLoad } =
-            makeFakeExternalWindow();
-        const openSpy = jest
-            .spyOn(window, 'open')
-            .mockReturnValue(externalWindow as Window);
-
-        try {
-            await withParentStyleSheet('.dv { color: red; }', async () => {
-                const popout = new PopoutWindow('target-id', 'dv-test-class', {
-                    url: '/popout.html',
-                    top: 0,
-                    left: 0,
-                    width: 100,
-                    height: 100,
-                });
-
-                const opened = popout.open();
-                fireLoad();
-                await opened;
-
-                const styles = externalDoc.head.querySelectorAll('style');
-                expect(styles.length).toBeGreaterThan(0);
-                styles.forEach((s) => {
-                    expect(s.hasAttribute('nonce')).toBe(false);
-                });
-
-                popout.dispose();
-            });
-        } finally {
-            openSpy.mockRestore();
-        }
+            expect(styles()).toHaveLength(1);
+            expect(styles()[0].hasAttribute('nonce')).toBe(false);
+            popout.dispose();
+        });
     });
 });
 

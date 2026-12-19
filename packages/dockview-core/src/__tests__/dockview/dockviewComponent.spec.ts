@@ -16882,16 +16882,10 @@ describe('popout styles from a shadow-root mount', () => {
         const shadowRoot = host.attachShadow({ mode: 'open' });
         const container = document.createElement('div');
         shadowRoot.appendChild(container);
-        // jsdom has no styleSheets / adoptedStyleSheets on shadow roots.
-        Object.assign(shadowRoot, {
-            styleSheets: [
-                {
-                    href: null,
-                    cssRules: [{ cssText: '.from-shadow { color: red; }' }],
-                },
-            ],
-            adoptedStyleSheets: [],
-        });
+        // styles are copied from their elements
+        const shadowStyle = document.createElement('style');
+        shadowStyle.textContent = '.from-shadow { color: red; }';
+        shadowRoot.appendChild(shadowStyle);
 
         const popoutDocument =
             document.implementation.createHTMLDocument('popout');
@@ -16919,7 +16913,21 @@ describe('popout styles from a shadow-root mount', () => {
             const texts = Array.from(
                 popoutDocument.head.querySelectorAll('style')
             ).map((style) => style.textContent);
+            // jsdom builds no sheet for a shadow-root <style>: its text is copied as is
             expect(texts).toContain('.from-shadow { color: red; }');
+
+            // kept in step after opening
+            shadowStyle.textContent = '.from-shadow { color: blue; }';
+            const late = document.createElement('style');
+            late.textContent = '.late { color: green; }';
+            document.head.appendChild(late);
+            await new Promise((r) => setTimeout(r, 0));
+            const after = Array.from(
+                popoutDocument.head.querySelectorAll('style')
+            ).map((style) => style.textContent?.replace(/\s/g, ''));
+            expect(after).toContain('.from-shadow{color:blue;}');
+            expect(after).toContain('.late{color:green;}');
+            late.remove();
 
             dockview.dispose();
         } finally {
