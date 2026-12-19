@@ -556,6 +556,64 @@ describe('cancelling a sash drag', () => {
         expect(splitview.getViewSize(1)).toBe(150);
     });
 
+    function withPointerId<T extends Event>(event: T, pointerId: number): T {
+        Object.defineProperty(event, 'pointerId', { value: pointerId });
+        return event;
+    }
+
+    test("another pointer's pointercancel leaves the drag alone", () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        let ends = 0;
+        splitview.onDidSashEnd(() => ends++);
+
+        fireEvent(
+            sashes()[0],
+            withPointerId(
+                new MouseEvent('pointerdown', { clientX: 200, clientY: 0 }),
+                1
+            )
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 260, clientY: 0 })
+        );
+        frames.flush();
+
+        // a second finger, scrolling a panel, is taken over by the browser
+        fireEvent(document, withPointerId(new MouseEvent('pointercancel'), 2));
+        expect(sizes(splitview)).toEqual([260, 140]);
+
+        // the drag goes on, and its own pointer can still cancel it
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 280, clientY: 0 })
+        );
+        frames.flush();
+        expect(sizes(splitview)).toEqual([280, 120]);
+
+        fireEvent(document, withPointerId(new MouseEvent('pointercancel'), 1));
+        expect(sizes(splitview)).toEqual([200, 200]);
+        expect(ends).toBe(0);
+    });
+
+    test('Escape after the splitview was resized mid-drag still fills it', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+
+        drag(sashes()[0], 200, 260);
+        frames.flush();
+        splitview.layout(900, 100);
+
+        pressEscape();
+
+        const restored = sizes(splitview);
+        expect(restored.reduce((a, b) => a + b, 0)).toBe(900);
+        expect(views.map((v) => v.size)).toEqual(restored);
+    });
+
     test('Escape is consumed by the drag and goes no further', () => {
         mockAnimationFrames();
         const views = [new TestView(), new TestView()];

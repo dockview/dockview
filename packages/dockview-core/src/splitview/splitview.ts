@@ -772,6 +772,8 @@ export class Splitview {
                     this._orientation === Orientation.HORIZONTAL
                         ? event.clientX
                         : event.clientY;
+                // only the pointer that started the drag can cancel it
+                const pointerId = event.pointerId;
 
                 const sashIndex = firstIndex(
                     this.sashes,
@@ -926,7 +928,7 @@ export class Splitview {
 
                     doc.removeEventListener('pointermove', onPointerMove);
                     doc.removeEventListener('pointerup', end);
-                    doc.removeEventListener('pointercancel', cancel);
+                    doc.removeEventListener('pointercancel', onPointerCancel);
                     doc.removeEventListener('contextmenu', end);
                     doc.removeEventListener('keydown', onKeyDown, true);
 
@@ -992,7 +994,20 @@ export class Splitview {
                             item.setVisible(false, cachedSizesAtStart[i]);
                         }
                     });
+                    // The start sizes fill the splitview as it was. If it
+                    // was resized during the drag, the difference is spread
+                    // as on any layout; otherwise this changes nothing.
+                    this.distributeEmptySpace();
                     this.layoutViews();
+                };
+
+                const onPointerCancel = (event: PointerEvent) => {
+                    // another finger's touch taken over by the browser (a
+                    // scroll in a panel, say) leaves this drag alone
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
+                    cancel();
                 };
 
                 const onKeyDown = (event: KeyboardEvent) => {
@@ -1009,7 +1024,7 @@ export class Splitview {
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
-                doc.addEventListener('pointercancel', cancel);
+                doc.addEventListener('pointercancel', onPointerCancel);
                 doc.addEventListener('contextmenu', end);
                 doc.addEventListener('keydown', onKeyDown, true);
             };
