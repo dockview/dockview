@@ -578,8 +578,7 @@ export class ShellManager implements IDisposable {
             orientation: Orientation.HORIZONTAL,
             proportionalLayout: false,
             margin: gap,
-            // every sash here borders an edge group: evening one out would
-            // give a sidebar half the dock
+            // edge group sashes, as in the inner splitview
             disableSashDoubleClick: true,
         });
         this._middleIndex = 0;
