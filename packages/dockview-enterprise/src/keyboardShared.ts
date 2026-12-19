@@ -47,11 +47,11 @@ const NON_TEXT_INPUT_TYPES = new Set([
  */
 export function isEditableEvent(e: Event): boolean {
     const origin = (e.composedPath?.()[0] ?? e.target) as Element | null;
-    // Tag names rather than `instanceof`: a popout's nodes come from another
-    // window's constructors.
     if (!origin || typeof origin.closest !== 'function') {
         return false;
     }
+    // Tag names rather than `instanceof`: a popout's nodes come from another
+    // window's constructors.
     switch (origin.tagName) {
         case 'INPUT':
             return !NON_TEXT_INPUT_TYPES.has((origin as HTMLInputElement).type);

@@ -298,8 +298,8 @@ export class KeyboardNavigationService
             return;
         }
         const keymap = this._keymap;
-        // F6 / Shift+F6 still move focus out of a text field; every other
-        // shortcut leaves its keys to the field.
+        // F6 / Shift+F6 work from a text field so focus can always leave it;
+        // every other shortcut leaves its keys to the field.
         if (matchesBinding(e, keymap.focusNextGroup)) {
             this._consume(e);
             this._cycleGroup(false);

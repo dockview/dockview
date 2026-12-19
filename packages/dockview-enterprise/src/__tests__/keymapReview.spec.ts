@@ -1,10 +1,6 @@
 import { fireEvent } from '@testing-library/dom';
 import { DockviewComponent, IContentRenderer } from 'dockview-core';
 
-/**
- * Review evidence for DV-117 / DV-135 / DV-149: how the enterprise keyboard modules'
- * document capture listeners interact with panel content and host vetoes.
- */
 class InputPanel implements IContentRenderer {
     element = document.createElement('div');
     input = document.createElement('input');
@@ -23,8 +19,9 @@ class InputPanel implements IContentRenderer {
 }
 
 /**
- * Review evidence for DV-117 / DV-135: how the enterprise keyboard modules'
- * document capture listeners interact with panel content and host vetoes.
+ * Review evidence for DV-117 / DV-135 / DV-149: how the enterprise keyboard
+ * modules' document capture listeners interact with panel content and host
+ * vetoes.
  */
 describe('enterprise keymap review', () => {
     let container: HTMLElement;
