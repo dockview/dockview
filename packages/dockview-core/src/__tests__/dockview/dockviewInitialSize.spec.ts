@@ -1,5 +1,5 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
-import { IContentRenderer } from '../../dockview/types';
+import type { IContentRenderer } from '../../dockview/types';
 
 /**
  * DV-136: a group added with `initialWidth` / `initialHeight` takes its space
@@ -28,14 +28,22 @@ function create(): DockviewComponent {
 
 function widths(dockview: DockviewComponent): Record<string, number> {
     return Object.fromEntries(
-        dockview.groups.map((g) => [g.activePanel!.id, g.api.width])
+        dockview.groups.map((g) => [g.activePanel?.id, g.api.width])
     );
 }
 
 function heights(dockview: DockviewComponent): Record<string, number> {
     return Object.fromEntries(
-        dockview.groups.map((g) => [g.activePanel!.id, g.api.height])
+        dockview.groups.map((g) => [g.activePanel?.id, g.api.height])
     );
+}
+
+function group(dockview: DockviewComponent, panelId: string) {
+    const panel = dockview.getGroupPanel(panelId);
+    if (!panel) {
+        throw new Error(`no panel ${panelId}`);
+    }
+    return panel.group;
 }
 
 /** A row [A | B | C] at the given widths. */
@@ -51,8 +59,8 @@ function row(dockview: DockviewComponent, a: number, c: number): void {
         component: 'default',
         position: { referencePanel: 'B', direction: 'right' },
     });
-    dockview.getGroupPanel('A')!.group.api.setSize({ width: a });
-    dockview.getGroupPanel('C')!.group.api.setSize({ width: c });
+    group(dockview, 'A').api.setSize({ width: a });
+    group(dockview, 'C').api.setSize({ width: c });
 }
 
 describe('initialWidth / initialHeight take space from the reference (DV-136)', () => {
@@ -151,8 +159,8 @@ describe('initialWidth / initialHeight take space from the reference (DV-136)', 
             component: 'default',
             position: { referencePanel: 'C', direction: 'below' },
         });
-        dockview.getGroupPanel('B')!.group.api.setSize({ height: 200 });
-        dockview.getGroupPanel('E')!.group.api.setSize({ height: 200 });
+        group(dockview, 'B').api.setSize({ height: 200 });
+        group(dockview, 'E').api.setSize({ height: 200 });
         expect(heights(dockview)).toMatchObject({ B: 200, C: 400, E: 200 });
 
         dockview.addPanel({

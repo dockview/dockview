@@ -160,11 +160,24 @@ describe('gridview', () => {
             return gridview;
         }
 
+        function panelOf(gridview: GridviewComponent, id: string) {
+            const panel = gridview.getPanel(id);
+            if (!panel) {
+                throw new Error(`no panel ${id}`);
+            }
+            return panel;
+        }
+
+        type SerializedRow = {
+            data: { data: { data: { id: string }; size: number }[] }[];
+        };
+
         // The panels of the root's single row, in order, with their widths.
         function row(gridview: GridviewComponent): string[] {
-            const root = gridview.toJSON().grid.root as any;
+            const root = gridview.toJSON().grid
+                .root as unknown as SerializedRow;
             return root.data[0].data.map(
-                (node: any) => `${node.data.id}:${node.size}`
+                (node) => `${node.data.id}:${node.size}`
             );
         }
 
@@ -180,7 +193,7 @@ describe('gridview', () => {
 
             for (const [id, reference, direction, expected] of cases) {
                 const gridview = createRow();
-                gridview.movePanel(gridview.getPanel(id)!, {
+                gridview.movePanel(panelOf(gridview, id), {
                     reference,
                     direction,
                 });
@@ -196,7 +209,7 @@ describe('gridview', () => {
 
             // b, a's old neighbour, takes the 250px a leaves; the 100px for
             // a then comes from c, its reference. d is untouched.
-            gridview.movePanel(gridview.getPanel('a')!, {
+            gridview.movePanel(panelOf(gridview, 'a'), {
                 reference: 'c',
                 direction: 'right',
                 size: 100,
@@ -212,7 +225,7 @@ describe('gridview', () => {
 
             // c's previous sibling, b, takes its 250px; the 100px for c then
             // comes from d, its reference. a is untouched.
-            gridview.movePanel(gridview.getPanel('c')!, {
+            gridview.movePanel(panelOf(gridview, 'c'), {
                 reference: 'd',
                 direction: 'right',
                 size: 100,
@@ -222,7 +235,7 @@ describe('gridview', () => {
 
             // The first panel has no previous sibling: the next one takes it.
             const second = createRow();
-            second.movePanel(second.getPanel('a')!, {
+            second.movePanel(panelOf(second, 'a'), {
                 reference: 'd',
                 direction: 'right',
                 size: 100,
@@ -240,7 +253,7 @@ describe('gridview', () => {
                 position: { referencePanel: 'b', direction: 'below' },
             });
 
-            gridview.movePanel(gridview.getPanel('e')!, {
+            gridview.movePanel(panelOf(gridview, 'e'), {
                 reference: 'd',
                 direction: 'right',
                 size: 100,
@@ -255,7 +268,7 @@ describe('gridview', () => {
                 'd:150',
                 'e:100',
             ]);
-            expect(gridview.getPanel('b')!.height).toBe(400);
+            expect(panelOf(gridview, 'b').height).toBe(400);
 
             gridview.dispose();
         });
@@ -279,7 +292,7 @@ describe('gridview', () => {
                 position: { referencePanel: 'b', direction: 'right' },
             });
 
-            gridview.movePanel(gridview.getPanel('a')!, {
+            gridview.movePanel(panelOf(gridview, 'a'), {
                 reference: 'c',
                 direction: 'right',
                 size: 100,
@@ -298,16 +311,16 @@ describe('gridview', () => {
             const gridview = createRow();
 
             // Below b: b and a share a new column, a gets 100 of b's 400.
-            gridview.movePanel(gridview.getPanel('a')!, {
+            gridview.movePanel(panelOf(gridview, 'a'), {
                 reference: 'b',
                 direction: 'below',
                 size: 100,
             });
 
-            expect(gridview.getPanel('b')!.height).toBe(300);
-            expect(gridview.getPanel('a')!.height).toBe(100);
-            expect(gridview.getPanel('a')!.width).toBe(
-                gridview.getPanel('b')!.width
+            expect(panelOf(gridview, 'b').height).toBe(300);
+            expect(panelOf(gridview, 'a').height).toBe(100);
+            expect(panelOf(gridview, 'a').width).toBe(
+                panelOf(gridview, 'b').width
             );
 
             gridview.dispose();
@@ -318,7 +331,7 @@ describe('gridview', () => {
             const before = row(gridview);
 
             expect(() =>
-                gridview.movePanel(gridview.getPanel('b')!, {
+                gridview.movePanel(panelOf(gridview, 'b'), {
                     reference: 'b',
                     direction: 'right',
                 })

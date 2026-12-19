@@ -1,6 +1,6 @@
 import { Emitter } from '../../events';
 import {
-    IView,
+    type IView,
     LayoutPriority,
     Orientation,
     Sizing,
