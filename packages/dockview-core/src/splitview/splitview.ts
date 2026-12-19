@@ -121,12 +121,11 @@ export type InvisibleSizing = { type: 'invisible'; cachedVisibleSize: number };
  */
 export type AdjacentSizing = { type: 'adjacent' };
 /**
- * On add, the new view gets exactly `size` (within its limits). The space
- * comes from the view at `index` first (counted before the insert, as
- * {@link SplitSizing} counts it), then from the views nearest the new view,
- * outward, the far ends last. Without `index` the view before the insert is
- * the reference, or the one after it at the start. If the splitview has no
- * usable size yet, the size is held and applied at its first real layout.
+ * On add, the new view gets exactly `size` (within its limits), taken from
+ * the view at `index` first (counted before the insert, as for
+ * {@link SplitSizing}), then from the nearest views outward. Without `index`
+ * the view before the insert gives first, or the one after it at the start.
+ * While the splitview has no usable size the size is held until it does.
  * Not valid on removal.
  */
 export type ExactSizing = { type: 'exact'; size: number; index?: number };
@@ -1169,11 +1168,9 @@ export class Splitview {
     }
 
     /**
-     * Makes room for the view just added at `index` at its own size, taking
-     * the space from the reference view first (`referenceIndex`, counted
-     * before the insert), then from the other views nearest the new view,
-     * outward, within their limits. Views with a high layout priority give
-     * first and those with a low one last, as in `distributeEmptySpace`.
+     * Makes room for the view just added at `index` at its own size. The
+     * space comes from the reference view (`referenceIndex`, counted before
+     * the insert) first, then in `neighbourOrder`.
      */
     private takeSpaceForView(index: number, referenceIndex?: number): void {
         // the other views give only what the new view can keep
@@ -1181,7 +1178,6 @@ export class Splitview {
         added.size = clamp(added.size, added.minimumSize, added.maximumSize);
 
         const count = this.viewItems.length;
-        // `referenceIndex` is counted before the insert
         let reference = index - 1;
         if (referenceIndex !== undefined) {
             reference =
@@ -1195,11 +1191,9 @@ export class Splitview {
     }
 
     /**
-     * Gives the view at `index` its current size, taking the difference from
-     * (or giving it to) the other views: the view after it first, then the
-     * rest nearest first, alternating sides, within their limits. Views with
-     * a high layout priority give first and those with a low one last. The
-     * view itself gives back only what the others cannot absorb.
+     * Gives the view at `index` its current size. The difference comes from
+     * (or goes to) the view after it first, then in `neighbourOrder`; the
+     * view itself gives back only what the others can't absorb.
      */
     private takeSpaceFromNeighbours(index: number): void {
         const first = index + 1 < this.viewItems.length ? index + 1 : index - 1;
@@ -1210,8 +1204,8 @@ export class Splitview {
      * The visible views other than `index`, in the order they give or take
      * space for it: `first`, then the others nearest first (hidden views
      * between do not count), alternating sides starting on `first`'s side.
-     * Views with a high layout priority come before the rest and those with
-     * a low one last, as in `distributeEmptySpace`.
+     * Views with a high layout priority come first and those with a low one
+     * last.
      */
     private neighbourOrder(index: number, first: number): number[] {
         const step = first < index ? -1 : 1;
