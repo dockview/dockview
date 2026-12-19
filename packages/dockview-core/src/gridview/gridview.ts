@@ -506,17 +506,17 @@ export class Gridview implements IDisposable {
         return this._visibilityDistribution;
     }
 
+    set visibilityDistribution(value: VisibilityDistribution) {
+        this._visibilityDistribution = value;
+        this.root.visibilityDistribution = value;
+    }
+
     get disableSashDoubleClick(): boolean {
         return this.sashSettings.disableSashDoubleClick;
     }
 
     set disableSashDoubleClick(value: boolean) {
         this.sashSettings.disableSashDoubleClick = value;
-    }
-
-    set visibilityDistribution(value: VisibilityDistribution) {
-        this._visibilityDistribution = value;
-        this.root.visibilityDistribution = value;
     }
 
     maximizedView(): IGridView | undefined {
