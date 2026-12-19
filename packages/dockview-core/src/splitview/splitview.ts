@@ -1056,6 +1056,10 @@ export class Splitview {
      * first and those with a low one last, as in `distributeEmptySpace`.
      */
     private takeSpaceForView(index: number, referenceIndex?: number): void {
+        // the other views give only what the new view can keep
+        const added = this.viewItems[index];
+        added.size = clamp(added.size, added.minimumSize, added.maximumSize);
+
         const count = this.viewItems.length;
         let reference =
             referenceIndex === undefined

@@ -97,6 +97,18 @@ describe('Sizing.Exact (DV-136)', () => {
         expect(sizes(splitview)).toEqual([400, 50, 200, 250, 100]);
     });
 
+    test("a size below the new view's minimum is taken from the reference at that minimum", () => {
+        const splitview = row([300, 300, 300]);
+        splitview.addView(new View(100), Sizing.Exact(40, 0), 0);
+        expect(sizes(splitview)).toEqual([100, 200, 300, 300]);
+    });
+
+    test("a size above the new view's maximum is taken from the reference at that maximum", () => {
+        const splitview = row([300, 300, 300]);
+        splitview.addView(new View(50, 150), Sizing.Exact(300, 0), 0);
+        expect(sizes(splitview)).toEqual([150, 150, 300, 300]);
+    });
+
     test('without an index the view before the insert is the reference', () => {
         const splitview = row([400, 300, 300]);
         splitview.addView(new View(), Sizing.Exact(100), 1);
