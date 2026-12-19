@@ -823,8 +823,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private get _closeKeys(): DockviewKeyBinding {
-        const keys = this.accessor.options.tabCloseGestures?.keys;
-        return keys === undefined ? DEFAULT_TAB_CLOSE_KEYS : keys;
+        return (
+            this.accessor.options.tabCloseGestures?.keys ??
+            DEFAULT_TAB_CLOSE_KEYS
+        );
     }
 
     /**
