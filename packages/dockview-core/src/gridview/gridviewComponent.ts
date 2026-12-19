@@ -319,7 +319,12 @@ export class GridviewComponent
             throw new Error(`${target} not supported as an option`);
         }
 
-        const removedPanel = this.gridview.remove(panel) as GridviewPanel;
+        // The panel's old neighbour takes the room it leaves, so the move
+        // changes sizes only beside its old and new spots.
+        const removedPanel = this.gridview.remove(
+            panel,
+            Sizing.Adjacent
+        ) as GridviewPanel;
 
         // Locate the reference after the removal: removing a panel that sits
         // before it in the same row, or collapsing a branch, moves it.

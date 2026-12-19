@@ -194,15 +194,102 @@ describe('gridview', () => {
         test('a move with a size takes its space from the reference panel', () => {
             const gridview = createRow();
 
-            // Removing a gives its 250px to d at the end (removes are
-            // unchanged); the 100px for a then comes from c, its reference.
+            // b, a's old neighbour, takes the 250px a leaves; the 100px for
+            // a then comes from c, its reference. d is untouched.
             gridview.movePanel(gridview.getPanel('a')!, {
                 reference: 'c',
                 direction: 'right',
                 size: 100,
             });
 
-            expect(row(gridview)).toEqual(['b:250', 'c:150', 'a:100', 'd:500']);
+            expect(row(gridview)).toEqual(['b:500', 'c:150', 'a:100', 'd:250']);
+
+            gridview.dispose();
+        });
+
+        test('the room a moved panel leaves goes to its old neighbour', () => {
+            const gridview = createRow();
+
+            // c's previous sibling, b, takes its 250px; the 100px for c then
+            // comes from d, its reference. a is untouched.
+            gridview.movePanel(gridview.getPanel('c')!, {
+                reference: 'd',
+                direction: 'right',
+                size: 100,
+            });
+            expect(row(gridview)).toEqual(['a:250', 'b:500', 'd:150', 'c:100']);
+            gridview.dispose();
+
+            // The first panel has no previous sibling: the next one takes it.
+            const second = createRow();
+            second.movePanel(second.getPanel('a')!, {
+                reference: 'd',
+                direction: 'right',
+                size: 100,
+            });
+            expect(row(second)).toEqual(['b:500', 'c:250', 'd:150', 'a:100']);
+            second.dispose();
+        });
+
+        test('a move out of a column that then collapses gives its room to the column', () => {
+            const gridview = createRow();
+            // b and e share a column: [a | b/e | c | d]
+            gridview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { referencePanel: 'b', direction: 'below' },
+            });
+
+            gridview.movePanel(gridview.getPanel('e')!, {
+                reference: 'd',
+                direction: 'right',
+                size: 100,
+            });
+
+            // b takes e's height and is promoted back into the row at its
+            // width; the 100px for e comes from d.
+            expect(row(gridview)).toEqual([
+                'a:250',
+                'b:250',
+                'c:250',
+                'd:150',
+                'e:100',
+            ]);
+            expect(gridview.getPanel('b')!.height).toBe(400);
+
+            gridview.dispose();
+        });
+
+        test('a move before the first layout does not throw', () => {
+            const gridview = new GridviewComponent(container, {
+                proportionalLayout: false,
+                orientation: Orientation.VERTICAL,
+                createComponent: (options) =>
+                    new TestGridview(options.id, options.name),
+            });
+            gridview.addPanel({ id: 'a', component: 'default' });
+            gridview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+            gridview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { referencePanel: 'b', direction: 'right' },
+            });
+
+            gridview.movePanel(gridview.getPanel('a')!, {
+                reference: 'c',
+                direction: 'right',
+                size: 100,
+            });
+
+            expect(row(gridview).map((entry) => entry.split(':')[0])).toEqual([
+                'b',
+                'c',
+                'a',
+            ]);
 
             gridview.dispose();
         });
