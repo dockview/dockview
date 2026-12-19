@@ -326,3 +326,78 @@ describe('a live sash drag lays out at most once per frame', () => {
         splitview.dispose();
     });
 });
+
+describe('a drag frame lays out only the views it resizes or moves', () => {
+    function drag(sash: HTMLElement, from: number, to: number) {
+        fireEvent(
+            sash,
+            new MouseEvent('pointerdown', { clientX: from, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: to, clientY: 0 })
+        );
+    }
+
+    function release(to: number) {
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: to, clientY: 0 })
+        );
+    }
+
+    test('a view the frame leaves in place is not laid out', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 220);
+        frames.flush();
+
+        expect(sizes(splitview)).toEqual([220, 180, 200]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 0,
+        ]);
+
+        // the frame already applied the last move: nothing left to lay out
+        release(220);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 0,
+        ]);
+    });
+
+    test('a view the frame moves without resizing is laid out', () => {
+        const frames = mockAnimationFrames();
+        // the middle view is at its minimum, so the drag pushes it along
+        const views = [new TestView(), new TestView(100), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 100, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 250);
+        frames.flush();
+
+        expect(sizes(splitview)).toEqual([250, 100, 150]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1,
+        ]);
+
+        release(250);
+    });
+
+    test('a move applied at release lays out every view', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 220);
+        release(220);
+
+        expect(frames.pending()).toBe(0);
+        expect(sizes(splitview)).toEqual([220, 180, 200]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1,
+        ]);
+    });
+});

@@ -165,6 +165,11 @@ export interface ISplitViewDescriptor {
     }[];
 }
 
+/** The size a view takes on screen: its size, or 0 while it is hidden. */
+function shownSize(item: ViewItem): number {
+    return item.visible ? item.size : 0;
+}
+
 export class Splitview {
     private readonly element: HTMLElement;
     private readonly viewContainer: HTMLElement;
@@ -741,7 +746,13 @@ export class Splitview {
                 let pendingDelta: number | undefined;
                 let frame: number | undefined;
 
-                const applyDelta = (delta: number) => {
+                // A frame lays out only the views it resized or moved: the
+                // others, and everything inside them, keep their layout. The
+                // release lays out every view, if it has a move to apply.
+                const applyDelta = (delta: number, onlyChanged: boolean) => {
+                    const before = onlyChanged
+                        ? this.viewItems.map(shownSize)
+                        : undefined;
                     this.resize(
                         sashIndex,
                         delta,
@@ -754,18 +765,20 @@ export class Splitview {
                         snapAfter
                     );
                     this.distributeEmptySpace();
-                    this.layoutViews();
+                    this.layoutViews(before);
                 };
 
-                const flush = () => {
+                const flush = (onlyChanged: boolean) => {
                     frame = undefined;
                     if (pendingDelta === undefined) {
                         return;
                     }
                     const delta = pendingDelta;
                     pendingDelta = undefined;
-                    applyDelta(delta);
+                    applyDelta(delta, onlyChanged);
                 };
+
+                const onFrame = () => flush(true);
 
                 const onPointerMove = (event: PointerEvent) => {
                     const current =
@@ -775,7 +788,7 @@ export class Splitview {
                     pendingDelta = current - start;
 
                     if (frame === undefined) {
-                        frame = win.requestAnimationFrame(flush);
+                        frame = win.requestAnimationFrame(onFrame);
                     }
                 };
 
@@ -806,7 +819,7 @@ export class Splitview {
                     if (frame !== undefined) {
                         win.cancelAnimationFrame(frame);
                     }
-                    flush();
+                    flush(false);
                     stop();
 
                     this.saveProportions();
@@ -1354,11 +1367,17 @@ export class Splitview {
 
     /**
      * Positions the views along the axis with a fixed gap of `margin`
-     * between each pair of visible views. A view's stored size is its
-     * rendered size; the gaps belong to no view. A sash sits centred in the
-     * gap that follows its view.
+     * between each pair of visible views, and lays out each view. A view's
+     * stored size is its rendered size; the gaps belong to no view. A sash
+     * sits centred in the gap that follows its view.
+     *
+     * Given the sizes the views had before (`previousSizes`, as
+     * {@link shownSize} gives them, with the same views visible), a view
+     * whose size and position are both unchanged is not laid out again. A
+     * view that only moves is still laid out: its layout is what tells
+     * content positioned over it (`renderer: 'always'` panels) to follow.
      */
-    private layoutViews(): void {
+    private layoutViews(previousSizes?: number[]): void {
         // single pass to derive content size and the visible-view count
         let contentSize = 0;
         for (const item of this.viewItems) {
@@ -1378,6 +1397,9 @@ export class Splitview {
         // after it
         let end = 0;
         let visibleViewsBefore = 0;
+        // how far the start of the current view has moved since
+        // `previousSizes` (the gaps are unchanged, so only sizes count)
+        let shift = 0;
 
         this.viewItems.forEach((view, i) => {
             const size = view.visible ? view.size : 0;
@@ -1416,7 +1438,13 @@ export class Splitview {
                 view.setContainerGeometry('left', '');
             }
 
-            view.view.layout(size, this._orthogonalSize);
+            const previousSize = previousSizes?.[i];
+            if (previousSize !== size || shift !== 0) {
+                view.view.layout(size, this._orthogonalSize);
+            }
+            if (previousSize !== undefined) {
+                shift += size - previousSize;
+            }
 
             end = offset + size;
             if (view.visible) {
