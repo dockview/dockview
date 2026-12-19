@@ -94,7 +94,7 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
-    test('addPanel with a size takes its space from the reference panel (DV-136)', () => {
+    test('addPanel with a size takes its space from the reference panel', () => {
         const gridview = new GridviewComponent(container, {
             proportionalLayout: false,
             orientation: Orientation.VERTICAL,
@@ -135,7 +135,7 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
-    describe('movePanel (DV-136)', () => {
+    describe('movePanel', () => {
         // Four panels in a row, 250px each.
         function createRow(): GridviewComponent {
             const gridview = new GridviewComponent(container, {

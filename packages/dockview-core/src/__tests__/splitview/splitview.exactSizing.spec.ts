@@ -79,11 +79,11 @@ describe('Sizing.Exact (DV-136)', () => {
         expect(sizes(right)).toEqual([400, 100, 200, 300]);
     });
 
-    test('adding at the end takes from the last view (unchanged)', () => {
+    test('adding at the end takes from the last view', () => {
         const splitview = row([400, 300, 300]);
         splitview.addView(new View(), Sizing.Exact(100, 2), 3);
         expect(sizes(splitview)).toEqual([400, 300, 200, 100]);
-        // and a plain number still takes from the end
+        // a plain number takes from the end
         const plain = row([400, 300, 300]);
         plain.addView(new View(), 100, 0);
         expect(sizes(plain)).toEqual([100, 400, 300, 200]);

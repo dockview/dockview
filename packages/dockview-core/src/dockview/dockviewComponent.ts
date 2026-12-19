@@ -7107,7 +7107,7 @@ export class DockviewComponent
      * Sizing for a group added through the API with `initialWidth` /
      * `initialHeight` next to the group at `referenceLocation`: exactly that
      * size, taken from the reference group first, then outward.
-     * Without a size the add distributes, as before.
+     * Without a size the add distributes.
      */
     private sizingForAdd(
         size: number | undefined,

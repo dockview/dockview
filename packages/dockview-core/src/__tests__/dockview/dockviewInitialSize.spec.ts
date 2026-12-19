@@ -1,10 +1,6 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import type { IContentRenderer } from '../../dockview/types';
 
-/**
- * DV-136: a group added with `initialWidth` / `initialHeight` takes its space
- * from the reference group first, then outward, the far end last.
- */
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
     init(): void {
@@ -179,7 +175,7 @@ describe('initialWidth / initialHeight take space from the reference (DV-136)', 
         });
     });
 
-    test('adds without a size still distribute (unchanged)', () => {
+    test('adds without a size distribute', () => {
         const dockview = create();
         row(dockview, 300, 300);
         dockview.addPanel({
