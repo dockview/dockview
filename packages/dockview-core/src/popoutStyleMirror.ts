@@ -29,6 +29,7 @@ interface Target {
 }
 
 const STYLE_SELECTOR = 'style, link[rel]';
+const WATCHED_ATTRIBUTES = ['rel', 'href', 'media', 'disabled', 'type'];
 
 function isStylesheetLink(el: Element): el is HTMLLinkElement {
     return (
@@ -55,8 +56,6 @@ function isSourceElement(node: Node): node is SourceElement {
         (isCssStyle(node as Element) || isStylesheetLink(node as Element))
     );
 }
-
-const WATCHED_ATTRIBUTES = ['rel', 'href', 'media', 'disabled', 'type'];
 
 function serializeRules(sheets: readonly CSSStyleSheet[]): string {
     const out: string[] = [];
@@ -88,28 +87,23 @@ function specEquals(a: CopySpec, b: CopySpec): boolean {
 }
 
 /**
- * Keeps the stylesheets of the main document, and of the shadow roots the
- * dock sits under, mirrored into every attached popout document. Observes
- * only while at least one is attached.
+ * Mirrors the stylesheets of the main document, and of the shadow roots the
+ * dock sits under, into every attached popout document. Observes only while
+ * at least one is attached.
  *
- * Mirrored per *source element*, not per `CSSStyleSheet`: a `<style>` whose
- * text changes gets a new sheet object, and a `<link>` still loading has no
- * sheet at all, so neither can key the map.
+ * Copies are keyed by source element, not by `CSSStyleSheet`: a `<style>`
+ * whose text changes gets a new sheet, and a `<link>` still loading has none.
  *
- * - `<link rel~=stylesheet>` → a `<link>` copy (href, media, disabled,
- *   crossorigin, referrerpolicy, title, rel). Never reads `cssRules`, so
- *   cross-origin sheets work and the rules aren't duplicated.
- * - `<style>` → one `<style>` copy holding the serialized `cssRules`, so rules
- *   added with `insertRule` before the copy is made are included; `media` and
- *   `disabled` are carried over.
- * - constructed sheets (`adoptedStyleSheets`) → one `<style>` per root.
+ * - `<link rel~=stylesheet>` gets a `<link>` copy. Its `cssRules` are never
+ *   read, so cross-origin sheets work and rules aren't duplicated.
+ * - `<style>` gets a `<style>` copy holding its serialized `cssRules`, so
+ *   earlier `insertRule` calls are included.
+ * - constructed sheets (`adoptedStyleSheets`) get one `<style>` per root.
  *
- * Seen by the observer: elements added/removed in `<head>`, as direct
- * children of `<body>` or of a style shadow root; text edits of a tracked
- * `<style>`; `type` and `media` changes of a `<style>`;
- * `href`/`media`/`rel`/`disabled` changes of a `<link>`. Not seen,
- * left to {@link refresh}: `insertRule`/`deleteRule`, `sheet.disabled`,
- * `adoptedStyleSheets` changes.
+ * The observer sees elements added or removed in `<head>` or as direct
+ * children of `<body>` or a shadow root, text edits of a tracked `<style>`,
+ * and changes to the watched attributes. `insertRule`/`deleteRule`,
+ * `sheet.disabled` and `adoptedStyleSheets` changes need {@link refresh}.
  */
 export class PopoutStyleMirror implements IDisposable {
     private readonly _targets = new Set<Target>();

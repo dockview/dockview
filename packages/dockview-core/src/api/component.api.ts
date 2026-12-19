@@ -1290,11 +1290,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Re-copy the page's stylesheets into every open popout window. Added,
-     * removed and edited `<style>` / `<link>` elements are followed
-     * automatically; call this after changes no DOM mutation reports: rules
-     * added with `insertRule` (CSS-in-JS in production mode), toggling
-     * `sheet.disabled`, or changing `adoptedStyleSheets`.
+     * Re-copy the page's stylesheets into every open popout window. Call this
+     * after changes no DOM mutation reports, such as `insertRule`, toggling
+     * `sheet.disabled` or changing `adoptedStyleSheets`.
      */
     refreshPopoutStyles(): void {
         this.component.refreshPopoutStyles();
