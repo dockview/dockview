@@ -865,6 +865,8 @@ describe('splitview', () => {
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
         splitview.resizeView(0, 250);
+        expect([view1.size, view2.size, view3.size]).toEqual([250, 350, 300]);
+        splitview.resizeView(2, 350);
         expect([view1.size, view2.size, view3.size]).toEqual([250, 300, 350]);
         splitview.setViewVisible(1, false);
         expect([view1.size, view2.size, view3.size]).toEqual([375, 0, 525]);
@@ -1337,8 +1339,9 @@ describe('splitview', () => {
 
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
+        // the view after the resized one gives or takes the difference
         view1.fireChangeEvent({ size: 0 });
-        expect([view1.size, view2.size, view3.size]).toEqual([0, 300, 600]);
+        expect([view1.size, view2.size, view3.size]).toEqual([0, 600, 300]);
 
         view1.fireChangeEvent({ size: 300 });
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
