@@ -19,9 +19,14 @@ class TestPanel {
     }
 }
 
+type FakeEntry = {
+    contentRect: { width: number; height: number };
+    target: Element;
+};
+
 describe('zero-size ResizeObserver entries', () => {
     let container: HTMLElement;
-    let observers: Array<{ el: Element; cb: (entries: any[]) => void }>;
+    let observers: Array<{ el: Element; cb: (entries: FakeEntry[]) => void }>;
     let rAFCallbacks: FrameRequestCallback[];
     let originalResizeObserver: typeof window.ResizeObserver;
 
@@ -30,21 +35,22 @@ describe('zero-size ResizeObserver entries', () => {
         rAFCallbacks = [];
 
         originalResizeObserver = window.ResizeObserver;
-        (window as any).ResizeObserver = class {
-            private readonly _cb: (entries: any[]) => void;
-            constructor(cb: (entries: any[]) => void) {
-                this._cb = cb;
-            }
-            observe(el: Element): void {
-                observers.push({ el, cb: this._cb });
-            }
-            unobserve(): void {
-                /* noop */
-            }
-            disconnect(): void {
-                /* noop */
-            }
-        };
+        (window as unknown as { ResizeObserver: unknown }).ResizeObserver =
+            class {
+                private readonly _cb: (entries: FakeEntry[]) => void;
+                constructor(cb: (entries: FakeEntry[]) => void) {
+                    this._cb = cb;
+                }
+                observe(el: Element): void {
+                    observers.push({ el, cb: this._cb });
+                }
+                unobserve(): void {
+                    /* noop */
+                }
+                disconnect(): void {
+                    /* noop */
+                }
+            };
 
         jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
             rAFCallbacks.push(cb);
@@ -96,7 +102,7 @@ describe('zero-size ResizeObserver entries', () => {
             component: 'default',
             position: { referencePanel: 'A', direction: 'right' },
         });
-        dockview.getGroupPanel('A')!.group.api.setSize({ width: 700 });
+        dockview.getGroupPanel('A')?.group.api.setSize({ width: 700 });
     }
 
     function sizes(dockview: DockviewComponent): string {

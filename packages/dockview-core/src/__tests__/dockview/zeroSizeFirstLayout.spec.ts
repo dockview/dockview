@@ -1,5 +1,6 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
-import { IContentRenderer } from '../../dockview/types';
+import type { IContentRenderer } from '../../dockview/types';
+import type { SerializedGridObject } from '../../gridview/gridview';
 
 /**
  * Changes made while the component has no size (before its first layout, or
@@ -32,11 +33,16 @@ function sizes(dockview: DockviewComponent): string {
         .join(' ');
 }
 
-function treeSizes(node: any): any {
+type SizeTree =
+    | number
+    | undefined
+    | (number | undefined | { size?: number; children: SizeTree })[];
+
+function treeSizes(node: SerializedGridObject<unknown>): SizeTree {
     if (node.type === 'leaf') {
         return node.size;
     }
-    return node.data.map((child: any) =>
+    return (node.data as SerializedGridObject<unknown>[]).map((child) =>
         child.type === 'leaf'
             ? child.size
             : { size: child.size, children: treeSizes(child) }
@@ -68,8 +74,8 @@ function savedUnevenLayout() {
         component: 'default',
         position: { referencePanel: 'B', direction: 'below' },
     });
-    dockview.getGroupPanel('A')!.group.api.setSize({ width: 700 });
-    dockview.getGroupPanel('B')!.group.api.setSize({ height: 200 });
+    dockview.getGroupPanel('A')?.group.api.setSize({ width: 700 });
+    dockview.getGroupPanel('B')?.group.api.setSize({ height: 200 });
     const json = dockview.toJSON();
     dockview.dispose();
     return json;

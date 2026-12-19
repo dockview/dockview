@@ -160,7 +160,7 @@ describe('gridview', () => {
             gridview.layout(0, 0);
             expect(gridview.width).toBe(1000);
             expect(gridview.height).toBe(400);
-            expect(gridview.getPanel('a')!.width).toBe(700);
+            expect(gridview.getPanel('a')?.width).toBe(700);
 
             gridview.layout(600, 0);
             expect(gridview.width).toBe(1000);
@@ -186,8 +186,8 @@ describe('gridview', () => {
             gridview.layout(1000, 400);
 
             for (const id of ['a', 'b', 'c']) {
-                expect(gridview.getPanel(id)!.width).toBe(
-                    control.getPanel(id)!.width
+                expect(gridview.getPanel(id)?.width).toBe(
+                    control.getPanel(id)?.width
                 );
             }
 
