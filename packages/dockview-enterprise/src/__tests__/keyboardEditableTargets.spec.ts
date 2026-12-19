@@ -58,7 +58,7 @@ const FIELDS: Field[] = [
     'shadow input',
 ];
 
-describe('keyboard shortcuts in editable fields (DV-149)', () => {
+describe('keyboard shortcuts in editable fields', () => {
     let container: HTMLElement;
     let dockview: DockviewComponent;
     let panels: FieldPanel[];
