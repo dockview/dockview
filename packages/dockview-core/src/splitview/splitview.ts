@@ -135,6 +135,13 @@ export type Sizing =
     | AdjacentSizing
     | ExactSizing;
 
+/** Names of the sizings only valid on add, for the error on removal. */
+const ADD_ONLY_SIZING_NAMES: Partial<Record<Sizing['type'], string>> = {
+    split: 'Split',
+    invisible: 'Invisible',
+    exact: 'Exact',
+};
+
 export namespace Sizing {
     export const Distribute: DistributeSizing = { type: 'distribute' };
     export const Adjacent: AdjacentSizing = { type: 'adjacent' };
@@ -838,18 +845,11 @@ export class Splitview {
         sizing?: Sizing,
         skipLayout = false
     ): IView {
-        if (
-            sizing?.type === 'split' ||
-            sizing?.type === 'invisible' ||
-            sizing?.type === 'exact'
-        ) {
-            const name =
-                sizing.type === 'split'
-                    ? 'Split'
-                    : sizing.type === 'exact'
-                      ? 'Exact'
-                      : 'Invisible';
-            throw new Error(`dockview: Sizing.${name} only applies to addView`);
+        const addOnlyName = sizing && ADD_ONLY_SIZING_NAMES[sizing.type];
+        if (addOnlyName) {
+            throw new Error(
+                `dockview: Sizing.${addOnlyName} only applies to addView`
+            );
         }
         if (sizing?.type === 'adjacent' && skipLayout) {
             throw new Error('Sizing.Adjacent requires a layout');
@@ -1061,12 +1061,12 @@ export class Splitview {
         added.size = clamp(added.size, added.minimumSize, added.maximumSize);
 
         const count = this.viewItems.length;
-        let reference =
-            referenceIndex === undefined
-                ? index - 1
-                : referenceIndex >= index
-                  ? referenceIndex + 1
-                  : referenceIndex;
+        // `referenceIndex` is counted before the insert
+        let reference = index - 1;
+        if (referenceIndex !== undefined) {
+            reference =
+                referenceIndex >= index ? referenceIndex + 1 : referenceIndex;
+        }
         if (reference < 0 || reference >= count || reference === index) {
             reference = index + 1 < count ? index + 1 : index - 1;
         }
