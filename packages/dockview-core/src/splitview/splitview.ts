@@ -187,6 +187,8 @@ export class Splitview {
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
+    /** Stops the sash drag in progress, if any, without applying it. */
+    private _stopSashDrag: (() => void) | undefined = undefined;
     private _margin = 0;
 
     private readonly _onDidSashEnd = new Emitter<void>();
@@ -722,13 +724,15 @@ export class Splitview {
                     };
                 }
 
-                const onPointerMove = (event: PointerEvent) => {
-                    const current =
-                        this._orientation === Orientation.HORIZONTAL
-                            ? event.clientX
-                            : event.clientY;
-                    const delta = current - start;
+                // At most one layout per animation frame: a pointer move only
+                // records the latest delta, and the frame applies it. The
+                // frame comes from the sash's own window, so a drag in a
+                // popout is paced by that window.
+                const win = doc.defaultView ?? window;
+                let pendingDelta: number | undefined;
+                let frame: number | undefined;
 
+                const applyDelta = (delta: number) => {
                     this.resize(
                         sashIndex,
                         delta,
@@ -744,7 +748,34 @@ export class Splitview {
                     this.layoutViews();
                 };
 
-                const end = () => {
+                const flush = () => {
+                    frame = undefined;
+                    if (pendingDelta === undefined) {
+                        return;
+                    }
+                    const delta = pendingDelta;
+                    pendingDelta = undefined;
+                    applyDelta(delta);
+                };
+
+                const onPointerMove = (event: PointerEvent) => {
+                    const current =
+                        this._orientation === Orientation.HORIZONTAL
+                            ? event.clientX
+                            : event.clientY;
+                    pendingDelta = current - start;
+
+                    if (frame === undefined) {
+                        frame = win.requestAnimationFrame(flush);
+                    }
+                };
+
+                const stop = () => {
+                    if (frame !== undefined) {
+                        win.cancelAnimationFrame(frame);
+                        frame = undefined;
+                    }
+
                     for (const item of this.viewItems) {
                         item.enabled = true;
                     }
@@ -752,15 +783,29 @@ export class Splitview {
                     iframes.release();
                     selection.release();
 
-                    this.saveProportions();
-
                     doc.removeEventListener('pointermove', onPointerMove);
                     doc.removeEventListener('pointerup', end);
                     doc.removeEventListener('pointercancel', end);
                     doc.removeEventListener('contextmenu', end);
 
+                    this._stopSashDrag = undefined;
+                };
+
+                const end = () => {
+                    // the release applies the last position at once, so the
+                    // final sizes do not wait for a frame
+                    if (frame !== undefined) {
+                        win.cancelAnimationFrame(frame);
+                    }
+                    flush();
+                    stop();
+
+                    this.saveProportions();
                     this._onDidSashEnd.fire(undefined);
                 };
+
+                this._stopSashDrag?.();
+                this._stopSashDrag = stop;
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
@@ -1642,6 +1687,10 @@ export class Splitview {
     }
 
     public dispose(): void {
+        // a drag in progress stops where it is: its pending frame is
+        // cancelled and its document listeners removed
+        this._stopSashDrag?.();
+
         this._onDidSashEnd.dispose();
         this._onDidAddView.dispose();
         this._onDidRemoveView.dispose();

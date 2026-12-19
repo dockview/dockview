@@ -78,6 +78,34 @@ class Testview implements IView {
     }
 }
 
+/**
+ * Replaces `requestAnimationFrame` with a queue the test flushes, since a
+ * live sash drag lays out once per frame (DV-132).
+ */
+function mockAnimationFrames(): { flush: () => number; pending: () => number } {
+    let callbacks = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = next++;
+        callbacks.set(id, cb);
+        return id;
+    });
+    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        callbacks.delete(id);
+    });
+    return {
+        flush: () => {
+            const run = callbacks;
+            callbacks = new Map();
+            for (const cb of run.values()) {
+                cb(performance.now());
+            }
+            return run.size;
+        },
+        pending: () => callbacks.size,
+    };
+}
+
 describe('splitview', () => {
     let container: HTMLElement;
 
@@ -86,6 +114,10 @@ describe('splitview', () => {
         container.className = 'container';
 
         jest.clearAllMocks();
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
     test('vertical splitview', () => {
@@ -1106,6 +1138,7 @@ describe('splitview', () => {
         splitview.addView(view1);
         splitview.addView(view2);
 
+        const frames = mockAnimationFrames();
         const addEventListenerSpy = jest.spyOn(document, 'addEventListener');
         const removeEventListenerSpy = jest.spyOn(
             document,
@@ -1137,6 +1170,7 @@ describe('splitview', () => {
             document,
             new MouseEvent('pointermove', { clientX: 70, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([220, 180]);
 
         // expect a delta move of 75 - 70 = 5
@@ -1144,6 +1178,7 @@ describe('splitview', () => {
             document,
             new MouseEvent('pointermove', { clientX: 75, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([225, 175]);
 
         fireEvent(
@@ -1189,6 +1224,7 @@ describe('splitview', () => {
         splitview.addView(view1);
         splitview.addView(view2);
 
+        const frames = mockAnimationFrames();
         const sashElement = otherContainer
             .getElementsByClassName('dv-sash')
             .item(0) as HTMLElement;
@@ -1206,6 +1242,7 @@ describe('splitview', () => {
             otherDocument,
             new MouseEvent('pointermove', { clientX: 70, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([220, 180]);
 
         fireEvent(
