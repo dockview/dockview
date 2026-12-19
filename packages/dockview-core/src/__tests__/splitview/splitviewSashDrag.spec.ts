@@ -1,8 +1,8 @@
 import { fireEvent } from '@testing-library/dom';
 import { Emitter } from '../../events';
 import {
-    IView,
-    LayoutPriority,
+    type IView,
+    type LayoutPriority,
     Orientation,
     Splitview,
 } from '../../splitview/splitview';

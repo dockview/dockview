@@ -746,11 +746,9 @@ export class Splitview {
                 let pendingDelta: number | undefined;
                 let frame: number | undefined;
 
-                // A frame lays out only the views it resized or moved: the
-                // others, and everything inside them, keep their layout. The
-                // release lays out every view, if it has a move to apply, and
-                // so does a frame that snaps a view shut or open, since that
-                // adds or removes a gap without changing any size.
+                // A frame lays out only the views it resized or moved. The
+                // release lays out every view, and so does a frame that snaps
+                // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
@@ -1379,11 +1377,10 @@ export class Splitview {
      * stored size is its rendered size; the gaps belong to no view. A sash
      * sits centred in the gap that follows its view.
      *
-     * Given the sizes the views had before (`previousSizes`, as
-     * {@link shownSize} gives them, with the same views visible), a view
-     * whose size and position are both unchanged is not laid out again. A
-     * view that only moves is still laid out: its layout is what tells
-     * content positioned over it (`renderer: 'always'` panels) to follow.
+     * With `previousSizes` (from {@link shownSize}, same views visible),
+     * views whose size and position are unchanged are skipped. A view that
+     * only moves is still laid out, so content over it (`renderer: 'always'`)
+     * follows.
      */
     private layoutViews(previousSizes?: number[]): void {
         // single pass to derive content size and the visible-view count
