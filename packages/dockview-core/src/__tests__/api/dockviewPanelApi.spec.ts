@@ -2,6 +2,7 @@ import { DockviewPanelApiImpl } from '../../api/dockviewPanelApi';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewPanel } from '../../dockview/dockviewPanel';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
+import type { DockviewGroupPanelModel } from '../../dockview/dockviewGroupPanelModel';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { Emitter } from '../../events';
 
@@ -388,17 +389,24 @@ describe('groupPanelApi', () => {
     });
 
     test('group visibility change fires onDidVisibilityChange when panel becomes hidden', () => {
-        const { cut, emitters } = createFixture();
+        const { cut, emitters } = createFixture({
+            group: {
+                model: fromPartial<DockviewGroupPanelModel>({
+                    isPanelActive: () => true,
+                }),
+            },
+        });
 
         const events: boolean[] = [];
         const disposable = cut.onDidVisibilityChange((e) => {
             events.push(e.isVisible);
         });
 
-        // panel starts visible; the group becoming hidden should propagate
+        // a dockview panel starts hidden (DV-122): show it, then hide the group
+        emitters.onDidVisibilityChange.fire({ isVisible: true });
         emitters.onDidVisibilityChange.fire({ isVisible: false });
 
-        expect(events).toEqual([false]);
+        expect(events).toEqual([true, false]);
 
         disposable.dispose();
     });
