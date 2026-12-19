@@ -106,6 +106,7 @@ EdgeGroupOptions
 EdgeGroupPeekOptions
 EdgeGroupPosition
 EdgeGroupSet
+ExactSizing
 ExpansionEvent
 FloatingGroupDragContext
 FloatingGroupModule
