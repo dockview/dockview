@@ -212,6 +212,36 @@ describe('layout changes made before dockview has a size', () => {
             );
         });
 
+        test('a removal that moves a row up shares the size held for its column', () => {
+            // [A | (B / (C | D))] with the column held at 300: removing B
+            // moves C and D up into the root, and they share the 300
+            const build = (dockview: DockviewComponent) => {
+                dockview.addPanel({ id: 'A', component: 'default' });
+                dockview.addPanel({
+                    id: 'B',
+                    component: 'default',
+                    position: { referencePanel: 'A', direction: 'right' },
+                    initialWidth: 300,
+                });
+                addPanelBeside(dockview, 'C', 'B', 'below');
+                addPanelBeside(dockview, 'D', 'C');
+                const b = dockview.getGroupPanel('B');
+                if (b) {
+                    dockview.removeGroup(b.group);
+                }
+            };
+            const control = create();
+            control.layout(1000, 800);
+            build(control);
+            expect(sizes(control)).toBe('1:700x800 3:150x800 4:150x800');
+
+            const dockview = create();
+            build(dockview);
+            dockview.layout(1000, 800);
+
+            expect(sizes(dockview)).toBe(sizes(control));
+        });
+
         test('edge groups keep their sizes', () => {
             const build = (dockview: DockviewComponent) => {
                 dockview.addPanel({ id: 'A', component: 'default' });

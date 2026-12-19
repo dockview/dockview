@@ -1104,22 +1104,68 @@ export class Splitview {
      * those, the last first, or under `visibilityDistribution:
      * 'proportional'` by every visible view in proportion to its size.
      */
-    public layoutAdoptedViews(indexes: number[]): void {
-        const pending = this._detachedPendingSize;
-        this._detachedPendingSize = undefined;
-        if (pending !== undefined) {
-            const adopted = indexes
-                .map((i) => this.viewItems[i])
-                .find((item) => item?.visible);
-            if (adopted) {
-                this._pendingSizes.set(adopted, pending);
-            }
-        }
+    public layoutAdoptedViews(
+        indexes: number[],
+        pendingSizes: (number | undefined)[] = []
+    ): void {
+        this.adoptPendingSizes(indexes, pendingSizes);
 
         if (this._visibilityDistribution === 'proportional') {
             this.distributeProportionally(indexes[0]);
         }
         this.relayout(indexes);
+    }
+
+    /**
+     * Holds the sizes the views adopted at `indexes` were waiting for, given
+     * in `pendingSizes` in the same order. Without any, a size the removed
+     * view was waiting for is shared by the views shown in its place, less
+     * the gaps between them, in proportion to their sizes.
+     */
+    private adoptPendingSizes(
+        indexes: number[],
+        pendingSizes: (number | undefined)[]
+    ): void {
+        const detached = this._detachedPendingSize;
+        this._detachedPendingSize = undefined;
+
+        const shown = indexes
+            .map((i) => this.viewItems[i])
+            .filter((item) => item?.visible);
+
+        if (pendingSizes.some((size) => size !== undefined)) {
+            indexes.forEach((at, k) => {
+                const item = this.viewItems[at];
+                const size = pendingSizes[k];
+                if (item?.visible && size !== undefined) {
+                    this._pendingSizes.set(item, size);
+                }
+            });
+            return;
+        }
+
+        if (detached === undefined || shown.length === 0) {
+            return;
+        }
+        const room = Math.max(0, detached - this._margin * (shown.length - 1));
+        const total = shown.reduce((sum, item) => sum + item.size, 0);
+        for (const item of shown) {
+            const share =
+                total > 0 ? (room * item.size) / total : room / shown.length;
+            this._pendingSizes.set(
+                item,
+                clamp(share, item.minimumSize, item.maximumSize)
+            );
+        }
+    }
+
+    /**
+     * The size the view at `index` is waiting for, held until the splitview
+     * has a usable size, if any.
+     */
+    getPendingSize(index: number): number | undefined {
+        const item = this.viewItems[index];
+        return item ? this._pendingSizes.get(item) : undefined;
     }
 
     /**

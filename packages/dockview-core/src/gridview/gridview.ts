@@ -1239,6 +1239,7 @@ export class Gridview implements IDisposable {
             adopted = sibling.children.map((node, i) => ({
                 node,
                 shownSize: sibling.getChildShownSize(i),
+                pendingSize: sibling.getChildPendingSize(i),
                 visible:
                     isParentVisible &&
                     isSiblingVisible &&
