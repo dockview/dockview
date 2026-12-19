@@ -85,8 +85,7 @@ const SCHEDULED = -1;
 
 /**
  * A collapsed edge group's content container is `display: none` (0x0) while
- * collapsed. Whether the panel is shown is `panel.api.isVisible` (false while
- * collapsed, true while peeking); this is only the geometric fact, which tells
+ * collapsed. `panel.api.isVisible` says whether the panel is shown; this tells
  * a real collapse apart from a container that is still awaiting layout.
  */
 function isInCollapsedEdgeGroup(panel: IDockviewPanel): boolean {

@@ -6,10 +6,6 @@ import {
     type IDockviewPanel,
 } from 'dockview-core';
 
-/**
- * DV-121: a peeked panel reports `isVisible: true` once its content is in the
- * peek, and `false` when the peek closes.
- */
 interface Seen {
     visibility: boolean[];
     inPeekWhenShown: boolean[];
