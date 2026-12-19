@@ -302,26 +302,8 @@ export class PopoutStyleMirror implements IDisposable {
 
         for (const [key, spec] of sources) {
             live.add(key);
-            let entry = copies.get(key);
-            if (entry && !specEquals(entry.spec, spec)) {
-                if (entry.spec.tag === spec.tag && spec.tag === 'style') {
-                    // Update in place: keeps position, no flash.
-                    this.applySpec(entry.el, spec, target);
-                    entry.spec = spec;
-                } else {
-                    entry.el.remove();
-                    entry = undefined;
-                }
-            }
-            if (!entry) {
-                const el = doc.createElement(spec.tag);
-                this._ownCopies.add(el);
-                entry = { el, spec };
-                copies.set(key, entry);
-                this.applySpec(el, spec, target);
-            }
+            const el = this.copyFor(target, key, spec);
             // Keep copies in source order: the cascade depends on it.
-            const el = entry.el;
             if (previous) {
                 if (previous.nextSibling !== el) {
                     previous.after(el);
@@ -339,6 +321,30 @@ export class PopoutStyleMirror implements IDisposable {
                 copies.delete(key);
             }
         }
+    }
+
+    /** The target's up-to-date copy of `key`, created or replaced as needed. */
+    private copyFor(
+        target: Target,
+        key: SourceKey,
+        spec: CopySpec
+    ): HTMLElement {
+        const entry = target.copies.get(key);
+        if (entry && specEquals(entry.spec, spec)) {
+            return entry.el;
+        }
+        if (entry && entry.spec.tag === 'style' && spec.tag === 'style') {
+            // Update in place: keeps position, no flash.
+            this.applySpec(entry.el, spec, target);
+            entry.spec = spec;
+            return entry.el;
+        }
+        entry?.el.remove();
+        const el = target.doc.createElement(spec.tag);
+        this._ownCopies.add(el);
+        target.copies.set(key, { el, spec });
+        this.applySpec(el, spec, target);
+        return el;
     }
 
     private applySpec(el: HTMLElement, spec: CopySpec, target: Target): void {
@@ -387,45 +393,54 @@ export class PopoutStyleMirror implements IDisposable {
         this._observer = new MutationObserver((records) => {
             let relevant = false;
             for (const record of records) {
-                if (record.type === 'childList') {
-                    const container = record.target;
-                    if (isSourceElement(container)) {
-                        this._dirty.add(container);
-                        relevant = true;
-                        continue;
-                    }
-                    for (const node of [
-                        ...Array.from(record.addedNodes),
-                        ...Array.from(record.removedNodes),
-                    ]) {
-                        if (
-                            isSourceElement(node) &&
-                            !this._ownCopies.has(node)
-                        ) {
-                            this._dirty.add(node);
-                            relevant = true;
-                        }
-                    }
-                } else {
-                    // characterData inside a <style>, or a <link> attribute
-                    let el: Node | null = record.target;
-                    while (el && !isSourceElement(el)) {
-                        el = el.parentNode;
-                    }
-                    if (el) {
-                        this._dirty.add(el);
-                        relevant = true;
-                    } else if (record.type === 'attributes') {
-                        // e.g. a preload <link> switching rel to stylesheet
-                        relevant = true;
-                    }
-                }
+                const marked =
+                    record.type === 'childList'
+                        ? this.markChildList(record)
+                        : this.markChange(record);
+                relevant = marked || relevant;
             }
             if (relevant) {
                 this.flush();
             }
         });
         this.observeContainers();
+    }
+
+    /** Marks style elements a childList record touches; true if any. */
+    private markChildList(record: MutationRecord): boolean {
+        const container = record.target;
+        if (isSourceElement(container)) {
+            this._dirty.add(container);
+            return true;
+        }
+        let relevant = false;
+        for (const node of [
+            ...Array.from(record.addedNodes),
+            ...Array.from(record.removedNodes),
+        ]) {
+            if (isSourceElement(node) && !this._ownCopies.has(node)) {
+                this._dirty.add(node);
+                relevant = true;
+            }
+        }
+        return relevant;
+    }
+
+    /**
+     * Marks the style element behind a characterData or attribute record
+     * (text inside a `<style>`, or a `<link>` attribute); true if it matters.
+     */
+    private markChange(record: MutationRecord): boolean {
+        let el: Node | null = record.target;
+        while (el && !isSourceElement(el)) {
+            el = el.parentNode;
+        }
+        if (el) {
+            this._dirty.add(el);
+            return true;
+        }
+        // e.g. a preload <link> switching rel to stylesheet
+        return record.type === 'attributes';
     }
 
     private observeContainers(): void {
