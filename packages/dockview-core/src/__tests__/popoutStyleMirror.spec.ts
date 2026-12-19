@@ -81,6 +81,24 @@ describe('PopoutStyleMirror', () => {
         expect(els[2].getAttribute('media')).toBe('print');
     });
 
+    test('a <style> with a non-CSS type is not copied', async () => {
+        const css = addStyle('.css {}');
+        css.setAttribute('type', 'Text/CSS');
+        const less = addStyle('@w: 1px; .less { width: @w; }');
+        less.setAttribute('type', 'text/less');
+        mirror = new PopoutStyleMirror();
+        const doc = newDoc();
+        mirror.attach(doc);
+        expect(copies(doc)).toEqual(['style:.css {}']);
+
+        css.setAttribute('type', 'text/plain');
+        await tick();
+        expect(copies(doc)).toEqual([]);
+        less.removeAttribute('type');
+        await tick();
+        expect(copies(doc)).toHaveLength(1);
+    });
+
     test('a style added after attach is mirrored; removal removes the copy', async () => {
         mirror = new PopoutStyleMirror();
         const doc = newDoc();

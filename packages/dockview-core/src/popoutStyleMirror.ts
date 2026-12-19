@@ -40,13 +40,23 @@ function isStylesheetLink(el: Element): el is HTMLLinkElement {
     );
 }
 
+/** A `<style>` is CSS only without a `type`, or with `text/css`. */
+function isCssStyle(el: Element): el is HTMLStyleElement {
+    if (el.localName !== 'style') {
+        return false;
+    }
+    const type = el.getAttribute('type')?.trim().toLowerCase();
+    return !type || type === 'text/css';
+}
+
 function isSourceElement(node: Node): node is SourceElement {
     return (
         node.nodeType === Node.ELEMENT_NODE &&
-        ((node as Element).localName === 'style' ||
-            isStylesheetLink(node as Element))
+        (isCssStyle(node as Element) || isStylesheetLink(node as Element))
     );
 }
+
+const WATCHED_ATTRIBUTES = ['rel', 'href', 'media', 'disabled', 'type'];
 
 function serializeRules(sheets: readonly CSSStyleSheet[]): string {
     const out: string[] = [];
@@ -96,7 +106,8 @@ function specEquals(a: CopySpec, b: CopySpec): boolean {
  *
  * Seen by the observer: elements added/removed in `<head>`, as direct
  * children of `<body>` or of a style shadow root; text edits of a tracked
- * `<style>`; `href`/`media`/`rel`/`disabled` changes of a `<link>`. Not seen,
+ * `<style>`; `type` and `media` changes of a `<style>`;
+ * `href`/`media`/`rel`/`disabled` changes of a `<link>`. Not seen,
  * left to {@link refresh}: `insertRule`/`deleteRule`, `sheet.disabled`,
  * `adoptedStyleSheets` changes.
  */
@@ -428,7 +439,7 @@ export class PopoutStyleMirror implements IDisposable {
             subtree: true,
             characterData: true,
             attributes: true,
-            attributeFilter: ['rel', 'href', 'media', 'disabled'],
+            attributeFilter: WATCHED_ATTRIBUTES,
         });
         // <body> and shadow roots hold the whole app/dock: only direct
         // children, plus each style element found there (observeElement).
@@ -450,7 +461,7 @@ export class PopoutStyleMirror implements IDisposable {
             subtree: true,
             characterData: true,
             attributes: true,
-            attributeFilter: ['rel', 'href', 'media', 'disabled'],
+            attributeFilter: WATCHED_ATTRIBUTES,
         });
     }
 
