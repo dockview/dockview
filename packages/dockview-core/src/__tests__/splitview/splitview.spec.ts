@@ -212,11 +212,11 @@ describe('splitview', () => {
         test('add-only sizings are rejected by removeView', () => {
             const splitview = create();
             expect(() => splitview.removeView(1, Sizing.Split(0))).toThrow(
-                'Sizing.Split only applies to addView'
+                'dockview: Sizing.Split only applies to addView'
             );
             expect(() =>
                 splitview.removeView(1, Sizing.Invisible(100))
-            ).toThrow('Sizing.Invisible only applies to addView');
+            ).toThrow('dockview: Sizing.Invisible only applies to addView');
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();
         });

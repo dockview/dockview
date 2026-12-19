@@ -160,7 +160,7 @@ describe('Sizing.Exact (DV-136)', () => {
     test('Sizing.Exact is not valid on removal', () => {
         const splitview = row([500, 500]);
         expect(() => splitview.removeView(0, Sizing.Exact(100))).toThrow(
-            'Sizing.Exact only applies to addView'
+            'dockview: Sizing.Exact only applies to addView'
         );
     });
 });
