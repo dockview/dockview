@@ -1,16 +1,13 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import type {
     GroupPanelPartInitParameters,
+    GroupviewPanelState,
     IContentRenderer,
 } from '../../dockview/types';
-import type { GroupviewPanelState } from '../../dockview/types';
 import { Orientation } from '../../splitview/splitview';
 
 /**
- * DV-122: a dockview panel's `isVisible` starts `false`, so a renderer's
- * `init()` sees `false`, and only a panel that is shown gets a `true`.
- *
- * `seen[id]` is what a renderer observes: the value at `init()`, then every
+ * `seen[id]` is what a renderer observes: `isVisible` at `init()`, then every
  * `onDidVisibilityChange`.
  */
 let seen: Record<string, boolean[]> = {};

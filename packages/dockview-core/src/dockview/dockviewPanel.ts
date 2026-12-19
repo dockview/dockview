@@ -283,8 +283,7 @@ export class DockviewPanel
             }
         }
 
-        // Visibility waits for `runEvents`, once the group has the panel:
-        // reporting it here gave the panel being opened `false`, then `true`.
+        // visibility is reported by `runEvents`, once the group has the panel
     }
 
     runEvents(): void {

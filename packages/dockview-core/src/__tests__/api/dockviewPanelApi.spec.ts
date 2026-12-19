@@ -402,7 +402,7 @@ describe('groupPanelApi', () => {
             events.push(e.isVisible);
         });
 
-        // a dockview panel starts hidden (DV-122): show it, then hide the group
+        // a dockview panel starts hidden: show it, then hide the group
         emitters.onDidVisibilityChange.fire({ isVisible: true });
         emitters.onDidVisibilityChange.fire({ isVisible: false });
 
