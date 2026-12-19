@@ -335,6 +335,14 @@ Change it at runtime with `api.updateOptions({ removeSizing: 'adjacent' })`.
 The change applies to subsequent removals; it does not resize the current
 layout. Use `'distribute'` or `undefined` to restore the default.
 
+## Cancelling a sash drag
+
+Press Escape while dragging a sash to cancel the drag. The groups go back to the
+sizes they had when the drag started, including any group the drag snapped shut
+or open, and no layout change is reported. A drag the browser interrupts (for
+example, a touch gesture it takes over) is cancelled the same way. A right-click
+during a drag ends it and keeps the new sizes.
+
 ## Double-clicking a sash
 
 Double-click a sash to give the groups on either side of it the same size,

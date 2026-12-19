@@ -780,6 +780,12 @@ export class Splitview {
 
                 //
                 const sizes = this.viewItems.map((x) => x.size);
+                // what a cancelled drag puts back: each view's visibility,
+                // and the size a hidden view keeps for when it is shown
+                const visibleAtStart = this.viewItems.map((x) => x.visible);
+                const cachedSizesAtStart = this.viewItems.map(
+                    (x) => x.cachedVisibleSize
+                );
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -920,8 +926,9 @@ export class Splitview {
 
                     doc.removeEventListener('pointermove', onPointerMove);
                     doc.removeEventListener('pointerup', end);
-                    doc.removeEventListener('pointercancel', end);
+                    doc.removeEventListener('pointercancel', cancel);
                     doc.removeEventListener('contextmenu', end);
+                    doc.removeEventListener('keydown', onKeyDown, true);
 
                     this._sashDrag = undefined;
                 };
@@ -954,12 +961,57 @@ export class Splitview {
                     this._onDidSashEnd.fire(undefined);
                 };
 
+                // Escape, or the browser taking the pointer away, puts the
+                // views back as they were when the drag started. Nothing is
+                // saved or reported: the layout is unchanged.
+                const cancel = () => {
+                    pendingDelta = undefined;
+                    stop();
+
+                    if (this.viewItems.length !== sizes.length) {
+                        // views were added or removed mid-drag, so the start
+                        // sizes no longer describe them
+                        return;
+                    }
+
+                    const moved = this.viewItems.some(
+                        (item, i) =>
+                            item.size !== sizes[i] ||
+                            item.visible !== visibleAtStart[i]
+                    );
+                    if (!moved) {
+                        return;
+                    }
+                    this._lastSashTap = undefined;
+
+                    this.viewItems.forEach((item, i) => {
+                        if (visibleAtStart[i]) {
+                            item.setVisible(true);
+                            item.size = sizes[i];
+                        } else {
+                            item.setVisible(false, cachedSizesAtStart[i]);
+                        }
+                    });
+                    this.layoutViews();
+                };
+
+                const onKeyDown = (event: KeyboardEvent) => {
+                    if (event.key !== 'Escape') {
+                        return;
+                    }
+                    // the press cancels the drag and goes no further
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancel();
+                };
+
                 this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
-                doc.addEventListener('pointercancel', end);
+                doc.addEventListener('pointercancel', cancel);
                 doc.addEventListener('contextmenu', end);
+                doc.addEventListener('keydown', onKeyDown, true);
             };
 
             const onDoubleClick = (event: MouseEvent) => {
