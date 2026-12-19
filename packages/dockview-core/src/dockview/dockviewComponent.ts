@@ -3449,6 +3449,21 @@ export class DockviewComponent
         height: number,
         forceResize?: boolean | undefined
     ): void {
+        // A zero size is no size: keep the last usable one rather than
+        // clamping the shell and the grid to their minimums. Before the first
+        // usable size there is nothing to keep, and sizes asked for meanwhile
+        // are held by the splitviews until it arrives.
+        if (
+            (width <= 0 || height <= 0) &&
+            !this._inShellLayout &&
+            this._hasUsableSize
+        ) {
+            return;
+        }
+        if (width > 0 && height > 0 && !this._inShellLayout) {
+            this._hasUsableSize = true;
+        }
+
         if (this._shellManager && !this._inShellLayout) {
             this._shellManager.layout(width, height);
         } else {
@@ -3460,6 +3475,25 @@ export class DockviewComponent
         // floatingGroupService may be undefined during super() (BaseGrid calls
         // layout(0, 0) before subclass field initialisers run).
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
+    }
+
+    /** Whether the component has been laid out at a non-zero size. */
+    private _hasUsableSize = false;
+
+    /**
+     * The size to lay a restored grid out at. Before the first usable size
+     * that is the size it was saved at: the current size is clamped to the
+     * groups' minimums, and a change made before the real size arrives would
+     * save those clamped sizes as proportions.
+     */
+    private sizeToRestoreAt(grid: { width: number; height: number }): {
+        width: number;
+        height: number;
+    } {
+        if (!this._hasUsableSize && grid.width > 0 && grid.height > 0) {
+            return { width: grid.width, height: grid.height };
+        }
+        return { width: this.width, height: this.height };
     }
 
     private _syncFloatingOverlayHost(): void {
@@ -4226,8 +4260,7 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
-            const width = this.width;
-            const height = this.height;
+            const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState

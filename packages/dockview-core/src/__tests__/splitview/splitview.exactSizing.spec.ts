@@ -164,3 +164,88 @@ describe('Sizing.Exact (DV-136)', () => {
         );
     });
 });
+
+describe('sizes held while the splitview has no usable size', () => {
+    test('an exact add at size 0 is applied at the first real layout', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(250, 0), 1);
+        splitview.addView(new View(), Sizing.Exact(180, 0), 0);
+        expect(sizes(splitview)).toEqual([50, 50, 50]);
+
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([180, 570, 250]);
+
+        // and they are now proportions
+        splitview.layout(2000, 100);
+        expect(sizes(splitview)).toEqual([360, 1140, 500]);
+    });
+
+    test('below the views minimums is no usable size either', () => {
+        const splitview = create();
+        splitview.layout(80, 100);
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(300, 0), 1);
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([700, 300]);
+    });
+
+    test('resizeView at size 0 is held too', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.resizeView(0, 300);
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([300, 700]);
+    });
+
+    test('a Distribute add replaces the held sizes', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(300, 0), 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(900, 100);
+        expect(sizes(splitview)).toEqual([300, 300, 300]);
+    });
+
+    test('a removed view drops its held size', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(300, 0), 1);
+        splitview.addView(new View(), Sizing.Exact(200, 1), 2);
+        splitview.removeView(1);
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([800, 200]);
+    });
+
+    test('a hidden view drops its held size', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(300, 0), 1);
+        splitview.addView(new View(), Sizing.Exact(200, 1), 2);
+        splitview.setViewVisible(1, false);
+        splitview.setViewVisible(1, true);
+        splitview.layout(1000, 100);
+        // only the visible view's 200 is held; the shown view shares the rest
+        expect(sizes(splitview)[2]).toBe(200);
+        expect(sizes(splitview)[1]).not.toBe(300);
+    });
+
+    test('a moved view keeps its held size', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Exact(300, 1), 2);
+        splitview.moveView(2, 0);
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([300, 350, 350]);
+    });
+
+    test('held sizes larger than the space still respect minimums', () => {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Exact(900, 0), 1);
+        splitview.layout(500, 100);
+        expect(sizes(splitview)).toEqual([50, 450]);
+    });
+});

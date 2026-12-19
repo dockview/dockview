@@ -125,7 +125,9 @@ export type AdjacentSizing = { type: 'adjacent' };
  * comes from the view at `index` first (counted before the insert, as
  * {@link SplitSizing} counts it), then from the views nearest the new view,
  * outward, the far ends last. Without `index` the view before the insert is
- * the reference, or the one after it at the start. Not valid on removal.
+ * the reference, or the one after it at the start. If the splitview has no
+ * usable size yet, the size is held and applied at its first real layout.
+ * Not valid on removal.
  */
 export type ExactSizing = { type: 'exact'; size: number; index?: number };
 export type Sizing =
@@ -182,6 +184,15 @@ export class Splitview {
      * while it is hidden and it comes back at the same share.
      */
     private _hiddenProportions: (number | undefined)[] | undefined = undefined;
+    /**
+     * Sizes asked for (with {@link Sizing.Exact} or `resizeView`) while the
+     * splitview had no usable size. Applying them then would clamp every
+     * view to its minimum, so they are held and applied at the first layout
+     * that can honour them.
+     */
+    private readonly _pendingSizes = new Map<ViewItem, number>();
+    /** A pending size detached by a `skipLayout` removal, for the re-add. */
+    private _detachedPendingSize: number | undefined = undefined;
     private _proportionalLayout: boolean;
     private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
@@ -356,6 +367,22 @@ export class Splitview {
         return this._size - this.gapsSize(this.visibleViewCount);
     }
 
+    /**
+     * True while the splitview has no room for its views' minimum sizes
+     * (including before its first layout, at size 0). Sizes asked for now
+     * cannot be honoured, so they are held in `_pendingSizes`.
+     */
+    private get isUndersized(): boolean {
+        if (this._size <= 0) {
+            return true;
+        }
+        let minimum = 0;
+        for (const item of this.viewItems) {
+            minimum += item.minimumSize;
+        }
+        return this.layoutSize + 1e-6 < minimum;
+    }
+
     private gapsSize(visibleViewCount: number): number {
         return this._margin * Math.max(0, visibleViewCount - 1);
     }
@@ -461,6 +488,10 @@ export class Splitview {
 
         const viewItem = this.viewItems[index];
 
+        if (!visible) {
+            this._pendingSizes.delete(viewItem);
+        }
+
         viewItem.setVisible(visible, viewItem.size);
 
         if (this._visibilityDistribution === 'proportional') {
@@ -499,6 +530,14 @@ export class Splitview {
         // extent less its share of the gaps, so rounding here would move a
         // restored layout off the numbers it was saved with.
         const item = this.viewItems[index];
+
+        if (this.isUndersized && item.visible) {
+            this._pendingSizes.set(
+                item,
+                clamp(size, item.minimumSize, item.maximumSize)
+            );
+        }
+
         size = clamp(
             size,
             item.minimumSize,
@@ -783,10 +822,13 @@ export class Splitview {
         }
 
         if (!skipLayout && typeof size !== 'number' && size.type === 'exact') {
-            this.takeSpaceForView(index, size.index);
+            this.sizeExactView(index, size);
         }
 
         if (!skipLayout) {
+            // a pending size detached by a skipLayout removal belongs to the
+            // view added in its place, which only `layoutAdoptedViews` knows
+            this._detachedPendingSize = undefined;
             this.relayout([index]);
         }
 
@@ -802,6 +844,9 @@ export class Splitview {
     }
 
     distributeViewSizes(): void {
+        // an even share replaces any size asked for earlier
+        this._pendingSizes.clear();
+
         const flexibleViewItems: ViewItem[] = [];
         let flexibleSize = 0;
         let fixedSize = 0;
@@ -859,6 +904,7 @@ export class Splitview {
 
         const viewItem = this.viewItems.splice(index, 1)[0];
         viewItem.dispose();
+        this.detachPendingSize(viewItem, skipLayout);
 
         if (this.viewItems.length >= 1) {
             const sashIndex = Math.max(index - 1, 0);
@@ -919,13 +965,22 @@ export class Splitview {
                 ? this.getViewSize(from)
                 : Sizing.Invisible(cachedVisibleSize);
         const view = this.removeView(from, undefined, true);
+        const pending = this._detachedPendingSize;
+        this._detachedPendingSize = undefined;
         this.addView(view, sizing, to);
+        if (pending !== undefined) {
+            this._pendingSizes.set(this.viewItems[to], pending);
+        }
     }
 
     public layout(size: number, orthogonalSize: number): void {
         const previousSize = Math.max(this.layoutSize, this._contentSize);
         this.size = size;
         this.orthogonalSize = orthogonalSize;
+
+        if (this._pendingSizes.size > 0 && !this.isUndersized) {
+            this.applyPendingSizes();
+        }
 
         // views added with `skipLayout` have no proportions yet; adopt their
         // current sizes before laying out
@@ -1044,6 +1099,17 @@ export class Splitview {
      * 'proportional'` by every visible view in proportion to its size.
      */
     public layoutAdoptedViews(indexes: number[]): void {
+        const pending = this._detachedPendingSize;
+        this._detachedPendingSize = undefined;
+        if (pending !== undefined) {
+            const adopted = indexes
+                .map((i) => this.viewItems[i])
+                .find((item) => item?.visible);
+            if (adopted) {
+                this._pendingSizes.set(adopted, pending);
+            }
+        }
+
         if (this._visibilityDistribution === 'proportional') {
             this.distributeProportionally(indexes[0]);
         }
@@ -1103,6 +1169,90 @@ export class Splitview {
         );
 
         this.distributeDelta([...high, ...normal, ...low, index]);
+    }
+
+    /**
+     * Gives the view just added at `index` its exact size: now, taking the
+     * space from the reference first, or, while the splitview has no usable
+     * size, at its first real layout.
+     */
+    private sizeExactView(index: number, sizing: ExactSizing): void {
+        if (!this.isUndersized) {
+            this.takeSpaceForView(index, sizing.index);
+            return;
+        }
+        const item = this.viewItems[index];
+        this._pendingSizes.set(
+            item,
+            clamp(sizing.size, item.minimumSize, item.maximumSize)
+        );
+    }
+
+    /**
+     * Drops the pending size of a removed view, or, for a `skipLayout`
+     * removal, keeps it for the view that is added in its place.
+     */
+    private detachPendingSize(item: ViewItem, skipLayout: boolean): void {
+        this._detachedPendingSize = skipLayout
+            ? this._pendingSizes.get(item)
+            : undefined;
+        this._pendingSizes.delete(item);
+    }
+
+    /**
+     * Applies the sizes held while the splitview had no usable size: each
+     * held view gets its size, and the other visible views share what is
+     * left as their proportions (or sizes) say. Whatever limits leave over
+     * goes to the views without a held size first.
+     */
+    private applyPendingSizes(): void {
+        const available = this.layoutSize;
+        const held: number[] = [];
+        const others: number[] = [];
+        let heldTotal = 0;
+
+        this.viewItems.forEach((item, i) => {
+            if (!item.visible) {
+                return;
+            }
+            const pending = this._pendingSizes.get(item);
+            if (pending === undefined) {
+                others.push(i);
+                return;
+            }
+            item.size = clamp(pending, item.minimumSize, item.maximumSize);
+            heldTotal += item.size;
+            held.push(i);
+        });
+        this._pendingSizes.clear();
+
+        const weights = others.map(
+            (i) => this._proportions?.[i] ?? this.viewItems[i].size
+        );
+        const weightTotal = weights.reduce((r, w) => r + w, 0);
+        const remainder = Math.max(0, available - heldTotal);
+
+        others.forEach((i, k) => {
+            const item = this.viewItems[i];
+            const share =
+                weightTotal > 0
+                    ? (remainder * weights[k]) / weightTotal
+                    : remainder / others.length;
+            item.size = clamp(
+                this.roundToExtent(share),
+                item.minimumSize,
+                item.maximumSize
+            );
+        });
+
+        this.distributeDelta([
+            ...[...others].reverse(),
+            ...[...held].reverse(),
+        ]);
+
+        // the held sizes are now real: keep them as proportions
+        this._proportions = undefined;
+        this.saveProportions();
     }
 
     /**

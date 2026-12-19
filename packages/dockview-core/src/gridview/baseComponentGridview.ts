@@ -414,6 +414,15 @@ export abstract class BaseGrid<T extends IGridPanelView>
     }
 
     public layout(width: number, height: number, forceResize?: boolean): void {
+        // A zero size is no size (a hidden tab, a collapsed parent): laying
+        // out at it would clamp every group to its minimum, and any change
+        // made meanwhile would save those clamped sizes as the layout's
+        // proportions. Keep the last usable size; the next real size lays
+        // out from it.
+        if ((width <= 0 || height <= 0) && this.width > 0 && this.height > 0) {
+            return;
+        }
+
         const different =
             forceResize || width !== this.width || height !== this.height;
 
