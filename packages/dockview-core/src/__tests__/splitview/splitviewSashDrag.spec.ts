@@ -385,6 +385,35 @@ describe('a drag frame lays out only the views it resizes or moves', () => {
         release(250);
     });
 
+    test('a frame that snaps a view lays out every view', () => {
+        const frames = mockAnimationFrames();
+        // With a gap, hiding the second view moves the third one back by a
+        // gap without changing any size before it: the first view, capped at
+        // 400, takes exactly what the second gives up, and the third has a
+        // fixed size. The freed gap goes to the last view.
+        const views = [
+            new TestView(0, 400),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(200, 200),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200, 200], {
+            margin: 8,
+        });
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 580);
+        frames.flush();
+
+        expect(splitview.isViewVisible(1)).toBe(false);
+        expect(sizes(splitview)).toEqual([400, 0, 200, 208]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1, 1,
+        ]);
+
+        release(580);
+    });
+
     test('a move applied at release lays out every view', () => {
         const frames = mockAnimationFrames();
         const views = [new TestView(), new TestView(), new TestView()];

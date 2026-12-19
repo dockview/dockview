@@ -748,9 +748,14 @@ export class Splitview {
 
                 // A frame lays out only the views it resized or moved: the
                 // others, and everything inside them, keep their layout. The
-                // release lays out every view, if it has a move to apply.
+                // release lays out every view, if it has a move to apply, and
+                // so does a frame that snaps a view shut or open, since that
+                // adds or removes a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
-                    const before = onlyChanged
+                    const visibleBefore = this.viewItems.map(
+                        (item) => item.visible
+                    );
+                    const sizesBefore = onlyChanged
                         ? this.viewItems.map(shownSize)
                         : undefined;
                     this.resize(
@@ -765,7 +770,10 @@ export class Splitview {
                         snapAfter
                     );
                     this.distributeEmptySpace();
-                    this.layoutViews(before);
+                    const snapped = this.viewItems.some(
+                        (item, i) => item.visible !== visibleBefore[i]
+                    );
+                    this.layoutViews(snapped ? undefined : sizesBefore);
                 };
 
                 const flush = (onlyChanged: boolean) => {
