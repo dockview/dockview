@@ -793,9 +793,7 @@ export class Splitview {
                             : event.clientY;
                     pendingDelta = current - start;
 
-                    if (frame === undefined) {
-                        frame = win.requestAnimationFrame(onFrame);
-                    }
+                    frame ??= win.requestAnimationFrame(onFrame);
                 };
 
                 const stop = () => {
