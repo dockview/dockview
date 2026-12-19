@@ -333,7 +333,7 @@ export class PopoutStyleMirror implements IDisposable {
         if (entry && specEquals(entry.spec, spec)) {
             return entry.el;
         }
-        if (entry && entry.spec.tag === 'style' && spec.tag === 'style') {
+        if (entry?.spec.tag === 'style' && spec.tag === 'style') {
             // Update in place: keeps position, no flash.
             this.applySpec(entry.el, spec, target);
             entry.spec = spec;
