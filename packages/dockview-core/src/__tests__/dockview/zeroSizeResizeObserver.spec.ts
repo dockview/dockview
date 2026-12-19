@@ -192,4 +192,42 @@ describe('zero-size ResizeObserver entries', () => {
         manual.dispose();
         dockview.dispose();
     });
+    test('fromJSON after the observer gave a size restores at that size', () => {
+        const saved = new DockviewComponent(document.createElement('div'), {
+            createComponent: () => new TestPanel(),
+        });
+        saved.layout(1920, 1080);
+        build(saved);
+        const json = saved.toJSON();
+
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        const shell = dockview.rootElement;
+        setOffsetParent(shell, document.body);
+        fireResizeFor(shell, 1000, 800);
+        dockview.fromJSON(json);
+
+        expect([dockview.width, dockview.height]).toEqual([1000, 800]);
+        expect(sizes(dockview)).toBe('1:365x800 2:635x800');
+
+        saved.dispose();
+        dockview.dispose();
+    });
+
+    test('layout(0, 0) by hand after the observer gave a size keeps it', () => {
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        const shell = dockview.rootElement;
+        setOffsetParent(shell, document.body);
+        fireResizeFor(shell, 1000, 800);
+        build(dockview);
+
+        dockview.layout(0, 0);
+        expect([dockview.width, dockview.height]).toEqual([1000, 800]);
+        expect(sizes(dockview)).toBe('1:700x800 2:300x800');
+
+        dockview.dispose();
+    });
 });

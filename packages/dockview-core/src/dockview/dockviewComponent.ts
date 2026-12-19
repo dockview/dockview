@@ -3456,7 +3456,7 @@ export class DockviewComponent
         if (
             (width <= 0 || height <= 0) &&
             !this._inShellLayout &&
-            this._hasUsableSize
+            this.hasHadUsableSize
         ) {
             return;
         }
@@ -3477,8 +3477,16 @@ export class DockviewComponent
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
     }
 
-    /** Whether the component has been laid out at a non-zero size. */
+    /** Whether `layout` has been called with a non-zero size. */
     private _hasUsableSize = false;
+
+    /**
+     * Whether the component has had a non-zero size, given to `layout` or to
+     * the shell (by its ResizeObserver or `layoutFromElement`).
+     */
+    private get hasHadUsableSize(): boolean {
+        return this._hasUsableSize || !!this._shellManager?.hasHadSize;
+    }
 
     /**
      * The size to lay a restored grid out at. Before the first usable size
@@ -3490,7 +3498,7 @@ export class DockviewComponent
         width: number;
         height: number;
     } {
-        if (!this._hasUsableSize && grid.width > 0 && grid.height > 0) {
+        if (!this.hasHadUsableSize && grid.width > 0 && grid.height > 0) {
             return { width: grid.width, height: grid.height };
         }
         return { width: this.width, height: this.height };
