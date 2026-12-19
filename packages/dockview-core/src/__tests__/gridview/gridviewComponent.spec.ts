@@ -135,6 +135,113 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
+    describe('movePanel (DV-136)', () => {
+        // Four panels in a row, 250px each.
+        function createRow(): GridviewComponent {
+            const gridview = new GridviewComponent(container, {
+                proportionalLayout: false,
+                orientation: Orientation.VERTICAL,
+                createComponent: (options) =>
+                    new TestGridview(options.id, options.name),
+            });
+            gridview.layout(1000, 400);
+            gridview.addPanel({ id: 'a', component: 'default' });
+            for (const [id, reference] of [
+                ['b', 'a'],
+                ['c', 'b'],
+                ['d', 'c'],
+            ]) {
+                gridview.addPanel({
+                    id,
+                    component: 'default',
+                    position: { referencePanel: reference, direction: 'right' },
+                });
+            }
+            return gridview;
+        }
+
+        // The panels of the root's single row, in order, with their widths.
+        function row(gridview: GridviewComponent): string[] {
+            const root = gridview.toJSON().grid.root as any;
+            return root.data[0].data.map(
+                (node: any) => `${node.data.id}:${node.size}`
+            );
+        }
+
+        test('lands beside the reference when the panel was before it in the row', () => {
+            const cases: [string, string, 'left' | 'right', string[]][] = [
+                ['a', 'c', 'right', ['b', 'c', 'a', 'd']],
+                ['a', 'c', 'left', ['b', 'a', 'c', 'd']],
+                ['a', 'b', 'right', ['b', 'a', 'c', 'd']],
+                ['a', 'd', 'left', ['b', 'c', 'a', 'd']],
+                ['d', 'b', 'right', ['a', 'b', 'd', 'c']],
+                ['d', 'a', 'left', ['d', 'a', 'b', 'c']],
+            ];
+
+            for (const [id, reference, direction, expected] of cases) {
+                const gridview = createRow();
+                gridview.movePanel(gridview.getPanel(id)!, {
+                    reference,
+                    direction,
+                });
+                expect(
+                    row(gridview).map((entry) => entry.split(':')[0])
+                ).toEqual(expected);
+                gridview.dispose();
+            }
+        });
+
+        test('a move with a size takes its space from the reference panel', () => {
+            const gridview = createRow();
+
+            // Removing a gives its 250px to d at the end (removes are
+            // unchanged); the 100px for a then comes from c, its reference.
+            gridview.movePanel(gridview.getPanel('a')!, {
+                reference: 'c',
+                direction: 'right',
+                size: 100,
+            });
+
+            expect(row(gridview)).toEqual(['b:250', 'c:150', 'a:100', 'd:500']);
+
+            gridview.dispose();
+        });
+
+        test('a move with a size beside a panel in another branch takes from that panel', () => {
+            const gridview = createRow();
+
+            // Below b: b and a share a new column, a gets 100 of b's 400.
+            gridview.movePanel(gridview.getPanel('a')!, {
+                reference: 'b',
+                direction: 'below',
+                size: 100,
+            });
+
+            expect(gridview.getPanel('b')!.height).toBe(300);
+            expect(gridview.getPanel('a')!.height).toBe(100);
+            expect(gridview.getPanel('a')!.width).toBe(
+                gridview.getPanel('b')!.width
+            );
+
+            gridview.dispose();
+        });
+
+        test('moving a panel relative to itself throws and leaves the grid unchanged', () => {
+            const gridview = createRow();
+            const before = row(gridview);
+
+            expect(() =>
+                gridview.movePanel(gridview.getPanel('b')!, {
+                    reference: 'b',
+                    direction: 'right',
+                })
+            ).toThrow('panel b cannot be moved relative to itself');
+            expect(row(gridview)).toEqual(before);
+
+            gridview.dispose();
+        });
+    });
+
     test('added views are visible by default', () => {
         const gridview = new GridviewComponent(container, {
             proportionalLayout: false,

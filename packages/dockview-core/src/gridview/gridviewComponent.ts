@@ -308,11 +308,21 @@ export class GridviewComponent
             );
         }
 
+        if (referenceGroup === panel) {
+            throw new Error(
+                `panel ${panel.id} cannot be moved relative to itself`
+            );
+        }
+
         const target = toTarget(options.direction);
         if (target === 'center') {
             throw new Error(`${target} not supported as an option`);
         }
 
+        const removedPanel = this.gridview.remove(panel) as GridviewPanel;
+
+        // Locate the reference after the removal: removing a panel that sits
+        // before it in the same row, or collapsing a branch, moves it.
         const location = getGridLocation(referenceGroup.element);
         const relativeLocation = getRelativeLocation(
             this.gridview.orientation,
@@ -320,9 +330,15 @@ export class GridviewComponent
             target
         );
 
-        const removedPanel = this.gridview.remove(panel) as GridviewPanel;
-
-        this.doAddGroup(removedPanel, relativeLocation, options.size);
+        // An exact size takes its space from the reference panel first, then
+        // outward, rather than from the end of the row.
+        this.doAddGroup(
+            removedPanel,
+            relativeLocation,
+            options.size === undefined
+                ? undefined
+                : Sizing.Exact(options.size, location[location.length - 1])
+        );
     }
 
     public addPanel<T extends object = Parameters>(
