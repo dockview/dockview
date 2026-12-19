@@ -310,7 +310,7 @@ export class GridviewComponent
 
         if (referenceGroup === panel) {
             throw new Error(
-                `panel ${panel.id} cannot be moved relative to itself`
+                `dockview: panel ${panel.id} cannot be moved relative to itself`
             );
         }
 

@@ -322,7 +322,7 @@ describe('gridview', () => {
                     reference: 'b',
                     direction: 'right',
                 })
-            ).toThrow('panel b cannot be moved relative to itself');
+            ).toThrow('dockview: panel b cannot be moved relative to itself');
             expect(row(gridview)).toEqual(before);
 
             gridview.dispose();
