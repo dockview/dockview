@@ -1090,6 +1090,10 @@ export class Gridview implements IDisposable {
             } else if (typeof size !== 'number' && size.type === 'split') {
                 size = { type: 'split', index: 0 };
             }
+            // the wrapped leaf is the new view's only sibling, at index 0
+            if (typeof size !== 'number' && size.type === 'exact') {
+                size = { type: 'exact', size: size.size, index: 0 };
+            }
 
             // Replace the leaf with the new branch at the room the leaf has,
             // or keeps for when it is shown, so the siblings never change

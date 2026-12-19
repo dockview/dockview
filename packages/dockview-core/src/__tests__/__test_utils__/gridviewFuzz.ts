@@ -184,6 +184,7 @@ export function runGridviewFuzz(seed: number): void {
                         Sizing.Distribute,
                         Sizing.Split(orthogonal ? 0 : last),
                         between(50, 300),
+                        Sizing.Exact(between(50, 300), orthogonal ? 0 : last),
                     ]);
                     log.push(`add ${JSON.stringify(sizing)} at [${location}]`);
                     addView(sizing, location);

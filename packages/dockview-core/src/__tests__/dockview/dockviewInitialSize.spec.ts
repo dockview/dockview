@@ -1,0 +1,184 @@
+import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { IContentRenderer } from '../../dockview/types';
+
+/**
+ * DV-136: a group added with `initialWidth` / `initialHeight` takes its space
+ * from the reference group first, then outward, the far end last.
+ */
+class TestPanel implements IContentRenderer {
+    element = document.createElement('div');
+    init(): void {
+        /* noop */
+    }
+    layout(): void {
+        /* noop */
+    }
+    dispose(): void {
+        /* noop */
+    }
+}
+
+function create(): DockviewComponent {
+    const dockview = new DockviewComponent(document.createElement('div'), {
+        createComponent: () => new TestPanel(),
+    });
+    dockview.layout(1000, 800);
+    return dockview;
+}
+
+function widths(dockview: DockviewComponent): Record<string, number> {
+    return Object.fromEntries(
+        dockview.groups.map((g) => [g.activePanel!.id, g.api.width])
+    );
+}
+
+function heights(dockview: DockviewComponent): Record<string, number> {
+    return Object.fromEntries(
+        dockview.groups.map((g) => [g.activePanel!.id, g.api.height])
+    );
+}
+
+/** A row [A | B | C] at the given widths. */
+function row(dockview: DockviewComponent, a: number, c: number): void {
+    dockview.addPanel({ id: 'A', component: 'default' });
+    dockview.addPanel({
+        id: 'B',
+        component: 'default',
+        position: { referencePanel: 'A', direction: 'right' },
+    });
+    dockview.addPanel({
+        id: 'C',
+        component: 'default',
+        position: { referencePanel: 'B', direction: 'right' },
+    });
+    dockview.getGroupPanel('A')!.group.api.setSize({ width: a });
+    dockview.getGroupPanel('C')!.group.api.setSize({ width: c });
+}
+
+describe('initialWidth / initialHeight take space from the reference (DV-136)', () => {
+    test('the ticket scenario: B keeps 250 when D is added left of A', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'A', component: 'default' });
+        dockview.addPanel({
+            id: 'B',
+            component: 'default',
+            position: { referencePanel: 'A', direction: 'right' },
+            initialWidth: 250,
+        });
+        dockview.addPanel({
+            id: 'C',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'below' },
+            initialHeight: 150,
+        });
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'A', direction: 'left' },
+            initialWidth: 180,
+        });
+        expect(widths(dockview)).toEqual({ A: 570, B: 250, C: 250, D: 180 });
+        expect(heights(dockview)).toEqual({ A: 800, B: 650, C: 150, D: 800 });
+    });
+
+    test('left of a middle group takes from that group', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        expect(widths(dockview)).toEqual({ A: 300, B: 400, C: 300 });
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'left' },
+            initialWidth: 100,
+        });
+        expect(widths(dockview)).toEqual({ A: 300, B: 300, C: 300, D: 100 });
+    });
+
+    test('right of a middle group takes from that group', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'right' },
+            initialWidth: 100,
+        });
+        expect(widths(dockview)).toEqual({ A: 300, B: 300, C: 300, D: 100 });
+    });
+
+    test('right of the first group takes from it, not from the end', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addGroup({
+            referencePanel: 'A',
+            direction: 'right',
+            initialWidth: 100,
+        });
+        const ws = dockview.groups.map((g) => g.api.width);
+        // groups in creation order: A, B, C, new
+        expect(ws).toEqual([200, 400, 300, 100]);
+    });
+
+    test('a reference at its minimum spills to the nearest groups', () => {
+        const dockview = create();
+        row(dockview, 450, 450);
+        expect(widths(dockview)).toEqual({ A: 450, B: 100, C: 450 });
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'right' },
+            initialWidth: 200,
+        });
+        // B is at its 100px minimum; C (next to D) gives before A
+        expect(widths(dockview)).toEqual({ A: 450, B: 100, C: 250, D: 200 });
+    });
+
+    test('in a column, below a middle group takes from that group', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'A', component: 'default' });
+        dockview.addPanel({
+            id: 'B',
+            component: 'default',
+            position: { referencePanel: 'A', direction: 'right' },
+        });
+        dockview.addPanel({
+            id: 'C',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'below' },
+        });
+        dockview.addPanel({
+            id: 'E',
+            component: 'default',
+            position: { referencePanel: 'C', direction: 'below' },
+        });
+        dockview.getGroupPanel('B')!.group.api.setSize({ height: 200 });
+        dockview.getGroupPanel('E')!.group.api.setSize({ height: 200 });
+        expect(heights(dockview)).toMatchObject({ B: 200, C: 400, E: 200 });
+
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'below' },
+            initialHeight: 150,
+        });
+        // B gives down to its 100px minimum, then C (next to D) the rest;
+        // E, at the far end, keeps its size
+        expect(heights(dockview)).toMatchObject({
+            B: 100,
+            C: 350,
+            D: 150,
+            E: 200,
+        });
+    });
+
+    test('adds without a size still distribute (unchanged)', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { referencePanel: 'A', direction: 'left' },
+        });
+        expect(widths(dockview)).toEqual({ A: 250, B: 250, C: 250, D: 250 });
+    });
+});

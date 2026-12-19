@@ -5062,12 +5062,15 @@ export class DockviewComponent
                 );
                 const group = this.createGroupAtLocation(
                     relativeLocation,
-                    this.orientationAtLocation(
-                        relativeLocation,
-                        referenceGridview
-                    ) === Orientation.VERTICAL
-                        ? initial?.height
-                        : initial?.width,
+                    this.sizingForAdd(
+                        this.orientationAtLocation(
+                            relativeLocation,
+                            referenceGridview
+                        ) === Orientation.VERTICAL
+                            ? initial?.height
+                            : initial?.width,
+                        location
+                    ),
                     undefined,
                     referenceGridview
                 );
@@ -5108,9 +5111,11 @@ export class DockviewComponent
         } else {
             const group = this.createGroupAtLocation(
                 [0],
-                this.gridview.orientation === Orientation.VERTICAL
-                    ? initial?.height
-                    : initial?.width
+                this.sizingForAdd(
+                    this.gridview.orientation === Orientation.VERTICAL
+                        ? initial?.height
+                        : initial?.width
+                )
             );
             panel = this.createPanel(options, group);
             group.model.openPanel(panel, {
@@ -5537,7 +5542,7 @@ export class DockviewComponent
                     : options.initialWidth;
             const group = this.createGroupAtLocation(
                 relativeLocation,
-                size,
+                this.sizingForAdd(size, location),
                 options,
                 referenceGridview
             );
@@ -7096,6 +7101,27 @@ export class DockviewComponent
         });
 
         return panel;
+    }
+
+    /**
+     * Sizing for a group added through the API with `initialWidth` /
+     * `initialHeight` next to the group at `referenceLocation`: exactly that
+     * size, taken from the reference group first, then outward.
+     * Without a size the add distributes, as before.
+     */
+    private sizingForAdd(
+        size: number | undefined,
+        referenceLocation?: number[]
+    ): Sizing | undefined {
+        if (size === undefined) {
+            return undefined;
+        }
+        return Sizing.Exact(
+            size,
+            referenceLocation && referenceLocation.length > 0
+                ? referenceLocation[referenceLocation.length - 1]
+                : undefined
+        );
     }
 
     private sizingForRemove(): Sizing {

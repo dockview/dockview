@@ -94,6 +94,47 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
+    test('addPanel with a size takes its space from the reference panel (DV-136)', () => {
+        const gridview = new GridviewComponent(container, {
+            proportionalLayout: false,
+            orientation: Orientation.VERTICAL,
+            createComponent: (options) =>
+                new TestGridview(options.id, options.name),
+        });
+        gridview.layout(900, 400);
+        gridview.addPanel({ id: 'a', component: 'default' });
+        gridview.addPanel({
+            id: 'b',
+            component: 'default',
+            position: { referencePanel: 'a', direction: 'right' },
+        });
+        gridview.addPanel({
+            id: 'c',
+            component: 'default',
+            position: { referencePanel: 'b', direction: 'right' },
+        });
+        const widths = () =>
+            Object.fromEntries(
+                ['d', 'a', 'b', 'c'].flatMap((id) => {
+                    const panel = gridview.getPanel(id);
+                    return panel ? [[id, panel.width]] : [];
+                })
+            );
+        expect(widths()).toEqual({ a: 300, b: 300, c: 300 });
+
+        gridview.addPanel({
+            id: 'd',
+            component: 'default',
+            size: 200,
+            position: { referencePanel: 'a', direction: 'left' },
+        });
+
+        // d's 200 comes from a, its reference, not from c at the end
+        expect(widths()).toEqual({ d: 200, a: 100, b: 300, c: 300 });
+
+        gridview.dispose();
+    });
+
     test('added views are visible by default', () => {
         const gridview = new GridviewComponent(container, {
             proportionalLayout: false,
