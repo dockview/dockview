@@ -28,8 +28,8 @@ export interface IDockviewPanelModel extends IDisposable {
         options?: { deferContent?: boolean }
     ): void;
     /**
-     * Create and initialise the content (replaying the latest params, update
-     * and layout). No-op when already created or before `init`.
+     * Create and initialise the content with the latest params and size.
+     * No-op when already created or before `init`.
      */
     createContent(): void;
     /** Dispose the content and return to the placeholder. */
