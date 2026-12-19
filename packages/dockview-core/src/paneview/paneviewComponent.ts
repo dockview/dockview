@@ -146,7 +146,7 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
     private readonly _viewDisposables = new Map<string, IDisposable>();
     private _paneview!: Paneview;
     /** Shared by every paneview this component makes (`fromJSON`, `clear`). */
-    private _sashSettings!: SashSettings;
+    private readonly _sashSettings: SashSettings;
 
     private readonly _onDidLayoutfromJSON = new Emitter<void>();
     readonly onDidLayoutFromJSON: Event<void> = this._onDidLayoutfromJSON.event;
