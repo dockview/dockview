@@ -21,8 +21,8 @@ class TestPanel implements IContentRenderer {
 /**
  * Auto-hide ("pinnable") edge groups follow the VS tool-window model. A collapsed
  * edge group's native tabs are click triggers (no hover): click a tab → peek it as a
- * non-reflowing overlay with a title bar (title + pin + close); click it again /
- * outside / Esc → hide; pin → dock; close → close the panel.
+ * non-reflowing overlay with a title bar (title + pin); click it again /
+ * outside / Esc → hide; pin → dock. Panels close from their tab.
  */
 describe('auto-hide edge groups', () => {
     let container: HTMLElement;
@@ -108,10 +108,12 @@ describe('auto-hide edge groups', () => {
 
         const title = container.querySelector('.dv-edge-peek-title');
         const pin = container.querySelector('.dv-edge-peek-pin');
-        const close = container.querySelector('.dv-edge-peek-close');
         expect(title?.textContent).toBe('Explorer');
         expect(pin?.getAttribute('aria-label')).toBe('Pin');
-        expect(close?.getAttribute('aria-label')).toBe('Close');
+        expect(container.querySelector('.dv-edge-peek-close')).toBeNull();
+        expect(
+            container.querySelectorAll('.dv-edge-peek-header button')
+        ).toHaveLength(1);
 
         d.dispose();
     });
@@ -129,17 +131,154 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('the close button closes the panel and removes the peek', () => {
-        const d = make(true);
-        collapsedEdgeWithPanel(d);
-        d.api.peekEdgeGroup('left', true);
+    describe('closing from a strip tab', () => {
+        const closeButton = (tab: HTMLElement): HTMLElement => {
+            const button = tab.querySelector<HTMLElement>(
+                '.dv-default-tab-action'
+            );
+            if (!button) {
+                throw new Error('expected a close button');
+            }
+            return button;
+        };
+        const ids = (d: DockviewComponent): string[] =>
+            d.panels.map((p) => p.id);
 
-        (container.querySelector('.dv-edge-peek-close') as HTMLElement).click();
+        test('the close button closes the panel without opening a peek', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
 
-        expect(peek()).toBeNull();
-        expect(d.panels.find((p) => p.id === 'p1')).toBeUndefined();
+            fireEvent.click(closeButton(tabs(d)[0]));
 
-        d.dispose();
+            expect(ids(d)).not.toContain('p1');
+            expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test("the peeked tab's close button closes it and removes the peek", () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            fireEvent.click(tabs(d)[0]);
+            expect(peek()).toBeTruthy();
+
+            fireEvent.click(closeButton(tabs(d)[0]));
+
+            expect(ids(d)).not.toContain('p1');
+            expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test('closing the peeked tab dismisses the peek even with other tabs left', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.addPanel({
+                id: 'p2',
+                component: 'default',
+                title: 'Search',
+                position: { referenceGroup: 'edge-left', direction: 'within' },
+            });
+            const [first] = tabs(d);
+            fireEvent.click(first);
+            expect(peek()).toBeTruthy();
+
+            fireEvent.click(closeButton(first));
+
+            expect(ids(d)).toEqual(['p2']);
+            expect(peek()).toBeNull();
+            expect(collapsed(d)).toBe(true);
+
+            d.dispose();
+        });
+
+        test('closing the peeked panel from the API dismisses the peek', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.peekEdgeGroup('left', true);
+
+            d.api.getPanel('p1')?.api.close();
+
+            expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test('closing another tab while peeking keeps the peek', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.addPanel({
+                id: 'p2',
+                component: 'default',
+                title: 'Search',
+                position: { referenceGroup: 'edge-left', direction: 'within' },
+            });
+            const [first, second] = tabs(d);
+            fireEvent.click(first);
+            expect(
+                container.querySelector('.dv-edge-peek-title')?.textContent
+            ).toBe('Explorer');
+
+            fireEvent.click(closeButton(second));
+
+            expect(ids(d)).toEqual(['p1']);
+            expect(peek()).toBeTruthy();
+            expect(
+                container.querySelector('.dv-edge-peek-title')?.textContent
+            ).toBe('Explorer');
+
+            d.dispose();
+        });
+
+        test('a button in a custom tab renderer works without opening a peek', () => {
+            const onClick = jest.fn();
+            const d = make(true, {
+                defaultTabComponent: 'custom',
+                createTabComponent: () => {
+                    const element = document.createElement('div');
+                    const button = document.createElement('button');
+                    button.className = 'custom-tab-button';
+                    button.addEventListener('click', onClick);
+                    element.appendChild(button);
+                    return {
+                        element,
+                        init: () => {
+                            // noop
+                        },
+                    };
+                },
+            });
+            collapsedEdgeWithPanel(d);
+
+            const button =
+                tabs(d)[0].querySelector<HTMLElement>('.custom-tab-button');
+            if (!button) {
+                throw new Error('expected the custom button');
+            }
+            fireEvent.click(button);
+
+            expect(onClick).toHaveBeenCalledTimes(1);
+            expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test('clicking the tab itself still peeks', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const label = tabs(d)[0].querySelector<HTMLElement>(
+                '.dv-default-tab-content'
+            );
+            if (!label) {
+                throw new Error('expected the tab label');
+            }
+
+            fireEvent.click(label);
+
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
     });
 
     test('Escape closes the peek, restores content, stays collapsed', () => {
@@ -411,17 +550,30 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
-        test('the docked close button closes the active panel', () => {
+        test('the docked title bar has no close button', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);
-            d.api.peekEdgeGroup('left', true);
-            (
-                container.querySelector('.dv-edge-peek-pin') as HTMLElement
-            ).click(); // dock
+            d.api.pinEdgeGroup('left');
 
-            (
-                strip(d).querySelector('.dv-edge-peek-close') as HTMLElement
-            ).click();
+            expect(strip(d).querySelector('.dv-edge-peek-header')).toBeTruthy();
+            expect(strip(d).querySelector('.dv-edge-peek-close')).toBeNull();
+
+            d.dispose();
+        });
+
+        test("a docked tab's close button closes the panel", () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.pinEdgeGroup('left');
+
+            const button = tabs(d)[0].querySelector<HTMLElement>(
+                '.dv-default-tab-action'
+            );
+            if (!button) {
+                throw new Error('expected a close button');
+            }
+            fireEvent.click(button);
+
             expect(d.panels.find((p) => p.id === 'p1')).toBeUndefined();
 
             d.dispose();
