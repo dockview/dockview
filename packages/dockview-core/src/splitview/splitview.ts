@@ -70,6 +70,12 @@ export interface SplitViewOptions {
  */
 export interface SashSettings {
     disableSashDoubleClick: boolean;
+    /**
+     * A double-click looks past fixed-size views (as well as hidden ones) for
+     * the views it evens, instead of doing nothing. A paneview sets it, so a
+     * collapsed pane between two expanded ones doesn't block the double-click.
+     */
+    skipFixedSashNeighbours?: boolean;
 }
 
 export enum LayoutPriority {
@@ -1011,14 +1017,18 @@ export class Splitview {
             return false;
         }
 
-        const before = this.findVisibleView(sashIndex, -1);
-        const after = this.findVisibleView(sashIndex + 1, 1);
+        const isFlexible = (item: ViewItem) =>
+            item.maximumSize - item.minimumSize > 0;
+        const isNeighbour = this._sashSettings.skipFixedSashNeighbours
+            ? (item: ViewItem) => item.visible && isFlexible(item)
+            : (item: ViewItem) => item.visible;
+
+        const before = this.findView(sashIndex, -1, isNeighbour);
+        const after = this.findView(sashIndex + 1, 1, isNeighbour);
         if (!before || !after) {
             return false;
         }
 
-        const isFlexible = (item: ViewItem) =>
-            item.maximumSize - item.minimumSize > 0;
         if (!isFlexible(before) || !isFlexible(after)) {
             return false;
         }
@@ -1079,9 +1089,13 @@ export class Splitview {
         );
     }
 
-    private findVisibleView(from: number, step: 1 | -1): ViewItem | undefined {
+    private findView(
+        from: number,
+        step: 1 | -1,
+        matches: (item: ViewItem) => boolean
+    ): ViewItem | undefined {
         for (let i = from; i >= 0 && i < this.viewItems.length; i += step) {
-            if (this.viewItems[i].visible) {
+            if (matches(this.viewItems[i])) {
                 return this.viewItems[i];
             }
         }

@@ -3,6 +3,7 @@ import {
     Orientation,
     ISplitViewDescriptor,
     Sizing,
+    type SashSettings,
 } from '../splitview/splitview';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import { Emitter, Event } from '../events';
@@ -52,9 +53,18 @@ export class Paneview extends CompositeDisposable implements IDisposable {
         return this.splitview.orthogonalSize;
     }
 
+    /**
+     * @param sashSettings read by reference by the splitview; the paneview
+     * component keeps one object across the paneviews it makes. A
+     * double-click always looks past collapsed (fixed-size) panes.
+     */
     constructor(
         container: HTMLElement,
-        options: { orientation: Orientation; descriptor?: ISplitViewDescriptor }
+        options: {
+            orientation: Orientation;
+            descriptor?: ISplitViewDescriptor;
+        },
+        sashSettings: SashSettings = { disableSashDoubleClick: false }
     ) {
         super();
 
@@ -65,11 +75,16 @@ export class Paneview extends CompositeDisposable implements IDisposable {
 
         container.appendChild(this.element);
 
-        this.splitview = new Splitview(this.element, {
-            orientation: this._orientation,
-            proportionalLayout: false,
-            descriptor: options.descriptor,
-        });
+        sashSettings.skipFixedSashNeighbours = true;
+        this.splitview = new Splitview(
+            this.element,
+            {
+                orientation: this._orientation,
+                proportionalLayout: false,
+                descriptor: options.descriptor,
+            },
+            sashSettings
+        );
 
         // if we've added views from the descriptor we need to
         // add the panes to our Pane array and setup animation
