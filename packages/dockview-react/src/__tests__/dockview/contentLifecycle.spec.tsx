@@ -50,23 +50,23 @@ describe('dockview-react content lifecycle', () => {
             getApi().addPanel({ id: 'a', component: 'default' });
         });
         expect(log).toEqual([]);
-        expect(container.querySelector('[data-testid="a"]')).toBe(null);
+        expect(container.querySelector('[data-testid="a"]')).toBeNull();
 
         const panel = getApi().getPanel('a')!;
         act(() => panel.api.createContent());
         expect(log).toEqual(['mount:a']);
         const first = container.querySelector('[data-testid="a"]')!;
-        expect(first).not.toBe(null);
+        expect(first).not.toBeNull();
         const n1 = first.getAttribute('data-n');
 
         act(() => panel.api.releaseContent());
         expect(log).toEqual(['mount:a', 'save:a', 'unmount:a']);
-        expect(container.querySelector('[data-testid="a"]')).toBe(null);
+        expect(container.querySelector('[data-testid="a"]')).toBeNull();
 
         act(() => panel.api.createContent());
         expect(log).toEqual(['mount:a', 'save:a', 'unmount:a', 'mount:a']);
         const second = container.querySelector('[data-testid="a"]')!;
-        expect(second).not.toBe(null);
+        expect(second).not.toBeNull();
         expect(second.getAttribute('data-n')).not.toBe(n1);
     });
 });

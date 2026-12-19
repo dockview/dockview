@@ -117,7 +117,7 @@ describe('content lifecycle hook (core)', () => {
         const placeholder = panel.view.content.element;
         expect(placeholder.className).toBe('dv-content-pending');
         if (renderer === 'always') {
-            expect(placeholder.closest('.dv-render-overlay')).not.toBe(null);
+            expect(placeholder.closest('.dv-render-overlay')).not.toBeNull();
         } else {
             expect(placeholder.parentElement?.className).toContain(
                 'dv-content-container'
@@ -153,14 +153,14 @@ describe('content lifecycle hook (core)', () => {
         expect(part.layouts.length).toBeGreaterThan(0);
         expect(panel.view.content).toBe(part);
         expect(events).toEqual([true]);
-        expect(panel.group.element.querySelector('.dv-content-pending')).toBe(
-            null
-        );
+        expect(
+            panel.group.element.querySelector('.dv-content-pending')
+        ).toBeNull();
         expect(document.querySelectorAll('.dv-content-pending')).toHaveLength(
             0
         );
         if (renderer === 'always') {
-            expect(part.element.closest('.dv-render-overlay')).not.toBe(null);
+            expect(part.element.closest('.dv-render-overlay')).not.toBeNull();
         } else {
             expect(
                 part.element.parentElement?.classList.contains(
@@ -184,7 +184,7 @@ describe('content lifecycle hook (core)', () => {
         expect(b.api.isVisible).toBe(true);
         a.api.createContent();
         const [part] = created('a');
-        expect(part.element.parentElement).toBe(null);
+        expect(part.element.parentElement).toBeNull();
         a.api.setActive();
         expect(part.element.parentElement?.className).toContain(
             'dv-content-container'
@@ -210,13 +210,13 @@ describe('content lifecycle hook (core)', () => {
         expect(panel.api.isContentCreated).toBe(false);
         expect(
             panel.view.content.element.closest('.dv-render-overlay')
-        ).not.toBe(null);
+        ).not.toBeNull();
 
         panel.api.createContent();
         expect(created('a')).toHaveLength(2);
         const second = created('a')[1];
         expect(second).not.toBe(first);
-        expect(second.element.closest('.dv-render-overlay')).not.toBe(null);
+        expect(second.element.closest('.dv-render-overlay')).not.toBeNull();
         dockview.dispose();
         expect(second.disposed).toBe(true);
     });
@@ -297,7 +297,7 @@ describe('content lifecycle hook (core)', () => {
         dockview.addFloatingGroup(a);
         a.api.createContent();
         const [part] = created('a');
-        expect(part.element.closest('.dv-render-overlay')).not.toBe(null);
+        expect(part.element.closest('.dv-render-overlay')).not.toBeNull();
         expect(document.querySelectorAll('.dv-content-pending')).toHaveLength(
             0
         );
@@ -346,7 +346,7 @@ describe('content lifecycle hook (core)', () => {
         b.api.createContent();
         const [part] = created('b');
         const overlay = part.element.closest('.dv-render-overlay');
-        expect(overlay).not.toBe(null);
+        expect(overlay).not.toBeNull();
         // the popout has its own render container, not the main one
         expect(
             dockview.overlayRenderContainer.element.contains(part.element)
