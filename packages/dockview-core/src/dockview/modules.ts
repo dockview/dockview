@@ -23,6 +23,7 @@ import {
     IAdvancedOverflowService,
     IAutoHideEdgeGroupService,
     IAutoEdgeGroupService,
+    IContentLifecycleService,
     IContextMenuService,
     IDndCompassService,
     IKeyboardDockingService,
@@ -54,6 +55,7 @@ export interface ServiceCollection {
     multiRowTabsService?: IMultiRowTabsService;
     pinnedTabsService?: IPinnedTabsService;
     advancedOverflowService?: IAdvancedOverflowService;
+    contentLifecycleService?: IContentLifecycleService;
 }
 
 export interface DockviewModule<THost = unknown> {

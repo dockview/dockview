@@ -446,6 +446,12 @@ export interface DockviewOptions {
     popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
+    /**
+     * Called for each panel as it is added or restored, before its content is
+     * created. Return `true` to leave the content uncreated until
+     * `panel.api.createContent()` is called. Read each time a panel is added.
+     */
+    deferContent?: (panel: IDockviewPanel) => boolean;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -874,6 +880,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         popoutWindowFeatures: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
+        deferContent: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,
