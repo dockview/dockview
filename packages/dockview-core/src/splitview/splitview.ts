@@ -748,8 +748,13 @@ export class Splitview {
                 // this drag starts from its saved sizes
                 this._sashDrag?.end();
 
-                if (this.isSashDoubleTap(sash, event)) {
-                    this.onSashDoubleClick(sash, event.shiftKey);
+                // A double tap that evens something replaces the drag. One
+                // that can't (double-click off, locked, nothing to even)
+                // is an ordinary press, so the drag still starts.
+                if (
+                    this.isSashDoubleTap(sash, event) &&
+                    this.onSashDoubleClick(sash, event.shiftKey)
+                ) {
                     return;
                 }
 
@@ -1102,12 +1107,12 @@ export class Splitview {
         return undefined;
     }
 
-    private onSashDoubleClick(sash: HTMLElement, shiftKey: boolean): void {
+    /** @returns whether any size changed */
+    private onSashDoubleClick(sash: HTMLElement, shiftKey: boolean): boolean {
         if (shiftKey) {
-            this.distributeSashViews();
-            return;
+            return this.distributeSashViews();
         }
-        this.evenSashNeighbours(
+        return this.evenSashNeighbours(
             firstIndex(this.sashes, (s) => s.container === sash)
         );
     }

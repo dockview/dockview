@@ -390,6 +390,62 @@ describe('sash double tap', () => {
         expect(sizes(splitview)).toEqual([150, 250]);
     });
 
+    function press(sash: HTMLElement, x: number) {
+        const down = new MouseEvent('pointerdown', { clientX: x });
+        Object.defineProperty(down, 'pointerType', { value: 'touch' });
+        fireEvent(sash, down);
+    }
+
+    function dragTo(x: number) {
+        fireEvent(document, new MouseEvent('pointermove', { clientX: x }));
+        fireEvent(document, new MouseEvent('pointerup', { clientX: x }));
+    }
+
+    test("a second tap that can't even anything still starts a drag", () => {
+        const time = clock();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [100, 300], {
+            disableSashDoubleClick: true,
+        });
+        const sash = sashes()[0];
+
+        click(sash, 100, 'touch');
+        time.advance(100);
+        press(sash, 100);
+        dragTo(150);
+
+        expect(sizes(splitview)).toEqual([150, 250]);
+    });
+
+    test('a second tap on views already even still starts a drag', () => {
+        const time = clock();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        const sash = sashes()[0];
+
+        click(sash, 200, 'touch');
+        time.advance(100);
+        press(sash, 200);
+        dragTo(250);
+
+        expect(sizes(splitview)).toEqual([250, 150]);
+    });
+
+    test('a second tap on a locked splitview starts nothing', () => {
+        const time = clock();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes, ends } = horizontal(views, [100, 300]);
+        splitview.disabled = true;
+        const sash = sashes()[0];
+
+        click(sash, 100, 'touch');
+        time.advance(100);
+        click(sash, 100, 'touch');
+
+        expect(sizes(splitview)).toEqual([100, 300]);
+        expect(ends()).toBe(0);
+    });
+
     test('mouse pointerdowns never make a double tap', () => {
         const time = clock();
         const views = [new TestView(), new TestView()];
