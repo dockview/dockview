@@ -782,8 +782,7 @@ export class Splitview {
 
                 //
                 const sizes = this.viewItems.map((x) => x.size);
-                // what a cancelled drag puts back: each view's visibility,
-                // and the size a hidden view keeps for when it is shown
+                // restored if the drag is cancelled
                 const visibleAtStart = this.viewItems.map((x) => x.visible);
                 const cachedSizesAtStart = this.viewItems.map(
                     (x) => x.cachedVisibleSize
@@ -965,14 +964,13 @@ export class Splitview {
 
                 // Escape, or the browser taking the pointer away, puts the
                 // views back as they were when the drag started. Nothing is
-                // saved or reported: the layout is unchanged.
+                // saved or reported.
                 const cancel = () => {
                     pendingDelta = undefined;
                     stop();
 
                     if (this.viewItems.length !== sizes.length) {
-                        // views were added or removed mid-drag, so the start
-                        // sizes no longer describe them
+                        // views were added or removed mid-drag
                         return;
                     }
 
@@ -986,24 +984,22 @@ export class Splitview {
                     }
                     this._lastSashTap = undefined;
 
-                    this.viewItems.forEach((item, i) => {
+                    for (let i = 0; i < this.viewItems.length; i++) {
+                        const item = this.viewItems[i];
                         if (visibleAtStart[i]) {
                             item.setVisible(true);
                             item.size = sizes[i];
                         } else {
                             item.setVisible(false, cachedSizesAtStart[i]);
                         }
-                    });
-                    // The start sizes fill the splitview as it was. If it
-                    // was resized during the drag, the difference is spread
-                    // as on any layout; otherwise this changes nothing.
+                    }
+                    // in case the splitview was resized during the drag
                     this.distributeEmptySpace();
                     this.layoutViews();
                 };
 
                 const onPointerCancel = (event: PointerEvent) => {
-                    // another finger's touch taken over by the browser (a
-                    // scroll in a panel, say) leaves this drag alone
+                    // e.g. another finger's touch becoming a scroll
                     if (event.pointerId !== pointerId) {
                         return;
                     }
@@ -1014,7 +1010,6 @@ export class Splitview {
                     if (event.key !== 'Escape') {
                         return;
                     }
-                    // the press cancels the drag and goes no further
                     event.preventDefault();
                     event.stopPropagation();
                     cancel();
