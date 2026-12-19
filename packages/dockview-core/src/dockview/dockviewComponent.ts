@@ -1803,6 +1803,7 @@ export class DockviewComponent
             margin: themeSettingsOf(options.theme).gap,
             className: options.className,
             visibilityDistribution: options.visibilityDistribution,
+            disableSashDoubleClick: options.disableSashDoubleClick,
         });
 
         this._options = options;
@@ -3185,7 +3186,9 @@ export class DockviewComponent
             orientation,
             this.gridview.locked,
             this.themeSettings.gap,
-            this.gridview.visibilityDistribution
+            this.gridview.visibilityDistribution,
+            // shared, so `updateOptions` reaches open windows as it is
+            this.gridview.sashSettings
         );
     }
 

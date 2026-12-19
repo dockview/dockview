@@ -63,6 +63,15 @@ export interface SplitViewOptions {
     disableSashDoubleClick?: boolean;
 }
 
+/**
+ * Sash behaviour a splitview reads each time it is used. A gridview shares
+ * one object among all its splitviews (and dockview among its floating and
+ * popout gridviews), so a change reaches every row and column at once.
+ */
+export interface SashSettings {
+    disableSashDoubleClick: boolean;
+}
+
 export enum LayoutPriority {
     Low = 'low', // view is offered space last
     High = 'high', // view is offered space first
@@ -212,7 +221,7 @@ export class Splitview {
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
-    private _disableSashDoubleClick = false;
+    private readonly _sashSettings: SashSettings;
     /**
      * The last touch or pen tap on a sash, to detect a double tap from two
      * `pointerdown`s: mobile Safari doesn't reliably fire `dblclick`.
@@ -373,11 +382,12 @@ export class Splitview {
     }
 
     get disableSashDoubleClick(): boolean {
-        return this._disableSashDoubleClick;
+        return this._sashSettings.disableSashDoubleClick;
     }
 
+    /** Writes the settings object, so a shared one changes for every user. */
     set disableSashDoubleClick(value: boolean) {
-        this._disableSashDoubleClick = value;
+        this._sashSettings.disableSashDoubleClick = value;
     }
 
     get margin(): number {
@@ -441,15 +451,23 @@ export class Splitview {
         toggleClass(this.element, 'dv-splitview-has-margin', value !== 0);
     }
 
+    /**
+     * @param sashSettings a settings object to read by reference, shared
+     * with other splitviews; without one the splitview keeps its own, from
+     * `options`
+     */
     constructor(
         private readonly container: HTMLElement,
-        options: SplitViewOptions
+        options: SplitViewOptions,
+        sashSettings?: SashSettings
     ) {
         this._orientation = options.orientation ?? Orientation.VERTICAL;
         this.element = this.createContainer();
 
         this.margin = options.margin ?? 0;
-        this._disableSashDoubleClick = !!options.disableSashDoubleClick;
+        this._sashSettings = sashSettings ?? {
+            disableSashDoubleClick: !!options.disableSashDoubleClick,
+        };
 
         this._proportionalLayout =
             options.proportionalLayout === undefined
@@ -1055,7 +1073,7 @@ export class Splitview {
     private canDoubleClickSash(sashIndex: number): boolean {
         return (
             !this._disabled &&
-            !this._disableSashDoubleClick &&
+            !this._sashSettings.disableSashDoubleClick &&
             sashIndex >= 0 &&
             sashIndex < this.sashes.length
         );

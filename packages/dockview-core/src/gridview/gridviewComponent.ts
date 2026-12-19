@@ -123,6 +123,7 @@ export class GridviewComponent
             disableAutoResizing: options.disableAutoResizing,
             className: options.className,
             visibilityDistribution: options.visibilityDistribution,
+            disableSashDoubleClick: options.disableSashDoubleClick,
         });
 
         this._options = options;
