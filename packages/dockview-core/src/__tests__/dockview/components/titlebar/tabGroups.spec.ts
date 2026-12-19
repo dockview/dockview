@@ -380,6 +380,32 @@ describe('TabGroupManager', () => {
 
             expect(callbacks.onChipContextMenu).toHaveBeenCalledWith(tg, event);
         });
+
+        test('a host preventDefault on a custom chip vetoes the chip menu (DV-134)', () => {
+            const tabs = [createTab('p1')];
+            const tg = makeGroup('g1', ['p1']);
+            const chip = mockChipRenderer();
+            const inner = document.createElement('span');
+            chip.element.appendChild(inner);
+            inner.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            const { manager, callbacks } = createManager({
+                tabs,
+                tabGroups: [tg],
+                createChip: () => chip,
+            });
+
+            manager.update();
+
+            inner.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+
+            expect(callbacks.onChipContextMenu).not.toHaveBeenCalled();
+        });
     });
 
     describe('built-in chip interactions', () => {
