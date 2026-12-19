@@ -237,8 +237,9 @@ class EdgeGroupController extends CompositeDisposable {
         return this.group.model.getPanelForTab(target);
     }
 
-    /** Whether `target` is an interactive control nested inside a strip tab
-     *  (not the tab itself). */
+    /** Whether `target` is an interactive control nested inside a strip tab's
+     *  content. A control that wraps the whole content (a tab renderer whose
+     *  root is a `<button>`) is the tab itself, so a click on it still peeks. */
     private _isTabControl(target: EventTarget | null): boolean {
         if (!(target instanceof Element)) {
             return false;
@@ -247,7 +248,19 @@ class EdgeGroupController extends CompositeDisposable {
             'button, a[href], input, select, textarea, [role="button"]'
         );
         const tab = target.closest('.dv-tab');
-        return !!control && !!tab && control !== tab && tab.contains(control);
+        if (!control || !tab || control === tab || !tab.contains(control)) {
+            return false;
+        }
+        // Climb to the renderer root (the tab's child). Any wrapper on the way
+        // that holds something besides the control means it is nested.
+        let node: Element = control;
+        while (node.parentElement && node.parentElement !== tab) {
+            if (node.parentElement.childElementCount > 1) {
+                return true;
+            }
+            node = node.parentElement;
+        }
+        return false;
     }
 
     /** Click/activate a tab: hide if it's the peeked one, switch if a different

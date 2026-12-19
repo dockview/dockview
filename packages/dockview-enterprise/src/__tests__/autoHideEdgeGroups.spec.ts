@@ -236,6 +236,9 @@ describe('auto-hide edge groups', () => {
                 defaultTabComponent: 'custom',
                 createTabComponent: () => {
                     const element = document.createElement('div');
+                    const label = document.createElement('span');
+                    label.textContent = 'Explorer';
+                    element.appendChild(label);
                     const button = document.createElement('button');
                     button.className = 'custom-tab-button';
                     button.addEventListener('click', onClick);
@@ -259,6 +262,43 @@ describe('auto-hide edge groups', () => {
 
             expect(onClick).toHaveBeenCalledTimes(1);
             expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test.each([
+            ['the renderer root', false],
+            ['a wrapper around the whole renderer', true],
+        ])('a tab whose content is a <button> (%s) still peeks', (_name, wrapped) => {
+            const d = make(true, {
+                defaultTabComponent: 'custom',
+                createTabComponent: () => {
+                    const button = document.createElement('button');
+                    button.className = 'custom-tab-root';
+                    button.textContent = 'Explorer';
+                    let element: HTMLElement = button;
+                    if (wrapped) {
+                        element = document.createElement('div');
+                        element.appendChild(button);
+                    }
+                    return {
+                        element,
+                        init: () => {
+                            // noop
+                        },
+                    };
+                },
+            });
+            collapsedEdgeWithPanel(d);
+
+            const button =
+                tabs(d)[0].querySelector<HTMLElement>('.custom-tab-root');
+            if (!button) {
+                throw new Error('expected the custom tab button');
+            }
+            fireEvent.click(button);
+
+            expect(peek()).toBeTruthy();
 
             d.dispose();
         });
