@@ -183,6 +183,53 @@ describe('a live sash drag lays out at most once per frame', () => {
         // view 2's maximum (250) stops the sash before view 1's minimum
         expect(sizes(splitview)).toEqual([150, 250]);
     });
+    test('a second pointer on a sash finishes the drag in progress first', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const ends: number[][] = [];
+        splitview.onDidSashEnd(() => ends.push(sizes(splitview)));
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 250, clientY: 0 })
+        );
+        expect(frames.pending()).toBe(1);
+
+        // another finger on the second sash
+        fireEvent(
+            sashes()[1],
+            new MouseEvent('pointerdown', { clientX: 400, clientY: 0 })
+        );
+
+        // the first drag ended at its last position, saved and reported
+        expect(ends).toEqual([[250, 150, 200]]);
+        expect(splitview.proportions).toEqual([
+            250 / 600,
+            150 / 600,
+            200 / 600,
+        ]);
+        expect(frames.pending()).toBe(0);
+
+        // the second drag starts from those sizes
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 450, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 450, clientY: 0 })
+        );
+        expect(ends).toEqual([
+            [250, 150, 200],
+            [250, 200, 150],
+        ]);
+    });
+
     test('disposing during a drag cancels the frame and stops listening', () => {
         const frames = mockAnimationFrames();
         const views = [new TestView(), new TestView()];

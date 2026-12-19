@@ -187,8 +187,12 @@ export class Splitview {
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
-    /** Stops the sash drag in progress, if any, without applying it. */
-    private _stopSashDrag: (() => void) | undefined = undefined;
+    /**
+     * The sash drag in progress, if any: `end` finishes it as a release
+     * does, `stop` drops it where it is (on dispose).
+     */
+    private _sashDrag: { end: () => void; stop: () => void } | undefined =
+        undefined;
     private _margin = 0;
 
     private readonly _onDidSashEnd = new Emitter<void>();
@@ -634,6 +638,11 @@ export class Splitview {
             sash.className = 'dv-sash';
 
             const onPointerStart = (event: PointerEvent) => {
+                // a second pointer on a sash (another finger) finishes the
+                // drag in progress first, so its sizes are saved and
+                // reported, and this drag starts from them
+                this._sashDrag?.end();
+
                 for (const item of this.viewItems) {
                     item.enabled = false;
                 }
@@ -788,7 +797,7 @@ export class Splitview {
                     doc.removeEventListener('pointercancel', end);
                     doc.removeEventListener('contextmenu', end);
 
-                    this._stopSashDrag = undefined;
+                    this._sashDrag = undefined;
                 };
 
                 const end = () => {
@@ -804,8 +813,7 @@ export class Splitview {
                     this._onDidSashEnd.fire(undefined);
                 };
 
-                this._stopSashDrag?.();
-                this._stopSashDrag = stop;
+                this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
@@ -1689,7 +1697,7 @@ export class Splitview {
     public dispose(): void {
         // a drag in progress stops where it is: its pending frame is
         // cancelled and its document listeners removed
-        this._stopSashDrag?.();
+        this._sashDrag?.stop();
 
         this._onDidSashEnd.dispose();
         this._onDidAddView.dispose();
