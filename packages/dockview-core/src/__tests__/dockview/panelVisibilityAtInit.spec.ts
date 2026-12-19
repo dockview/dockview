@@ -412,6 +412,21 @@ describe('edge group collapse and peek visibility (DV-121)', () => {
         expect(seen.e1).toEqual([true, false]);
     });
 
+    test('hiding a peeking edge group hides its panel, and showing it again shows it', () => {
+        withLeftEdge(['e1']);
+        const edge = leftEdge();
+        edge.api.collapse();
+        dockview.setEdgeGroupPeeking(edge, true);
+        seen.e1 = [];
+
+        dockview.setEdgeGroupVisible('left', false);
+        expect(panel('e1').api.isVisible).toBe(false);
+
+        dockview.setEdgeGroupVisible('left', true);
+        expect(panel('e1').api.isVisible).toBe(true);
+        expect(seen.e1).toEqual([false, true]);
+    });
+
     test('hiding an edge group hides its panel and the group', () => {
         withLeftEdge(['e1']);
         const edge = leftEdge();

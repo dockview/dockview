@@ -3802,6 +3802,9 @@ export class DockviewComponent
         const group = this._edgeGroupService?.get(position);
         if (group) {
             this.syncEdgeGroupVisibility(group);
+            // a collapsed group is already hidden, so only a peeking panel
+            // changes here and the group fires nothing
+            group.activePanel?.updateVisibility();
         }
     }
 

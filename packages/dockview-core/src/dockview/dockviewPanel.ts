@@ -289,8 +289,8 @@ export class DockviewPanel
 
     /**
      * Whether the panel is on screen in the layout: the active panel of a
-     * visible group, or of a collapsed edge group that is peeking. A collapsed
-     * or hidden edge group reports `isVisible: false` itself.
+     * visible group, or of a shown, collapsed edge group that is peeking. A
+     * collapsed or hidden edge group reports `isVisible: false` itself.
      */
     private computeIsVisible(): boolean {
         const group = this._group;
@@ -300,7 +300,12 @@ export class DockviewPanel
         if (group.api.isVisible) {
             return true;
         }
-        return group.api.location.type === 'edge' && group.api.isPeeking();
+        const location = group.api.location;
+        return (
+            location.type === 'edge' &&
+            group.api.isPeeking() &&
+            this.accessor.isEdgeGroupVisible(location.position)
+        );
     }
 
     updateVisibility(): void {
