@@ -395,6 +395,34 @@ describe('content lifecycle hook (core)', () => {
         expect(panelOf(dockview, 'a').api.isContentCreated).toBe(false);
         dockview.dispose();
     });
+
+    test('deferContent sees the panel title, params and restored pin', () => {
+        const seen: { title?: string; k?: unknown; pinned?: boolean }[] = [];
+        const dockview = create({
+            deferContent: (panel) => {
+                seen.push({
+                    title: panel.title,
+                    k: panel.params?.k,
+                    pinned: panel.toJSON().pinned,
+                });
+                return false;
+            },
+        });
+        dockview.addPanel({
+            id: 'a',
+            component: 'x',
+            title: 'Logs',
+            params: { k: 1 },
+        });
+        expect(seen).toEqual([{ title: 'Logs', k: 1, pinned: undefined }]);
+
+        const json = dockview.toJSON();
+        json.panels.a.pinned = true;
+        seen.length = 0;
+        dockview.fromJSON(json);
+        expect(seen).toEqual([{ title: 'Logs', k: 1, pinned: true }]);
+        dockview.dispose();
+    });
 });
 
 describe('content lifecycle hook: a module deciding lazily', () => {

@@ -143,6 +143,8 @@ export class DockviewPanel
 
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
+        // set before the deferContent decision, which may read the title
+        this.setTitle(params.title);
 
         this.view.init(
             {
@@ -152,8 +154,6 @@ export class DockviewPanel
             },
             { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
         );
-
-        this.setTitle(params.title);
     }
 
     createContent(): void {
