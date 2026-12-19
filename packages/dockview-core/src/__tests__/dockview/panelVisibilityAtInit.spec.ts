@@ -175,6 +175,26 @@ describe('panel isVisible at init (DV-122)', () => {
         expect(seen.p1).toEqual([false, true, false, true]);
     });
 
+    test('a group hidden by a maximized group hides its panel until the maximize ends', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const p1 = dockview.getGroupPanel('p1');
+        const p2 = dockview.getGroupPanel('p2');
+        seen.p2 = [];
+
+        p1?.group.api.maximize();
+        expect(p2?.api.isVisible).toBe(false);
+        expect(seen.p2).toEqual([false]);
+
+        p1?.group.api.exitMaximized();
+        expect(p2?.api.isVisible).toBe(true);
+        expect(seen.p2).toEqual([false, true]);
+    });
+
     test('a panel made active in a hidden group stays hidden', () => {
         dockview.addPanel({ id: 'p1', component: 'x' });
         dockview.addPanel({
