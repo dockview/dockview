@@ -394,8 +394,6 @@ export class GridviewComponent
             isVisible: true,
         });
 
-        // An exact size takes its space from the reference panel first, then
-        // outward, rather than from the end of the row.
         this.doAddGroup(
             view,
             relativeLocation,
