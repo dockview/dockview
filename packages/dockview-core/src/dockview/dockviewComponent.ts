@@ -3449,10 +3449,9 @@ export class DockviewComponent
         height: number,
         forceResize?: boolean | undefined
     ): void {
-        // A zero size is no size: keep the last usable one rather than
-        // clamping the shell and the grid to their minimums. Before the first
-        // usable size there is nothing to keep, and sizes asked for meanwhile
-        // are held by the splitviews until it arrives.
+        // A zero size (a hidden tab, a collapsed parent) keeps the last real
+        // one, so the groups aren't clamped to their minimums. Before the
+        // first real size the splitviews hold any sizes asked for.
         if (
             (width <= 0 || height <= 0) &&
             !this._inShellLayout &&
@@ -3489,10 +3488,8 @@ export class DockviewComponent
     }
 
     /**
-     * The size to lay a restored grid out at. Before the first usable size
-     * that is the size it was saved at: the current size is clamped to the
-     * groups' minimums, and a change made before the real size arrives would
-     * save those clamped sizes as proportions.
+     * The size to lay a restored grid out at: the size it was saved at,
+     * until the component has had a real size of its own.
      */
     private sizeToRestoreAt(grid: { width: number; height: number }): {
         width: number;
