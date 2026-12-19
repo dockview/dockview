@@ -39,8 +39,8 @@ function resolveOptions(o: EdgeGroupPeekOptions | undefined): {
  *   container is reparented out (state preserved) and the grid is not reflowed.
  * - **Click the same tab again**, or **click outside** the strip+peek, or
  *   **Esc** → hide. Clicking empty space inside the tab strip does nothing.
- * - **Pin** → re-dock (expand) the group. There is no title-bar Close: an X
- *   on an overlay reads as "dismiss", so panels close from their tab.
+ * - **Pin** → re-dock (expand) the group. Panels close from their tab; an X
+ *   on the overlay would read as "dismiss".
  *
  * Both render modes slide out: it reparents the content container (not the
  * panel content). For `onlyWhenVisible` the content rides inside it; for
@@ -85,9 +85,9 @@ class EdgeGroupController extends CompositeDisposable {
             if (!panel || !this._gate()) {
                 return;
             }
-            // A control inside the tab (the default renderer's close button, a
-            // <button> in a custom renderer) does its own thing; peeking here
-            // would preventDefault it, so the tab's close would never close.
+            // A control inside the tab (the close button, a <button> in a
+            // custom renderer) handles its own click. Peeking would
+            // preventDefault it, and the close would never run.
             if (this._isTabControl(target)) {
                 return;
             }
@@ -120,9 +120,8 @@ class EdgeGroupController extends CompositeDisposable {
             }),
             // Switching the active tab: re-point whichever title bar is showing
             // (peek or docked) at the new panel, and re-anchor `always` content.
-            // A closed peeked panel dismisses the peek rather than leaving it
-            // open on a neighbour or on an empty group. The active panel
-            // changes before the removal event when other panels remain.
+            // Closing the peeked panel dismisses the peek. With other panels
+            // left, the active panel changes before the removal event.
             this.group.api.onDidActivePanelChange(() => {
                 this._closePeekIfPanelGone();
                 const next = this.group.activePanel;

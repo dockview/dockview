@@ -64,6 +64,13 @@ describe('auto-hide edge groups', () => {
         d.getEdgeGroupPanel('left')!.element;
     const tabs = (d: DockviewComponent): HTMLElement[] =>
         Array.from(strip(d).querySelectorAll('.dv-tab'));
+    const closeButton = (tab: HTMLElement): HTMLElement => {
+        const button = tab.querySelector<HTMLElement>('.dv-default-tab-action');
+        if (!button) {
+            throw new Error('expected a close button');
+        }
+        return button;
+    };
 
     afterEach(() => {
         container.remove();
@@ -101,7 +108,7 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('the peek has a title bar with the title, a pin and a close button', () => {
+    test('the peek has a title bar with the title and a pin button', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d, 'Explorer');
         d.api.peekEdgeGroup('left', true);
@@ -132,15 +139,6 @@ describe('auto-hide edge groups', () => {
     });
 
     describe('closing from a strip tab', () => {
-        const closeButton = (tab: HTMLElement): HTMLElement => {
-            const button = tab.querySelector<HTMLElement>(
-                '.dv-default-tab-action'
-            );
-            if (!button) {
-                throw new Error('expected a close button');
-            }
-            return button;
-        };
         const ids = (d: DockviewComponent): string[] =>
             d.panels.map((p) => p.id);
 
@@ -606,13 +604,7 @@ describe('auto-hide edge groups', () => {
             collapsedEdgeWithPanel(d);
             d.api.pinEdgeGroup('left');
 
-            const button = tabs(d)[0].querySelector<HTMLElement>(
-                '.dv-default-tab-action'
-            );
-            if (!button) {
-                throw new Error('expected a close button');
-            }
-            fireEvent.click(button);
+            fireEvent.click(closeButton(tabs(d)[0]));
 
             expect(d.panels.find((p) => p.id === 'p1')).toBeUndefined();
 
