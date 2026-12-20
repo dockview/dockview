@@ -228,6 +228,11 @@ export class SplitviewComponent
                 options.visibilityDistribution ?? 'last';
         }
 
+        if ('disableSashDoubleClick' in options) {
+            this.splitview.disableSashDoubleClick =
+                !!options.disableSashDoubleClick;
+        }
+
         this.splitview.layout(
             this.splitview.size,
             this.splitview.orthogonalSize
@@ -407,6 +412,7 @@ export class SplitviewComponent
             styles: this.options.styles,
             margin: this.options.margin,
             visibilityDistribution: this.options.visibilityDistribution,
+            disableSashDoubleClick: this.options.disableSashDoubleClick,
             descriptor: {
                 size,
                 views: views.map((view) => {

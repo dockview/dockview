@@ -68,6 +68,7 @@ export class PaneviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() hideBorders?: boolean;
     @Input() debug?: boolean;
     @Input() disableAutoResizing?: boolean;
+    @Input() disableSashDoubleClick?: boolean;
 
     @Output() ready = new EventEmitter<PaneviewAngularReadyEvent>();
     @Output() drop = new EventEmitter<PaneviewDidDropEvent>();

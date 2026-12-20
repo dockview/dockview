@@ -9,6 +9,7 @@ import {
     Orientation,
     Sizing,
     type VisibilityDistribution,
+    type SashSettings,
 } from '../splitview/splitview';
 import { tail } from '../array';
 import { LeafNode } from './leafNode';
@@ -46,7 +47,8 @@ function cloneNode<T extends Node>(
             orthogonalSize,
             node.disabled,
             node.margin,
-            node.visibilityDistribution
+            node.visibilityDistribution,
+            node.sashSettings
         );
 
         for (let i = node.children.length - 1; i >= 0; i--) {
@@ -86,7 +88,8 @@ function flipNode<T extends Node>(
             orthogonalSize,
             node.disabled,
             node.margin,
-            node.visibilityDistribution
+            node.visibilityDistribution,
+            node.sashSettings
         );
 
         let totalSize = 0;
@@ -397,6 +400,12 @@ export class Gridview implements IDisposable {
     private _locked = false;
     private _margin = 0;
     private _visibilityDistribution: VisibilityDistribution = 'last';
+    /**
+     * Read by reference by every branch's splitview, so a change reaches
+     * every row and column at once. Dockview passes its main gridview's
+     * object to its floating and popout gridviews, so they follow too.
+     */
+    readonly sashSettings: SashSettings;
     private _maximizedNode:
         | { leaf: LeafNode; hiddenOnMaximize: LeafNode[] }
         | undefined = undefined;
@@ -500,6 +509,14 @@ export class Gridview implements IDisposable {
     set visibilityDistribution(value: VisibilityDistribution) {
         this._visibilityDistribution = value;
         this.root.visibilityDistribution = value;
+    }
+
+    get disableSashDoubleClick(): boolean {
+        return this.sashSettings.disableSashDoubleClick;
+    }
+
+    set disableSashDoubleClick(value: boolean) {
+        this.sashSettings.disableSashDoubleClick = value;
     }
 
     maximizedView(): IGridView | undefined {
@@ -665,7 +682,8 @@ export class Gridview implements IDisposable {
             this.root.orthogonalSize,
             this.locked,
             this.margin,
-            this.visibilityDistribution
+            this.visibilityDistribution,
+            this.sashSettings
         );
     }
 
@@ -762,6 +780,7 @@ export class Gridview implements IDisposable {
                 this.locked,
                 this.margin,
                 this.visibilityDistribution,
+                this.sashSettings,
                 children
             );
         } else {
@@ -853,7 +872,8 @@ export class Gridview implements IDisposable {
             this.root.size,
             this.locked,
             this.margin,
-            this.visibilityDistribution
+            this.visibilityDistribution,
+            this.sashSettings
         );
 
         if (oldRoot.children.length === 0) {
@@ -990,10 +1010,13 @@ export class Gridview implements IDisposable {
         orientation: Orientation,
         locked?: boolean,
         margin?: number,
-        visibilityDistribution?: VisibilityDistribution
+        visibilityDistribution?: VisibilityDistribution,
+        sashSettings?: SashSettings
     ) {
         this.element = document.createElement('div');
         this.element.className = 'dv-grid-view';
+
+        this.sashSettings = sashSettings ?? { disableSashDoubleClick: false };
 
         this._locked = locked ?? false;
         this._margin = margin ?? 0;
@@ -1007,7 +1030,8 @@ export class Gridview implements IDisposable {
             0,
             this.locked,
             this.margin,
-            this.visibilityDistribution
+            this.visibilityDistribution,
+            this.sashSettings
         );
     }
 
@@ -1119,7 +1143,8 @@ export class Gridview implements IDisposable {
                 parent.orthogonalSize,
                 this.locked,
                 this.margin,
-                this.visibilityDistribution
+                this.visibilityDistribution,
+                this.sashSettings
             );
             grandParent
                 .replaceChildWith(parentIndex, [

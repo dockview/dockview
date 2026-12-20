@@ -54,6 +54,28 @@ export interface SplitViewOptions {
     styles?: ISplitviewStyles;
     margin?: number;
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the views on either side of it
+     * evenly, and shift-double-click shares the space of every resizable
+     * view evenly.
+     */
+    disableSashDoubleClick?: boolean;
+}
+
+/**
+ * Sash behaviour a splitview reads each time it is used. A gridview shares
+ * one object among all its splitviews (and dockview among its floating and
+ * popout gridviews), so a change reaches every row and column at once.
+ */
+export interface SashSettings {
+    disableSashDoubleClick: boolean;
+    /**
+     * A double-click looks past fixed-size views (as well as hidden ones) for
+     * the views it evens, instead of doing nothing. A paneview sets it, so a
+     * collapsed pane between two expanded ones doesn't block the double-click.
+     */
+    skipFixedSashNeighbours?: boolean;
 }
 
 export enum LayoutPriority {
@@ -166,6 +188,11 @@ export interface ISplitViewDescriptor {
     }[];
 }
 
+/** Two taps on a sash at most this many ms apart make a double tap. */
+const DOUBLE_TAP_TIME = 300;
+/** Two taps on a sash at most this many px apart make a double tap. */
+const DOUBLE_TAP_DISTANCE = 10;
+
 /** The size a view takes on screen: its size, or 0 while it is hidden. */
 function shownSize(item: ViewItem): number {
     return item.visible ? item.size : 0;
@@ -200,6 +227,14 @@ export class Splitview {
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
+    private readonly _sashSettings: SashSettings;
+    /**
+     * The last touch or pen tap on a sash, to detect a double tap from two
+     * `pointerdown`s: mobile Safari doesn't reliably fire `dblclick`.
+     */
+    private _lastSashTap:
+        | { sash: HTMLElement; time: number; x: number; y: number }
+        | undefined;
     /**
      * The sash drag in progress, if any: `end` finishes it as a release
      * does, `stop` drops it where it is (on dispose).
@@ -352,6 +387,15 @@ export class Splitview {
         toggleClass(this.element, 'dv-splitview-disabled', value);
     }
 
+    get disableSashDoubleClick(): boolean {
+        return this._sashSettings.disableSashDoubleClick;
+    }
+
+    /** Writes the settings object, so a shared one changes for every user. */
+    set disableSashDoubleClick(value: boolean) {
+        this._sashSettings.disableSashDoubleClick = value;
+    }
+
     get margin(): number {
         return this._margin;
     }
@@ -413,14 +457,23 @@ export class Splitview {
         toggleClass(this.element, 'dv-splitview-has-margin', value !== 0);
     }
 
+    /**
+     * @param sashSettings a settings object to read by reference, shared
+     * with other splitviews; without one the splitview keeps its own, from
+     * `options`
+     */
     constructor(
         private readonly container: HTMLElement,
-        options: SplitViewOptions
+        options: SplitViewOptions,
+        sashSettings?: SashSettings
     ) {
         this._orientation = options.orientation ?? Orientation.VERTICAL;
         this.element = this.createContainer();
 
         this.margin = options.margin ?? 0;
+        this._sashSettings = sashSettings ?? {
+            disableSashDoubleClick: !!options.disableSashDoubleClick,
+        };
 
         this._proportionalLayout =
             options.proportionalLayout === undefined
@@ -695,6 +748,16 @@ export class Splitview {
                 // this drag starts from its saved sizes
                 this._sashDrag?.end();
 
+                // A double tap that evens something replaces the drag. One
+                // that can't (double-click off, locked, nothing to even)
+                // is an ordinary press, so the drag still starts.
+                if (
+                    this.isSashDoubleTap(sash, event) &&
+                    this.onSashDoubleClick(sash, event.shiftKey)
+                ) {
+                    return;
+                }
+
                 for (const item of this.viewItems) {
                     item.enabled = false;
                 }
@@ -872,6 +935,21 @@ export class Splitview {
                     flush(false);
                     stop();
 
+                    // A drag that moved nothing (a click, or each click of a
+                    // double-click) is not a resize: nothing is saved or
+                    // reported.
+                    const moved =
+                        this.viewItems.length !== sizes.length ||
+                        this.viewItems.some(
+                            (item, i) => item.size !== sizes[i]
+                        );
+                    if (!moved) {
+                        return;
+                    }
+                    // a drag that resized something is not the first tap of
+                    // a double tap
+                    this._lastSashTap = undefined;
+
                     this.saveProportions();
                     this._onDidSashEnd.fire(undefined);
                 };
@@ -884,12 +962,21 @@ export class Splitview {
                 doc.addEventListener('contextmenu', end);
             };
 
+            const onDoubleClick = (event: MouseEvent) => {
+                this.onSashDoubleClick(sash, event.shiftKey);
+            };
+
             sash.addEventListener('pointerdown', onPointerStart);
+            sash.addEventListener('dblclick', onDoubleClick);
 
             const sashItem: ISashItem = {
                 container: sash,
                 disposable: () => {
                     sash.removeEventListener('pointerdown', onPointerStart);
+                    sash.removeEventListener('dblclick', onDoubleClick);
+                    if (this._lastSashTap?.sash === sash) {
+                        this._lastSashTap = undefined;
+                    }
                     sash.remove();
                 },
             };
@@ -918,6 +1005,148 @@ export class Splitview {
         }
 
         this._onDidAddView.fire(view);
+    }
+
+    /**
+     * Shares the space of the nearest visible view on each side of the sash
+     * at `sashIndex` evenly between them, within their limits, and reports
+     * it as a finished sash drag would: one layout, the proportions saved,
+     * and `onDidSashEnd`. Does nothing when the splitview is disabled
+     * (locked), sash double-click is turned off, or either view can't be
+     * resized.
+     *
+     * @returns whether any size changed
+     */
+    evenSashNeighbours(sashIndex: number): boolean {
+        if (!this.canDoubleClickSash(sashIndex)) {
+            return false;
+        }
+
+        const isFlexible = (item: ViewItem) =>
+            item.maximumSize - item.minimumSize > 0;
+        const isNeighbour = this._sashSettings.skipFixedSashNeighbours
+            ? (item: ViewItem) => item.visible && isFlexible(item)
+            : (item: ViewItem) => item.visible;
+
+        const before = this.findView(sashIndex, -1, isNeighbour);
+        const after = this.findView(sashIndex + 1, 1, isNeighbour);
+        if (!before || !after) {
+            return false;
+        }
+
+        if (!isFlexible(before) || !isFlexible(after)) {
+            return false;
+        }
+
+        const total = before.size + after.size;
+        // `before` takes half, inside its own limits and inside what
+        // `after`'s limits leave it
+        const lower = Math.max(before.minimumSize, total - after.maximumSize);
+        const upper = Math.min(before.maximumSize, total - after.minimumSize);
+        if (lower > upper) {
+            return false;
+        }
+        const size = clamp(this.roundToExtent(total / 2), lower, upper);
+        if (size === before.size) {
+            return false;
+        }
+
+        before.size = size;
+        after.size = total - size;
+
+        this.layoutViews();
+        this.saveProportions();
+        this._onDidSashEnd.fire(undefined);
+        return true;
+    }
+
+    /**
+     * Gives every resizable view an even share of the space, as
+     * {@link distributeViewSizes} does, and reports it as a finished sash
+     * drag would. Fixed-size and hidden views keep their size. Does nothing
+     * when the splitview is disabled (locked) or sash double-click is turned
+     * off.
+     *
+     * @returns whether any size changed
+     */
+    distributeSashViews(): boolean {
+        if (!this.canDoubleClickSash(0)) {
+            return false;
+        }
+
+        const previous = this.viewItems.map((item) => item.size);
+        this.distributeViewSizes();
+        const changed = this.viewItems.some(
+            (item, i) => item.size !== previous[i]
+        );
+        if (changed) {
+            this._onDidSashEnd.fire(undefined);
+        }
+        return changed;
+    }
+
+    private canDoubleClickSash(sashIndex: number): boolean {
+        return (
+            !this._disabled &&
+            !this._sashSettings.disableSashDoubleClick &&
+            sashIndex >= 0 &&
+            sashIndex < this.sashes.length
+        );
+    }
+
+    private findView(
+        from: number,
+        step: 1 | -1,
+        matches: (item: ViewItem) => boolean
+    ): ViewItem | undefined {
+        for (let i = from; i >= 0 && i < this.viewItems.length; i += step) {
+            if (matches(this.viewItems[i])) {
+                return this.viewItems[i];
+            }
+        }
+        return undefined;
+    }
+
+    /** @returns whether any size changed */
+    private onSashDoubleClick(sash: HTMLElement, shiftKey: boolean): boolean {
+        if (shiftKey) {
+            return this.distributeSashViews();
+        }
+        return this.evenSashNeighbours(
+            firstIndex(this.sashes, (s) => s.container === sash)
+        );
+    }
+
+    /**
+     * Whether this `pointerdown` is the second tap of a touch or pen double
+     * tap on `sash`: within {@link DOUBLE_TAP_TIME} ms and
+     * {@link DOUBLE_TAP_DISTANCE} px of the first. A mouse double-click comes
+     * through `dblclick` instead.
+     */
+    private isSashDoubleTap(sash: HTMLElement, event: PointerEvent): boolean {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+            return false;
+        }
+
+        const tap = {
+            sash,
+            time: performance.now(),
+            x: event.clientX,
+            y: event.clientY,
+        };
+        const last = this._lastSashTap;
+
+        if (
+            last?.sash === sash &&
+            tap.time - last.time <= DOUBLE_TAP_TIME &&
+            Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE
+        ) {
+            this._lastSashTap = undefined;
+            return true;
+        }
+
+        this._lastSashTap = tap;
+        return false;
     }
 
     distributeViewSizes(): void {

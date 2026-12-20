@@ -383,6 +383,15 @@ export interface DockviewOptions {
      * Default: `'last'`.
      */
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the groups on either side of it
+     * evenly, and shift-double-click shares the space of every resizable
+     * group in that row or column evenly. Can be changed at runtime with
+     * `updateOptions`. Applies to floating and popout windows
+     * too; never to the sashes beside edge groups.
+     */
+    disableSashDoubleClick?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
     disableFloatingGroups?: boolean;
@@ -868,6 +877,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         disableAutoResizing: undefined,
         proportionalLayout: undefined,
         visibilityDistribution: undefined,
+        disableSashDoubleClick: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,

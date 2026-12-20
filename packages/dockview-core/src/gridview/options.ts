@@ -12,6 +12,14 @@ export interface GridviewOptions {
     className?: string;
     hideBorders?: boolean;
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the views on either side of it
+     * evenly, and shift-double-click shares the space of every resizable
+     * view in that row or column evenly. Can be changed at runtime with
+     * `updateOptions`.
+     */
+    disableSashDoubleClick?: boolean;
 }
 
 export interface GridviewFrameworkOptions {
@@ -33,6 +41,7 @@ export const PROPERTY_KEYS_GRIDVIEW: (keyof GridviewOptions)[] = (() => {
         hideBorders: undefined,
         className: undefined,
         visibilityDistribution: undefined,
+        disableSashDoubleClick: undefined,
     };
 
     return Object.keys(properties) as (keyof GridviewOptions)[];

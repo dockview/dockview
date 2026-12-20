@@ -278,6 +278,7 @@ PositionResolverArgs
 PositionResolverResult
 RendererChangedEvent
 ResolvedDockviewThemeSettings
+SashSettings
 SashState
 SerializedDockview
 SerializedDockviewGroup

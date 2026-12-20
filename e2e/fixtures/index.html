@@ -421,6 +421,18 @@
                     // `maxRows`) so the multi-row cap reflow can be exercised.
                     setOverflow: (overflow) =>
                         dockview.updateOptions({ overflow }),
+                    // Sash double-click (DV-133): turn it off or on at
+                    // runtime, and count layout changes from now on.
+                    setDisableSashDoubleClick: (value) =>
+                        dockview.updateOptions({
+                            disableSashDoubleClick: value,
+                        }),
+                    countLayoutChanges: () => {
+                        window.__layoutChanges = 0;
+                        dockview.onDidLayoutChange(() => {
+                            window.__layoutChanges++;
+                        });
+                    },
                     // Move the active/first group's header — drives vertical
                     // (edge-style) headers for the multi-row column-wrap tests.
                     setHeaderPosition: (position) => {
