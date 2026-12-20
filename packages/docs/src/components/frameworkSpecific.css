@@ -68,6 +68,15 @@
   flex-shrink: 0;
 }
 
+.framework-selector-wrapper--toc {
+  align-items: flex-start;
+}
+
+.framework-selector-wrapper--toc .framework-selector-label {
+  color: var(--ifm-color-emphasis-600);
+  opacity: 1;
+}
+
 .framework-selector-label {
   font-size: 0.7rem;
   font-weight: 600;

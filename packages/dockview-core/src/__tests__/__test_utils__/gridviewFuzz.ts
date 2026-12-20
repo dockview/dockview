@@ -119,6 +119,11 @@ export function runGridviewFuzz(seed: number): void {
         items[Math.floor(random() * items.length)];
     const between = (min: number, max: number): number =>
         min + Math.floor(random() * (max - min + 1));
+    // undersized layouts draw from their own stream so they don't change
+    // the other operations a seed produces
+    const undersizedRandom = mulberry32(seed ^ 0x5eed);
+    const undersizedSize = (): number =>
+        undersizedRandom() < 0.5 ? 0 : 1 + Math.floor(undersizedRandom() * 200);
 
     const margin = pick([0, 0, 4, 10]);
     const proportionalLayout = pick([false, true]);
@@ -141,7 +146,37 @@ export function runGridviewFuzz(seed: number): void {
         views.push(view);
     };
 
+    const check = (when: string): void => {
+        const violations = [
+            ...checkGridviewInvariants(gridview),
+            ...checkGridviewRoundTrip(
+                gridview,
+                () =>
+                    createGridview(
+                        margin,
+                        proportionalLayout,
+                        visibilityDistribution
+                    ),
+                restoreView
+            ),
+        ];
+        if (violations.length > 0) {
+            throw new Error(
+                `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, visibility ${visibilityDistribution}, ${when}:\n  ${violations.join(
+                    '\n  '
+                )}\noperations:\n  ${log.join(
+                    '\n  '
+                )}\ntree before the last operation:\n  ${before}\ntree after:\n  ${JSON.stringify(
+                    gridview.serialize().root
+                )}`
+            );
+        }
+    };
+
     let before = '';
+    // laid out too small for the views' minimums: the tree cannot fit, so
+    // it is checked once a real size comes back
+    let undersized = false;
     try {
         for (let step = 0; step < OPERATIONS; step++) {
             before = JSON.stringify(gridview.serialize().root);
@@ -184,6 +219,7 @@ export function runGridviewFuzz(seed: number): void {
                         Sizing.Distribute,
                         Sizing.Split(orthogonal ? 0 : last),
                         between(50, 300),
+                        Sizing.Exact(between(50, 300), orthogonal ? 0 : last),
                     ]);
                     log.push(`add ${JSON.stringify(sizing)} at [${location}]`);
                     addView(sizing, location);
@@ -224,8 +260,13 @@ export function runGridviewFuzz(seed: number): void {
                     break;
                 }
                 case 'resize': {
-                    const width = between(600, 1400);
-                    const height = between(600, 1400);
+                    // now and then no usable size: 0, or too small for the
+                    // views' minimums, so sizes asked for are held
+                    const fullWidth = between(600, 1400);
+                    const fullHeight = between(600, 1400);
+                    undersized = undersizedRandom() < 0.25;
+                    const width = undersized ? undersizedSize() : fullWidth;
+                    const height = undersized ? undersizedSize() : fullHeight;
                     log.push(`resize ${width}x${height}`);
                     gridview.layout(width, height);
                     break;
@@ -241,30 +282,17 @@ export function runGridviewFuzz(seed: number): void {
                 }
             }
 
-            const violations = [
-                ...checkGridviewInvariants(gridview),
-                ...checkGridviewRoundTrip(
-                    gridview,
-                    () =>
-                        createGridview(
-                            margin,
-                            proportionalLayout,
-                            visibilityDistribution
-                        ),
-                    restoreView
-                ),
-            ];
-            if (violations.length > 0) {
-                throw new Error(
-                    `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, visibility ${visibilityDistribution}, after step ${step}:\n  ${violations.join(
-                        '\n  '
-                    )}\noperations:\n  ${log.join(
-                        '\n  '
-                    )}\ntree before the last operation:\n  ${before}\ntree after:\n  ${JSON.stringify(
-                        gridview.serialize().root
-                    )}`
-                );
+            if (undersized) {
+                continue;
             }
+
+            check(`after step ${step}`);
+        }
+
+        if (undersized) {
+            log.push('resize 1000x1000');
+            gridview.layout(1000, 1000);
+            check('after the last step');
         }
     } finally {
         gridview.dispose();

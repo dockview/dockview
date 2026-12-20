@@ -23,6 +23,8 @@ export interface AdoptedChild {
     /** The room the node takes along the branch's axis when it is shown. */
     readonly shownSize: number;
     readonly visible: boolean;
+    /** A size along the branch's axis held for the node, if any. */
+    readonly pendingSize?: number;
 }
 
 /**
@@ -479,6 +481,11 @@ export class BranchNode extends CompositeDisposable implements IView {
         );
     }
 
+    /** The size along this branch's axis held for the child at `index`, if any. */
+    getChildPendingSize(index: number): number | undefined {
+        return this.splitview.getViewPendingSize(index);
+    }
+
     /**
      * Adds `node` at `index` with `shownSize` along this branch's axis,
      * hidden unless `visible`. A node adopted hidden keeps `shownSize`, at
@@ -549,7 +556,10 @@ export class BranchNode extends CompositeDisposable implements IView {
             indexes.push(at);
         });
 
-        this.splitview.layoutAdoptedViews(indexes);
+        this.splitview.layoutAdoptedViews(
+            indexes,
+            nodes.map(({ pendingSize }) => pendingSize)
+        );
         this.invalidateCachedSizes();
 
         const hasVisibleChild = this.hasVisibleChild();

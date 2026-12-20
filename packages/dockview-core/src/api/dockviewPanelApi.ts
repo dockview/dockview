@@ -2,7 +2,7 @@ import { Emitter, Event } from '../events';
 import { GridviewPanelApiImpl, GridviewPanelApi } from './gridviewPanelApi';
 import { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
 import { CompositeDisposable, MutableDisposable } from '../lifecycle';
-import { DockviewPanel } from '../dockview/dockviewPanel';
+import { DockviewPanel, IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { DockviewPanelRenderer } from '../overlay/overlayRenderContainer';
 import {
@@ -27,6 +27,15 @@ export interface HiddenChangeEvent {
 
 export interface RendererChangedEvent {
     readonly renderer: DockviewPanelRenderer;
+}
+
+export interface ContentChangeEvent {
+    /** Whether the panel's content now exists. */
+    readonly isCreated: boolean;
+}
+
+export interface WillReleaseContentEvent {
+    readonly panel: IDockviewPanel;
 }
 
 export interface ActiveGroupEvent {
@@ -85,6 +94,30 @@ export interface DockviewPanelApi
     readonly onDidRendererChange: Event<RendererChangedEvent>;
     readonly location: DockviewGroupLocation;
     readonly onDidLocationChange: Event<DockviewGroupPanelLocationChangeEvent>;
+    /**
+     * Whether the panel's content (`createComponent` and the framework
+     * component) exists. `false` while its creation is deferred, or after
+     * `releaseContent()`.
+     */
+    readonly isContentCreated: boolean;
+    /** Fires after the content is created or released. */
+    readonly onDidContentChange: Event<ContentChangeEvent>;
+    /**
+     * Fires before the content is released, while it still exists, so the app
+     * can save its state.
+     */
+    readonly onWillReleaseContent: Event<WillReleaseContentEvent>;
+    /**
+     * Create the panel's content now if it doesn't exist. It is mounted the way
+     * the panel's renderer mounts content. No-op when it exists.
+     */
+    createContent(): void;
+    /**
+     * Dispose the panel's content (its state is lost) and leave the panel
+     * without content until `createContent()` is called. The panel, its tab
+     * and its place in the layout are unchanged. No-op when it doesn't exist.
+     */
+    releaseContent(): void;
     close(): void;
     setTitle(title: string): void;
     /**
@@ -132,6 +165,12 @@ export class DockviewPanelApiImpl
     private readonly _onDidGroupChange = new Emitter<GroupChangedEvent>();
     readonly onDidGroupChange = this._onDidGroupChange.event;
 
+    readonly _onDidContentChange = new Emitter<ContentChangeEvent>();
+    readonly onDidContentChange = this._onDidContentChange.event;
+
+    readonly _onWillReleaseContent = new Emitter<WillReleaseContentEvent>();
+    readonly onWillReleaseContent = this._onWillReleaseContent.event;
+
     readonly _onDidRendererChange = new Emitter<RendererChangedEvent>();
     readonly onDidRendererChange = this._onDidRendererChange.event;
 
@@ -164,6 +203,18 @@ export class DockviewPanelApiImpl
 
     get renderer(): DockviewPanelRenderer {
         return this.panel.renderer;
+    }
+
+    get isContentCreated(): boolean {
+        return this.panel.view.isContentCreated;
+    }
+
+    createContent(): void {
+        this.panel.createContent();
+    }
+
+    releaseContent(): void {
+        this.panel.releaseContent();
     }
 
     set group(value: DockviewGroupPanel) {
@@ -205,6 +256,10 @@ export class DockviewPanelApiImpl
     ) {
         super(panel.id, component);
 
+        // not on screen until its group shows it, so a renderer's `init()`,
+        // which runs before the panel is opened, sees `false`
+        this._isVisible = false;
+
         this._tabComponent = tabComponent;
 
         this.initialize(panel);
@@ -215,6 +270,8 @@ export class DockviewPanelApiImpl
         this.addDisposables(
             this.groupEventsDisposable,
             this._onDidRendererChange,
+            this._onDidContentChange,
+            this._onWillReleaseContent,
             this._onDidTitleChange,
             this._onDidChangePinned,
             this._onDidHiddenChange,
@@ -326,17 +383,13 @@ export class DockviewPanelApiImpl
         let _trackGroupActive = this.isGroupActive;
 
         this.groupEventsDisposable.value = new CompositeDisposable(
-            this.group.api.onDidVisibilityChange((event) => {
-                const hasBecomeHidden = !event.isVisible && this.isVisible;
-                const hasBecomeVisible = event.isVisible && !this.isVisible;
-
-                const isActivePanel = this.group.model.isPanelActive(
-                    this.panel
-                );
-
-                if (hasBecomeHidden || (hasBecomeVisible && isActivePanel)) {
-                    this._onDidVisibilityChange.fire(event);
-                }
+            // Group visibility covers grid / floating hide and edge collapse
+            // or hide; peek shows a collapsed edge group's active panel.
+            this.group.api.onDidVisibilityChange(() => {
+                this.panel.updateVisibility();
+            }),
+            this.group.api.onDidPeekChange(() => {
+                this.panel.updateVisibility();
             }),
             this.group.api.onDidLocationChange(() => {
                 if (this.group !== this.panel.group) {

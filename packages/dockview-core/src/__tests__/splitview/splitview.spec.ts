@@ -200,10 +200,10 @@ describe('splitview', () => {
             const splitview = create();
             expect(() =>
                 splitview.addView(new Testview(0, 1000), Sizing.Adjacent)
-            ).toThrow('Sizing.Adjacent only applies to removeView');
+            ).toThrow('dockview: Sizing.Adjacent only applies to removeView');
             expect(() =>
                 splitview.removeView(1, Sizing.Adjacent, true)
-            ).toThrow('Sizing.Adjacent requires a layout');
+            ).toThrow('dockview: Sizing.Adjacent requires a layout');
             // neither call changed the layout
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();
@@ -212,11 +212,11 @@ describe('splitview', () => {
         test('add-only sizings are rejected by removeView', () => {
             const splitview = create();
             expect(() => splitview.removeView(1, Sizing.Split(0))).toThrow(
-                'Sizing.Split only applies to addView'
+                'dockview: Sizing.Split only applies to addView'
             );
             expect(() =>
                 splitview.removeView(1, Sizing.Invisible(100))
-            ).toThrow('Sizing.Invisible only applies to addView');
+            ).toThrow('dockview: Sizing.Invisible only applies to addView');
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();
         });
@@ -865,6 +865,8 @@ describe('splitview', () => {
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
         splitview.resizeView(0, 250);
+        expect([view1.size, view2.size, view3.size]).toEqual([250, 350, 300]);
+        splitview.resizeView(2, 350);
         expect([view1.size, view2.size, view3.size]).toEqual([250, 300, 350]);
         splitview.setViewVisible(1, false);
         expect([view1.size, view2.size, view3.size]).toEqual([375, 0, 525]);
@@ -1036,6 +1038,63 @@ describe('splitview', () => {
         expect(container.childNodes).toHaveLength(0);
     });
 
+    test.each([
+        'pointerup',
+        'pointercancel',
+        'contextmenu',
+    ])('a sash drag suppresses text selection until %s', (endEvent) => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+        splitview.layout(400, 500);
+        splitview.addView(new Testview(0, 1000));
+        splitview.addView(new Testview(0, 1000));
+
+        const sash = container.querySelector('.dv-sash') as HTMLElement;
+        const down = new MouseEvent('pointerdown', { cancelable: true });
+        sash.dispatchEvent(down);
+        expect(down.defaultPrevented).toBe(false);
+
+        const during = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(during);
+        expect(during.defaultPrevented).toBe(true);
+
+        document.dispatchEvent(new MouseEvent(endEvent));
+        const after = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        splitview.dispose();
+    });
+
+    test('overlapping sash drags restore text selection when both end', () => {
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+        });
+        splitview.layout(600, 500);
+        splitview.addView(new Testview(0, 1000), 200);
+        splitview.addView(new Testview(0, 1000), 200);
+        splitview.addView(new Testview(0, 1000), 200);
+
+        const root = document.documentElement;
+        root.style.userSelect = '';
+
+        // e.g. two fingers, one on each sash
+        const [first, second] = Array.from(
+            container.querySelectorAll('.dv-sash')
+        ) as HTMLElement[];
+        first.dispatchEvent(new MouseEvent('pointerdown'));
+        second.dispatchEvent(new MouseEvent('pointerdown'));
+
+        // one pointerup ends both drags, in the order they started
+        document.dispatchEvent(new MouseEvent('pointerup'));
+
+        expect(root.style.userSelect).toBe('');
+        const after = new Event('selectstart', { cancelable: true });
+        document.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+        splitview.dispose();
+    });
+
     test('dnd: pointer events to move sash', () => {
         const splitview = new Splitview(container, {
             orientation: Orientation.HORIZONTAL,
@@ -1069,7 +1128,7 @@ describe('splitview', () => {
             new MouseEvent('pointerdown', { clientX: 50, clientY: 100 })
         );
 
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
 
         // during a sash drag the views should have pointer-events disabled
         expect(view1.element.parentElement!.style.pointerEvents).toBe('none');
@@ -1094,7 +1153,7 @@ describe('splitview', () => {
             new MouseEvent('pointerup', { clientX: 70, clientY: 110 })
         );
 
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
 
         // expect pointer-eventes on views to be restored
         expect(view1.element.parentElement!.style.pointerEvents).toBe('');
@@ -1107,8 +1166,8 @@ describe('splitview', () => {
         // expect no additional resizes
         expect([view1.size, view2.size]).toEqual([225, 175]);
         // expect no additional document listeners
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(4);
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(4);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
     });
 
     test("dnd: sash drag follows pointer events in the element's own document", () => {
@@ -1280,8 +1339,9 @@ describe('splitview', () => {
 
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
+        // the view after the resized one gives or takes the difference
         view1.fireChangeEvent({ size: 0 });
-        expect([view1.size, view2.size, view3.size]).toEqual([0, 300, 600]);
+        expect([view1.size, view2.size, view3.size]).toEqual([0, 600, 300]);
 
         view1.fireChangeEvent({ size: 300 });
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);

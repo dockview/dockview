@@ -25,6 +25,7 @@ BuiltInChipContextMenuItem
 BuiltInContextMenuItem
 CommonApi
 Constraints
+ContentChangeEvent
 ContentContainer
 ContextMenuController
 ContextMenuItem
@@ -107,6 +108,7 @@ EdgeGroupOptions
 EdgeGroupPeekOptions
 EdgeGroupPosition
 EdgeGroupSet
+ExactSizing
 ExpansionEvent
 FloatingGroupDragContext
 FloatingGroupModule
@@ -147,6 +149,7 @@ IBaseGrid
 IBaseView
 IChipContextMenuItemComponentProps
 IContentContainer
+IContentLifecycleService
 IContentRenderer
 IContextMenuHost
 IContextMenuItemComponentProps
@@ -267,8 +270,10 @@ PopoutGroup
 PopoutGroupChangePositionEvent
 PopoutGroupChangeSizeEvent
 PopoutWindowEvent
+PopoutWindowFactory
 PopoutWindowFailure
 PopoutWindowFailureReason
+PopoutWindowOpenRequest
 Position
 PositionResolver
 PositionResolverArgs
@@ -325,6 +330,7 @@ ViewFactoryData
 VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
+WillReleaseContentEvent
 applyTabGroupAccent
 clearRegisteredModules
 createCloseButton

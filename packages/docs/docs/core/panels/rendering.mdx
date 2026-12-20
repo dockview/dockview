@@ -73,6 +73,10 @@ When a panel uses `always` render mode, the panel component instance is kept ali
 
 Hidden panels are hidden via `visibility: hidden` rather than being removed from layout, so browser-driven work (CSS animations, `requestAnimationFrame` loops, autoplay `<video>` elements, and embedded `<iframe>` documents) also continues while the panel is hidden. If you need to pause that work, listen to `onDidVisibilityChange` and stop it explicitly; you can also conditionally render inner content only when the panel is visible.
 
+A panel's `api.isVisible` is `false` when its component is created, including during `fromJSON`. It becomes `true`, with a single `onDidVisibilityChange` event, once the panel is shown: the active panel of a visible group. A component can read it at creation to decide whether to render its content yet.
+
+In an edge group, the active panel is visible only while the group is expanded or peeking. Collapsing or hiding the group sets it to `false`. The edge group's own `api.isVisible` is `true` only while the group is shown and expanded.
+
 <FrameworkSpecific framework='React'>
 ```tsx title="Only rendering the React Component when the panel is visible, otherwise rendering a null React Component"
 import { IDockviewPanelProps } from 'dockview-react';
@@ -245,6 +249,40 @@ class MyPanel implements IContentRenderer {
 ```
 
 Both hooks are optional. The framework wrappers (React, Vue, Angular) handle visibility internally; these hooks are primarily intended for JavaScript `IContentRenderer` implementations and for framework adapters that need to detach/reattach DOM (for example, the Angular adapter uses them to detach and reattach `TemplateRef` views).
+
+## Deferring and releasing content
+
+By default a panel's component is created as soon as the panel is added. The `deferContent` option lets you choose, panel by panel, to leave it uncreated until you call `panel.api.createContent()`. It is called once for each panel as it is added or restored, before its component is created.
+
+Until the content is created, `panel.view.content` is an empty placeholder element (`dv-content-pending`) that the panel's renderer mounts in place of your component. `createContent()` creates the component with the panel's current title and parameters and mounts it the same way the renderer would have.
+
+`releaseContent()` does the reverse: it disposes the component and puts the placeholder back, while the panel, its tab and its place in the layout stay as they are. A later `createContent()` creates a new component. The panel api reports what is happening:
+
+- `isContentCreated`: whether the component currently exists.
+- `onWillReleaseContent`: fires before the component is released, while it still exists, so you can save its state.
+- `onDidContentChange`: fires after the component is created or released.
+
+For example, to create each panel's component the first time it is shown, and keep it after that:
+
+```ts
+const api = createDockview(element, {
+    defaultRenderer: 'always',
+    deferContent: () => true,
+    createComponent: (options) => new MyPanel(),
+});
+
+api.onDidAddPanel((panel) => {
+    const create = () => {
+        if (panel.api.isVisible) {
+            panel.api.createContent();
+        }
+    };
+    create();
+    panel.api.onDidVisibilityChange(create);
+});
+```
+
+A released component's `dispose()` runs while its panel stays open, so a JavaScript renderer should remove the listeners it added to `panel.api` in `dispose()`.
 
 ## iframes
 

@@ -130,6 +130,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() scrollbars?: 'native' | 'custom';
     @Input() disableTabsOverflowList?: boolean;
     @Input() defaultRenderer?: DockviewPanelRenderer;
+    @Input() deferContent?: DockviewOptions['deferContent'];
     @Input() defaultHeaderPosition?: DockviewHeaderPosition;
     @Input() disableDnd?: boolean;
     @Input() dndStrategy?: DockviewDndStrategy;
@@ -159,6 +160,8 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() smartGuides?: DockviewOptions['smartGuides'];
     @Input() dndCompass?: DockviewOptions['dndCompass'];
     @Input() dropPositionResolver?: DockviewOptions['dropPositionResolver'];
+    @Input() popoutWindowFactory?: DockviewOptions['popoutWindowFactory'];
+    @Input() popoutWindowFeatures?: DockviewOptions['popoutWindowFeatures'];
 
     @Output() ready = new EventEmitter<DockviewReadyEvent>();
     @Output() didDrop = new EventEmitter<DockviewDidDropEvent>();

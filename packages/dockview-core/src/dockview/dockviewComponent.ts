@@ -238,6 +238,11 @@ export interface DockviewPopoutGroupOptions {
      * it. Scoped to this call; `onWillClosePopoutWindow` covers every popout.
      */
     onWillClose?: (event: PopoutWindowEvent) => void;
+    /**
+     * Extra `window.open` features for this popout, over
+     * `popoutWindowFeatures`. Not restored with the layout.
+     */
+    extraWindowFeatures?: Record<string, string | number | boolean>;
 }
 
 interface DockviewPopoutGroupOptionsInternal
@@ -661,6 +666,27 @@ const NO_LAYOUT_HISTORY_CHANGES: Event<LayoutHistoryChangeEvent> = NO_EVENT;
 /** How many live ids a custom `groupIdGenerator` may return before giving up. */
 const MAX_GROUP_ID_ATTEMPTS = 100;
 
+/**
+ * Splits `initialWidth` / `initialHeight` for a group added along an outer
+ * edge at `position`: the size along the edge's axis, which the add itself
+ * applies, and the other dimension, left for `setSize`.
+ */
+function splitEdgeSize(
+    position: Position,
+    initial: { width?: number; height?: number }
+): { along?: number; across: { width?: number; height?: number } } {
+    switch (position) {
+        case 'left':
+        case 'right':
+            return { along: initial.width, across: { height: initial.height } };
+        case 'top':
+        case 'bottom':
+            return { along: initial.height, across: { width: initial.width } };
+        default:
+            return { across: initial };
+    }
+}
+
 export class DockviewComponent
     extends BaseGrid<DockviewGroupPanel>
     implements
@@ -977,6 +1003,20 @@ export class DockviewComponent
 
     get renderer(): DockviewPanelRenderer {
         return this.options.defaultRenderer ?? 'onlyWhenVisible';
+    }
+
+    /**
+     * Whether a panel being added or restored starts without content: the
+     * content lifecycle service decides first, then `options.deferContent`.
+     */
+    shouldDeferContent(panel: IDockviewPanel): boolean {
+        return (
+            this._moduleRegistry.services.contentLifecycleService?.deferContent(
+                panel
+            ) ??
+            this.options.deferContent?.(panel) ??
+            false
+        );
     }
 
     get defaultHeaderPosition(): DockviewHeaderPosition {
@@ -2268,6 +2308,15 @@ export class DockviewComponent
                 },
                 nonce: this.options?.nonce,
                 styleRoot: () => this.element.getRootNode(),
+                extraFeatures:
+                    this.options?.popoutWindowFeatures ||
+                    options?.extraWindowFeatures
+                        ? {
+                              ...this.options?.popoutWindowFeatures,
+                              ...options?.extraWindowFeatures,
+                          }
+                        : undefined,
+                windowFactory: this.options?.popoutWindowFactory,
             }
         );
 
@@ -3327,9 +3376,15 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Creates a group along an outer edge of the grid, at `size` (taken from
+     * the group it is added next to) when one is given, otherwise sharing
+     * the row or column evenly.
+     */
     private orthogonalize(
         position: Position,
-        options?: GroupOptions
+        options?: GroupOptions,
+        size?: number
     ): DockviewGroupPanel {
         this.gridview.normalize();
 
@@ -3355,15 +3410,20 @@ export class DockviewComponent
         }
 
         switch (position) {
-            case 'top':
-            case 'left':
             case 'center':
                 return this.createGroupAtLocation([0], undefined, options); // insert into first position
+            case 'top':
+            case 'left':
+                return this.createGroupAtLocation(
+                    [0],
+                    this.sizingForAdd(size, [0]),
+                    options
+                ); // insert into first position
             case 'bottom':
             case 'right':
                 return this.createGroupAtLocation(
                     [this.gridview.length],
-                    undefined,
+                    this.sizingForAdd(size, [this.gridview.length - 1]),
                     options
                 ); // insert into last position
             default:
@@ -3494,6 +3554,20 @@ export class DockviewComponent
         height: number,
         forceResize?: boolean | undefined
     ): void {
+        // A zero size (a hidden tab, a collapsed parent) keeps the last real
+        // one, so the groups aren't clamped to their minimums. Before the
+        // first real size the splitviews hold any sizes asked for.
+        if (
+            (width <= 0 || height <= 0) &&
+            !this._inShellLayout &&
+            this.hasHadUsableSize
+        ) {
+            return;
+        }
+        if (width > 0 && height > 0 && !this._inShellLayout) {
+            this._hasHadUsableSize = true;
+        }
+
         if (this._shellManager && !this._inShellLayout) {
             this._shellManager.layout(width, height);
         } else {
@@ -3505,6 +3579,31 @@ export class DockviewComponent
         // floatingGroupService may be undefined during super() (BaseGrid calls
         // layout(0, 0) before subclass field initialisers run).
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
+    }
+
+    /** Whether `layout` has been called with a non-zero size. */
+    private _hasHadUsableSize = false;
+
+    /**
+     * Whether the component has had a non-zero size, given to `layout` or to
+     * the shell (by its ResizeObserver or `layoutFromElement`).
+     */
+    private get hasHadUsableSize(): boolean {
+        return this._hasHadUsableSize || !!this._shellManager?.hasHadSize;
+    }
+
+    /**
+     * The size to lay a restored grid out at: the size it was saved at,
+     * until the component has had a real size of its own.
+     */
+    private sizeToRestoreAt(grid: { width: number; height: number }): {
+        width: number;
+        height: number;
+    } {
+        if (!this.hasHadUsableSize && grid.width > 0 && grid.height > 0) {
+            return { width: grid.width, height: grid.height };
+        }
+        return { width: this.width, height: this.height };
     }
 
     private _syncFloatingOverlayHost(): void {
@@ -3625,6 +3724,7 @@ export class DockviewComponent
                 layout: (width, height) => group.layout(width, height),
             };
             this._shellManager!.addEdgeView(position, options, host);
+            this.syncEdgeGroupVisibility(group);
 
             return group.api;
         });
@@ -3772,6 +3872,31 @@ export class DockviewComponent
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
         this._shellManager!.setEdgeGroupVisible(position, visible);
+        const group = this._edgeGroupService?.get(position);
+        if (group) {
+            this.syncEdgeGroupVisibility(group);
+            // a collapsed group is already hidden, so only a peeking panel
+            // changes here and the group fires nothing
+            group.activePanel?.updateVisibility();
+        }
+    }
+
+    /**
+     * An edge group's `api.isVisible` is whether its content area is on
+     * screen: the edge is shown and expanded. A collapsed group shows only its
+     * tab strip, so it reports `false`. Its panels follow the group.
+     */
+    private syncEdgeGroupVisibility(group: DockviewGroupPanel): void {
+        const position = this._edgeGroupService?.findPositionOf(group);
+        if (!position) {
+            return;
+        }
+        const isVisible =
+            this._shellManager!.isEdgeGroupVisible(position) &&
+            !this._shellManager!.isEdgeGroupCollapsed(position);
+        if (group.api.isVisible !== isVisible) {
+            group.api._onDidVisibilityChange.fire({ isVisible });
+        }
     }
 
     isEdgeGroupVisible(position: EdgeGroupPosition): boolean {
@@ -3831,6 +3956,7 @@ export class DockviewComponent
             return;
         }
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
+        this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
     }
 
@@ -4275,8 +4401,7 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
-            const width = this.width;
-            const height = this.height;
+            const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState
@@ -4566,6 +4691,25 @@ export class DockviewComponent
             }
         }
 
+        const edgeGroupsBefore = Array.from(
+            this._edgeGroupService?.entries() ?? [],
+            ([, group]) => ({
+                group,
+                collapsed: this.isEdgeGroupCollapsed(group),
+            })
+        );
+        this._shellManager!.fromJSON(edgeGroups);
+        // Applied before the panels open, so the active panel of a collapsed
+        // group never reports visible. The shell sets the state without
+        // events, so report the changes here.
+        for (const { group, collapsed } of edgeGroupsBefore) {
+            this.syncEdgeGroupVisibility(group);
+            const isCollapsed = this.isEdgeGroupCollapsed(group);
+            if (isCollapsed !== collapsed) {
+                group.api._onDidCollapsedChange.fire({ isCollapsed });
+            }
+        }
+
         // Restore panel contents of edge groups
         for (const [position, edgeGroup] of edgeService.entries()) {
             const edgeData = edgeGroups[position];
@@ -4642,8 +4786,6 @@ export class DockviewComponent
                 this.activateLastVisiblePanel(edgeGroup);
             }
         }
-
-        this._shellManager!.fromJSON(edgeGroups);
     }
 
     private deserializeFloatingWindows(
@@ -5013,9 +5155,11 @@ export class DockviewComponent
                     );
                 }
             } else {
-                const group = this.orthogonalize(
-                    directionToPosition(<Direction>options.position.direction)
+                const position = directionToPosition(
+                    <Direction>options.position.direction
                 );
+                const { along, across } = splitEdgeSize(position, initial);
+                const group = this.orthogonalize(position, undefined, along);
 
                 const panel = this.createPanel(options, group);
                 group.model.openPanel(panel, {
@@ -5028,10 +5172,9 @@ export class DockviewComponent
                     this.doSetGroupAndPanelActive(group);
                 }
 
-                group.api.setSize({
-                    height: initial?.height,
-                    width: initial?.width,
-                });
+                // the add sized the group along its edge; only the other
+                // dimension is left to apply
+                group.api.setSize(across);
 
                 return panel;
             }
@@ -5103,12 +5246,15 @@ export class DockviewComponent
                 );
                 const group = this.createGroupAtLocation(
                     relativeLocation,
-                    this.orientationAtLocation(
-                        relativeLocation,
-                        referenceGridview
-                    ) === Orientation.VERTICAL
-                        ? initial?.height
-                        : initial?.width,
+                    this.sizingForAdd(
+                        this.orientationAtLocation(
+                            relativeLocation,
+                            referenceGridview
+                        ) === Orientation.VERTICAL
+                            ? initial?.height
+                            : initial?.width,
+                        location
+                    ),
                     undefined,
                     referenceGridview
                 );
@@ -5149,9 +5295,11 @@ export class DockviewComponent
         } else {
             const group = this.createGroupAtLocation(
                 [0],
-                this.gridview.orientation === Orientation.VERTICAL
-                    ? initial?.height
-                    : initial?.width
+                this.sizingForAdd(
+                    this.gridview.orientation === Orientation.VERTICAL
+                        ? initial?.height
+                        : initial?.width
+                )
             );
             panel = this.createPanel(options, group);
             group.model.openPanel(panel, {
@@ -5574,7 +5722,7 @@ export class DockviewComponent
                     : options.initialWidth;
             const group = this.createGroupAtLocation(
                 relativeLocation,
-                size,
+                this.sizingForAdd(size, location),
                 options,
                 referenceGridview
             );
@@ -7133,6 +7281,27 @@ export class DockviewComponent
         });
 
         return panel;
+    }
+
+    /**
+     * Sizing for a group added through the API with `initialWidth` /
+     * `initialHeight` next to the group at `referenceLocation`: exactly that
+     * size, taken from the reference group first, then outward.
+     * Without a size the add distributes.
+     */
+    private sizingForAdd(
+        size: number | undefined,
+        referenceLocation?: number[]
+    ): Sizing | undefined {
+        if (size === undefined) {
+            return undefined;
+        }
+        return Sizing.Exact(
+            size,
+            referenceLocation && referenceLocation.length > 0
+                ? referenceLocation[referenceLocation.length - 1]
+                : undefined
+        );
     }
 
     private sizingForRemove(): Sizing {

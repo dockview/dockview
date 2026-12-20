@@ -64,22 +64,22 @@ export class DefaultDockviewDeserialzier implements IPanelDeserializer {
             }
         );
 
-        panel.init({
-            title: title ?? panelId,
-            params: params ?? {},
-        });
-
         // The stored flag loads whether or not pinning is on; it counts only
-        // while it is.
+        // while it is. Set before init so the deferContent decision sees it.
         if (panelData.pinned) {
             panel.setPinned(true);
         }
 
-        // Set before the panel joins its group so it is added without a tab
-        // and is never picked as the active panel.
+        // Also before init, and before the panel joins its group, so it is
+        // added without a tab and is never picked as the active panel.
         if (panelData.hidden) {
             panel.setHidden(true);
         }
+
+        panel.init({
+            title: title ?? panelId,
+            params: params ?? {},
+        });
 
         return panel;
     }

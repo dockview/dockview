@@ -74,7 +74,7 @@ export class WillFocusEvent extends DockviewEvent {
 export class PanelApiImpl extends CompositeDisposable implements PanelApi {
     private _isFocused = false;
     private _isActive = false;
-    private _isVisible = true;
+    protected _isVisible = true;
     private _width = 0;
     private _height = 0;
     private _parameters: Parameters = {};

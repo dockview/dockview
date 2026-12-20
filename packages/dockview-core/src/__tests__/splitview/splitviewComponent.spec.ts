@@ -154,7 +154,7 @@ describe('componentSplitview', () => {
         const panel2 = splitview.getPanel('panel2')!;
 
         expect(() => splitview.removePanel(panel2, Sizing.Split(0))).toThrow(
-            'Sizing.Split only applies to addView'
+            'dockview: Sizing.Split only applies to addView'
         );
         expect(splitview).toHaveLength(3);
         expect(splitview.getPanel('panel2')).toBe(panel2);
@@ -231,14 +231,15 @@ describe('componentSplitview', () => {
         expect(panel3.width).toBe(400);
         expect(panel3.height).toBe(200);
 
+        // the neighbour after the resized panel takes the difference
         panel1.api.setSize({ size: 100 });
 
         expect(panel1.width).toBe(400);
         expect(panel1.height).toBe(100);
         expect(panel2.width).toBe(400);
-        expect(panel2.height).toBe(200);
+        expect(panel2.height).toBe(300);
         expect(panel3.width).toBe(400);
-        expect(panel3.height).toBe(300);
+        expect(panel3.height).toBe(200);
 
         panel2.api.setSize({ size: 100 });
 

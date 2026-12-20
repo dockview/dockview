@@ -84,6 +84,17 @@ describe('dom', () => {
     });
 
     describe('disableTextSelection', () => {
+        afterEach(() => {
+            // Shields share module-level state per document: a test that
+            // leaves one held would make later tests start mid-drag.
+            expect(
+                document.documentElement.style.getPropertyValue('user-select')
+            ).toBe('');
+            const event = new Event('selectstart', { cancelable: true });
+            document.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        });
+
         test('suppresses selection for the duration of a drag', () => {
             const root = document.documentElement;
             root.style.userSelect = 'text';
@@ -143,6 +154,59 @@ describe('dom', () => {
                 disableTextSelection(detached).release()
             ).not.toThrow();
         });
+
+        test('overlapping shields released in start order restore the original', () => {
+            const root = document.documentElement;
+            root.style.userSelect = 'text';
+
+            const first = disableTextSelection();
+            const second = disableTextSelection();
+
+            first.release();
+            // still held by the second shield
+            expect(root.style.userSelect).toBe('none');
+            const during = new Event('selectstart', { cancelable: true });
+            document.dispatchEvent(during);
+            expect(during.defaultPrevented).toBe(true);
+
+            second.release();
+            expect(root.style.userSelect).toBe('text');
+            const after = new Event('selectstart', { cancelable: true });
+            document.dispatchEvent(after);
+            expect(after.defaultPrevented).toBe(false);
+
+            root.style.userSelect = '';
+        });
+
+        test('releasing the same shield twice does not release another', () => {
+            const root = document.documentElement;
+            root.style.userSelect = '';
+
+            const first = disableTextSelection();
+            const second = disableTextSelection();
+
+            first.release();
+            first.release();
+            expect(root.style.userSelect).toBe('none');
+
+            second.release();
+            expect(root.style.userSelect).toBe('');
+        });
+
+        test('shields in different documents are independent', () => {
+            const popoutDoc =
+                document.implementation.createHTMLDocument('popout');
+
+            const main = disableTextSelection();
+            const popout = disableTextSelection(popoutDoc);
+
+            main.release();
+            expect(document.documentElement.style.userSelect).toBe('');
+            expect(popoutDoc.documentElement.style.userSelect).toBe('none');
+
+            popout.release();
+            expect(popoutDoc.documentElement.style.userSelect).toBe('');
+        });
     });
 
     test('disableIframePointEvents', () => {
@@ -199,6 +263,46 @@ describe('dom', () => {
 
         f.release();
         expect(popoutIframe.style.pointerEvents).toBe('');
+    });
+
+    test('disableIframePointEvents: overlapping shields released in start order restore the original', () => {
+        const iframe = document.createElement('iframe');
+        document.body.appendChild(iframe);
+        iframe.style.pointerEvents = 'inherit';
+
+        const first = disableIframePointEvents();
+        const second = disableIframePointEvents();
+
+        first.release();
+        // still held by the second shield
+        expect(iframe.style.pointerEvents).toBe('none');
+
+        second.release();
+        expect(iframe.style.pointerEvents).toBe('inherit');
+
+        // releasing again is a no-op
+        first.release();
+        second.release();
+        expect(iframe.style.pointerEvents).toBe('inherit');
+
+        iframe.remove();
+    });
+
+    test('disableIframePointEvents: an iframe added mid-drag is only held by later shields', () => {
+        const first = disableIframePointEvents();
+
+        const iframe = document.createElement('iframe');
+        document.body.appendChild(iframe);
+        const second = disableIframePointEvents();
+        expect(iframe.style.pointerEvents).toBe('none');
+
+        first.release();
+        expect(iframe.style.pointerEvents).toBe('none');
+
+        second.release();
+        expect(iframe.style.pointerEvents).toBe('');
+
+        iframe.remove();
     });
 
     describe('addStyles', () => {

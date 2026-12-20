@@ -173,6 +173,23 @@ export function getGridLocation(element: HTMLElement): number[] {
     return [...getGridLocation(ancestor), index];
 }
 
+/**
+ * A split or exact sizing for a view added beside a leaf that is wrapped in a
+ * new branch: the wrapped leaf is the new view's only sibling, at index 0.
+ */
+function toWrappedSiblingIndex(size: number | Sizing): number | Sizing {
+    if (typeof size === 'number') {
+        return size;
+    }
+    if (size.type === 'split') {
+        return { type: 'split', index: 0 };
+    }
+    if (size.type === 'exact') {
+        return { type: 'exact', size: size.size, index: 0 };
+    }
+    return size;
+}
+
 export function getRelativeLocation(
     rootOrientation: Orientation,
     location: number[],
@@ -1087,9 +1104,8 @@ export class Gridview implements IDisposable {
                 if (typeof size !== 'number' && size.type === 'split') {
                     size = branchLength - this.margin - newSiblingSize;
                 }
-            } else if (typeof size !== 'number' && size.type === 'split') {
-                size = { type: 'split', index: 0 };
             }
+            size = toWrappedSiblingIndex(size);
 
             // Replace the leaf with the new branch at the room the leaf has,
             // or keeps for when it is shown, so the siblings never change
@@ -1223,6 +1239,7 @@ export class Gridview implements IDisposable {
             adopted = sibling.children.map((node, i) => ({
                 node,
                 shownSize: sibling.getChildShownSize(i),
+                pendingSize: sibling.getChildPendingSize(i),
                 visible:
                     isParentVisible &&
                     isSiblingVisible &&

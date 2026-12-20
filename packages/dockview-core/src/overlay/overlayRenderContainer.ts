@@ -85,8 +85,8 @@ const SCHEDULED = -1;
 
 /**
  * A collapsed edge group's content container is `display: none` (0x0) while
- * collapsed. Edge collapse fires no visibility event, so this is read from the
- * group rather than `panel.api.isVisible`.
+ * collapsed. `panel.api.isVisible` says whether the panel is shown; this tells
+ * a real collapse apart from a container that is still awaiting layout.
  */
 function isInCollapsedEdgeGroup(panel: IDockviewPanel): boolean {
     const api = panel.group.api;
@@ -516,8 +516,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 const clip = entry.clip;
 
                 const collapsedEdge = isInCollapsedEdgeGroup(panel);
-                const hidden =
-                    !forceVisible && (!panel.api.isVisible || collapsedEdge);
+                const hidden = !forceVisible && !panel.api.isVisible;
 
                 const box = this.positionCache.getPosition(
                     referenceContainer.element
@@ -649,10 +648,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
         };
 
         const visibilityChanged = () => {
-            const collapsedEdge =
-                !this.map[panel.api.id]?.forceVisible &&
-                isInCollapsedEdgeGroup(panel);
-            if (panel.api.isVisible && !collapsedEdge) {
+            if (panel.api.isVisible) {
                 this.positionCache.invalidate();
                 resize();
                 /**
@@ -780,12 +776,6 @@ export class OverlayRenderContainer extends CompositeDisposable {
 
                 resize();
             }),
-            // Edge collapse fires no visibility event, so follow it directly
-            // rather than through the layout the shell resize happens to run.
-            panel.group.api.onDidCollapsedChange?.(() => {
-                this.positionCache.invalidate();
-                resize();
-            }) ?? Disposable.NONE,
             // Keeps hidden panels sized across group layouts (the panel's
             // own dimension events above cover only the active panel): a style
             // write per layout, so nothing to save by skipping them.
