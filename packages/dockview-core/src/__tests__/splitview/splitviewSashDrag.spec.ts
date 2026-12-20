@@ -1,0 +1,433 @@
+import { fireEvent } from '@testing-library/dom';
+import { Emitter } from '../../events';
+import {
+    type IView,
+    type LayoutPriority,
+    Orientation,
+    Splitview,
+} from '../../splitview/splitview';
+
+class TestView implements IView {
+    readonly element = document.createElement('div');
+    readonly onDidChange = new Emitter<{
+        size?: number;
+        orthogonalSize?: number;
+    }>().event;
+    layoutCount = 0;
+    size = 0;
+
+    constructor(
+        readonly minimumSize = 0,
+        readonly maximumSize = Number.POSITIVE_INFINITY,
+        readonly priority?: LayoutPriority,
+        readonly snap = false
+    ) {}
+
+    layout(size: number): void {
+        this.size = size;
+        this.layoutCount++;
+    }
+
+    setVisible(): void {
+        // noop
+    }
+
+    dispose(): void {
+        // noop
+    }
+}
+
+/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
+function mockAnimationFrames() {
+    let callbacks = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = next++;
+        callbacks.set(id, cb);
+        return id;
+    });
+    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        callbacks.delete(id);
+    });
+    return {
+        flush: () => {
+            const run = callbacks;
+            callbacks = new Map();
+            for (const cb of run.values()) {
+                cb(performance.now());
+            }
+            return run.size;
+        },
+        pending: () => callbacks.size,
+    };
+}
+
+function horizontal(
+    views: TestView[],
+    viewSizes: number[],
+    options: { margin?: number } = {}
+) {
+    const container = document.createElement('div');
+    const margin = options.margin ?? 0;
+    const size =
+        viewSizes.reduce((a, b) => a + b, 0) +
+        margin * Math.max(0, views.length - 1);
+    const splitview = new Splitview(container, {
+        orientation: Orientation.HORIZONTAL,
+        proportionalLayout: true,
+        descriptor: {
+            size,
+            views: views.map((view, i) => ({ view, size: viewSizes[i] })),
+        },
+        ...options,
+    });
+    splitview.layout(size, 100);
+    expect(sizes(splitview)).toEqual(viewSizes);
+    return { splitview, container, sashes: () => sashesOf(container) };
+}
+
+function sashesOf(root: Element): HTMLElement[] {
+    return Array.from(root.querySelectorAll('.dv-sash')) as HTMLElement[];
+}
+
+function sizes(splitview: Splitview): number[] {
+    return Array.from({ length: splitview.length }, (_, i) =>
+        splitview.getViewSize(i)
+    );
+}
+
+afterEach(() => {
+    jest.restoreAllMocks();
+});
+
+describe('a live sash drag lays out at most once per frame', () => {
+    test('several pointer moves in one frame cause one layout', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        for (const x of [205, 210, 215, 220]) {
+            fireEvent(
+                document,
+                new MouseEvent('pointermove', { clientX: x, clientY: 0 })
+            );
+        }
+
+        // nothing has moved yet: one frame is pending
+        expect(views.map((v) => v.layoutCount)).toEqual(before);
+        expect(frames.pending()).toBe(1);
+
+        expect(frames.flush()).toBe(1);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([1, 1]);
+        expect(sizes(splitview)).toEqual([220, 180]);
+
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 220, clientY: 0 })
+        );
+    });
+
+    test('release applies the last position at once and cancels the frame', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        const ends: number[][] = [];
+        splitview.onDidSashEnd(() => ends.push(sizes(splitview)));
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 150, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 150, clientY: 0 })
+        );
+
+        // final sizes are exact without waiting for a frame, and
+        // onDidSashEnd sees them
+        expect(sizes(splitview)).toEqual([150, 250]);
+        expect(ends).toEqual([[150, 250]]);
+        expect(frames.pending()).toBe(0);
+        expect(splitview.proportions).toEqual([150 / 400, 250 / 400]);
+    });
+
+    test('final sizes match an unthrottled drag, with limits', () => {
+        mockAnimationFrames();
+        const views = [new TestView(100), new TestView(0, 250)];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        for (const x of [100, 20, 0]) {
+            fireEvent(
+                document,
+                new MouseEvent('pointermove', { clientX: x, clientY: 0 })
+            );
+        }
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 0, clientY: 0 })
+        );
+
+        // view 2's maximum (250) stops the sash before view 1's minimum
+        expect(sizes(splitview)).toEqual([150, 250]);
+    });
+
+    test('a second pointer on a sash finishes the drag in progress first', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const ends: number[][] = [];
+        splitview.onDidSashEnd(() => ends.push(sizes(splitview)));
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 250, clientY: 0 })
+        );
+        expect(frames.pending()).toBe(1);
+
+        // another finger on the second sash
+        fireEvent(
+            sashes()[1],
+            new MouseEvent('pointerdown', { clientX: 400, clientY: 0 })
+        );
+
+        // the first drag ended at its last position, saved and reported
+        expect(ends).toEqual([[250, 150, 200]]);
+        expect(splitview.proportions).toEqual([
+            250 / 600,
+            150 / 600,
+            200 / 600,
+        ]);
+        expect(frames.pending()).toBe(0);
+
+        // the second drag starts from those sizes
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 450, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 450, clientY: 0 })
+        );
+        expect(ends).toEqual([
+            [250, 150, 200],
+            [250, 200, 150],
+        ]);
+    });
+
+    test('disposing during a drag cancels the frame and stops listening', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        const ends = jest.fn();
+        splitview.onDidSashEnd(ends);
+        const removeEventListener = jest.spyOn(document, 'removeEventListener');
+
+        fireEvent(
+            sashes()[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 250, clientY: 0 })
+        );
+        expect(frames.pending()).toBe(1);
+
+        splitview.dispose();
+
+        expect(frames.pending()).toBe(0);
+        const removed = removeEventListener.mock.calls.map(([type]) => type);
+        expect(removed).toEqual(
+            expect.arrayContaining([
+                'pointermove',
+                'pointerup',
+                'pointercancel',
+                'contextmenu',
+            ])
+        );
+
+        // later pointer events reach nothing
+        const layouts = views.map((v) => v.layoutCount);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 300, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: 300, clientY: 0 })
+        );
+        expect(frames.pending()).toBe(0);
+        expect(views.map((v) => v.layoutCount)).toEqual(layouts);
+        expect(ends).not.toHaveBeenCalled();
+    });
+
+    test('the frame comes from the window of the sash', () => {
+        const mainFrames = mockAnimationFrames();
+        const otherDocument = document.implementation.createHTMLDocument();
+        const popoutFrames: FrameRequestCallback[] = [];
+        const popoutWindow = {
+            requestAnimationFrame: jest.fn((cb: FrameRequestCallback) => {
+                popoutFrames.push(cb);
+                return popoutFrames.length;
+            }),
+            cancelAnimationFrame: jest.fn(),
+        };
+        Object.defineProperty(otherDocument, 'defaultView', {
+            configurable: true,
+            get: () => popoutWindow,
+        });
+
+        const views = [new TestView(), new TestView()];
+        const container = otherDocument.createElement('div');
+        otherDocument.body.appendChild(container);
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: true,
+            descriptor: {
+                size: 400,
+                views: views.map((view) => ({ view, size: 200 })),
+            },
+        });
+        splitview.layout(400, 100);
+
+        fireEvent(
+            sashesOf(container)[0],
+            new MouseEvent('pointerdown', { clientX: 200, clientY: 0 })
+        );
+        fireEvent(
+            otherDocument,
+            new MouseEvent('pointermove', { clientX: 230, clientY: 0 })
+        );
+
+        expect(popoutWindow.requestAnimationFrame).toHaveBeenCalledTimes(1);
+        expect(mainFrames.pending()).toBe(0);
+        popoutFrames[0](0);
+        expect(sizes(splitview)).toEqual([230, 170]);
+
+        fireEvent(
+            otherDocument,
+            new MouseEvent('pointerup', { clientX: 230, clientY: 0 })
+        );
+        splitview.dispose();
+    });
+});
+
+describe('a drag frame lays out only the views it resizes or moves', () => {
+    function drag(sash: HTMLElement, from: number, to: number) {
+        fireEvent(
+            sash,
+            new MouseEvent('pointerdown', { clientX: from, clientY: 0 })
+        );
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: to, clientY: 0 })
+        );
+    }
+
+    function release(to: number) {
+        fireEvent(
+            document,
+            new MouseEvent('pointerup', { clientX: to, clientY: 0 })
+        );
+    }
+
+    test('a view the frame leaves in place is not laid out', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 220);
+        frames.flush();
+
+        expect(sizes(splitview)).toEqual([220, 180, 200]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 0,
+        ]);
+
+        // the frame already applied the last move: nothing left to lay out
+        release(220);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 0,
+        ]);
+    });
+
+    test('a view the frame moves without resizing is laid out', () => {
+        const frames = mockAnimationFrames();
+        // the middle view is at its minimum, so the drag pushes it along
+        const views = [new TestView(), new TestView(100), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 100, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 250);
+        frames.flush();
+
+        expect(sizes(splitview)).toEqual([250, 100, 150]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1,
+        ]);
+
+        release(250);
+    });
+
+    test('a frame that snaps a view lays out every view', () => {
+        const frames = mockAnimationFrames();
+        // With a gap, hiding the second view moves the third one back by a
+        // gap without changing any size before it: the first view, capped at
+        // 400, takes exactly what the second gives up, and the third has a
+        // fixed size. The freed gap goes to the last view.
+        const views = [
+            new TestView(0, 400),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(200, 200),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200, 200], {
+            margin: 8,
+        });
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 580);
+        frames.flush();
+
+        expect(splitview.isViewVisible(1)).toBe(false);
+        expect(sizes(splitview)).toEqual([400, 0, 200, 208]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1, 1,
+        ]);
+
+        release(580);
+    });
+
+    test('a move applied at release lays out every view', () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+        const before = views.map((v) => v.layoutCount);
+
+        drag(sashes()[0], 200, 220);
+        release(220);
+
+        expect(frames.pending()).toBe(0);
+        expect(sizes(splitview)).toEqual([220, 180, 200]);
+        expect(views.map((v, i) => v.layoutCount - before[i])).toEqual([
+            1, 1, 1,
+        ]);
+    });
+});

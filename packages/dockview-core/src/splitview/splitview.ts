@@ -166,6 +166,11 @@ export interface ISplitViewDescriptor {
     }[];
 }
 
+/** The size a view takes on screen: its size, or 0 while it is hidden. */
+function shownSize(item: ViewItem): number {
+    return item.visible ? item.size : 0;
+}
+
 export class Splitview {
     private readonly element: HTMLElement;
     private readonly viewContainer: HTMLElement;
@@ -195,6 +200,12 @@ export class Splitview {
     private _startSnappingEnabled = true;
     private _endSnappingEnabled = true;
     private _disabled = false;
+    /**
+     * The sash drag in progress, if any: `end` finishes it as a release
+     * does, `stop` drops it where it is (on dispose).
+     */
+    private _sashDrag: { end: () => void; stop: () => void } | undefined =
+        undefined;
     private _margin = 0;
 
     private readonly _onDidSashEnd = new Emitter<void>();
@@ -680,6 +691,10 @@ export class Splitview {
             sash.className = 'dv-sash';
 
             const onPointerStart = (event: PointerEvent) => {
+                // a second pointer finishes the drag in progress first, so
+                // this drag starts from its saved sizes
+                this._sashDrag?.end();
+
                 for (const item of this.viewItems) {
                     item.enabled = false;
                 }
@@ -770,13 +785,23 @@ export class Splitview {
                     };
                 }
 
-                const onPointerMove = (event: PointerEvent) => {
-                    const current =
-                        this._orientation === Orientation.HORIZONTAL
-                            ? event.clientX
-                            : event.clientY;
-                    const delta = current - start;
+                // at most one layout per animation frame: a pointer move only
+                // records the latest delta and the frame applies it. The
+                // frame comes from the sash's own window (popouts).
+                const win = doc.defaultView ?? window;
+                let pendingDelta: number | undefined;
+                let frame: number | undefined;
 
+                // A frame lays out only the views it resized or moved. The
+                // release lays out every view, and so does a frame that snaps
+                // a view, which moves a gap without changing any size.
+                const applyDelta = (delta: number, onlyChanged: boolean) => {
+                    const visibleBefore = this.viewItems.map(
+                        (item) => item.visible
+                    );
+                    const sizesBefore = onlyChanged
+                        ? this.viewItems.map(shownSize)
+                        : undefined;
                     this.resize(
                         sashIndex,
                         delta,
@@ -789,10 +814,40 @@ export class Splitview {
                         snapAfter
                     );
                     this.distributeEmptySpace();
-                    this.layoutViews();
+                    const snapped = this.viewItems.some(
+                        (item, i) => item.visible !== visibleBefore[i]
+                    );
+                    this.layoutViews(snapped ? undefined : sizesBefore);
                 };
 
-                const end = () => {
+                const flush = (onlyChanged: boolean) => {
+                    frame = undefined;
+                    if (pendingDelta === undefined) {
+                        return;
+                    }
+                    const delta = pendingDelta;
+                    pendingDelta = undefined;
+                    applyDelta(delta, onlyChanged);
+                };
+
+                const onFrame = () => flush(true);
+
+                const onPointerMove = (event: PointerEvent) => {
+                    const current =
+                        this._orientation === Orientation.HORIZONTAL
+                            ? event.clientX
+                            : event.clientY;
+                    pendingDelta = current - start;
+
+                    frame ??= win.requestAnimationFrame(onFrame);
+                };
+
+                const stop = () => {
+                    if (frame !== undefined) {
+                        win.cancelAnimationFrame(frame);
+                        frame = undefined;
+                    }
+
                     for (const item of this.viewItems) {
                         item.enabled = true;
                     }
@@ -800,15 +855,28 @@ export class Splitview {
                     iframes.release();
                     selection.release();
 
-                    this.saveProportions();
-
                     doc.removeEventListener('pointermove', onPointerMove);
                     doc.removeEventListener('pointerup', end);
                     doc.removeEventListener('pointercancel', end);
                     doc.removeEventListener('contextmenu', end);
 
+                    this._sashDrag = undefined;
+                };
+
+                const end = () => {
+                    // the release applies the last position at once, so the
+                    // final sizes do not wait for a frame
+                    if (frame !== undefined) {
+                        win.cancelAnimationFrame(frame);
+                    }
+                    flush(false);
+                    stop();
+
+                    this.saveProportions();
                     this._onDidSashEnd.fire(undefined);
                 };
+
+                this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
@@ -1522,11 +1590,16 @@ export class Splitview {
 
     /**
      * Positions the views along the axis with a fixed gap of `margin`
-     * between each pair of visible views. A view's stored size is its
-     * rendered size; the gaps belong to no view. A sash sits centred in the
-     * gap that follows its view.
+     * between each pair of visible views, and lays out each view. A view's
+     * stored size is its rendered size; the gaps belong to no view. A sash
+     * sits centred in the gap that follows its view.
+     *
+     * With `previousSizes` (from {@link shownSize}, same views visible),
+     * views whose size and position are unchanged are skipped. A view that
+     * only moves is still laid out, so content over it (`renderer: 'always'`)
+     * follows.
      */
-    private layoutViews(): void {
+    private layoutViews(previousSizes?: number[]): void {
         // single pass to derive content size and the visible-view count
         let contentSize = 0;
         for (const item of this.viewItems) {
@@ -1546,6 +1619,9 @@ export class Splitview {
         // after it
         let end = 0;
         let visibleViewsBefore = 0;
+        // how far the start of the current view has moved since
+        // `previousSizes` (the gaps are unchanged, so only sizes count)
+        let shift = 0;
 
         this.viewItems.forEach((view, i) => {
             const size = view.visible ? view.size : 0;
@@ -1584,7 +1660,13 @@ export class Splitview {
                 view.setContainerGeometry('left', '');
             }
 
-            view.view.layout(size, this._orthogonalSize);
+            const previousSize = previousSizes?.[i];
+            if (previousSize !== size || shift !== 0) {
+                view.view.layout(size, this._orthogonalSize);
+            }
+            if (previousSize !== undefined) {
+                shift += size - previousSize;
+            }
 
             end = offset + size;
             if (view.visible) {
@@ -1863,6 +1945,8 @@ export class Splitview {
     }
 
     public dispose(): void {
+        this._sashDrag?.stop();
+
         this._onDidSashEnd.dispose();
         this._onDidAddView.dispose();
         this._onDidRemoveView.dispose();
