@@ -283,23 +283,19 @@ export class DockviewPanel
             }
         }
 
-        if (this.api.isVisible !== isPanelVisible) {
-            this.api._onDidVisibilityChange.fire({
-                isVisible: isPanelVisible,
-            });
-        }
+        // visibility is reported by `runEvents`, once the group has the panel
     }
 
     runEvents(): void {
-        const isPanelVisible = this._group.model.isPanelActive(this);
-
-        const isActive = this.group.api.isActive && isPanelVisible;
+        const isPanelActive = this._group.model.isPanelActive(this);
+        const isActive = this.group.api.isActive && isPanelActive;
 
         if (this.api.isActive !== isActive) {
-            this.api._onDidActiveChange.fire({
-                isActive: this.group.api.isActive && isPanelVisible,
-            });
+            this.api._onDidActiveChange.fire({ isActive });
         }
+
+        // the active panel of a hidden group is not on screen either
+        const isPanelVisible = isPanelActive && this.group.api.isVisible;
 
         if (this.api.isVisible !== isPanelVisible) {
             this.api._onDidVisibilityChange.fire({

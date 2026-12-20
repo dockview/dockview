@@ -73,6 +73,8 @@ When a panel uses `always` render mode, the panel component instance is kept ali
 
 Hidden panels are hidden via `visibility: hidden` rather than being removed from layout, so browser-driven work (CSS animations, `requestAnimationFrame` loops, autoplay `<video>` elements, and embedded `<iframe>` documents) also continues while the panel is hidden. If you need to pause that work, listen to `onDidVisibilityChange` and stop it explicitly; you can also conditionally render inner content only when the panel is visible.
 
+A panel's `api.isVisible` is `false` when its component is created, including during `fromJSON`. It becomes `true`, with a single `onDidVisibilityChange` event, once the panel is shown: the active panel of a visible group. A component can read it at creation to decide whether to render its content yet.
+
 <FrameworkSpecific framework='React'>
 ```tsx title="Only rendering the React Component when the panel is visible, otherwise rendering a null React Component"
 import { IDockviewPanelProps } from 'dockview-react';

@@ -174,6 +174,10 @@ export class DockviewPanelApiImpl
     ) {
         super(panel.id, component);
 
+        // not on screen until its group shows it, so a renderer's `init()`,
+        // which runs before the panel is opened, sees `false`
+        this._isVisible = false;
+
         this._tabComponent = tabComponent;
 
         this.initialize(panel);
