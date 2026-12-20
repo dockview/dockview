@@ -154,7 +154,7 @@ describe('componentSplitview', () => {
         const panel2 = splitview.getPanel('panel2')!;
 
         expect(() => splitview.removePanel(panel2, Sizing.Split(0))).toThrow(
-            'Sizing.Split only applies to addView'
+            'dockview: Sizing.Split only applies to addView'
         );
         expect(splitview).toHaveLength(3);
         expect(splitview.getPanel('panel2')).toBe(panel2);

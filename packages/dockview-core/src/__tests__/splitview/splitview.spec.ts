@@ -200,10 +200,10 @@ describe('splitview', () => {
             const splitview = create();
             expect(() =>
                 splitview.addView(new Testview(0, 1000), Sizing.Adjacent)
-            ).toThrow('Sizing.Adjacent only applies to removeView');
+            ).toThrow('dockview: Sizing.Adjacent only applies to removeView');
             expect(() =>
                 splitview.removeView(1, Sizing.Adjacent, true)
-            ).toThrow('Sizing.Adjacent requires a layout');
+            ).toThrow('dockview: Sizing.Adjacent requires a layout');
             // neither call changed the layout
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();
@@ -212,11 +212,11 @@ describe('splitview', () => {
         test('add-only sizings are rejected by removeView', () => {
             const splitview = create();
             expect(() => splitview.removeView(1, Sizing.Split(0))).toThrow(
-                'Sizing.Split only applies to addView'
+                'dockview: Sizing.Split only applies to addView'
             );
             expect(() =>
                 splitview.removeView(1, Sizing.Invisible(100))
-            ).toThrow('Sizing.Invisible only applies to addView');
+            ).toThrow('dockview: Sizing.Invisible only applies to addView');
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();
         });
