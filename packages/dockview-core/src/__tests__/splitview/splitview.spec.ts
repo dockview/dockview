@@ -200,10 +200,10 @@ describe('splitview', () => {
             const splitview = create();
             expect(() =>
                 splitview.addView(new Testview(0, 1000), Sizing.Adjacent)
-            ).toThrow('Sizing.Adjacent only applies to removeView');
+            ).toThrow('dockview: Sizing.Adjacent only applies to removeView');
             expect(() =>
                 splitview.removeView(1, Sizing.Adjacent, true)
-            ).toThrow('Sizing.Adjacent requires a layout');
+            ).toThrow('dockview: Sizing.Adjacent requires a layout');
             // neither call changed the layout
             expect(sizes(splitview)).toEqual([700, 200, 100]);
             splitview.dispose();

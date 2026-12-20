@@ -581,7 +581,9 @@ export class Splitview {
         skipLayout?: boolean
     ): void {
         if (typeof size !== 'number' && size.type === 'adjacent') {
-            throw new Error('Sizing.Adjacent only applies to removeView');
+            throw new Error(
+                'dockview: Sizing.Adjacent only applies to removeView'
+            );
         }
 
         const container = document.createElement('div');
@@ -852,7 +854,7 @@ export class Splitview {
             );
         }
         if (sizing?.type === 'adjacent' && skipLayout) {
-            throw new Error('Sizing.Adjacent requires a layout');
+            throw new Error('dockview: Sizing.Adjacent requires a layout');
         }
 
         const viewItem = this.viewItems.splice(index, 1)[0];
