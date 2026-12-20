@@ -179,6 +179,8 @@ export {
     type TitleEvent,
     type PinnedChangeEvent,
     type RendererChangedEvent,
+    type ContentChangeEvent,
+    type WillReleaseContentEvent,
     type DockviewPanelApi,
     type DockviewPanelMoveParams,
 } from './api/dockviewPanelApi';
@@ -250,6 +252,7 @@ export {
     type ITabGroupChipsService,
     type IPinnedTabsHost,
     type IPinnedTabsService,
+    type IContentLifecycleService,
     type TabDropResolution,
     type IAdvancedOverflowHost,
     type IAdvancedOverflowService,

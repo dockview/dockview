@@ -798,3 +798,16 @@ export interface IAdvancedOverflowService extends IDisposable {
     /** Build AND open the advanced overflow popover for a group. */
     renderOverflow(params: AdvancedOverflowRenderParams): void;
 }
+
+/**
+ * Decides when panels' content is created. Consulted once per panel, as it
+ * is added or restored, before `options.deferContent`.
+ */
+export interface IContentLifecycleService extends IDisposable {
+    /**
+     * `true` to leave the panel's content uncreated (the service then calls
+     * `panel.api.createContent()` when it wants it), `false` to create it
+     * now, `undefined` to leave the decision to `options.deferContent`.
+     */
+    deferContent(panel: IDockviewPanel): boolean | undefined;
+}

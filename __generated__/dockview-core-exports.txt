@@ -25,6 +25,7 @@ BuiltInChipContextMenuItem
 BuiltInContextMenuItem
 CommonApi
 Constraints
+ContentChangeEvent
 ContentContainer
 ContextMenuController
 ContextMenuItem
@@ -146,6 +147,7 @@ IBaseGrid
 IBaseView
 IChipContextMenuItemComponentProps
 IContentContainer
+IContentLifecycleService
 IContentRenderer
 IContextMenuHost
 IContextMenuItemComponentProps
@@ -326,6 +328,7 @@ ViewFactoryData
 VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
+WillReleaseContentEvent
 applyTabGroupAccent
 clearRegisteredModules
 createCloseButton
