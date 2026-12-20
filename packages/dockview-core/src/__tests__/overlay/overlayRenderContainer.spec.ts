@@ -1983,35 +1983,38 @@ describe('overlayRenderContainer', () => {
     });
 
     describe('collapsed edge groups (#1738)', () => {
-        // `isVisible` stays true in a collapsed edge group (no visibility
-        // event fires on collapse); the group api carries the collapsed state.
+        // Collapsing an edge group hides its active panel, so the panel
+        // reports `isVisible: false` and fires a visibility event.
         function createPanel() {
             const onDidVisibilityChange = new Emitter<any>();
             const onDidDimensionsChange = new Emitter<any>();
             const onDidLocationChange = new Emitter<any>();
-            const onDidCollapsedChange = new Emitter<any>();
             const groupApi = {
                 location: { type: 'grid' } as { type: string },
                 isCollapsed: () => false,
-                onDidCollapsedChange: onDidCollapsedChange.event,
+            };
+            const api = {
+                id: 'test_panel_id',
+                onDidVisibilityChange: onDidVisibilityChange.event,
+                onDidDimensionsChange: onDidDimensionsChange.event,
+                onDidLocationChange: onDidLocationChange.event,
+                isVisible: true,
+                location: { type: 'grid' as const },
             };
             const panel = fromPartial<IDockviewPanel>({
-                api: {
-                    id: 'test_panel_id',
-                    onDidVisibilityChange: onDidVisibilityChange.event,
-                    onDidDimensionsChange: onDidDimensionsChange.event,
-                    onDidLocationChange: onDidLocationChange.event,
-                    isVisible: true,
-                    location: { type: 'grid' },
-                },
+                api,
                 view: { content: { element: document.createElement('div') } },
                 group: { api: groupApi },
             });
+            const setVisible = (isVisible: boolean) => {
+                api.isVisible = isVisible;
+                onDidVisibilityChange.fire({ isVisible });
+            };
             return {
                 panel,
                 groupApi,
                 onDidDimensionsChange,
-                onDidCollapsedChange,
+                setVisible,
             };
         }
 
@@ -2031,12 +2034,8 @@ describe('overlayRenderContainer', () => {
                     height: 600,
                 })
             );
-            const {
-                panel,
-                groupApi,
-                onDidDimensionsChange,
-                onDidCollapsedChange,
-            } = createPanel();
+            const { panel, groupApi, onDidDimensionsChange, setVisible } =
+                createPanel();
 
             const gridReference = createReferenceContainer();
             jest.spyOn(
@@ -2071,6 +2070,7 @@ describe('overlayRenderContainer', () => {
             const moveIntoCollapsedEdge = () => {
                 groupApi.location = { type: 'edge' };
                 groupApi.isCollapsed = () => true;
+                setVisible(false);
                 cut.attach({ panel, referenceContainer: edgeReference });
             };
 
@@ -2082,7 +2082,7 @@ describe('overlayRenderContainer', () => {
                 edgeReference,
                 edgeRect,
                 onDidDimensionsChange,
-                onDidCollapsedChange,
+                setVisible,
                 moveIntoCollapsedEdge,
             };
         }
@@ -2111,8 +2111,15 @@ describe('overlayRenderContainer', () => {
         });
 
         test('a group that collapses between attach and the first frame is not un-hidden by the attach microtask', async () => {
-            const { cut, panel, container, groupApi, edgeReference, edgeRect } =
-                setup();
+            const {
+                cut,
+                panel,
+                container,
+                groupApi,
+                edgeReference,
+                edgeRect,
+                setVisible,
+            } = setup();
             await exhaustMicrotaskQueue();
             await exhaustAnimationFrame();
 
@@ -2132,6 +2139,7 @@ describe('overlayRenderContainer', () => {
             edgeRect.mockReturnValue(
                 fromPartial<DOMRect>({ left: 0, top: 0, width: 0, height: 0 })
             );
+            setVisible(false);
             await exhaustMicrotaskQueue();
             expect(container.style.visibility).toBe('hidden');
             expect(container.style.pointerEvents).toBe('none');
@@ -2140,7 +2148,7 @@ describe('overlayRenderContainer', () => {
             expect(container.style.pointerEvents).toBe('none');
         });
 
-        test('collapsing the edge group in place hides the overlay through the collapse event alone', async () => {
+        test('collapsing the edge group in place hides the overlay through the visibility event alone', async () => {
             const {
                 cut,
                 panel,
@@ -2148,7 +2156,7 @@ describe('overlayRenderContainer', () => {
                 groupApi,
                 edgeReference,
                 edgeRect,
-                onDidCollapsedChange,
+                setVisible,
             } = setup();
             await exhaustMicrotaskQueue();
             await exhaustAnimationFrame();
@@ -2168,12 +2176,12 @@ describe('overlayRenderContainer', () => {
             expect(container.style.left).toBe('35px');
             expect(container.style.visibility).toBe('');
 
-            // no dimension or visibility event: only the collapse event
+            // no dimension event: only the visibility event
             groupApi.isCollapsed = () => true;
             edgeRect.mockReturnValue(
                 fromPartial<DOMRect>({ left: 0, top: 0, width: 0, height: 0 })
             );
-            onDidCollapsedChange.fire({ isCollapsed: true });
+            setVisible(false);
             await exhaustAnimationFrame();
             expect(container.style.visibility).toBe('hidden');
             expect(container.style.pointerEvents).toBe('none');
@@ -2188,7 +2196,7 @@ describe('overlayRenderContainer', () => {
                     height: 600,
                 })
             );
-            onDidCollapsedChange.fire({ isCollapsed: false });
+            setVisible(true);
             await exhaustAnimationFrame();
             expect(container.style.visibility).toBe('');
             expect(container.style.width).toBe('220px');
@@ -2199,7 +2207,7 @@ describe('overlayRenderContainer', () => {
                 container,
                 groupApi,
                 edgeRect,
-                onDidDimensionsChange,
+                setVisible,
                 moveIntoCollapsedEdge,
             } = setup();
             await exhaustMicrotaskQueue();
@@ -2209,7 +2217,6 @@ describe('overlayRenderContainer', () => {
             await exhaustAnimationFrame();
             expect(container.style.visibility).toBe('hidden');
 
-            // expand: the group's layout fires the active panel's dimension event
             groupApi.isCollapsed = () => false;
             edgeRect.mockReturnValue(
                 fromPartial<DOMRect>({
@@ -2219,7 +2226,7 @@ describe('overlayRenderContainer', () => {
                     height: 600,
                 })
             );
-            onDidDimensionsChange.fire({ width: 200, height: 600 });
+            setVisible(true);
             await exhaustAnimationFrame();
 
             expect(container.style.left).toBe('35px');

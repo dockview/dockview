@@ -2,7 +2,6 @@ import { DockviewPanelApiImpl } from '../../api/dockviewPanelApi';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewPanel } from '../../dockview/dockviewPanel';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
-import type { DockviewGroupPanelModel } from '../../dockview/dockviewGroupPanelModel';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { Emitter } from '../../events';
 
@@ -29,6 +28,7 @@ describe('groupPanelApi', () => {
         const group = fromPartial<DockviewGroupPanel>({
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: jest.fn(),
             },
@@ -147,12 +147,14 @@ describe('groupPanelApi', () => {
         const onDidVisibilityChange = new Emitter<{ isVisible: boolean }>();
         const onDidLocationChange = new Emitter<any>();
         const onDidActiveChange = new Emitter<any>();
+        const onDidPeekChange = new Emitter<{ isPeeking: boolean }>();
 
         const panel = fromPartial<DockviewPanel>({
             id: 'panel_id',
             update: jest.fn(),
             setTitle: jest.fn(),
             setRenderer: jest.fn(),
+            updateVisibility: jest.fn(),
             ...options?.panel,
         });
 
@@ -165,6 +167,7 @@ describe('groupPanelApi', () => {
             onDidVisibilityChange: onDidVisibilityChange.event,
             onDidLocationChange: onDidLocationChange.event,
             onDidActiveChange: onDidActiveChange.event,
+            onDidPeekChange: onDidPeekChange.event,
             ...options?.groupApi,
         };
 
@@ -216,6 +219,7 @@ describe('groupPanelApi', () => {
                 onDidVisibilityChange,
                 onDidLocationChange,
                 onDidActiveChange,
+                onDidPeekChange,
             },
         };
     }
@@ -388,69 +392,19 @@ describe('groupPanelApi', () => {
         expect(call.to.position).toBe('center');
     });
 
-    test('group visibility change fires onDidVisibilityChange when panel becomes hidden', () => {
-        const { cut, emitters } = createFixture({
-            group: {
-                model: fromPartial<DockviewGroupPanelModel>({
-                    isPanelActive: () => true,
-                }),
-            },
-        });
-
-        const events: boolean[] = [];
-        const disposable = cut.onDidVisibilityChange((e) => {
-            events.push(e.isVisible);
-        });
-
-        // a dockview panel starts hidden: show it, then hide the group
-        emitters.onDidVisibilityChange.fire({ isVisible: true });
+    // the panel works out its visibility; the api forwards the group
+    // signals that can change it
+    test('group visibility change asks the panel to recompute its visibility', () => {
+        const { cut, panel, emitters } = createFixture();
+        expect(cut.isVisible).toBe(false);
         emitters.onDidVisibilityChange.fire({ isVisible: false });
-
-        expect(events).toEqual([true, false]);
-
-        disposable.dispose();
+        expect(panel.updateVisibility).toHaveBeenCalledTimes(1);
     });
 
-    test('group visibility change fires when becoming visible and panel is the active panel', () => {
-        const isPanelActive = jest.fn(() => true);
-        const { cut, emitters } = createFixture({
-            group: { model: { isPanelActive } as any },
-        });
-
-        // first drive it hidden so the panel is not visible
-        emitters.onDidVisibilityChange.fire({ isVisible: false });
-
-        const events: boolean[] = [];
-        const disposable = cut.onDidVisibilityChange((e) => {
-            events.push(e.isVisible);
-        });
-
-        emitters.onDidVisibilityChange.fire({ isVisible: true });
-
-        expect(events).toEqual([true]);
-        expect(isPanelActive).toHaveBeenCalled();
-
-        disposable.dispose();
-    });
-
-    test('group visibility change does not fire when becoming visible but panel is not active', () => {
-        const isPanelActive = jest.fn(() => false);
-        const { cut, emitters } = createFixture({
-            group: { model: { isPanelActive } as any },
-        });
-
-        emitters.onDidVisibilityChange.fire({ isVisible: false });
-
-        let events = 0;
-        const disposable = cut.onDidVisibilityChange(() => {
-            events++;
-        });
-
-        emitters.onDidVisibilityChange.fire({ isVisible: true });
-
-        expect(events).toBe(0);
-
-        disposable.dispose();
+    test('group peek change asks the panel to recompute its visibility', () => {
+        const { panel, emitters } = createFixture();
+        emitters.onDidPeekChange.fire({ isPeeking: true });
+        expect(panel.updateVisibility).toHaveBeenCalledTimes(1);
     });
 
     test('group location change fires onDidLocationChange when group is the panel group', () => {
@@ -558,6 +512,7 @@ describe('groupPanelApi', () => {
             isActive: true,
             api: {
                 onDidVisibilityChange: jest.fn(),
+                onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
                 onDidActiveChange: onDidActiveChange.event,
             },
@@ -593,6 +548,7 @@ describe('groupPanelApi', () => {
                 isActive,
                 api: {
                     onDidVisibilityChange: jest.fn(),
+                    onDidPeekChange: jest.fn(),
                     onDidLocationChange: jest.fn(),
                     onDidActiveChange: onDidActiveChange.event,
                 },
