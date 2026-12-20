@@ -3449,6 +3449,20 @@ export class DockviewComponent
         height: number,
         forceResize?: boolean | undefined
     ): void {
+        // A zero size (a hidden tab, a collapsed parent) keeps the last real
+        // one, so the groups aren't clamped to their minimums. Before the
+        // first real size the splitviews hold any sizes asked for.
+        if (
+            (width <= 0 || height <= 0) &&
+            !this._inShellLayout &&
+            this.hasHadUsableSize
+        ) {
+            return;
+        }
+        if (width > 0 && height > 0 && !this._inShellLayout) {
+            this._hasHadUsableSize = true;
+        }
+
         if (this._shellManager && !this._inShellLayout) {
             this._shellManager.layout(width, height);
         } else {
@@ -3460,6 +3474,31 @@ export class DockviewComponent
         // floatingGroupService may be undefined during super() (BaseGrid calls
         // layout(0, 0) before subclass field initialisers run).
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
+    }
+
+    /** Whether `layout` has been called with a non-zero size. */
+    private _hasHadUsableSize = false;
+
+    /**
+     * Whether the component has had a non-zero size, given to `layout` or to
+     * the shell (by its ResizeObserver or `layoutFromElement`).
+     */
+    private get hasHadUsableSize(): boolean {
+        return this._hasHadUsableSize || !!this._shellManager?.hasHadSize;
+    }
+
+    /**
+     * The size to lay a restored grid out at: the size it was saved at,
+     * until the component has had a real size of its own.
+     */
+    private sizeToRestoreAt(grid: { width: number; height: number }): {
+        width: number;
+        height: number;
+    } {
+        if (!this.hasHadUsableSize && grid.width > 0 && grid.height > 0) {
+            return { width: grid.width, height: grid.height };
+        }
+        return { width: this.width, height: this.height };
     }
 
     private _syncFloatingOverlayHost(): void {
@@ -4226,8 +4265,7 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
-            const width = this.width;
-            const height = this.height;
+            const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState

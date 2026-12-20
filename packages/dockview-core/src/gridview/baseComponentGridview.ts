@@ -414,6 +414,12 @@ export abstract class BaseGrid<T extends IGridPanelView>
     }
 
     public layout(width: number, height: number, forceResize?: boolean): void {
+        // a zero size keeps the last real one: laying out at it would clamp
+        // every view, and later changes would save the clamped sizes
+        if ((width <= 0 || height <= 0) && this.width > 0 && this.height > 0) {
+            return;
+        }
+
         const different =
             forceResize || width !== this.width || height !== this.height;
 
