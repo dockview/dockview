@@ -189,13 +189,11 @@
         }
     }
 
-    // The tab close and auto-hide peek pin/close controls are <button>s and
+    // The tab close and auto-hide peek pin controls are <button>s and
     // would pick up this rule's outline and height, so exclude them by name.
     // The demo's own buttons rely on the rule, and the side panel kit uses
     // dv-sb- classes, so excluding every dv- class would catch those too.
-    button:not(.dv-default-tab-action):not(.dv-edge-peek-pin):not(
-            .dv-edge-peek-close
-        ) {
+    button:not(.dv-default-tab-action):not(.dv-edge-peek-pin) {
         height: 25px;
         display: flex;
         align-items: center;
