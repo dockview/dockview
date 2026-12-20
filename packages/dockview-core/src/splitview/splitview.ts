@@ -121,12 +121,11 @@ export type InvisibleSizing = { type: 'invisible'; cachedVisibleSize: number };
  */
 export type AdjacentSizing = { type: 'adjacent' };
 /**
- * On add, the new view gets exactly `size` (within its limits). The space
- * comes from the view at `index` first (counted before the insert, as
- * {@link SplitSizing} counts it), then from the views nearest the new view,
- * outward, the far ends last. Without `index` the view before the insert is
- * the reference, or the one after it at the start. If the splitview has no
- * usable size yet, the size is held and applied at its first real layout.
+ * On add, the new view gets exactly `size` (within its limits), taken from
+ * the view at `index` first (counted before the insert, as for
+ * {@link SplitSizing}), then from the nearest views outward. Without `index`
+ * the view before the insert gives first, or the one after it at the start.
+ * While the splitview has no usable size the size is held until it does.
  * Not valid on removal.
  */
 export type ExactSizing = { type: 'exact'; size: number; index?: number };
@@ -543,6 +542,9 @@ export class Splitview {
         );
 
         item.size = size;
+        if (item.visible) {
+            this.takeSpaceFromNeighbours(index);
+        }
         this.relayout(lowPriorityIndexes, highPriorityIndexes);
     }
 
@@ -567,6 +569,9 @@ export class Splitview {
         }
 
         item.size = size;
+        if (requested && item.visible) {
+            this.takeSpaceFromNeighbours(index);
+        }
 
         const indexes = range(this.viewItems.length).filter((i) => i !== index);
         const lowPriorityIndexes = [
@@ -1163,11 +1168,9 @@ export class Splitview {
     }
 
     /**
-     * Makes room for the view just added at `index` at its own size, taking
-     * the space from the reference view first (`referenceIndex`, counted
-     * before the insert), then from the other views nearest the new view,
-     * outward, within their limits. Views with a high layout priority give
-     * first and those with a low one last, as in `distributeEmptySpace`.
+     * Makes room for the view just added at `index` at its own size. The
+     * space comes from the reference view (`referenceIndex`, counted before
+     * the insert) first, then in `neighbourOrder`.
      */
     private takeSpaceForView(index: number, referenceIndex?: number): void {
         // the other views give only what the new view can keep
@@ -1175,7 +1178,6 @@ export class Splitview {
         added.size = clamp(added.size, added.minimumSize, added.maximumSize);
 
         const count = this.viewItems.length;
-        // `referenceIndex` is counted before the insert
         let reference = index - 1;
         if (referenceIndex !== undefined) {
             reference =
@@ -1184,37 +1186,61 @@ export class Splitview {
         if (reference < 0 || reference >= count || reference === index) {
             reference = index + 1 < count ? index + 1 : index - 1;
         }
-        const step = reference < index ? -1 : 1;
+
+        this.distributeDelta([...this.neighbourOrder(index, reference), index]);
+    }
+
+    /**
+     * Gives the view at `index` its current size. The difference comes from
+     * (or goes to) the view after it first, then in `neighbourOrder`; the
+     * view itself gives back only what the others can't absorb.
+     */
+    private takeSpaceFromNeighbours(index: number): void {
+        const first = index + 1 < this.viewItems.length ? index + 1 : index - 1;
+        this.distributeDelta([...this.neighbourOrder(index, first), index]);
+    }
+
+    /**
+     * The visible views other than `index`, in the order they give or take
+     * space for it: `first`, then the others nearest first (hidden views
+     * between do not count), alternating sides starting on `first`'s side.
+     * Views with a high layout priority come first and those with a low one
+     * last.
+     */
+    private neighbourOrder(index: number, first: number): number[] {
+        const step = first < index ? -1 : 1;
+        const shown = range(this.viewItems.length).filter(
+            (i) => i === index || this.viewItems[i].visible
+        );
+        const position = shown.indexOf(index);
 
         const order: number[] = [];
-        for (let distance = 1; distance < count; distance++) {
+        for (let distance = 1; distance < shown.length; distance++) {
             for (const side of [step, -step]) {
-                const i = index + side * distance;
-                if (i >= 0 && i < count) {
-                    order.push(i);
+                const i = position + side * distance;
+                if (i >= 0 && i < shown.length) {
+                    order.push(shown[i]);
                 }
             }
         }
-        // the reference is always first, even when it is not adjacent
-        const at = order.indexOf(reference);
+        // `first` leads, even when it is not adjacent
+        const at = order.indexOf(first);
         if (at > 0) {
             order.splice(at, 1);
-            order.unshift(reference);
+            order.unshift(first);
         }
 
-        const high = order.filter(
-            (i) => this.viewItems[i].priority === LayoutPriority.High
-        );
-        const low = order.filter(
-            (i) => this.viewItems[i].priority === LayoutPriority.Low
-        );
-        const normal = order.filter(
-            (i) =>
-                this.viewItems[i].priority !== LayoutPriority.High &&
-                this.viewItems[i].priority !== LayoutPriority.Low
-        );
-
-        this.distributeDelta([...high, ...normal, ...low, index]);
+        const priorityOf = (i: number) =>
+            this.viewItems[i].priority ?? LayoutPriority.Normal;
+        return [
+            ...order.filter((i) => priorityOf(i) === LayoutPriority.High),
+            ...order.filter(
+                (i) =>
+                    priorityOf(i) !== LayoutPriority.High &&
+                    priorityOf(i) !== LayoutPriority.Low
+            ),
+            ...order.filter((i) => priorityOf(i) === LayoutPriority.Low),
+        ];
     }
 
     /**

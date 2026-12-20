@@ -18,6 +18,11 @@ class View implements IView {
         readonly priority?: LayoutPriority
     ) {}
 
+    /** Asks the splitview for `size`, as a panel's `api.setSize` does. */
+    requestSize(size: number): void {
+        this._onDidChange.fire({ size });
+    }
+
     layout(): void {
         // noop
     }
@@ -247,5 +252,93 @@ describe('sizes held while the splitview has no usable size', () => {
         splitview.addView(new View(), Sizing.Exact(900, 0), 1);
         splitview.layout(500, 100);
         expect(sizes(splitview)).toEqual([50, 450]);
+    });
+});
+
+describe('resizing a view takes from its neighbours (DV-152)', () => {
+    /** A row of views with the given priorities, 250 each. */
+    function rowWithPriorities(
+        priorities: (LayoutPriority | undefined)[]
+    ): Splitview {
+        const total = priorities.length * 250;
+        const splitview = new Splitview(document.createElement('div'), {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: true,
+            descriptor: {
+                size: total,
+                views: priorities.map((priority) => ({
+                    size: 250,
+                    view: new View(50, Number.POSITIVE_INFINITY, priority),
+                })),
+            },
+        });
+        splitview.layout(total, 100);
+        return splitview;
+    }
+
+    test('growing a middle view takes from the view after it', () => {
+        const splitview = row([250, 250, 250, 250]);
+        splitview.resizeView(1, 350);
+        expect(sizes(splitview)).toEqual([250, 350, 150, 250]);
+    });
+
+    test('shrinking a middle view gives to the view after it', () => {
+        const splitview = row([250, 250, 250, 250]);
+        splitview.resizeView(1, 150);
+        expect(sizes(splitview)).toEqual([250, 150, 350, 250]);
+    });
+
+    test('the last view takes from the view before it', () => {
+        const splitview = row([250, 250, 250, 250]);
+        splitview.resizeView(3, 350);
+        expect(sizes(splitview)).toEqual([250, 250, 150, 350]);
+    });
+
+    test('a neighbour at its minimum spills to the other side, then outward', () => {
+        const splitview = row([250, 250, 100, 400]);
+        // the view after gives 50, down to its minimum; the view before
+        // gives the rest; the far end keeps its size
+        splitview.resizeView(1, 400);
+        expect(sizes(splitview)).toEqual([150, 400, 50, 400]);
+    });
+
+    test('a size the view requests itself takes from its neighbours too', () => {
+        const splitview = row([250, 250, 250, 250]);
+        (splitview.getViews()[1] as View).requestSize(350);
+        expect(sizes(splitview)).toEqual([250, 350, 150, 250]);
+    });
+
+    test('a high priority view gives first', () => {
+        const splitview = rowWithPriorities([
+            undefined,
+            undefined,
+            undefined,
+            LayoutPriority.High,
+        ]);
+        splitview.resizeView(1, 350);
+        expect(sizes(splitview)).toEqual([250, 350, 250, 150]);
+    });
+
+    test('a low priority view gives last', () => {
+        const splitview = rowWithPriorities([
+            undefined,
+            undefined,
+            LayoutPriority.Low,
+            undefined,
+        ]);
+        splitview.resizeView(1, 350);
+        expect(sizes(splitview)).toEqual([150, 350, 250, 250]);
+    });
+
+    test('a hidden neighbour is skipped', () => {
+        const splitview = row([250, 250, 250, 250], false);
+        splitview.setViewVisible(2, false);
+        const before = sizes(splitview);
+        expect(before[2]).toBe(0);
+        splitview.resizeView(1, before[1] + 100);
+        const after = sizes(splitview);
+        expect(after[0]).toBe(before[0]);
+        expect(after[2]).toBe(0);
+        expect(after[3]).toBe(before[3] - 100);
     });
 });

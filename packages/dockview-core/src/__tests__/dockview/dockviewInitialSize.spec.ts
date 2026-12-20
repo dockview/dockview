@@ -186,3 +186,90 @@ describe('initialWidth / initialHeight take space from the reference (DV-136)', 
         expect(widths(dockview)).toEqual({ A: 250, B: 250, C: 250, D: 250 });
     });
 });
+
+describe('group.api.setSize and absolute adds take space from the neighbours (DV-152)', () => {
+    /** A row [A | B | C | D], 250 wide each. */
+    function row4(dockview: DockviewComponent): void {
+        dockview.addPanel({ id: 'A', component: 'default' });
+        for (const [id, reference] of [
+            ['B', 'A'],
+            ['C', 'B'],
+            ['D', 'C'],
+        ]) {
+            dockview.addPanel({
+                id,
+                component: 'default',
+                position: { referencePanel: reference, direction: 'right' },
+            });
+        }
+        expect(widths(dockview)).toEqual({ A: 250, B: 250, C: 250, D: 250 });
+    }
+
+    test('setSize on a middle group changes the group after it, not the end of the row', () => {
+        const dockview = create();
+        row4(dockview);
+        dockview.getGroupPanel('B')?.group.api.setSize({ width: 350 });
+        expect(widths(dockview)).toEqual({ A: 250, B: 350, C: 150, D: 250 });
+    });
+
+    test('an add to the left edge with initialWidth takes from the first group', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { direction: 'left' },
+            initialWidth: 100,
+        });
+        // the same as adding left of A
+        expect(widths(dockview)).toEqual({ D: 100, A: 200, B: 400, C: 300 });
+    });
+
+    test('an add to the right edge with initialWidth takes from the last group', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { direction: 'right' },
+            initialWidth: 100,
+        });
+        expect(widths(dockview)).toEqual({ A: 300, B: 400, C: 200, D: 100 });
+    });
+
+    test('an add to the bottom edge of a row with initialHeight keeps the row', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        dockview.addPanel({
+            id: 'D',
+            component: 'default',
+            position: { direction: 'below' },
+            initialHeight: 200,
+        });
+        expect(heights(dockview)).toEqual({ A: 600, B: 600, C: 600, D: 200 });
+        expect(widths(dockview)).toEqual({ A: 300, B: 400, C: 300, D: 1000 });
+    });
+
+    test('an add to an edge of an empty dock with initialWidth', () => {
+        const dockview = create();
+        dockview.addPanel({
+            id: 'A',
+            component: 'default',
+            position: { direction: 'left' },
+            initialWidth: 100,
+        });
+        expect(widths(dockview)).toEqual({ A: 1000 });
+    });
+
+    test('an add within a middle group with initialWidth changes the group after it', () => {
+        const dockview = create();
+        row4(dockview);
+        dockview.addPanel({
+            id: 'E',
+            component: 'default',
+            position: { referencePanel: 'B', direction: 'within' },
+            initialWidth: 350,
+        });
+        expect(widths(dockview)).toEqual({ A: 250, E: 350, C: 150, D: 250 });
+    });
+});

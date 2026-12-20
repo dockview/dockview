@@ -655,6 +655,27 @@ const NO_LAYOUT_HISTORY_CHANGES: Event<LayoutHistoryChangeEvent> = NO_EVENT;
 /** How many live ids a custom `groupIdGenerator` may return before giving up. */
 const MAX_GROUP_ID_ATTEMPTS = 100;
 
+/**
+ * Splits `initialWidth` / `initialHeight` for a group added along an outer
+ * edge at `position`: the size along the edge's axis, which the add itself
+ * applies, and the other dimension, left for `setSize`.
+ */
+function splitEdgeSize(
+    position: Position,
+    initial: { width?: number; height?: number }
+): { along?: number; across: { width?: number; height?: number } } {
+    switch (position) {
+        case 'left':
+        case 'right':
+            return { along: initial.width, across: { height: initial.height } };
+        case 'top':
+        case 'bottom':
+            return { along: initial.height, across: { width: initial.width } };
+        default:
+            return { across: initial };
+    }
+}
+
 export class DockviewComponent
     extends BaseGrid<DockviewGroupPanel>
     implements
@@ -3282,9 +3303,15 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Creates a group along an outer edge of the grid, at `size` (taken from
+     * the group it is added next to) when one is given, otherwise sharing
+     * the row or column evenly.
+     */
     private orthogonalize(
         position: Position,
-        options?: GroupOptions
+        options?: GroupOptions,
+        size?: number
     ): DockviewGroupPanel {
         this.gridview.normalize();
 
@@ -3310,15 +3337,20 @@ export class DockviewComponent
         }
 
         switch (position) {
-            case 'top':
-            case 'left':
             case 'center':
                 return this.createGroupAtLocation([0], undefined, options); // insert into first position
+            case 'top':
+            case 'left':
+                return this.createGroupAtLocation(
+                    [0],
+                    this.sizingForAdd(size, [0]),
+                    options
+                ); // insert into first position
             case 'bottom':
             case 'right':
                 return this.createGroupAtLocation(
                     [this.gridview.length],
-                    undefined,
+                    this.sizingForAdd(size, [this.gridview.length - 1]),
                     options
                 ); // insert into last position
             default:
@@ -5010,9 +5042,11 @@ export class DockviewComponent
                     );
                 }
             } else {
-                const group = this.orthogonalize(
-                    directionToPosition(<Direction>options.position.direction)
+                const position = directionToPosition(
+                    <Direction>options.position.direction
                 );
+                const { along, across } = splitEdgeSize(position, initial);
+                const group = this.orthogonalize(position, undefined, along);
 
                 const panel = this.createPanel(options, group);
                 group.model.openPanel(panel, {
@@ -5025,10 +5059,9 @@ export class DockviewComponent
                     this.doSetGroupAndPanelActive(group);
                 }
 
-                group.api.setSize({
-                    height: initial?.height,
-                    width: initial?.width,
-                });
+                // the add sized the group along its edge; only the other
+                // dimension is left to apply
+                group.api.setSize(across);
 
                 return panel;
             }
