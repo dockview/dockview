@@ -1158,7 +1158,8 @@ describe('splitview', () => {
             new MouseEvent('pointerdown', { clientX: 50, clientY: 100 })
         );
 
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
+        // move, up, cancel, contextmenu and the Escape key
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(6);
 
         // during a sash drag the views should have pointer-events disabled
         expect(view1.element.parentElement!.style.pointerEvents).toBe('none');
@@ -1185,7 +1186,7 @@ describe('splitview', () => {
             new MouseEvent('pointerup', { clientX: 70, clientY: 110 })
         );
 
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(6);
 
         // expect pointer-eventes on views to be restored
         expect(view1.element.parentElement!.style.pointerEvents).toBe('');
@@ -1198,8 +1199,8 @@ describe('splitview', () => {
         // expect no additional resizes
         expect([view1.size, view2.size]).toEqual([225, 175]);
         // expect no additional document listeners
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(6);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(6);
     });
 
     test("dnd: sash drag follows pointer events in the element's own document", () => {

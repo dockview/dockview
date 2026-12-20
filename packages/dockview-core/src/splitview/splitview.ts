@@ -772,6 +772,8 @@ export class Splitview {
                     this._orientation === Orientation.HORIZONTAL
                         ? event.clientX
                         : event.clientY;
+                // only the pointer that started the drag can cancel it
+                const pointerId = event.pointerId;
 
                 const sashIndex = firstIndex(
                     this.sashes,
@@ -780,6 +782,11 @@ export class Splitview {
 
                 //
                 const sizes = this.viewItems.map((x) => x.size);
+                // restored if the drag is cancelled
+                const visibleAtStart = this.viewItems.map((x) => x.visible);
+                const cachedSizesAtStart = this.viewItems.map(
+                    (x) => x.cachedVisibleSize
+                );
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -920,8 +927,9 @@ export class Splitview {
 
                     doc.removeEventListener('pointermove', onPointerMove);
                     doc.removeEventListener('pointerup', end);
-                    doc.removeEventListener('pointercancel', end);
+                    doc.removeEventListener('pointercancel', onPointerCancel);
                     doc.removeEventListener('contextmenu', end);
+                    doc.removeEventListener('keydown', onKeyDown, true);
 
                     this._sashDrag = undefined;
                 };
@@ -954,12 +962,66 @@ export class Splitview {
                     this._onDidSashEnd.fire(undefined);
                 };
 
+                // Escape, or the browser taking the pointer away, puts the
+                // views back as they were when the drag started. Nothing is
+                // saved or reported.
+                const cancel = () => {
+                    pendingDelta = undefined;
+                    stop();
+
+                    if (this.viewItems.length !== sizes.length) {
+                        // views were added or removed mid-drag
+                        return;
+                    }
+
+                    const moved = this.viewItems.some(
+                        (item, i) =>
+                            item.size !== sizes[i] ||
+                            item.visible !== visibleAtStart[i]
+                    );
+                    if (!moved) {
+                        return;
+                    }
+                    this._lastSashTap = undefined;
+
+                    for (let i = 0; i < this.viewItems.length; i++) {
+                        const item = this.viewItems[i];
+                        if (visibleAtStart[i]) {
+                            item.setVisible(true);
+                            item.size = sizes[i];
+                        } else {
+                            item.setVisible(false, cachedSizesAtStart[i]);
+                        }
+                    }
+                    // in case the splitview was resized during the drag
+                    this.distributeEmptySpace();
+                    this.layoutViews();
+                };
+
+                const onPointerCancel = (event: PointerEvent) => {
+                    // e.g. another finger's touch becoming a scroll
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
+                    cancel();
+                };
+
+                const onKeyDown = (event: KeyboardEvent) => {
+                    if (event.key !== 'Escape') {
+                        return;
+                    }
+                    event.preventDefault();
+                    event.stopPropagation();
+                    cancel();
+                };
+
                 this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
                 doc.addEventListener('pointerup', end);
-                doc.addEventListener('pointercancel', end);
+                doc.addEventListener('pointercancel', onPointerCancel);
                 doc.addEventListener('contextmenu', end);
+                doc.addEventListener('keydown', onKeyDown, true);
             };
 
             const onDoubleClick = (event: MouseEvent) => {
