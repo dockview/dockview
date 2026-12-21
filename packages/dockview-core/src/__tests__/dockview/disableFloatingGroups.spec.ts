@@ -65,6 +65,24 @@ describe('disableFloatingGroups', () => {
         dockview.dispose();
     });
 
+    test('addPanel with floating adds the panel to the grid and warns', () => {
+        const dockview = createComponent(true);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+
+        const panel = dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            floating: { width: 200, height: 100 },
+        });
+
+        expect(dockview.floatingGroups).toHaveLength(0);
+        expect(panel.api.location.type).toBe('grid');
+        expect(warn).toHaveBeenCalledWith(
+            'dockview: addPanel puts the panel in the grid while disableFloatingGroups is set'
+        );
+        dockview.dispose();
+    });
+
     test('floatPanel (keyboard move) throws a dockview error', () => {
         const dockview = createComponent(true);
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
