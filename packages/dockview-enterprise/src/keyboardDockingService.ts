@@ -14,6 +14,7 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
@@ -148,6 +149,10 @@ export class KeyboardDockingService
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
+            return;
+        }
+        // Keys typed into a text field belong to the field.
+        if (isEditableEvent(e)) {
             return;
         }
         const keymap = this._keymap;

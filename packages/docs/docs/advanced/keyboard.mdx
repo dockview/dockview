@@ -73,6 +73,15 @@ are `ctrl`, `shift`, `alt`, and `meta` (alias `cmd`); the final part is the
 [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key)
 to match, case-insensitively, for example `'ctrl+]'`, `'shift+f6'`, `'ctrl+tab'`.
 
+### Text fields keep their keys
+
+While focus is in a field that takes typed text (a text-like `input`, a
+`textarea`, a `select` or a `contenteditable` region, including one inside a
+shadow root), the dock leaves every shortcut to the field except `F6` and
+`Shift+F6`. Those two still move focus to the next or previous group, so a user
+can always leave the field from the keyboard. Checkboxes, radio buttons and
+other inputs that take no text don't count as text fields.
+
 ## Moving between tabs and groups
 
 | Action                                          | Default              | Binding key                      |
