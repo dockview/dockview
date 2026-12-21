@@ -4605,7 +4605,9 @@ export class DockviewComponent
 
         // Auto-create edge groups for positions in the serialized state that
         // don't already have a group registered (e.g. when fromJSON is called
-        // before the user has called addEdgeGroup).
+        // before the user has called addEdgeGroup). A group already registered
+        // takes its auto-hide flag from the saved layout; a missing value
+        // clears the override, so the edge follows `autoHideEdgeGroups`.
         for (const _position of [
             'top',
             'bottom',
@@ -4613,7 +4615,15 @@ export class DockviewComponent
             'right',
         ] as EdgeGroupPosition[]) {
             const fixedData = edgeGroups[_position];
-            if (fixedData && !edgeService.has(_position)) {
+            if (!fixedData) {
+                continue;
+            }
+            const existing = edgeService.get(_position);
+            if (existing) {
+                if (edgeService.isAutoHide(existing) !== fixedData.autoHide) {
+                    this.setEdgeGroupAutoHide(existing, fixedData.autoHide);
+                }
+            } else {
                 const groupState = fixedData.group as
                     | GroupPanelViewState
                     | undefined;
