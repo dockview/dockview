@@ -2495,6 +2495,12 @@ export class DockviewComponent
                     popoutUrl: resolvedPopoutUrl,
                 };
 
+                const members = options?.overridePopoutGridview
+                    ? this.groups.filter((candidate) =>
+                          popoutGridview.element.contains(candidate.element)
+                      )
+                    : [group];
+
                 if (options?.overridePopoutGridview) {
                     // Restored multi-group window. Wire every member (including
                     // the anchor) to this window's containers and popout
@@ -2502,9 +2508,6 @@ export class DockviewComponent
                     // Re-setting renderContainer forces a re-render at the right
                     // time so 'always'-rendered content positions in this
                     // window rather than where it was first created.
-                    const members = this.groups.filter((candidate) =>
-                        popoutGridview.element.contains(candidate.element)
-                    );
                     for (const member of members) {
                         member.model.renderContainer = overlayRenderContainer;
                         member.model.dropTargetContainer = dropTargetContainer;
@@ -2521,6 +2524,17 @@ export class DockviewComponent
                     itemToPopout.api.location.type === 'grid'
                 ) {
                     itemToPopout.api.setVisible(false);
+                }
+
+                for (const member of members) {
+                    // A member saved hidden stays hidden.
+                    if (
+                        popoutGridview.isViewVisible(
+                            getGridLocation(member.element)
+                        )
+                    ) {
+                        this.showRestoredGroup(member);
+                    }
                 }
 
                 this.doSetGroupAndPanelActive(group);
@@ -2699,6 +2713,7 @@ export class DockviewComponent
                     blockedGridview.remove(member);
                     this.redockGroupToMainGrid(member);
                 });
+                this.showRestoredGroup(member);
             }
             blockedGridview.dispose();
 
@@ -2716,6 +2731,7 @@ export class DockviewComponent
                 this.movingLock(() => this.doAddGroup(group, [0]));
                 group.model.location = { type: 'grid' };
             }
+            this.showRestoredGroup(group);
         } else {
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
@@ -2737,6 +2753,18 @@ export class DockviewComponent
         if (!referenceGroup.api.isVisible) {
             referenceGroup.api.setVisible(true);
         }
+    }
+
+    /**
+     * A group `fromJSON` restored for a popout starts hidden. Show it, and its
+     * active panel, once it is attached to the popout window or docked into
+     * the grid after the window failed to open.
+     */
+    private showRestoredGroup(group: DockviewGroupPanel): void {
+        if (!group.api.isVisible) {
+            group.api._onDidVisibilityChange.fire({ isVisible: true });
+        }
+        group.activePanel?.updateVisibility();
     }
 
     /**
@@ -4344,7 +4372,8 @@ export class DockviewComponent
             const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
-                data: GroupPanelViewState
+                data: GroupPanelViewState,
+                visible = true
             ) => {
                 const {
                     id,
@@ -4370,6 +4399,10 @@ export class DockviewComponent
                     hideHeader: !!hideHeader,
                     headerPosition,
                 });
+                if (!visible) {
+                    // Before the panels open, so none of them reports visible.
+                    group.api._onDidVisibilityChange.fire({ isVisible: false });
+                }
                 this._onDidAddGroup.fire(group);
 
                 const createdPanels: IDockviewPanel[] = [];
@@ -4478,7 +4511,8 @@ export class DockviewComponent
 
             const popoutPromises = this.deserializePopoutWindows(
                 data.popoutGroups ?? [],
-                createGroupFromSerializedState
+                // Hidden until the popout window opens and attaches them.
+                (state) => createGroupFromSerializedState(state, false)
             );
             this._popoutWindowService?.finishRestoration(popoutPromises);
 
