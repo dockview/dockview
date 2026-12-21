@@ -2217,7 +2217,9 @@ export class DockviewComponent
                     options?.onWillClose?.(event);
                     this._onWillClosePopoutWindow.fire(event);
                 },
-                styleMirror: this.popoutStyleMirror,
+                styleMirror: this.options?.disablePopoutStyleSync
+                    ? undefined
+                    : this.popoutStyleMirror,
                 extraFeatures:
                     this.options?.popoutWindowFeatures ||
                     options?.extraWindowFeatures

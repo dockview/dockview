@@ -107,7 +107,7 @@ choose a new location.
 Floating overlays, including drag-target indicators, the tab context menu, and tab group chip popovers (color picker, rename), render inside the DOM of the window that hosts them. When a group lives in a popout window, those overlays render in the popout window's document, not the parent. This means:
 
 - Custom chip components and context menu components are mounted in the popout window's DOM tree.
-- CSS from the main page is copied into popout windows and kept in step while they are open. See [Styles in popout windows](#styles-in-popout-windows).
+- CSS from the main page is copied into popout windows and kept in step while they are open, unless `disablePopoutStyleSync` is set. See [Styles in popout windows](#styles-in-popout-windows).
 - Event handlers and portals inside custom components should not assume the document is the main window; use the element's `ownerDocument` when you need a reference.
 
 ## Styles in popout windows
@@ -134,6 +134,18 @@ api.refreshPopoutStyles();
 It re-reads every stylesheet and updates only the copies that changed, so `<link>` copies are not reloaded.
 
 A `<style>` copy is placed in the popout's own document, so a relative `url()` or `@import` inside it resolves against the popout page's URL. Keep `popoutUrl` in the same directory as your app page, or use absolute URLs in inline styles. `<link>` copies are not affected.
+
+### Turning style syncing off
+
+To style popout windows yourself, for example from the page at `popoutUrl`, set `disablePopoutStyleSync`. Dockview then copies no stylesheets into a popout, either when it opens or afterwards, and `refreshPopoutStyles()` leaves it alone. Your popout page must then load Dockview's own CSS as well as your app's.
+
+```ts
+const api = createDockview(element, {
+    disablePopoutStyleSync: true,
+});
+```
+
+The option is read each time a popout opens. Changing it with `updateOptions` applies to the next popout; popouts that are already open keep their behaviour.
 
 If you need full control over the popout window, supply it yourself with `popoutWindowFactory` (see [Opening the window yourself](#opening-the-window-yourself)).
 
