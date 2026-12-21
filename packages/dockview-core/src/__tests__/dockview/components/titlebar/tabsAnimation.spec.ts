@@ -2691,4 +2691,119 @@ describe('tabs - animation', () => {
             expect(elements[0].style.transform).toBe('');
         });
     });
+
+    /** DV-150: tabs scrolled out of view at the start of the strip. */
+    describe('scrolled strip', () => {
+        /** The parts of `Tabs` these tests drive. */
+        type ScrolledTabs = {
+            handleDragOver(event: { clientX: number; clientY: number }): void;
+            _tabsList: HTMLElement;
+        };
+
+        /** Tabs `ids`, each `size` long, whose rects are where they show
+         *  with the strip scrolled by `scroll` along the main axis. */
+        function createScrolledTabs(
+            direction: 'horizontal' | 'vertical',
+            size: number,
+            scroll: number,
+            ids = ['a', 'b', 'c', 'd', 'e', 'f']
+        ): {
+            tabs: Tabs;
+            group: DockviewGroupPanel;
+            elements: HTMLElement[];
+            internals: ScrolledTabs;
+        } {
+            const { tabs, group } = createTabs({ tabAnimation: 'smooth' });
+            tabs.direction = direction;
+            ids.forEach((id, i) => {
+                tabs.openPanel(createMockPanel(id), i);
+            });
+
+            const elements = getTabElements(tabs);
+            elements.forEach((el, i) => {
+                const start = i * size - scroll;
+                if (direction === 'vertical') {
+                    mockVerticalTabRect(el, { top: start, height: size });
+                } else {
+                    mockTabRect(el, { left: start, width: size });
+                }
+            });
+            const internals = tabs as unknown as ScrolledTabs;
+            Object.defineProperty(
+                internals._tabsList,
+                direction === 'vertical' ? 'scrollTop' : 'scrollLeft',
+                { value: scroll, configurable: true }
+            );
+            return { tabs, group, elements, internals };
+        }
+
+        test('a horizontal drag lands where the cursor is, not a scroll offset earlier', () => {
+            // 80px tabs scrolled by two tabs: c and d meet at x=80 on screen.
+            const { tabs, elements, internals } = createScrolledTabs(
+                'horizontal',
+                80,
+                160
+            );
+
+            fireEvent.dragStart(elements[5]);
+            flushRAF();
+            // the drag image's leading edge (x - 40) is past half of c
+            internals.handleDragOver({ clientX: 100, clientY: 15 });
+
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(3);
+        });
+
+        test('a vertical drag lands where the cursor is, not a scroll offset earlier', () => {
+            // 30px tabs scrolled by two tabs: c and d meet at y=30 on screen.
+            const { tabs, elements, internals } = createScrolledTabs(
+                'vertical',
+                30,
+                60
+            );
+
+            fireEvent.dragStart(elements[5]);
+            flushRAF();
+            internals.handleDragOver({ clientX: 50, clientY: 45 });
+
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(3);
+        });
+
+        test('joining a tab group measures its chip from the scrolled position', () => {
+            // [a][b][c][d][chip][e], 80px tabs and a 30px chip before e,
+            // scrolled by 160: the chip starts at x=80 on screen. Dragging d
+            // with the cursor a third of the way across the collapsed chip
+            // joins the group.
+            const { tabs, group, elements, internals } = createScrolledTabs(
+                'horizontal',
+                80,
+                160,
+                ['a', 'b', 'c', 'd', 'e']
+            );
+            const monitoring = {
+                id: 'monitoring',
+                panelIds: ['e'],
+                collapsed: true,
+            };
+            (
+                group.model as unknown as { getTabGroups(): unknown[] }
+            ).getTabGroups = () => [monitoring];
+            stubTabGroupForPanel(group);
+            (
+                tabs as unknown as {
+                    _tabGroupManager: { _chipRenderers: Map<string, unknown> };
+                }
+            )._tabGroupManager._chipRenderers.set('monitoring', {
+                chip: { element: document.createElement('span') },
+                disposable: { dispose: jest.fn() },
+            });
+
+            fireEvent.dragStart(elements[3]);
+            flushRAF();
+            getAnimState(tabs).chipSizes.set('monitoring', 30);
+            internals.handleDragOver({ clientX: 100, clientY: 15 });
+
+            expect(getAnimState(tabs).targetTabGroupId).toBe('monitoring');
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(4);
+        });
+    });
 });
