@@ -2,12 +2,9 @@ import { test, expect, Page } from '@playwright/test';
 
 /**
  * Reordering a tab in a strip scrolled so that some tabs are out of view at
- * its start (DV-150). The smooth reorder used to measure the slot from the
- * strip's visible edge as if it were not scrolled, so the tab landed as many
- * slots early as there were tabs out of view. The default animation, which
- * resolves the drop from the tab under the cursor, is checked as well. Real
- * layout: it covers the strip scrolling during the drag, which the unit
- * tests' mocked rects cannot.
+ * its start (DV-150): the tab lands in the slot it was dropped on, with both
+ * drag backends and both tab animations, in horizontal and vertical strips.
+ * Needs real layout and scrolling, which jsdom does not provide.
  */
 
 type Mode = { dnd: 'html5' | 'pointer'; smooth: boolean };

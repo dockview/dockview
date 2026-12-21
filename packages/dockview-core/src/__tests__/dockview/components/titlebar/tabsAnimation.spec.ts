@@ -2737,7 +2737,7 @@ describe('tabs - animation', () => {
             return { tabs, group, elements, internals };
         }
 
-        test('a horizontal drag lands where the cursor is, not a scroll offset earlier', () => {
+        test('a horizontal drag lands at the slot under the drag image', () => {
             // 80px tabs scrolled by two tabs: c and d meet at x=80 on screen.
             const { tabs, elements, internals } = createScrolledTabs(
                 'horizontal',
@@ -2753,7 +2753,7 @@ describe('tabs - animation', () => {
             expect(getAnimState(tabs).currentInsertionIndex).toBe(3);
         });
 
-        test('a vertical drag lands where the cursor is, not a scroll offset earlier', () => {
+        test('a vertical drag lands at the slot under the drag image', () => {
             // 30px tabs scrolled by two tabs: c and d meet at y=30 on screen.
             const { tabs, elements, internals } = createScrolledTabs(
                 'vertical',
