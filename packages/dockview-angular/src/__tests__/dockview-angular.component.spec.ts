@@ -121,6 +121,7 @@ describe('DockviewAngularComponent', () => {
             ['defaultHeaderPosition', 'bottom'],
             ['disableDnd', true],
             ['dropSizing', 'distribute'],
+            ['disableSashDoubleClick', true],
             ['removeSizing', 'adjacent'],
             ['dndStrategy', 'pointer'],
             ['noPanelsOverlay', 'emptyGroup'],

@@ -25,6 +25,7 @@ BuiltInChipContextMenuItem
 BuiltInContextMenuItem
 CommonApi
 Constraints
+ContentChangeEvent
 ContentContainer
 ContextMenuController
 ContextMenuItem
@@ -68,6 +69,7 @@ DockviewGroupPanelPeekChangeEvent
 DockviewHeaderDirection
 DockviewHeaderPosition
 DockviewIDisposable
+DockviewKeyBinding
 DockviewKeybindings
 DockviewLayoutMutationEvent
 DockviewLayoutMutationKind
@@ -146,6 +148,7 @@ IBaseGrid
 IBaseView
 IChipContextMenuItemComponentProps
 IContentContainer
+IContentLifecycleService
 IContentRenderer
 IContextMenuHost
 IContextMenuItemComponentProps
@@ -276,6 +279,7 @@ PositionResolverArgs
 PositionResolverResult
 RendererChangedEvent
 ResolvedDockviewThemeSettings
+SashSettings
 SashState
 SerializedDockview
 SerializedDockviewGroup
@@ -313,6 +317,7 @@ SplitviewPanel
 SplitviewPanelApi
 Tab
 TabAnimation
+TabCloseGestures
 TabDragEvent
 TabDropResolution
 TabGroupChipsModule
@@ -326,6 +331,7 @@ ViewFactoryData
 VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
+WillReleaseContentEvent
 applyTabGroupAccent
 clearRegisteredModules
 createCloseButton
@@ -355,6 +361,7 @@ isGroupOptionsWithGroup
 isGroupOptionsWithPanel
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
+matchesBinding
 orthogonal
 positionToDirection
 prefersReducedMotion

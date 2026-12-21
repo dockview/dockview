@@ -231,14 +231,15 @@ describe('componentSplitview', () => {
         expect(panel3.width).toBe(400);
         expect(panel3.height).toBe(200);
 
+        // the neighbour after the resized panel takes the difference
         panel1.api.setSize({ size: 100 });
 
         expect(panel1.width).toBe(400);
         expect(panel1.height).toBe(100);
         expect(panel2.width).toBe(400);
-        expect(panel2.height).toBe(200);
+        expect(panel2.height).toBe(300);
         expect(panel3.width).toBe(400);
-        expect(panel3.height).toBe(300);
+        expect(panel3.height).toBe(200);
 
         panel2.api.setSize({ size: 100 });
 

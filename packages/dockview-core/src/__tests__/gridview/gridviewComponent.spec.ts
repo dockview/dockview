@@ -135,6 +135,67 @@ describe('gridview', () => {
         gridview.dispose();
     });
 
+    describe('laid out at 0x0 after a real size', () => {
+        function createRow(): GridviewComponent {
+            const gridview = new GridviewComponent(container, {
+                proportionalLayout: true,
+                orientation: Orientation.VERTICAL,
+                createComponent: (options) =>
+                    new TestGridview(options.id, options.name),
+            });
+            gridview.layout(1000, 400);
+            gridview.addPanel({ id: 'a', component: 'default' });
+            gridview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { referencePanel: 'a', direction: 'right' },
+                size: 300,
+            });
+            return gridview;
+        }
+
+        test('keeps the last real size', () => {
+            const gridview = createRow();
+
+            gridview.layout(0, 0);
+            expect(gridview.width).toBe(1000);
+            expect(gridview.height).toBe(400);
+            expect(gridview.getPanel('a')?.width).toBe(700);
+
+            gridview.layout(600, 0);
+            expect(gridview.width).toBe(1000);
+
+            gridview.dispose();
+        });
+
+        test('a panel added meanwhile matches the same add at full size', () => {
+            const control = createRow();
+            control.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+
+            const gridview = createRow();
+            gridview.layout(0, 0);
+            gridview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+            gridview.layout(1000, 400);
+
+            for (const id of ['a', 'b', 'c']) {
+                expect(gridview.getPanel(id)?.width).toBe(
+                    control.getPanel(id)?.width
+                );
+            }
+
+            control.dispose();
+            gridview.dispose();
+        });
+    });
+
     describe('movePanel', () => {
         // Four panels in a row, 250px each.
         function createRow(): GridviewComponent {

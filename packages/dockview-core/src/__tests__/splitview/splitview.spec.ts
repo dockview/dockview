@@ -78,6 +78,31 @@ class Testview implements IView {
     }
 }
 
+/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
+function mockAnimationFrames(): { flush: () => number; pending: () => number } {
+    let callbacks = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = next++;
+        callbacks.set(id, cb);
+        return id;
+    });
+    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        callbacks.delete(id);
+    });
+    return {
+        flush: () => {
+            const run = callbacks;
+            callbacks = new Map();
+            for (const cb of run.values()) {
+                cb(performance.now());
+            }
+            return run.size;
+        },
+        pending: () => callbacks.size,
+    };
+}
+
 describe('splitview', () => {
     let container: HTMLElement;
 
@@ -86,6 +111,10 @@ describe('splitview', () => {
         container.className = 'container';
 
         jest.clearAllMocks();
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
     test('vertical splitview', () => {
@@ -865,6 +894,8 @@ describe('splitview', () => {
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
         splitview.resizeView(0, 250);
+        expect([view1.size, view2.size, view3.size]).toEqual([250, 350, 300]);
+        splitview.resizeView(2, 350);
         expect([view1.size, view2.size, view3.size]).toEqual([250, 300, 350]);
         splitview.setViewVisible(1, false);
         expect([view1.size, view2.size, view3.size]).toEqual([375, 0, 525]);
@@ -1106,6 +1137,7 @@ describe('splitview', () => {
         splitview.addView(view1);
         splitview.addView(view2);
 
+        const frames = mockAnimationFrames();
         const addEventListenerSpy = jest.spyOn(document, 'addEventListener');
         const removeEventListenerSpy = jest.spyOn(
             document,
@@ -1126,7 +1158,8 @@ describe('splitview', () => {
             new MouseEvent('pointerdown', { clientX: 50, clientY: 100 })
         );
 
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
+        // move, up, cancel, contextmenu and the Escape key
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(6);
 
         // during a sash drag the views should have pointer-events disabled
         expect(view1.element.parentElement!.style.pointerEvents).toBe('none');
@@ -1137,6 +1170,7 @@ describe('splitview', () => {
             document,
             new MouseEvent('pointermove', { clientX: 70, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([220, 180]);
 
         // expect a delta move of 75 - 70 = 5
@@ -1144,6 +1178,7 @@ describe('splitview', () => {
             document,
             new MouseEvent('pointermove', { clientX: 75, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([225, 175]);
 
         fireEvent(
@@ -1151,7 +1186,7 @@ describe('splitview', () => {
             new MouseEvent('pointerup', { clientX: 70, clientY: 110 })
         );
 
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(6);
 
         // expect pointer-eventes on views to be restored
         expect(view1.element.parentElement!.style.pointerEvents).toBe('');
@@ -1164,8 +1199,8 @@ describe('splitview', () => {
         // expect no additional resizes
         expect([view1.size, view2.size]).toEqual([225, 175]);
         // expect no additional document listeners
-        expect(addEventListenerSpy).toHaveBeenCalledTimes(5);
-        expect(removeEventListenerSpy).toHaveBeenCalledTimes(5);
+        expect(addEventListenerSpy).toHaveBeenCalledTimes(6);
+        expect(removeEventListenerSpy).toHaveBeenCalledTimes(6);
     });
 
     test("dnd: sash drag follows pointer events in the element's own document", () => {
@@ -1189,6 +1224,7 @@ describe('splitview', () => {
         splitview.addView(view1);
         splitview.addView(view2);
 
+        const frames = mockAnimationFrames();
         const sashElement = otherContainer
             .getElementsByClassName('dv-sash')
             .item(0) as HTMLElement;
@@ -1206,6 +1242,7 @@ describe('splitview', () => {
             otherDocument,
             new MouseEvent('pointermove', { clientX: 70, clientY: 110 })
         );
+        frames.flush();
         expect([view1.size, view2.size]).toEqual([220, 180]);
 
         fireEvent(
@@ -1337,8 +1374,9 @@ describe('splitview', () => {
 
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);
 
+        // the view after the resized one gives or takes the difference
         view1.fireChangeEvent({ size: 0 });
-        expect([view1.size, view2.size, view3.size]).toEqual([0, 300, 600]);
+        expect([view1.size, view2.size, view3.size]).toEqual([0, 600, 300]);
 
         view1.fireChangeEvent({ size: 300 });
         expect([view1.size, view2.size, view3.size]).toEqual([300, 300, 300]);

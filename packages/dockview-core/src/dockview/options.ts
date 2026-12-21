@@ -1,3 +1,4 @@
+import type { DockviewKeyBinding } from '../keybinding';
 import { DockviewApi } from '../api/component.api';
 import { Direction } from '../gridview/baseComponentGridview';
 import { IGridView } from '../gridview/gridview';
@@ -138,6 +139,21 @@ export interface DockviewKeybindings {
      * unless the pinned-tabs feature is enabled (`pinnedTabs.enabled`).
      */
     togglePin: string;
+}
+
+/**
+ * Ways to close a tab besides its close button. See
+ * {@link DockviewOptions.tabCloseGestures}.
+ */
+export interface TabCloseGestures {
+    /**
+     * Keys that close the focused tab, in keymap string format (see
+     * {@link DockviewKeyBinding}). `false` turns keyboard close off.
+     * Default `['delete', 'meta+backspace']`.
+     */
+    keys?: DockviewKeyBinding;
+    /** Middle-click a tab to close it. Default `true`. */
+    middleClick?: boolean;
 }
 
 export interface KeyboardNavigationOptions {
@@ -383,6 +399,15 @@ export interface DockviewOptions {
      * Default: `'last'`.
      */
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the groups on either side of it
+     * evenly, and shift-double-click shares the space of every resizable
+     * group in that row or column evenly. Can be changed at runtime with
+     * `updateOptions`. Applies to floating and popout windows
+     * too; never to the sashes beside edge groups.
+     */
+    disableSashDoubleClick?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
     disableFloatingGroups?: boolean;
@@ -453,6 +478,12 @@ export interface DockviewOptions {
     disablePopoutStyleSync?: boolean;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
+    /**
+     * Called for each panel as it is added or restored, before its content is
+     * created. Return `true` to leave the content uncreated until
+     * `panel.api.createContent()` is called. Read each time a panel is added.
+     */
+    deferContent?: (panel: IDockviewPanel) => boolean;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -676,6 +707,13 @@ export interface DockviewOptions {
      */
     keyboardNavigation?: boolean | KeyboardNavigationOptions;
     /**
+     * Ways to close a tab besides its close button: keys on the focused tab
+     * (default Delete and Cmd+Backspace) and middle-click (default on).
+     * Neither closes a tab when the layout or the tab's group is `locked`, or
+     * when a host listener has called `preventDefault()` on the event first.
+     */
+    tabCloseGestures?: TabCloseGestures;
+    /**
      * Undo / redo for layout mutations (close / move / float / popout / add /
      * maximize / tab-group changes). Off by default; set `{ enabled: true }`
      * to record. Drive it via `api.undo()` / `api.redo()`; dockview binds no
@@ -869,6 +907,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         disableAutoResizing: undefined,
         proportionalLayout: undefined,
         visibilityDistribution: undefined,
+        disableSashDoubleClick: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,
@@ -882,6 +921,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         disablePopoutStyleSync: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
+        deferContent: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,
@@ -910,6 +950,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         announcer: undefined,
         messages: undefined,
         keyboardNavigation: undefined,
+        tabCloseGestures: undefined,
         layoutHistory: undefined,
         autoHideEdgeGroups: undefined,
         dockToEdgeGroups: undefined,

@@ -13935,10 +13935,11 @@ describe('dockviewComponent', () => {
             expect(panel1.group.api.width).toBe(350);
         });
 
-        test('setSize before the first layout is superseded by the layout once the group is visible', () => {
+        test('setSize before the first layout applies at that layout and is not re-applied later', () => {
             // Unlike the test above the group stays visible through the
-            // first layout. The layout pass is a later resize, so it wins
-            // and a hide/show afterwards must not resurrect the old request.
+            // first layout. The splitview holds the request until it has a
+            // usable size, so the first layout applies it; a hide/show
+            // afterwards keeps that size and re-applies nothing.
             const container = document.createElement('div');
 
             const dockview = new DockviewComponent(container, {
@@ -13969,12 +13970,12 @@ describe('dockviewComponent', () => {
             panel1.group.api.setSize({ width: 350 });
 
             dockview.layout(1000, 600);
-            expect(panel1.group.api.width).toBe(500);
+            expect(panel1.group.api.width).toBe(350);
 
             panel1.group.api.setVisible(false);
             panel1.group.api.setVisible(true);
 
-            expect(panel1.group.api.width).toBe(500);
+            expect(panel1.group.api.width).toBe(350);
         });
 
         describe('issue 1688: setSize on a visible group must not be re-applied later', () => {

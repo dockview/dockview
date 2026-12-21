@@ -13,6 +13,7 @@ describe('dockviewGroupPanel', () => {
         contentMock = jest.fn<IContentRenderer, []>(() => {
             const partial: Partial<IContentRenderer> = {
                 element: document.createElement('div'),
+                init: jest.fn(),
                 dispose: jest.fn(),
                 update: jest.fn(),
             };
@@ -22,6 +23,7 @@ describe('dockviewGroupPanel', () => {
         tabMock = jest.fn<ITabRenderer, []>(() => {
             const partial: Partial<IContentRenderer> = {
                 element: document.createElement('div'),
+                init: jest.fn(),
                 dispose: jest.fn(),
                 update: jest.fn(),
             };
@@ -57,6 +59,7 @@ describe('dockviewGroupPanel', () => {
             'contentComponent',
             'tabComponent'
         );
+        cut.init(fromPartial({}));
 
         cut.dispose();
 
@@ -71,6 +74,7 @@ describe('dockviewGroupPanel', () => {
             'contentComponent',
             'tabComponent'
         );
+        cut.init(fromPartial({}));
 
         cut.update({
             params: {},
@@ -194,6 +198,10 @@ describe('dockviewGroupPanel', () => {
             'id',
             'contentComponent'
         );
+        expect(cut.isContentCreated).toBe(false);
+        Object.assign(contentMock, { init: jest.fn() });
+        jest.spyOn(cut.tab, 'init').mockImplementation(() => undefined);
+        cut.init(fromPartial({}));
 
         expect(cut.content).toEqual(contentMock);
     });

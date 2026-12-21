@@ -52,6 +52,7 @@ export interface BaseGridOptions {
     readonly margin?: number;
     readonly className?: string;
     readonly visibilityDistribution?: VisibilityDistribution;
+    readonly disableSashDoubleClick?: boolean;
 }
 
 export interface IGridPanelView extends IGridView, IPanel {
@@ -191,6 +192,7 @@ export abstract class BaseGrid<T extends IGridPanelView>
         );
 
         this.gridview.locked = !!options.locked;
+        this.gridview.disableSashDoubleClick = !!options.disableSashDoubleClick;
 
         this.element.appendChild(this.gridview.element);
 
@@ -278,6 +280,10 @@ export abstract class BaseGrid<T extends IGridPanelView>
         if ('visibilityDistribution' in options) {
             this.gridview.visibilityDistribution =
                 options.visibilityDistribution ?? 'last';
+        }
+        if ('disableSashDoubleClick' in options) {
+            this.gridview.disableSashDoubleClick =
+                !!options.disableSashDoubleClick;
         }
         if ('className' in options) {
             this._classNames.setClassNames(
@@ -414,6 +420,12 @@ export abstract class BaseGrid<T extends IGridPanelView>
     }
 
     public layout(width: number, height: number, forceResize?: boolean): void {
+        // a zero size keeps the last real one: laying out at it would clamp
+        // every view, and later changes would save the clamped sizes
+        if ((width <= 0 || height <= 0) && this.width > 0 && this.height > 0) {
+            return;
+        }
+
         const different =
             forceResize || width !== this.width || height !== this.height;
 

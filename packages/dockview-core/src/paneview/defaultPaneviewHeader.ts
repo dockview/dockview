@@ -35,7 +35,10 @@ export class DefaultHeader extends CompositeDisposable implements IPanePart {
         this.element.appendChild(this._content);
 
         this.addDisposables(
-            addDisposableListener(this._element, 'click', () => {
+            addDisposableListener(this._element, 'click', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 this.apiRef.api?.setExpanded(!this.apiRef.api.isExpanded);
             })
         );

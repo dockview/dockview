@@ -11,6 +11,7 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
@@ -297,18 +298,22 @@ export class KeyboardNavigationService
             return;
         }
         const keymap = this._keymap;
-        if (matchesBinding(e, keymap.nextTab)) {
-            this._consume(e);
-            this._switchTab(false);
-        } else if (matchesBinding(e, keymap.prevTab)) {
-            this._consume(e);
-            this._switchTab(true);
-        } else if (matchesBinding(e, keymap.focusNextGroup)) {
+        // F6 / Shift+F6 work from a text field so focus can always leave it;
+        // every other shortcut leaves its keys to the field.
+        if (matchesBinding(e, keymap.focusNextGroup)) {
             this._consume(e);
             this._cycleGroup(false);
         } else if (matchesBinding(e, keymap.focusPrevGroup)) {
             this._consume(e);
             this._cycleGroup(true);
+        } else if (isEditableEvent(e)) {
+            return;
+        } else if (matchesBinding(e, keymap.nextTab)) {
+            this._consume(e);
+            this._switchTab(false);
+        } else if (matchesBinding(e, keymap.prevTab)) {
+            this._consume(e);
+            this._switchTab(true);
         } else if (matchesBinding(e, keymap.focusTabs)) {
             this._consume(e);
             this._focusTabs();

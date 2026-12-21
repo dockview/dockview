@@ -11,6 +11,7 @@ import {
     LayoutPriority,
     ISplitviewStyles,
     type VisibilityDistribution,
+    type SashSettings,
 } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
@@ -23,6 +24,8 @@ export interface AdoptedChild {
     /** The room the node takes along the branch's axis when it is shown. */
     readonly shownSize: number;
     readonly visible: boolean;
+    /** A size along the branch's axis held for the node, if any. */
+    readonly pendingSize?: number;
 }
 
 /**
@@ -260,6 +263,7 @@ export class BranchNode extends CompositeDisposable implements IView {
         disabled: boolean,
         margin: number | undefined,
         visibilityDistribution: VisibilityDistribution | undefined,
+        readonly sashSettings: SashSettings,
         childDescriptors?: INodeDescriptor[]
     ) {
         super();
@@ -285,22 +289,30 @@ export class BranchNode extends CompositeDisposable implements IView {
             };
 
             this.children = childDescriptors.map((c) => c.node);
-            this.splitview = new Splitview(this.element, {
-                orientation: this.orientation,
-                descriptor,
-                proportionalLayout,
-                styles,
-                margin,
-                visibilityDistribution,
-            });
+            this.splitview = new Splitview(
+                this.element,
+                {
+                    orientation: this.orientation,
+                    descriptor,
+                    proportionalLayout,
+                    styles,
+                    margin,
+                    visibilityDistribution,
+                },
+                sashSettings
+            );
         } else {
-            this.splitview = new Splitview(this.element, {
-                orientation: this.orientation,
-                proportionalLayout,
-                styles,
-                margin,
-                visibilityDistribution,
-            });
+            this.splitview = new Splitview(
+                this.element,
+                {
+                    orientation: this.orientation,
+                    proportionalLayout,
+                    styles,
+                    margin,
+                    visibilityDistribution,
+                },
+                sashSettings
+            );
             this.splitview.layout(this.size, this.orthogonalSize);
         }
 
@@ -479,6 +491,11 @@ export class BranchNode extends CompositeDisposable implements IView {
         );
     }
 
+    /** The size along this branch's axis held for the child at `index`, if any. */
+    getChildPendingSize(index: number): number | undefined {
+        return this.splitview.getViewPendingSize(index);
+    }
+
     /**
      * Adds `node` at `index` with `shownSize` along this branch's axis,
      * hidden unless `visible`. A node adopted hidden keeps `shownSize`, at
@@ -549,7 +566,10 @@ export class BranchNode extends CompositeDisposable implements IView {
             indexes.push(at);
         });
 
-        this.splitview.layoutAdoptedViews(indexes);
+        this.splitview.layoutAdoptedViews(
+            indexes,
+            nodes.map(({ pendingSize }) => pendingSize)
+        );
         this.invalidateCachedSizes();
 
         const hasVisibleChild = this.hasVisibleChild();
