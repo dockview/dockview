@@ -2073,11 +2073,18 @@ export class DockviewGroupPanelModel
             });
             this.watermark = watermark;
 
-            addDisposableListener(this.watermark.element, 'pointerdown', () => {
-                if (!this.isActive) {
-                    this.accessor.doSetGroupActive(this.groupPanel);
+            addDisposableListener(
+                this.watermark.element,
+                'pointerdown',
+                (event) => {
+                    if (event.defaultPrevented) {
+                        return;
+                    }
+                    if (!this.isActive) {
+                        this.accessor.doSetGroupActive(this.groupPanel);
+                    }
                 }
-            });
+            );
 
             this.contentContainer.element.appendChild(this.watermark.element);
         }

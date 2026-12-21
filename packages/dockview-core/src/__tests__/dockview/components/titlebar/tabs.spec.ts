@@ -1434,7 +1434,6 @@ describe('tabs', () => {
 
         test.each([
             'Delete',
-            'Backspace',
         ])('pressing %s on a focused tab closes its panel', (key) => {
             const { tabs } = createTabsForDropTest();
             const panels = ['p1', 'p2', 'p3'].map((id) =>

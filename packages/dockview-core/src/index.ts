@@ -261,6 +261,7 @@ export {
     type IOverflowRow,
 } from './dockview/moduleContracts';
 export { resolveMessages } from './dockview/accessibilityMessages';
+export { matchesBinding, type DockviewKeyBinding } from './keybinding';
 export {
     findRelativeZIndexParent,
     getActiveElement,

@@ -8,23 +8,8 @@ import { DockviewComponentOptions, KeyboardNavigationOptions } from 'dockview';
  */
 export const KEYBOARD_MOVE_ATTRIBUTE = 'data-dv-kbd-moving';
 
-/**
- * Does `e` match a binding string like `'ctrl+]'` / `'shift+f6'`? Modifiers are
- * matched exactly (a binding without `shift` will not fire while Shift is held),
- * and the final part is compared to `KeyboardEvent.key`, lower-cased.
- */
-export function matchesBinding(e: KeyboardEvent, binding: string): boolean {
-    const parts = binding.toLowerCase().split('+');
-    const key = parts[parts.length - 1];
-    const mods = parts.slice(0, -1);
-    return (
-        e.ctrlKey === mods.includes('ctrl') &&
-        e.shiftKey === mods.includes('shift') &&
-        e.altKey === mods.includes('alt') &&
-        e.metaKey === (mods.includes('meta') || mods.includes('cmd')) &&
-        e.key.toLowerCase() === key
-    );
-}
+// The binding matcher lives in core (shared with `tabCloseGestures.keys`).
+export { matchesBinding } from 'dockview';
 
 /**
  * Resolve the `keyboardNavigation` opt-in to its options object, or `undefined`

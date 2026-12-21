@@ -2358,5 +2358,124 @@ describe('tabsContainer', () => {
             // pinned row + grouped row
             expect(body.querySelectorAll('.dv-tab')).toHaveLength(2);
         });
+
+        describe('preventDefault', () => {
+            function setup() {
+                const popupService = {
+                    openPopover: jest.fn(),
+                    close: jest.fn(),
+                };
+                const accessor = makeAccessor({
+                    getPopupServiceForGroup: () =>
+                        popupService as unknown as ReturnType<
+                            DockviewComponent['getPopupServiceForGroup']
+                        >,
+                });
+                const groupedPanel = makeOverflowPanel('grouped-b');
+                const expand = jest.fn();
+                const tabGroup = {
+                    id: 'tg1',
+                    label: 'Group One',
+                    color: undefined,
+                    collapsed: true,
+                    panelIds: ['grouped-b'],
+                    expand,
+                };
+                const group = makeGroup({
+                    panels: [groupedPanel],
+                    model: fromPartial<DockviewGroupPanelModel>({
+                        getTabGroups: () =>
+                            [tabGroup] as unknown as ReturnType<
+                                DockviewGroupPanelModel['getTabGroups']
+                            >,
+                    }),
+                });
+                const cut = new TabsContainer(accessor, group);
+                Object.assign(cut, {
+                    tabs: makeOverflowMockTabs([
+                        {
+                            panel: groupedPanel,
+                            element: { scrollIntoView: jest.fn() },
+                        },
+                    ]),
+                });
+                (
+                    cut as unknown as {
+                        toggleDropdown(event: object): void;
+                    }
+                ).toggleDropdown({
+                    tabs: ['grouped-b'],
+                    tabGroups: ['tg1'],
+                    pinnedTabs: [],
+                    reset: false,
+                });
+                const trigger = cut.element.querySelector<HTMLElement>(
+                    '.dv-tabs-overflow-dropdown-root'
+                );
+                if (!trigger) {
+                    throw new Error('no overflow trigger');
+                }
+                return { cut, trigger, popupService, expand };
+            }
+
+            function vetoBefore(target: Element, type: string): void {
+                target.parentElement?.addEventListener(
+                    type,
+                    (e) => e.preventDefault(),
+                    { capture: true, once: true }
+                );
+            }
+
+            test('the overflow button opens the list without a veto', () => {
+                const { trigger, popupService } = setup();
+                fireEvent.click(trigger);
+                expect(popupService.openPopover).toHaveBeenCalledTimes(1);
+            });
+
+            test('a host preventDefault stops the overflow list opening', () => {
+                const { trigger, popupService } = setup();
+                vetoBefore(trigger, 'click');
+                fireEvent.click(trigger);
+                expect(popupService.openPopover).not.toHaveBeenCalled();
+            });
+
+            function groupHeaderOf(popupService: {
+                openPopover: jest.Mock;
+            }): HTMLElement {
+                const body: HTMLElement =
+                    popupService.openPopover.mock.calls[0][0];
+                const header = body.querySelector<HTMLElement>(
+                    '.dv-tabs-overflow-group-header:not(.dv-tabs-overflow-pinned-header)'
+                );
+                if (!header) {
+                    throw new Error('no group header');
+                }
+                return header;
+            }
+
+            test('the overflow group header expands its group without a veto', () => {
+                const { trigger, popupService, expand } = setup();
+                fireEvent.click(trigger);
+                const header = groupHeaderOf(popupService);
+                fireEvent.click(header);
+                expect(expand).toHaveBeenCalledTimes(1);
+                expect(popupService.close).toHaveBeenCalled();
+            });
+
+            test('a host preventDefault stops the overflow group header action', () => {
+                const { trigger, popupService, expand } = setup();
+                fireEvent.click(trigger);
+                const header = groupHeaderOf(popupService);
+                const label = header.querySelector('span');
+                if (!label) {
+                    throw new Error('no label');
+                }
+                label.addEventListener('click', (e) => e.preventDefault(), {
+                    once: true,
+                });
+                fireEvent.click(label);
+                expect(expand).not.toHaveBeenCalled();
+            });
+        });
     });
 });
