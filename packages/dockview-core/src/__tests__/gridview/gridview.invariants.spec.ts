@@ -230,5 +230,43 @@ describe('gridview invariants', () => {
             expect(findOverConstrainedBranches(gridview)).toEqual([]);
             expectSound(gridview, margin);
         });
+
+        // DV-156: splitting a hidden view puts a new branch in its place,
+        // which holds a shown view. In a branch squeezed to its minimum the
+        // new branch is laid out with no room, and its own check skips a
+        // branch without room, so the branch around it asks for the room.
+        test('splitting a hidden view inside a branch that is squeezed to its minimum', () => {
+            gridview.dispose();
+            gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.VERTICAL
+            );
+            gridview.margin = 0;
+            gridview.layout(1000, 1000);
+            ['a', 'b', 'c'].forEach((id, index) => {
+                gridview.addView(new MockGridview(id, 1), Sizing.Distribute, [
+                    index,
+                ]);
+            });
+            // the middle row holds b over a hidden g, beside d
+            gridview.addView(
+                new MockGridview('d', 1),
+                Sizing.Distribute,
+                [1, 1]
+            );
+            const g = new MockGridview('g', 1);
+            gridview.addView(g, Sizing.Distribute, [1, 0, 1]);
+            gridview.setViewVisible([1, 0, 1], false);
+            // a tall view squeezes the rows above it to their minimum
+            gridview.addView(new MockGridview('e', 1), 998, [3]);
+
+            const h = new MockGridview('h', 1);
+            gridview.addView(h, Sizing.Distribute, [1, 0, 1, 1]);
+
+            expect(findOverConstrainedBranches(gridview)).toEqual([]);
+            expect(h.height).toBeGreaterThanOrEqual(1);
+            expectSound(gridview, 0);
+        });
     });
 });

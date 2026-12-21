@@ -451,9 +451,10 @@ export class BranchNode extends CompositeDisposable implements IView {
      * squeezed to its minimum does: the parent clamps the branch to that
      * minimum and lays its siblings out around it, and each ancestor does
      * the same in turn. A branch without room on an axis is hidden, or not
-     * laid out yet, and is left alone.
+     * laid out yet, and is left alone. A caller that fills a branch after
+     * adopting it calls this on the branch's parent once it is complete.
      */
-    private relayoutIfOverConstrained(): void {
+    relayoutIfOverConstrained(): void {
         const overConstrained =
             (this.orthogonalSize > 0 &&
                 this.minimumSize > this.orthogonalSize) ||
