@@ -4373,7 +4373,8 @@ export class DockviewComponent
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState,
-                visible = true
+                /** Runs on the new group before its panels open. */
+                onCreate?: (group: DockviewGroupPanel) => void
             ) => {
                 const {
                     id,
@@ -4399,10 +4400,7 @@ export class DockviewComponent
                     hideHeader: !!hideHeader,
                     headerPosition,
                 });
-                if (!visible) {
-                    // Before the panels open, so none of them reports visible.
-                    group.api._onDidVisibilityChange.fire({ isVisible: false });
-                }
+                onCreate?.(group);
                 this._onDidAddGroup.fire(group);
 
                 const createdPanels: IDockviewPanel[] = [];
@@ -4511,8 +4509,14 @@ export class DockviewComponent
 
             const popoutPromises = this.deserializePopoutWindows(
                 data.popoutGroups ?? [],
-                // Hidden until the popout window opens and attaches them.
-                (state) => createGroupFromSerializedState(state, false)
+                // Hidden until the popout window opens and attaches them, and
+                // before their panels open, so none of them reports visible.
+                (state) =>
+                    createGroupFromSerializedState(state, (group) =>
+                        group.api._onDidVisibilityChange.fire({
+                            isVisible: false,
+                        })
+                    )
             );
             this._popoutWindowService?.finishRestoration(popoutPromises);
 
