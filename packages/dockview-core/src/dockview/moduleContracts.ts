@@ -483,6 +483,12 @@ export interface IAutoHideEdgeGroupHost {
     /** Record the peek state so `group.api.isPeeking()` / `onDidPeekChange`
      *  reflect it (the module owns the actual overlay). */
     setEdgeGroupPeeking(group: DockviewGroupPanel, peeking: boolean): void;
+    /** Override a peeking group's content size; kept across the group's
+     *  layouts until cleared with `undefined`. */
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: { width: number; height: number } | undefined
+    ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
      *  group's content container into the slide-out overlay; the always-rendered

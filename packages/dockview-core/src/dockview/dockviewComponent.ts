@@ -3934,6 +3934,15 @@ export class DockviewComponent
         group.api._onDidPeekChange.fire({ isPeeking: peeking });
     }
 
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: { width: number; height: number } | undefined
+    ): void {
+        if (this._edgeGroupService?.includes(group)) {
+            group.model.setContentSizeOverride(size);
+        }
+    }
+
     /**
      * Resolve whether an edge group should behave as an auto-hide (pinnable)
      * tool window: the per-group flag when set, otherwise the per-edge

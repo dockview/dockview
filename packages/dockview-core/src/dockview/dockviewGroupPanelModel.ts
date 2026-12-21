@@ -349,6 +349,7 @@ export class DockviewGroupPanelModel
      * display:none transitions). `undefined` means "dirty; measure on read".
      */
     private _cachedHeaderSize: number | undefined;
+    private _contentSizeOverride: { width: number; height: number } | undefined;
 
     private mostRecentlyUsed: IDockviewPanel[] = [];
     private _overwriteRenderContainer: OverlayRenderContainer | null = null;
@@ -1802,8 +1803,9 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Apply the current content box (group box minus header extent) to the
-     * content container and the active panel. Every path that can change that
+     * Apply the current content box (group box minus header extent, or the
+     * content size override while one is set) to the content container and
+     * the active panel. Every path that can change that
      * box goes through here so the container's recorded dimensions, which size
      * overlay-rendered panels, never lag the active panel's. Callers other
      * than `layout()` skip it for a group with no panels: there is nothing to
@@ -1811,7 +1813,8 @@ export class DockviewGroupPanelModel
      * yet (the constructor sets `headerPosition`) would cache a zero extent.
      */
     private layoutContent(): void {
-        const { width, height } = this.contentDimensions();
+        const { width, height } =
+            this._contentSizeOverride ?? this.contentDimensions();
 
         this.contentContainer.layout(width, height);
 
@@ -1851,6 +1854,21 @@ export class DockviewGroupPanelModel
         const horizontal =
             this.headerPosition === 'top' || this.headerPosition === 'bottom';
         return horizontal ? headerEl.offsetHeight : headerEl.offsetWidth;
+    }
+
+    /**
+     * Lay the content and active panel out at `size` instead of the group's
+     * own content box until cleared with `undefined`. An auto-hide edge group
+     * uses it while peeking, so its panel is sized to the peek overlay rather
+     * than the collapsed strip.
+     */
+    setContentSizeOverride(
+        size: { width: number; height: number } | undefined
+    ): void {
+        this._contentSizeOverride = size;
+        if (this.panels.length > 0) {
+            this.layoutContent();
+        }
     }
 
     private invalidateHeaderSize(): void {

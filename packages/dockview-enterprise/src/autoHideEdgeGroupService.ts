@@ -141,6 +141,15 @@ class EdgeGroupController extends CompositeDisposable {
             this.group.model.onDidRemovePanel(() =>
                 this._closePeekIfPanelGone()
             ),
+            // A dock layout that resizes the strip re-sizes the peek to match
+            // (a window resize closes the peek instead). This fires before the
+            // group lays out its content, which then uses the new peek size.
+            this.group.api.onDidDimensionsChange(() => {
+                if (this._peek) {
+                    this._positionOverlay();
+                    this._syncOverlay();
+                }
+            }),
             // Runtime per-group auto-hide toggle: reconcile the chrome. Turning
             // it off while peeking/docked closes the peek and restores the
             // group's normal header (via _updateDocked → _teardownDocked).
@@ -539,7 +548,8 @@ class EdgeGroupController extends CompositeDisposable {
 
     /** Anchor the title bar (top band) and the clip frame (content, inset below
      *  the title bar) to the strip's inner edge, sized to the group's expanded
-     *  size, relative to the overlay root. No grid reflow. */
+     *  size, relative to the overlay root, and size the group's content to the
+     *  clip frame. No grid reflow. */
     private _positionOverlay(): void {
         const position = this._position;
         if (!position || !this._peek) {
@@ -599,12 +609,20 @@ class EdgeGroupController extends CompositeDisposable {
             el.style.height = `${b.height}px`;
         };
         set(this._peek.header, { ...box, height: bar });
+        const content = { width: box.width, height: box.height - bar };
         set(this._peek.clip, {
             left: box.left,
             top: box.top + bar,
-            width: box.width,
-            height: box.height - bar,
+            ...content,
         });
+        // Lay the group's content out at the peek's size, not the strip's, so
+        // the peeked panel (and any panel the peek switches to) draws at the
+        // size it is shown at. Core keeps it until the peek closes. A peek
+        // with no room leaves the strip size in place.
+        this.host.setEdgeGroupPeekSize(
+            this.group,
+            content.width > 0 && content.height > 0 ? content : undefined
+        );
     }
 
     /** Is the point within the peek (overlay or title bar) or the strip
@@ -690,6 +708,7 @@ class EdgeGroupController extends CompositeDisposable {
         peek.clip.remove(); // removes the overlay (its child) too
         peek.header.remove();
         this.host.setEdgeGroupPeeking(this.group, false);
+        this.host.setEdgeGroupPeekSize(this.group, undefined);
         // Re-anchor the `always` overlay back over the collapsed in-group
         // container (forceVisible:false lets it hide again, and clears the clip).
         this.host.repositionPanelOverlay(peek.panel, false);
