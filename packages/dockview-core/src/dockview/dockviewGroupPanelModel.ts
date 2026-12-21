@@ -1867,11 +1867,8 @@ export class DockviewGroupPanelModel
     ): void {
         const current = this._contentSizeOverride;
         if (
-            current === size ||
-            (current &&
-                size &&
-                current.width === size.width &&
-                current.height === size.height)
+            current?.width === size?.width &&
+            current?.height === size?.height
         ) {
             return;
         }
