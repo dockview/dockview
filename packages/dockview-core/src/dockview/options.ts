@@ -410,6 +410,12 @@ export interface DockviewOptions {
     disableSashDoubleClick?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
+    /**
+     * Stops panels being floated: shift-drag, the tab menu's `'float'` item,
+     * `api.addFloatingGroup` (which warns and does nothing) and keyboard move.
+     * Floating groups that already exist, including ones restored by
+     * `fromJSON`, can still be moved and resized.
+     */
     disableFloatingGroups?: boolean;
     floatingGroupBounds?:
         | 'boundedWithinViewport'
@@ -590,7 +596,7 @@ export interface DockviewOptions {
      * - `'maximize'`: maximize the group (renders as *Restore* and disables
      *   for non-grid panels, tracking the group's live maximized state)
      * - `'float'`: move the panel into a floating window (disabled when
-     *   already floating)
+     *   already floating; left out while `disableFloatingGroups` is set)
      * - `'popout'`: move the panel into a new browser window (disabled when
      *   already popped out)
      * - `'pin'`: toggle the panel's pinned state (PinnedTabs module)
