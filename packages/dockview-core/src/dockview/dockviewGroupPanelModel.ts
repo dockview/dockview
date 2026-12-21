@@ -1805,8 +1805,8 @@ export class DockviewGroupPanelModel
     /**
      * Apply the current content box (group box minus header extent, or the
      * content size override while one is set) to the content container and
-     * the active panel. Every path that can change that
-     * box goes through here so the container's recorded dimensions, which size
+     * the active panel. Every path that can change that box goes through
+     * here so the container's recorded dimensions, which size
      * overlay-rendered panels, never lag the active panel's. Callers other
      * than `layout()` skip it for a group with no panels: there is nothing to
      * size, and measuring the header of a group that is not in the document
@@ -1865,6 +1865,16 @@ export class DockviewGroupPanelModel
     setContentSizeOverride(
         size: { width: number; height: number } | undefined
     ): void {
+        const current = this._contentSizeOverride;
+        if (
+            current === size ||
+            (current &&
+                size &&
+                current.width === size.width &&
+                current.height === size.height)
+        ) {
+            return;
+        }
         this._contentSizeOverride = size;
         if (this.panels.length > 0) {
             this.layoutContent();

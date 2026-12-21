@@ -3934,6 +3934,8 @@ export class DockviewComponent
         group.api._onDidPeekChange.fire({ isPeeking: peeking });
     }
 
+    /** Set or clear a peeking edge group's content size (called by the
+     *  auto-hide service); does nothing for any other group. */
     setEdgeGroupPeekSize(
         group: DockviewGroupPanel,
         size: { width: number; height: number } | undefined
