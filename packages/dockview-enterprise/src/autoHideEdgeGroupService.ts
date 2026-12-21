@@ -107,7 +107,9 @@ class EdgeGroupController extends CompositeDisposable {
                 return;
             }
             const panel = this._resolveTabPanel(ke.target);
-            if (!panel || !this._gate()) {
+            // a control inside the tab (an input, the close button) handles
+            // its own keys, as it handles its own click
+            if (!panel || !this._gate() || this._isTabControl(ke.target)) {
                 return;
             }
             ke.preventDefault();

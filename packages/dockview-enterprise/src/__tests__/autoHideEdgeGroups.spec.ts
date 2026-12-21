@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/dom';
+import { createEvent, fireEvent } from '@testing-library/dom';
 import { DockviewComponent, themeSlate, themeSlateDark } from 'dockview-core';
 import { IContentRenderer } from 'dockview-core';
 import { withHostVeto } from './__test_utils__/hostVeto';
@@ -133,6 +133,22 @@ describe('auto-hide edge groups', () => {
 
         fireEvent.keyDown(tabs(d)[0], { key: 'Enter' });
         expect(peek()).toBeTruthy();
+
+        d.dispose();
+    });
+
+    test('Space in an input inside a tab is left to the input', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+        const content = tabs(d)[0].firstElementChild as HTMLElement;
+        const input = document.createElement('input');
+        content.appendChild(input);
+
+        const event = createEvent.keyDown(input, { key: ' ' });
+        fireEvent(input, event);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(peek()).toBeNull();
 
         d.dispose();
     });

@@ -430,6 +430,26 @@ describe('OverflowListView: search filtering + keyboard', () => {
         view.dispose();
     });
 
+    test('a vetoed Enter or Escape does not reach the popover dismissal', () => {
+        const { view, opened, closed } = setup();
+        const body = opened.body as HTMLElement;
+        document.body.appendChild(body);
+        const dismissal: string[] = [];
+        const onWindowKeyDown = (e: KeyboardEvent) => dismissal.push(e.key);
+        window.addEventListener('keydown', onWindowKeyDown);
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(body, { key: 'Enter' });
+            fireEvent.keyDown(body, { key: 'Escape' });
+        });
+
+        window.removeEventListener('keydown', onWindowKeyDown);
+        body.remove();
+        expect(dismissal).toEqual([]);
+        expect(closed.count).toBe(0);
+        view.dispose();
+    });
+
     test('Escape closes the popover and restores focus to the chevron', () => {
         const { view, opened, closed, focused } = setup();
         fireEvent.keyDown(opened.body!, { key: 'Escape' });
