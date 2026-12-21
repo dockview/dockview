@@ -78,8 +78,12 @@ class EdgeGroupController extends CompositeDisposable {
         // switch to it, or hide it if it's already the peeked tab). Natively
         // a collapsed-tab click expands the group; suppress that (the edge-expand
         // handler bails on a default-prevented click) so click peeks instead.
-        // Capture phase so it runs before the tab's own bubble-phase handler.
+        // Capture phase so it runs before the tab's own bubble-phase handler;
+        // a host vetoes the peek from a capture listener on an ancestor.
         const onClick = (e: Event): void => {
+            if (e.defaultPrevented) {
+                return;
+            }
             const target = (e as MouseEvent).target;
             const panel = this._resolveTabPanel(target);
             if (!panel || !this._gate()) {
@@ -95,9 +99,11 @@ class EdgeGroupController extends CompositeDisposable {
             this._toggle(panel);
         };
         // Enter/Space on a focused tab is the keyboard equivalent of a click.
+        // Capture phase like the click, so it runs before core's tab keydown,
+        // which claims Enter/Space to activate the tab.
         const onKeyDown = (e: Event): void => {
             const ke = e as KeyboardEvent;
-            if (ke.key !== 'Enter' && ke.key !== ' ') {
+            if (ke.defaultPrevented || (ke.key !== 'Enter' && ke.key !== ' ')) {
                 return;
             }
             const panel = this._resolveTabPanel(ke.target);
@@ -108,7 +114,7 @@ class EdgeGroupController extends CompositeDisposable {
             this._toggle(panel);
         };
         strip.addEventListener('click', onClick, true);
-        strip.addEventListener('keydown', onKeyDown);
+        strip.addEventListener('keydown', onKeyDown, true);
 
         this.addDisposables(
             // Collapse change: tear the peek down, then reconcile the docked
@@ -159,7 +165,7 @@ class EdgeGroupController extends CompositeDisposable {
             {
                 dispose: () => {
                     strip.removeEventListener('click', onClick, true);
-                    strip.removeEventListener('keydown', onKeyDown);
+                    strip.removeEventListener('keydown', onKeyDown, true);
                     this._closePeek();
                     this._teardownDocked();
                 },

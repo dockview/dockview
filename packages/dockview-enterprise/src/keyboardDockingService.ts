@@ -146,6 +146,12 @@ export class KeyboardDockingService
             this._onMoveKey(e);
             return;
         }
+        // A host veto stops a move starting. Keys during a move are not
+        // vetoed: a host that blocks arrows or Enter to stop page scrolling
+        // would leave the move unable to finish.
+        if (e.defaultPrevented) {
+            return;
+        }
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {

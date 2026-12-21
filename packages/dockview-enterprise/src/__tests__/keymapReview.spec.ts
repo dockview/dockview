@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/dom';
 import { DockviewComponent, IContentRenderer } from 'dockview-core';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class InputPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -68,19 +69,16 @@ describe('enterprise keymap review', () => {
         expect(notCancelled).toBe(true);
     });
 
-    test('a host veto from a window capture listener runs first but is ignored', () => {
+    test('a host veto from a window capture listener stops a shortcut', () => {
         const dockview = make(true);
         dockview.addPanel({ id: 'p3', component: 'default' });
         const group = dockview.getGroupPanel('p3')!.group;
-        const veto = (e: KeyboardEvent) => e.preventDefault();
-        window.addEventListener('keydown', veto, true);
-        try {
-            expect(group.activePanel?.id).toBe('p3');
+        withHostVeto('keydown', () => {
             fireEvent.keyDown(panels[2].element, { key: ']', ctrlKey: true });
-        } finally {
-            window.removeEventListener('keydown', veto, true);
-        }
-        // nextTab still ran despite the host's preventDefault.
+        });
+        expect(group.activePanel?.id).toBe('p3');
+
+        fireEvent.keyDown(panels[2].element, { key: ']', ctrlKey: true });
         expect(group.activePanel?.id).not.toBe('p3');
     });
 

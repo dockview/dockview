@@ -1,6 +1,7 @@
 import { fireEvent } from '@testing-library/dom';
 import { DockviewComponent, themeSlate, themeSlateDark } from 'dockview-core';
 import { IContentRenderer } from 'dockview-core';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -104,6 +105,34 @@ describe('auto-hide edge groups', () => {
         fireEvent.click(tabs(d)[0]);
         expect(peek()).toBeNull();
         expect(collapsed(d)).toBe(true);
+
+        d.dispose();
+    });
+
+    test('a click a host listener default-prevented does not peek', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+
+        withHostVeto('click', () => {
+            fireEvent.click(tabs(d)[0]);
+        });
+        expect(peek()).toBeNull();
+        expect(collapsed(d)).toBe(true);
+
+        d.dispose();
+    });
+
+    test('Enter a host listener default-prevented does not peek', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(tabs(d)[0], { key: 'Enter' });
+        });
+        expect(peek()).toBeNull();
+
+        fireEvent.keyDown(tabs(d)[0], { key: 'Enter' });
+        expect(peek()).toBeTruthy();
 
         d.dispose();
     });

@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/dom';
 import { DockviewComponent, IContentRenderer } from 'dockview-core';
 import { OverflowListView, matchesQuery } from '../advancedOverflowService';
 import { MruTracker } from '../mruTracker';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 // jsdom does not implement scrollIntoView; the core row activation + the view's
 // active-row scroll both call it. Stub it so those paths don't throw.
@@ -409,6 +410,23 @@ describe('OverflowListView: search filtering + keyboard', () => {
         fireEvent.keyDown(body, { key: 'Enter' });
         expect(activated).toEqual(['c']);
         void input;
+        view.dispose();
+    });
+
+    test('a key a host listener default-prevented is left alone', () => {
+        const activated: string[] = [];
+        const { view, opened } = setup((id) => activated.push(id));
+        const body = opened.body as HTMLElement;
+        const focused = () =>
+            body.querySelector<HTMLElement>('.dv-tabs-overflow-option--focused')
+                ?.dataset.panelId;
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(body, { key: 'ArrowDown' });
+            fireEvent.keyDown(body, { key: 'Enter' });
+        });
+        expect(focused()).toBe('a');
+        expect(activated).toEqual([]);
         view.dispose();
     });
 

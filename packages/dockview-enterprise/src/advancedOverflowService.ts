@@ -329,6 +329,9 @@ export class OverflowListView extends CompositeDisposable {
     }
 
     private _onKeyDown(event: KeyboardEvent): void {
+        if (event.defaultPrevented) {
+            return;
+        }
         const { context } = this.params;
         switch (event.key) {
             case 'ArrowDown':

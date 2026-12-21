@@ -70,6 +70,9 @@ class SecondRowController extends CompositeDisposable {
         this._row.className = 'dv-pinned-row';
 
         const onClick = (event: MouseEvent) => {
+            if (event.defaultPrevented) {
+                return;
+            }
             const tabEl = (event.target as HTMLElement).closest(
                 '.dv-pinned-tab'
             ) as HTMLElement | null;
