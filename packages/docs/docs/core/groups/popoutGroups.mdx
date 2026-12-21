@@ -117,15 +117,16 @@ When a popout opens, Dockview copies the page's stylesheets into it: each `<link
 While a popout is open, Dockview follows changes to those stylesheets, so CSS that a bundler injects later (for example with a lazily loaded component) reaches the popout without any work on your part:
 
 - `<style>` and `<link>` elements added to or removed from `<head>`, as direct children of `<body>`, or in the shadow roots Dockview is mounted in.
+- A copied `<style>` or `<link>` deeper inside `<body>` being removed, along with any element around it, and new ones added next to it.
 - Edits to a `<style>` element's text.
-- Changes to a `<link>` element's `href`, `media`, `rel` or `disabled` attribute.
+- Changes to a `<link>` element's `href`, `media`, `rel`, `disabled`, `title`, `crossorigin`, `referrerpolicy` or `integrity` attribute.
 
 Some changes produce no DOM mutation, so Dockview cannot see them. After one of these, call `refreshPopoutStyles()`:
 
 - Rules added or removed with `insertRule` or `deleteRule`. CSS-in-JS libraries such as Emotion and styled-components do this in production builds.
 - Setting `sheet.disabled` on a stylesheet.
 - Changing a document's or shadow root's `adoptedStyleSheets`.
-- Adding a `<style>` element deeper inside `<body>` than a direct child.
+- Adding a `<style>` element deeper inside `<body>` than a direct child, inside an element that holds no copied stylesheet.
 
 ```ts
 api.refreshPopoutStyles();

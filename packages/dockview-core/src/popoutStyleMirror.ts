@@ -29,7 +29,18 @@ interface Target {
 }
 
 const STYLE_SELECTOR = 'style, link[rel]';
-const WATCHED_ATTRIBUTES = ['rel', 'href', 'media', 'disabled', 'type'];
+/** Every attribute a copy takes from its source, plus `disabled`. */
+const WATCHED_ATTRIBUTES = [
+    'rel',
+    'href',
+    'media',
+    'disabled',
+    'type',
+    'title',
+    'crossorigin',
+    'referrerpolicy',
+    'integrity',
+];
 
 function isStylesheetLink(el: Element): el is HTMLLinkElement {
     return (
@@ -48,6 +59,16 @@ function isCssStyle(el: Element): el is HTMLStyleElement {
     }
     const type = el.getAttribute('type')?.trim().toLowerCase();
     return !type || type === 'text/css';
+}
+
+/** Whether `node` holds a source element below it. */
+function containsSource(node: Node): boolean {
+    return (
+        node.nodeType === Node.ELEMENT_NODE &&
+        Array.from((node as Element).querySelectorAll(STYLE_SELECTOR)).some(
+            isSourceElement
+        )
+    );
 }
 
 function isSourceElement(node: Node): node is SourceElement {
@@ -100,17 +121,16 @@ function specEquals(a: CopySpec, b: CopySpec): boolean {
  *   earlier `insertRule` calls are included.
  * - constructed sheets (`adoptedStyleSheets`) get one `<style>` per root.
  *
- * The observer sees elements added or removed in `<head>` or as direct
- * children of `<body>` or a shadow root, text edits of a tracked `<style>`,
- * and changes to the watched attributes. `insertRule`/`deleteRule`,
- * `sheet.disabled` and `adoptedStyleSheets` changes need {@link refresh}.
+ * The observer sees elements added or removed in `<head>`, as direct
+ * children of `<body>` or a shadow root, or under the parent of a tracked
+ * element; text edits of a tracked `<style>`; and changes to the watched
+ * attributes. `insertRule`/`deleteRule`, `sheet.disabled` and
+ * `adoptedStyleSheets` changes need {@link refresh}.
  */
 export class PopoutStyleMirror implements IDisposable {
     private readonly _targets = new Set<Target>();
     private _observer: MutationObserver | undefined;
     private _observed = new WeakSet<Node>();
-    /** Elements this mirror created, never treated as sources. */
-    private readonly _ownCopies = new WeakSet<Node>();
     /** Sources whose spec must be recomputed at the next sync. */
     private readonly _dirty = new Set<SourceKey>();
     private readonly _specs = new Map<SourceKey, CopySpec>();
@@ -129,7 +149,7 @@ export class PopoutStyleMirror implements IDisposable {
     attach(doc: Document): IDisposable {
         if (doc === document) {
             // Copying the page into itself would feed the observer its own
-            // output; test mocks hand back the main document as the popout's.
+            // copies.
             return { dispose: () => {} };
         }
         const { nonce } = this.options;
@@ -210,7 +230,7 @@ export class PopoutStyleMirror implements IDisposable {
             for (const el of Array.from(
                 root.querySelectorAll<SourceElement>(STYLE_SELECTOR)
             )) {
-                if (!isSourceElement(el) || this._ownCopies.has(el)) {
+                if (!isSourceElement(el)) {
                     continue;
                 }
                 this.observeElement(el);
@@ -335,7 +355,6 @@ export class PopoutStyleMirror implements IDisposable {
         }
         entry?.el.remove();
         const el = target.doc.createElement(spec.tag);
-        this._ownCopies.add(el);
         target.copies.set(key, { el, spec });
         this.applySpec(el, spec, target);
         return el;
@@ -381,9 +400,6 @@ export class PopoutStyleMirror implements IDisposable {
     }
 
     private startObserving(): void {
-        if (typeof MutationObserver === 'undefined') {
-            return;
-        }
         this._observer = new MutationObserver((records) => {
             let relevant = false;
             for (const record of records) {
@@ -400,7 +416,8 @@ export class PopoutStyleMirror implements IDisposable {
         this.observeContainers();
     }
 
-    /** Marks style elements a childList record touches; true if any. */
+    /** Marks style elements a childList record touches, or that were added
+     *  or removed inside another element; true if any. */
     private markChildList(record: MutationRecord): boolean {
         const container = record.target;
         if (isSourceElement(container)) {
@@ -412,8 +429,10 @@ export class PopoutStyleMirror implements IDisposable {
             ...Array.from(record.addedNodes),
             ...Array.from(record.removedNodes),
         ]) {
-            if (isSourceElement(node) && !this._ownCopies.has(node)) {
+            if (isSourceElement(node)) {
                 this._dirty.add(node);
+                relevant = true;
+            } else if (containsSource(node)) {
                 relevant = true;
             }
         }
@@ -433,8 +452,14 @@ export class PopoutStyleMirror implements IDisposable {
             this._dirty.add(el);
             return true;
         }
-        // e.g. a preload <link> switching rel to stylesheet
-        return record.type === 'attributes';
+        // an element that stopped being a source (a <link> whose rel or a
+        // <style> whose type changed): only one already copied matters, not
+        // a favicon swap or the like
+        if (this._specs.has(record.target as SourceElement)) {
+            this._dirty.add(record.target as SourceElement);
+            return true;
+        }
+        return false;
     }
 
     private observeContainers(): void {
@@ -472,6 +497,19 @@ export class PopoutStyleMirror implements IDisposable {
             attributes: true,
             attributeFilter: WATCHED_ATTRIBUTES,
         });
+        // Its ancestors up to <body> or the shadow root, so that removing
+        // it, or a wrapper around it, is seen.
+        for (
+            let node = el.parentNode;
+            node && node !== document.body && !isShadowRoot(node);
+            node = node.parentNode
+        ) {
+            if (this._observed.has(node)) {
+                break; // the rest of the chain is observed already
+            }
+            this._observed.add(node);
+            observer.observe(node, { childList: true });
+        }
     }
 
     private stopObserving(): void {

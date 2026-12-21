@@ -267,7 +267,7 @@ describe('PopoutStyleMirror', () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
-    test('a <style> nested deep in <body> is copied at attach; its later edits wait for a sync', async () => {
+    test('a <style> nested deep in <body> is copied at attach and followed from then on', async () => {
         const wrapper = document.createElement('div');
         document.body.appendChild(wrapper);
         const deep = addStyle('.deep {}', wrapper);
@@ -275,16 +275,60 @@ describe('PopoutStyleMirror', () => {
         const doc = newDoc();
         mirror.attach(doc);
         expect(copies(doc)).toEqual(['style:.deep {}']);
-        // tracked once seen, so text edits are observed
+        // tracked once seen, so its text edits are observed
         deep.textContent = '.deep2 {}';
         await tick();
         expect(copies(doc)).toEqual(['style:.deep2 {}']);
-        // but a new deep style is not, until the next sync
+        // and so is its parent, so a sibling added there is too
         addStyle('.deep3 {}', wrapper);
         await tick();
-        expect(copies(doc)).toEqual(['style:.deep2 {}']);
-        mirror.refresh();
         expect(copies(doc)).toEqual(['style:.deep2 {}', 'style:.deep3 {}']);
+        // a new style in an element nothing tracks waits for the next sync
+        const other = document.createElement('div');
+        document.body.appendChild(other);
+        const inner = document.createElement('div');
+        other.appendChild(inner);
+        await tick();
+        addStyle('.deep4 {}', inner);
+        await tick();
+        expect(copies(doc)).toHaveLength(2);
+        mirror.refresh();
+        expect(copies(doc)).toHaveLength(3);
+    });
+
+    test('removing a nested <style>, or a wrapper around one, removes its copy', async () => {
+        const outer = document.createElement('div');
+        const inner = document.createElement('div');
+        outer.appendChild(inner);
+        document.body.appendChild(outer);
+        const first = addStyle('.first {}', inner);
+        addStyle('.second {}', inner);
+        mirror = new PopoutStyleMirror();
+        const doc = newDoc();
+        mirror.attach(doc);
+        expect(copies(doc)).toHaveLength(2);
+
+        first.remove();
+        await tick();
+        expect(copies(doc)).toEqual(['style:.second {}']);
+
+        outer.remove();
+        await tick();
+        expect(copies(doc)).toEqual([]);
+    });
+
+    test('a favicon swap in <head> does not trigger a sync', async () => {
+        const icon = document.createElement('link');
+        icon.rel = 'icon';
+        icon.href = '/a.png';
+        document.head.appendChild(icon);
+        mirror = new PopoutStyleMirror();
+        mirror.attach(newDoc());
+        const spy = jest.spyOn(mirror as unknown as { flush(): void }, 'flush');
+
+        icon.href = '/b.png';
+        await tick();
+        expect(spy).not.toHaveBeenCalled();
     });
 
     test('adoptedStyleSheets are copied at attach and re-read by refresh()', () => {
