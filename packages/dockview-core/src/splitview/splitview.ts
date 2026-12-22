@@ -751,9 +751,16 @@ export class Splitview {
                     return;
                 }
 
-                // the drag starts from the sizes shown, which a held size
-                // must not replace at the next layout
-                this._pendingSizes.clear();
+                // a drag that moves a sash replaces the held sizes with the
+                // sizes shown; a click or a cancelled drag keeps them
+                const heldAtStart = new Map(this._pendingSizes);
+                const restoreHeld = () => {
+                    for (const [item, size] of heldAtStart) {
+                        if (this.viewItems.includes(item)) {
+                            this._pendingSizes.set(item, size);
+                        }
+                    }
+                };
 
                 for (const item of this.viewItems) {
                     item.enabled = false;
@@ -863,6 +870,7 @@ export class Splitview {
                 // release lays out every view, and so does a frame that snaps
                 // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
+                    this._pendingSizes.clear();
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
                     );
@@ -949,6 +957,7 @@ export class Splitview {
                             (item, i) => item.size !== sizes[i]
                         );
                     if (!moved) {
+                        restoreHeld();
                         return;
                     }
                     // a drag that resized something is not the first tap of
@@ -965,6 +974,7 @@ export class Splitview {
                 const cancel = () => {
                     pendingDelta = undefined;
                     stop();
+                    restoreHeld();
 
                     if (this.viewItems.length !== sizes.length) {
                         // views were added or removed mid-drag

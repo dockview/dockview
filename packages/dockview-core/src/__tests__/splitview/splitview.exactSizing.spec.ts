@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/dom';
 import { Emitter } from '../../events';
+import { mockAnimationFrames } from '../__test_utils__/animationFrames';
 import {
     type IView,
     LayoutPriority,
@@ -283,35 +284,70 @@ describe('sizes held while the splitview has no usable size', () => {
         expect(sizes(splitview)).toEqual([500, 500, 0]);
     });
 
-    test('a sash drag drops the held sizes', () => {
-        const container = document.createElement('div');
-        document.body.appendChild(container);
-        const splitview = new Splitview(container, {
-            orientation: Orientation.HORIZONTAL,
-            proportionalLayout: true,
+    describe('sash presses', () => {
+        let container: HTMLElement;
+        let splitview: Splitview;
+        let sash: Element;
+
+        /** As `heldThenFitting`, in the document so its sash can be pressed. */
+        beforeEach(() => {
+            container = document.createElement('div');
+            document.body.appendChild(container);
+            splitview = new Splitview(container, {
+                orientation: Orientation.HORIZONTAL,
+                proportionalLayout: true,
+            });
+            splitview.addView(new View(), Sizing.Distribute, 0);
+            splitview.addView(new View(), Sizing.Distribute, 1);
+            splitview.addView(new View(), Sizing.Distribute, 2);
+            splitview.layout(120, 100);
+            splitview.resizeView(0, 400);
+            splitview.setViewVisible(2, false);
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+            const found = container.querySelector('.dv-sash');
+            if (!found) {
+                throw new Error('no sash');
+            }
+            sash = found;
         });
-        splitview.addView(new View(), Sizing.Distribute, 0);
-        splitview.addView(new View(), Sizing.Distribute, 1);
-        splitview.addView(new View(), Sizing.Distribute, 2);
-        splitview.layout(120, 100);
-        splitview.resizeView(0, 400);
-        splitview.setViewVisible(2, false);
-        expect(sizes(splitview)).toEqual([50, 70, 0]);
 
-        const sash = container.querySelector('.dv-sash');
-        if (!sash) {
-            throw new Error('no sash');
-        }
-        fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
-        fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
-        fireEvent(document, new MouseEvent('pointerup', { clientX: 6 }));
-        expect(sizes(splitview)).toEqual([56, 64, 0]);
+        afterEach(() => {
+            splitview.dispose();
+            container.remove();
+            jest.restoreAllMocks();
+        });
 
-        splitview.layout(1200, 100);
-        expect(sizes(splitview)).toEqual([560, 640, 0]);
+        test('a drag drops the held sizes', () => {
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 6 }));
+            expect(sizes(splitview)).toEqual([56, 64, 0]);
 
-        splitview.dispose();
-        container.remove();
+            splitview.layout(1200, 100);
+            expect(sizes(splitview)).toEqual([560, 640, 0]);
+        });
+
+        test('a click keeps the held sizes', () => {
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 0 }));
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([400, 600, 0]);
+        });
+
+        test('a cancelled drag keeps the held sizes', () => {
+            const frames = mockAnimationFrames();
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            frames.flush();
+            expect(sizes(splitview)).toEqual([56, 64, 0]);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([400, 600, 0]);
+        });
     });
 
     test('held sizes larger than the space still respect minimums', () => {

@@ -8,6 +8,7 @@ import {
     Splitview,
 } from '../../splitview/splitview';
 import { fireEvent } from '@testing-library/dom';
+import { mockAnimationFrames } from '../__test_utils__/animationFrames';
 class Testview implements IView {
     private _element: HTMLElement = document.createElement('div');
     private _size = 0;
@@ -76,31 +77,6 @@ class Testview implements IView {
     dispose() {
         this._onDidChange.dispose();
     }
-}
-
-/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
-function mockAnimationFrames(): { flush: () => number; pending: () => number } {
-    let callbacks = new Map<number, FrameRequestCallback>();
-    let next = 1;
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-        const id = next++;
-        callbacks.set(id, cb);
-        return id;
-    });
-    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
-        callbacks.delete(id);
-    });
-    return {
-        flush: () => {
-            const run = callbacks;
-            callbacks = new Map();
-            for (const cb of run.values()) {
-                cb(performance.now());
-            }
-            return run.size;
-        },
-        pending: () => callbacks.size,
-    };
 }
 
 describe('splitview', () => {
