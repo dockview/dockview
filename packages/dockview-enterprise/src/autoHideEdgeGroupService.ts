@@ -6,7 +6,6 @@ import {
     EdgeGroupPeekOptions,
     defineModule,
     EdgeGroupModule,
-    createCloseButton,
     createDismissableLayer,
     createPinButton,
     getActiveElement,
@@ -36,11 +35,12 @@ function resolveOptions(o: EdgeGroupPeekOptions | undefined): {
  * triggers, with **no hover**:
  *
  * - **Click a tab** → that tab's panel slides out as a non-reflowing overlay
- *   with a **title bar** (active title left; pin + close right). The content
+ *   with a **title bar** (active title left; pin right). The content
  *   container is reparented out (state preserved) and the grid is not reflowed.
  * - **Click the same tab again**, or **click outside** the strip+peek, or
  *   **Esc** → hide. Clicking empty space inside the tab strip does nothing.
- * - **Pin** → re-dock (expand) the group. **Close** → close the panel.
+ * - **Pin** → re-dock (expand) the group. Panels close from their tab; an X
+ *   on the overlay would read as "dismiss".
  *
  * Both render modes slide out: it reparents the content container (not the
  * panel content). For `onlyWhenVisible` the content rides inside it; for
@@ -78,22 +78,41 @@ class EdgeGroupController extends CompositeDisposable {
         // switch to it, or hide it if it's already the peeked tab). Natively
         // a collapsed-tab click expands the group; suppress that (the edge-expand
         // handler bails on a default-prevented click) so click peeks instead.
-        // Capture phase so it runs before the tab's own bubble-phase handler.
+        // Capture phase so it runs before the tab's own bubble-phase handler;
+        // a host vetoes the peek from a capture listener on an ancestor.
         const onClick = (e: Event): void => {
-            const panel = this._resolveTabPanel((e as MouseEvent).target);
+            if (e.defaultPrevented) {
+                return;
+            }
+            const target = (e as MouseEvent).target;
+            const panel = this._resolveTabPanel(target);
             if (!panel || !this._gate()) {
+                return;
+            }
+            // A control inside the tab (the close button, a <button> in a
+            // custom renderer) handles its own click. Peeking would
+            // preventDefault it, and the close would never run.
+            if (this._isTabControl(target)) {
                 return;
             }
             e.preventDefault();
             this._toggle(panel);
         };
         // Enter/Space on a focused tab is the keyboard equivalent of a click.
+        // Capture phase like the click, so it runs before core's tab keydown,
+        // which claims Enter/Space to activate the tab. Like core, it acts
+        // only on a key pressed on the tab itself: anything focused inside
+        // the tab (an input, the close button) handles its own keys.
         const onKeyDown = (e: Event): void => {
             const ke = e as KeyboardEvent;
-            if (ke.key !== 'Enter' && ke.key !== ' ') {
+            if (ke.defaultPrevented || (ke.key !== 'Enter' && ke.key !== ' ')) {
                 return;
             }
-            const panel = this._resolveTabPanel(ke.target);
+            const target = ke.target;
+            if (!(target instanceof Element) || !target.matches('.dv-tab')) {
+                return;
+            }
+            const panel = this._resolveTabPanel(target);
             if (!panel || !this._gate()) {
                 return;
             }
@@ -101,7 +120,7 @@ class EdgeGroupController extends CompositeDisposable {
             this._toggle(panel);
         };
         strip.addEventListener('click', onClick, true);
-        strip.addEventListener('keydown', onKeyDown);
+        strip.addEventListener('keydown', onKeyDown, true);
 
         this.addDisposables(
             // Collapse change: tear the peek down, then reconcile the docked
@@ -113,7 +132,10 @@ class EdgeGroupController extends CompositeDisposable {
             }),
             // Switching the active tab: re-point whichever title bar is showing
             // (peek or docked) at the new panel, and re-anchor `always` content.
+            // Closing the peeked panel dismisses the peek. With other panels
+            // left, the active panel changes before the removal event.
             this.group.api.onDidActivePanelChange(() => {
+                this._closePeekIfPanelGone();
                 const next = this.group.activePanel;
                 if (!next) {
                     return;
@@ -126,6 +148,18 @@ class EdgeGroupController extends CompositeDisposable {
                 }
                 if (this._docked) {
                     this._docked.title.textContent = next.title ?? '';
+                }
+            }),
+            this.group.model.onDidRemovePanel(() =>
+                this._closePeekIfPanelGone()
+            ),
+            // A dock layout that resizes the strip re-sizes the peek to match
+            // (a window resize closes the peek instead). This fires before the
+            // group lays out its content, which then uses the new peek size.
+            this.group.api.onDidDimensionsChange(() => {
+                if (this._peek) {
+                    this._positionOverlay();
+                    this._syncOverlay();
                 }
             }),
             // Runtime per-group auto-hide toggle: reconcile the chrome. Turning
@@ -146,7 +180,7 @@ class EdgeGroupController extends CompositeDisposable {
             {
                 dispose: () => {
                     strip.removeEventListener('click', onClick, true);
-                    strip.removeEventListener('keydown', onKeyDown);
+                    strip.removeEventListener('keydown', onKeyDown, true);
                     this._closePeek();
                     this._teardownDocked();
                 },
@@ -223,6 +257,32 @@ class EdgeGroupController extends CompositeDisposable {
         return this.group.model.getPanelForTab(target);
     }
 
+    /** Whether `target` is an interactive control nested inside a strip tab's
+     *  content. A control that wraps the whole content (a tab renderer whose
+     *  root is a `<button>`) is the tab itself, so a click on it still peeks. */
+    private _isTabControl(target: EventTarget | null): boolean {
+        if (!(target instanceof Element)) {
+            return false;
+        }
+        const control = target.closest(
+            'button, a[href], input, select, textarea, [role="button"]'
+        );
+        const tab = target.closest('.dv-tab');
+        if (!control || !tab || control === tab || !tab.contains(control)) {
+            return false;
+        }
+        // Climb to the renderer root (the tab's child). Any wrapper on the way
+        // that holds something besides the control means it is nested.
+        let node: Element = control;
+        while (node.parentElement && node.parentElement !== tab) {
+            if (node.parentElement.childElementCount > 1) {
+                return true;
+            }
+            node = node.parentElement;
+        }
+        return false;
+    }
+
     /** Click/activate a tab: hide if it's the peeked one, switch if a different
      *  one is peeked, else open it. */
     private _toggle(panel: IDockviewPanel): void {
@@ -237,15 +297,13 @@ class EdgeGroupController extends CompositeDisposable {
 
     // --- shared title bar (peek overlay + docked tool window) ---
 
-    /** Build the tool-window title bar: panel title (left), pin + close (right).
+    /** Build the tool-window title bar: panel title (left), pin (right).
      *  Used by both the peek overlay and the docked group chrome; only the
      *  mounting/positioning and the pin action differ. */
     private _buildTitleBar(opts: {
         title: string;
         pinLabel: string;
-        closeLabel: string;
         onPin: () => void;
-        onClose: () => void;
         background: string;
     }): { element: HTMLElement; title: HTMLElement } {
         const doc = this.group.element.ownerDocument;
@@ -283,12 +341,6 @@ class EdgeGroupController extends CompositeDisposable {
             bar.appendChild(btn);
         };
         mk('dv-edge-peek-pin', createPinButton(), opts.pinLabel, opts.onPin);
-        mk(
-            'dv-edge-peek-close',
-            createCloseButton(),
-            opts.closeLabel,
-            opts.onClose
-        );
         return { element: bar, title: titleEl };
     }
 
@@ -318,9 +370,7 @@ class EdgeGroupController extends CompositeDisposable {
             // Generic labels: the title element carries the panel name and
             // updates on switch, so the button names never go stale.
             pinLabel: 'Auto-hide',
-            closeLabel: 'Close',
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
-            onClose: () => this.group.activePanel?.api.close(),
             background: this._titleBarBackground(),
         });
         element.style.flexShrink = '0';
@@ -369,18 +419,27 @@ class EdgeGroupController extends CompositeDisposable {
             return;
         }
         const title = panel.title ?? '';
-        // The content container only shows the active panel, so activate the
-        // target first (the grid stays collapsed).
-        if (this.group.activePanel !== panel) {
-            panel.api.setActive();
-        }
         // Reparent the whole content container so both renderers work (see class
         // doc). It un-hides automatically once out of the collapsed subtree.
         const content = this.group.element.querySelector<HTMLElement>(
             '.dv-content-container'
         );
         const parent = content?.parentElement;
-        if (!content || !parent || this._peek?.content === content) {
+        if (!content || !parent) {
+            return;
+        }
+        // Size the content to the peek before activating the target, so its
+        // first layout is at the size it is shown at.
+        const box = this._peekBox();
+        if (box) {
+            this._applyPeekSize(box);
+        }
+        // The content container only shows the active panel, so activate the
+        // target first (the grid stays collapsed).
+        if (this.group.activePanel !== panel) {
+            panel.api.setActive();
+        }
+        if (this._peek?.content === content) {
             return;
         }
 
@@ -412,9 +471,7 @@ class EdgeGroupController extends CompositeDisposable {
         const { element: header, title: titleEl } = this._buildTitleBar({
             title,
             pinLabel: 'Pin',
-            closeLabel: 'Close',
             onPin: () => this.pin(),
-            onClose: () => this.close(),
             background: titleBarBackground,
         });
         header.style.position = 'absolute';
@@ -512,55 +569,13 @@ class EdgeGroupController extends CompositeDisposable {
 
     /** Anchor the title bar (top band) and the clip frame (content, inset below
      *  the title bar) to the strip's inner edge, sized to the group's expanded
-     *  size, relative to the overlay root. No grid reflow. */
+     *  size, relative to the overlay root, and size the group's content to the
+     *  clip frame. No grid reflow. */
     private _positionOverlay(): void {
-        const position = this._position;
-        if (!position || !this._peek) {
+        const box = this._peekBox();
+        if (!box || !this._peek) {
             return;
         }
-        const strip = this.group.element.getBoundingClientRect();
-        const host = this.host.overlayRoot.getBoundingClientRect();
-        const size = this.host.getEdgeGroupExpandedSize(position);
-        const left = strip.left - host.left;
-        const top = strip.top - host.top;
-
-        let box: { left: number; top: number; width: number; height: number };
-        switch (position) {
-            case 'left':
-                box = {
-                    left: left + strip.width,
-                    top,
-                    width: size,
-                    height: strip.height,
-                };
-                break;
-            case 'right':
-                box = {
-                    left: left - size,
-                    top,
-                    width: size,
-                    height: strip.height,
-                };
-                break;
-            case 'top':
-                box = {
-                    left,
-                    top: top + strip.height,
-                    width: strip.width,
-                    height: size,
-                };
-                break;
-            case 'bottom':
-                box = {
-                    left,
-                    top: top - size,
-                    width: strip.width,
-                    height: size,
-                };
-                break;
-        }
-
-        // Title bar fills the top band; content occupies the rest below it.
         const bar = Math.min(TITLEBAR_HEIGHT, box.height);
         const set = (
             el: HTMLElement,
@@ -571,6 +586,7 @@ class EdgeGroupController extends CompositeDisposable {
             el.style.width = `${b.width}px`;
             el.style.height = `${b.height}px`;
         };
+        // Title bar fills the top band; content occupies the rest below it.
         set(this._peek.header, { ...box, height: bar });
         set(this._peek.clip, {
             left: box.left,
@@ -578,6 +594,67 @@ class EdgeGroupController extends CompositeDisposable {
             width: box.width,
             height: box.height - bar,
         });
+        this._applyPeekSize(box);
+    }
+
+    /** The peek's box in overlay-root coordinates: the expanded size, out
+     *  from the strip's inner edge and along its length. */
+    private _peekBox():
+        | { left: number; top: number; width: number; height: number }
+        | undefined {
+        const position = this._position;
+        if (!position) {
+            return undefined;
+        }
+        const strip = this.group.element.getBoundingClientRect();
+        const host = this.host.overlayRoot.getBoundingClientRect();
+        const size = this.host.getEdgeGroupExpandedSize(position);
+        const left = strip.left - host.left;
+        const top = strip.top - host.top;
+        switch (position) {
+            case 'left':
+                return {
+                    left: left + strip.width,
+                    top,
+                    width: size,
+                    height: strip.height,
+                };
+            case 'right':
+                return {
+                    left: left - size,
+                    top,
+                    width: size,
+                    height: strip.height,
+                };
+            case 'top':
+                return {
+                    left,
+                    top: top + strip.height,
+                    width: strip.width,
+                    height: size,
+                };
+            case 'bottom':
+                return {
+                    left,
+                    top: top - size,
+                    width: strip.width,
+                    height: size,
+                };
+        }
+    }
+
+    /** Lay the group's content out at the size of the peek's content area
+     *  (`box` less the title bar), so the peeked panel, and any panel the
+     *  peek switches to, draws at the size it is shown at. Core keeps it
+     *  until `_closePeek` clears it. A peek with no room leaves the strip
+     *  size in place. */
+    private _applyPeekSize(box: { width: number; height: number }): void {
+        const width = box.width;
+        const height = box.height - Math.min(TITLEBAR_HEIGHT, box.height);
+        this.host.setEdgeGroupPeekSize(
+            this.group,
+            width > 0 && height > 0 ? { width, height } : undefined
+        );
     }
 
     /** Is the point within the peek (overlay or title bar) or the strip
@@ -634,6 +711,12 @@ class EdgeGroupController extends CompositeDisposable {
         );
     }
 
+    private _closePeekIfPanelGone(): void {
+        if (this._peek && !this.group.panels.includes(this._peek.panel)) {
+            this._closePeek();
+        }
+    }
+
     private _closePeek(): void {
         this._closeListeners?.dispose();
         this._closeListeners = undefined;
@@ -657,6 +740,7 @@ class EdgeGroupController extends CompositeDisposable {
         peek.clip.remove(); // removes the overlay (its child) too
         peek.header.remove();
         this.host.setEdgeGroupPeeking(this.group, false);
+        this.host.setEdgeGroupPeekSize(this.group, undefined);
         // Re-anchor the `always` overlay back over the collapsed in-group
         // container (forceVisible:false lets it hide again, and clears the clip).
         this.host.repositionPanelOverlay(peek.panel, false);
@@ -693,19 +777,12 @@ class EdgeGroupController extends CompositeDisposable {
             this.host.announce(`${title} pinned`);
         }
     }
-
-    /** Close the peeked (active) panel and tear the peek down. */
-    close(): void {
-        const panel = this._peek?.panel ?? this.group.activePanel;
-        this._closePeek();
-        panel?.api.close();
-    }
 }
 
 /**
  * Auto-hide ("pinnable") edge groups, modelled on Visual Studio tool windows. A
  * collapsed edge group's native tabs are click triggers: clicking a tab slides
- * the panel out as a non-reflowing overlay with a title bar (pin + close);
+ * the panel out as a non-reflowing overlay with a title bar (title + pin);
  * pinning re-docks the group. Opt-in via `autoHideEdgeGroups` (default off →
  * collapsed edge groups behave as today).
  */

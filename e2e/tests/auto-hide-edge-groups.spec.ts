@@ -8,8 +8,8 @@ import { test, expect } from '@playwright/test';
  *
  * Interaction model (Visual Studio pinnable tool windows, click-driven — NO
  * hover): click a collapsed tab → peek it as a non-reflowing overlay with a
- * title bar (title + pin + close); click the tab again / outside / Esc → hide;
- * the pin button → dock (reflow once); the close button → close the panel.
+ * title bar (title + pin); click the tab again / outside / Esc → hide;
+ * the pin button → dock (reflow once). Panels close from their tab.
  */
 test.describe('auto-hide edge groups (peek)', () => {
     const setup = async (page, renderer) => {
@@ -39,7 +39,7 @@ test.describe('auto-hide edge groups (peek)', () => {
 
         await expect(page.locator('.dv-edge-peek-title')).toHaveText('Sidebar');
         await expect(page.locator('.dv-edge-peek-pin')).toBeVisible();
-        await expect(page.locator('.dv-edge-peek-close')).toBeVisible();
+        await expect(page.locator('.dv-edge-peek-close')).toHaveCount(0);
 
         const during = (await mainBox(page))!;
         expect(Math.abs(during.width - before.width)).toBeLessThan(2);
@@ -220,14 +220,27 @@ test.describe('auto-hide edge groups (peek)', () => {
         await expect.poll(width).toBeLessThan(60);
     });
 
-    test('the close button closes the panel and removes the peek', async ({
+    test("a collapsed tab's close button closes the panel without peeking", async ({
+        page,
+    }) => {
+        await setup(page);
+        await edgeTab(page).hover();
+        await edgeTab(page).locator('.dv-default-tab-action').click();
+
+        await expect(page.locator('.dv-edge-peek')).toHaveCount(0);
+        await expect(
+            page.locator('.dv-test-panel', { hasText: 'sidebar' })
+        ).toHaveCount(0);
+    });
+
+    test("the peeked tab's close button closes the panel and removes the peek", async ({
         page,
     }) => {
         await setup(page);
         await edgeTab(page).click();
         await expect(page.locator('.dv-edge-peek')).toBeVisible();
 
-        await page.locator('.dv-edge-peek-close').click();
+        await edgeTab(page).locator('.dv-default-tab-action').click();
         await expect(page.locator('.dv-edge-peek')).toHaveCount(0);
         await expect(
             page.locator('.dv-test-panel', { hasText: 'sidebar' })

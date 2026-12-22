@@ -8,23 +8,8 @@ import { DockviewComponentOptions, KeyboardNavigationOptions } from 'dockview';
  */
 export const KEYBOARD_MOVE_ATTRIBUTE = 'data-dv-kbd-moving';
 
-/**
- * Does `e` match a binding string like `'ctrl+]'` / `'shift+f6'`? Modifiers are
- * matched exactly (a binding without `shift` will not fire while Shift is held),
- * and the final part is compared to `KeyboardEvent.key`, lower-cased.
- */
-export function matchesBinding(e: KeyboardEvent, binding: string): boolean {
-    const parts = binding.toLowerCase().split('+');
-    const key = parts[parts.length - 1];
-    const mods = parts.slice(0, -1);
-    return (
-        e.ctrlKey === mods.includes('ctrl') &&
-        e.shiftKey === mods.includes('shift') &&
-        e.altKey === mods.includes('alt') &&
-        e.metaKey === (mods.includes('meta') || mods.includes('cmd')) &&
-        e.key.toLowerCase() === key
-    );
-}
+// The binding matcher lives in core (shared with `tabCloseGestures.keys`).
+export { matchesBinding } from 'dockview';
 
 /**
  * Resolve the `keyboardNavigation` opt-in to its options object, or `undefined`
@@ -38,4 +23,42 @@ export function readKeyboardNavigation(
         return undefined;
     }
     return opt === true ? {} : opt;
+}
+
+/** Input types that take no typed text, so their keys stay free for the dock. */
+const NON_TEXT_INPUT_TYPES = new Set([
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'hidden',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+]);
+
+/**
+ * Whether a key event comes from a field that takes typed text: a text-like
+ * `input`, a `textarea`, a `select` or a contenteditable region. Reads the
+ * innermost node of the composed path, so a field inside a shadow root in
+ * panel content counts too. Must be called during dispatch.
+ */
+export function isEditableEvent(e: Event): boolean {
+    const origin = (e.composedPath?.()[0] ?? e.target) as Element | null;
+    if (!origin || typeof origin.closest !== 'function') {
+        return false;
+    }
+    // Tag names rather than `instanceof`: a popout's nodes come from another
+    // window's constructors.
+    switch (origin.tagName) {
+        case 'INPUT':
+            return !NON_TEXT_INPUT_TYPES.has((origin as HTMLInputElement).type);
+        case 'TEXTAREA':
+        case 'SELECT':
+            return true;
+    }
+    const host = origin.closest('[contenteditable]');
+    return !!host && host.getAttribute('contenteditable') !== 'false';
 }

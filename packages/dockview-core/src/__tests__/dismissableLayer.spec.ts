@@ -35,6 +35,23 @@ describe('createDismissableLayer', () => {
         layer.dispose();
     });
 
+    test('a default-prevented key does not dismiss', () => {
+        const onDismiss = jest.fn();
+        const layer = createDismissableLayer({ onDismiss, keys: ['Enter'] });
+
+        for (const key of ['Escape', 'Enter']) {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                cancelable: true,
+            });
+            event.preventDefault();
+            window.dispatchEvent(event);
+        }
+        expect(onDismiss).not.toHaveBeenCalled();
+
+        layer.dispose();
+    });
+
     test('extra keys dismiss when configured', () => {
         const onDismiss = jest.fn();
         const layer = createDismissableLayer({ onDismiss, keys: ['Enter'] });

@@ -37,7 +37,8 @@ export interface DismissableLayerOptions {
      *  {@link isFocusInside}) would otherwise never see a focus move *within*
      *  a shadow root, since such a move never reaches the window. */
     readonly anchor?: () => Node | null | undefined;
-    /** Dismiss on `Escape` (default `true`). */
+    /** Dismiss on `Escape` (default `true`). A key press already
+     *  default-prevented does not dismiss. */
     readonly escape?: boolean;
     /** Extra keys that also dismiss (e.g. `'Enter'`). */
     readonly keys?: readonly string[];
@@ -109,6 +110,11 @@ export function createDismissableLayer(
                 win,
                 'keydown',
                 (event) => {
+                    // a key something else already handled, or vetoed, is
+                    // left to it
+                    if (event.defaultPrevented) {
+                        return;
+                    }
                     if (
                         (escape && event.key === 'Escape') ||
                         keys.includes(event.key)

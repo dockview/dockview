@@ -17,7 +17,7 @@ import {
     PositionResolverArgs,
     PositionResolverResult,
 } from '../dnd/droptarget';
-import { Box, LayoutChangeEvent } from '../types';
+import { Box, LayoutChangeEvent, Size } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -168,7 +168,10 @@ export interface IKeyboardNavigationHost {
         group: DockviewGroupPanel,
         position: Position
     ): void;
-    /** Float the panel into a new floating group: the keyboard-move "float" terminal action. */
+    /**
+     * Float the panel into a new floating group: the keyboard-move "float"
+     * terminal action. Throws while `disableFloatingGroups` is set.
+     */
     floatPanel(panel: IDockviewPanel): void;
 }
 
@@ -483,6 +486,12 @@ export interface IAutoHideEdgeGroupHost {
     /** Record the peek state so `group.api.isPeeking()` / `onDidPeekChange`
      *  reflect it (the module owns the actual overlay). */
     setEdgeGroupPeeking(group: DockviewGroupPanel, peeking: boolean): void;
+    /** Override a peeking group's content size; kept across the group's
+     *  layouts until cleared with `undefined`. */
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: Size | undefined
+    ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
      *  group's content container into the slide-out overlay; the always-rendered

@@ -69,6 +69,7 @@ DockviewGroupPanelPeekChangeEvent
 DockviewHeaderDirection
 DockviewHeaderPosition
 DockviewIDisposable
+DockviewKeyBinding
 DockviewKeybindings
 DockviewLayoutMutationEvent
 DockviewLayoutMutationKind
@@ -280,6 +281,7 @@ PositionResolverArgs
 PositionResolverResult
 RendererChangedEvent
 ResolvedDockviewThemeSettings
+SashSettings
 SashState
 SerializedDockview
 SerializedDockviewGroup
@@ -317,6 +319,7 @@ SplitviewPanel
 SplitviewPanelApi
 Tab
 TabAnimation
+TabCloseGestures
 TabDragEvent
 TabDropResolution
 TabGroupChipsModule
@@ -360,6 +363,7 @@ isGroupOptionsWithGroup
 isGroupOptionsWithPanel
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
+matchesBinding
 orthogonal
 positionToDirection
 prefersReducedMotion

@@ -28,6 +28,7 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewHeaderDirection } from '../../options';
 import { resolveDndCapabilities } from '../../dndCapabilities';
+import { canGestureCloseTab } from './tabCloseGestures';
 
 let _tabId = 0;
 /** Stable DOM id referenced by the tabpanel's `aria-labelledby`. */
@@ -284,11 +285,37 @@ export class Tab extends CompositeDisposable {
                 this._onTabClick.fire(event);
             }),
             addDisposableListener(this._element, 'contextmenu', (event) => {
+                // A host listener that already called `preventDefault()`
+                // (e.g. to show its own menu) vetoes the built-in one.
+                if (event.defaultPrevented) {
+                    return;
+                }
                 this.accessor.contextMenuService?.show(
                     this.panel,
                     this.group,
                     event
                 );
+            }),
+            // Middle-button press: stop the browser's autoscroll cursor so the
+            // matching `auxclick` reads as a close gesture.
+            addDisposableListener(this._element, 'mousedown', (event) => {
+                if (event.button === 1 && this._middleClickCloses()) {
+                    event.preventDefault();
+                }
+            }),
+            // Middle-click closes the tab (`tabCloseGestures.middleClick`).
+            // `auxclick` only reaches this element when press and release both
+            // land on this tab.
+            addDisposableListener(this._element, 'auxclick', (event) => {
+                if (
+                    event.button !== 1 ||
+                    event.defaultPrevented ||
+                    !this._middleClickCloses()
+                ) {
+                    return;
+                }
+                event.preventDefault();
+                this.panel.api.close();
             }),
             new LongPressDetector(this._element, {
                 onLongPress: (event) => {
@@ -311,6 +338,13 @@ export class Tab extends CompositeDisposable {
             this.dropTarget,
             this.pointerDropTarget,
             this.pointerDragSource
+        );
+    }
+
+    private _middleClickCloses(): boolean {
+        return (
+            this.accessor.options.tabCloseGestures?.middleClick !== false &&
+            canGestureCloseTab(this.accessor, this.group)
         );
     }
 

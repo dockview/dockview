@@ -43,7 +43,10 @@ export class VoidContainer extends CompositeDisposable {
         this.addDisposables(
             this._onDrop,
             this._onDragStart,
-            addDisposableListener(this._element, 'pointerdown', () => {
+            addDisposableListener(this._element, 'pointerdown', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 this.accessor.doSetGroupActive(this.group);
             }),
             // Shift+pointerdown marks the event so the group's overlay

@@ -123,6 +123,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() debug?: boolean;
     @Input() locked?: boolean;
     @Input() disableAutoResizing?: boolean;
+    @Input() disableSashDoubleClick?: boolean;
     @Input() proportionalLayout?: boolean;
     @Input() visibilityDistribution?: 'last' | 'proportional';
     @Input() singleTabMode?: 'fullwidth' | 'default';
@@ -162,6 +163,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() dropPositionResolver?: DockviewOptions['dropPositionResolver'];
     @Input() popoutWindowFactory?: DockviewOptions['popoutWindowFactory'];
     @Input() popoutWindowFeatures?: DockviewOptions['popoutWindowFeatures'];
+    @Input() tabCloseGestures?: DockviewOptions['tabCloseGestures'];
 
     @Output() ready = new EventEmitter<DockviewReadyEvent>();
     @Output() didDrop = new EventEmitter<DockviewDidDropEvent>();

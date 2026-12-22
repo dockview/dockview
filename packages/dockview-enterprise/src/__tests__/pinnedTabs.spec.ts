@@ -11,6 +11,7 @@ import {
     computePinnedRowDropIndex,
     PinnedTabsService,
 } from '../pinnedTabsService';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -1260,6 +1261,19 @@ describe('pinned tabs: separate-row mode', () => {
 
         fireEvent.click(rowTabs()[0]);
         expect(a.api.isActive).toBe(true);
+    });
+
+    test('a vetoed row tab click does nothing', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const { a, b } = seed(dockview);
+
+        a.api.setPinned(true);
+        b.api.setActive();
+
+        withHostVeto('click', () => {
+            fireEvent.click(rowTabs()[0]);
+        });
+        expect(a.api.isActive).toBe(false);
     });
 
     test('clicking the unpin glyph unpins the panel and clears the row', () => {

@@ -22,6 +22,7 @@ function makeAccessor(
         createContextMenuItemComponent?: jest.Mock;
         api?: any;
         pinningActive?: boolean;
+        disableFloatingGroups?: boolean;
     } = {}
 ) {
     const openPopover = jest.fn();
@@ -38,6 +39,7 @@ function makeAccessor(
             pinnedTabs: overrides.pinningActive
                 ? { enabled: true, contextMenuItem: false }
                 : undefined,
+            disableFloatingGroups: overrides.disableFloatingGroups,
         },
         pinnedTabsService: overrides.pinningActive ? ({} as any) : undefined,
         api: overrides.api ?? ({} as any),
@@ -847,6 +849,30 @@ describe('ContextMenuController', () => {
             const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
             const item = menuEl.querySelector('.dv-context-menu-item')!;
             expect(item.getAttribute('aria-disabled')).toBe('true');
+        });
+
+        test('is left out while disableFloatingGroups is set', () => {
+            const panel = makeRichPanel({ location: 'grid' });
+
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest
+                    .fn()
+                    .mockReturnValue(['float', 'close']),
+                disableFloatingGroups: true,
+            });
+            const controller = new ContextMenuController(accessor);
+
+            controller.show(
+                panel,
+                makeGroup([panel]),
+                new MouseEvent('contextmenu')
+            );
+
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            const labels = Array.from(
+                menuEl.querySelectorAll('.dv-context-menu-item')
+            ).map((el) => el.textContent);
+            expect(labels).toEqual(['Close']);
         });
     });
 

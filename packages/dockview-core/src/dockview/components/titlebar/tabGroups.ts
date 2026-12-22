@@ -661,6 +661,11 @@ export class TabGroupManager {
         // don't, so attach a long-press detector and contextmenu listener
         // directly on their element.
         const onContextMenu = (event: MouseEvent) => {
+            // A host (or custom chip renderer) that called `preventDefault()`
+            // first vetoes the built-in chip menu.
+            if (event.defaultPrevented) {
+                return;
+            }
             // A long-press on a chip should preempt the in-flight pointer
             // drag and open the menu instead. Resolve the source from the
             // entry so a post-move re-armed source is cancelled, not the

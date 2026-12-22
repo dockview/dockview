@@ -11,6 +11,7 @@ import {
     LayoutPriority,
     ISplitviewStyles,
     type VisibilityDistribution,
+    type SashSettings,
 } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
@@ -262,6 +263,7 @@ export class BranchNode extends CompositeDisposable implements IView {
         disabled: boolean,
         margin: number | undefined,
         visibilityDistribution: VisibilityDistribution | undefined,
+        readonly sashSettings: SashSettings,
         childDescriptors?: INodeDescriptor[]
     ) {
         super();
@@ -287,22 +289,30 @@ export class BranchNode extends CompositeDisposable implements IView {
             };
 
             this.children = childDescriptors.map((c) => c.node);
-            this.splitview = new Splitview(this.element, {
-                orientation: this.orientation,
-                descriptor,
-                proportionalLayout,
-                styles,
-                margin,
-                visibilityDistribution,
-            });
+            this.splitview = new Splitview(
+                this.element,
+                {
+                    orientation: this.orientation,
+                    descriptor,
+                    proportionalLayout,
+                    styles,
+                    margin,
+                    visibilityDistribution,
+                },
+                sashSettings
+            );
         } else {
-            this.splitview = new Splitview(this.element, {
-                orientation: this.orientation,
-                proportionalLayout,
-                styles,
-                margin,
-                visibilityDistribution,
-            });
+            this.splitview = new Splitview(
+                this.element,
+                {
+                    orientation: this.orientation,
+                    proportionalLayout,
+                    styles,
+                    margin,
+                    visibilityDistribution,
+                },
+                sashSettings
+            );
             this.splitview.layout(this.size, this.orthogonalSize);
         }
 

@@ -124,7 +124,13 @@ import {
     IAdvancedOverflowService,
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
-import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
+import {
+    AnchoredBox,
+    AnchorPosition,
+    Box,
+    LayoutChangeReason,
+    Size,
+} from '../types';
 import { ITabGroup } from './tabGroup';
 import {
     flatIndexOfTarget,
@@ -1717,6 +1723,9 @@ export class DockviewComponent
     }
 
     floatPanel(panel: IDockviewPanel): void {
+        if (this.options.disableFloatingGroups) {
+            throw new Error('dockview: floating groups are disabled');
+        }
         // The accessibility host surface speaks in the public `IDockviewPanel`;
         // the runtime instance is always a concrete `DockviewPanel`.
         this.addFloatingGroup(panel as DockviewPanel);
@@ -1861,6 +1870,7 @@ export class DockviewComponent
             margin: themeSettingsOf(options.theme).gap,
             className: options.className,
             visibilityDistribution: options.visibilityDistribution,
+            disableSashDoubleClick: options.disableSashDoubleClick,
         });
 
         this._options = options;
@@ -3244,7 +3254,9 @@ export class DockviewComponent
             orientation,
             this.gridview.locked,
             this.themeSettings.gap,
-            this.gridview.visibilityDistribution
+            this.gridview.visibilityDistribution,
+            // shared, so `updateOptions` reaches open windows as it is
+            this.gridview.sashSettings
         );
     }
 
@@ -3988,6 +4000,17 @@ export class DockviewComponent
             this._peekingGroups.delete(group);
         }
         group.api._onDidPeekChange.fire({ isPeeking: peeking });
+    }
+
+    /** Set or clear a peeking edge group's content size (called by the
+     *  auto-hide service); does nothing for any other group. */
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: Size | undefined
+    ): void {
+        if (this._edgeGroupService?.includes(group)) {
+            group.model.setContentSizeOverride(size);
+        }
     }
 
     /**
@@ -4988,6 +5011,16 @@ export class DockviewComponent
     addPanel<T extends object = Parameters>(
         options: AddPanelOptions<T>
     ): DockviewPanel {
+        if (
+            options.floating &&
+            !options.position &&
+            this.options.disableFloatingGroups
+        ) {
+            console.warn(
+                'dockview: addPanel ignores floating while disableFloatingGroups is set'
+            );
+            options = { ...options, floating: false };
+        }
         this.validateAddPanelPlacement(options);
         return this.mutation('add', () => this._doAddPanel(options));
     }

@@ -701,14 +701,16 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Invoked when a group is added. May be called multiple times when moving groups.
+     * Invoked when a group is created, including when a move creates one. Not
+     * invoked for a group that is itself moved within the layout.
      */
     get onDidAddGroup(): Event<DockviewGroupPanel> {
         return this.component.onDidAddGroup;
     }
 
     /**
-     * Invoked when a group is removed. May be called multiple times when moving groups.
+     * Invoked when a group is destroyed, including when a move empties one. Not
+     * invoked for a group that is itself moved within the layout.
      */
     get onDidRemoveGroup(): Event<DockviewGroupPanel> {
         return this.component.onDidRemoveGroup;
@@ -740,14 +742,16 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Invoked when a panel is added. May be called multiple times when moving panels.
+     * Invoked when a panel is added to the layout. Not invoked when a panel is
+     * moved, see `onDidMovePanel`.
      */
     get onDidAddPanel(): Event<IDockviewPanel> {
         return this.component.onDidAddPanel;
     }
 
     /**
-     * Invoked when a panel is removed. May be called multiple times when moving panels.
+     * Invoked when a panel is removed from the layout. Not invoked when a panel
+     * is moved, see `onDidMovePanel`.
      */
     get onDidRemovePanel(): Event<IDockviewPanel> {
         return this.component.onDidRemovePanel;
@@ -1132,12 +1136,19 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Add a floating group
+     * Add a floating group. Ignored, with a console warning, while
+     * `disableFloatingGroups` is set.
      */
     addFloatingGroup(
         item: IDockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptions
     ): void {
+        if (this.component.options.disableFloatingGroups) {
+            console.warn(
+                'dockview: addFloatingGroup is ignored while disableFloatingGroups is set'
+            );
+            return;
+        }
         return this.component.withOrigin('api', () =>
             this.component.addFloatingGroup(item, options)
         );

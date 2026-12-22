@@ -407,6 +407,9 @@ class MiddleColumnView implements IView, IDisposable {
             orientation: Orientation.VERTICAL,
             proportionalLayout: false,
             margin: gap,
+            // every sash here borders an edge group: evening one out would
+            // give a sidebar half the dock
+            disableSashDoubleClick: true,
         });
 
         this._centerIndex = 0;
@@ -575,6 +578,8 @@ export class ShellManager implements IDisposable {
             orientation: Orientation.HORIZONTAL,
             proportionalLayout: false,
             margin: gap,
+            // edge group sashes, as in the inner splitview
+            disableSashDoubleClick: true,
         });
         this._middleIndex = 0;
         this._outerSplitview.addView(

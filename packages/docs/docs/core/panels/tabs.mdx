@@ -659,6 +659,49 @@ api.updateOptions({ theme: { ...themeAbyss, tabAnimation: 'smooth' } });
 
 </FrameworkSpecific>
 
+## Closing tabs with keys and middle-click
+
+Besides its close button, a tab can be closed in two ways:
+
+- Pressing **Delete**, or **Cmd+Backspace** on macOS, while the tab has focus.
+- Clicking the tab with the middle mouse button.
+
+Configure both with the `tabCloseGestures` option. `keys` takes one binding or an array, in the same format as the [keyboard keymap](/docs/advanced/keyboard), and `false` turns keyboard close off. `middleClick: false` turns middle-click close off.
+
+```ts
+const api = createDockview(parentElement, {
+    // ...
+    tabCloseGestures: {
+        keys: ['delete', 'meta+backspace', 'backspace'],
+        middleClick: false,
+    },
+});
+```
+
+In React, Vue and Angular, pass `tabCloseGestures` as a prop or input. It can be changed later with `api.updateOptions`.
+
+Neither gesture closes a tab when the layout or the tab's group is [locked](/docs/core/locked). The close button and the context menu still work there.
+
+Middle-click close uses the `auxclick` event, which Safari supports from version 18.2.
+
+### Stopping a close from your own code
+
+Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's: add it to the tab element itself (for example inside a custom tab component), or to an ancestor in the capture phase. A bubble-phase listener on `document` runs too late.
+
+```ts
+element.addEventListener(
+    'keydown',
+    (event) => {
+        if (event.key === 'Delete' && hasUnsavedChanges()) {
+            event.preventDefault();
+        }
+    },
+    { capture: true }
+);
+```
+
+The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented.
+
 ## Tab groups
 
 Tab groups let you visually organise tabs within a group using coloured chips,
