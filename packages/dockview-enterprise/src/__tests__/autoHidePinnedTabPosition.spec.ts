@@ -236,15 +236,24 @@ describe('pinned tab position of auto-hide edge groups', () => {
         const dockview = make();
         const group = addEdge(dockview, 'top', 'edge');
         dockview.pinEdgeGroup('top');
+        const api = group?.api;
+        if (!api) {
+            throw new Error('no top edge group');
+        }
         const moves: string[] = [];
-        group?.api.onDidHeaderDirectionChange((e) => moves.push(e.position));
+        const setHeader = api.setHeaderPosition.bind(api);
+        jest.spyOn(api, 'setHeaderPosition').mockImplementation((position) => {
+            moves.push(position);
+            setHeader(position);
+        });
 
         dockview.fromJSON(json);
 
         expect(group?.api.isCollapsed()).toBe(true);
         expect(group?.api.getHeaderPosition()).toBe('top');
         expect(group?.api.getPinnedTabPosition()).toBe('bottom');
-        expect(moves).toEqual([]);
+        // only the collapse putting the strip back on its edge
+        expect(moves).toEqual(['top']);
         dockview.dispose();
     });
 
@@ -271,6 +280,78 @@ describe('pinned tab position of auto-hide edge groups', () => {
         expect(
             group?.element.querySelectorAll('.dv-edge-peek-header')
         ).toHaveLength(1);
+        dockview.dispose();
+    });
+
+    test('a restore that turns auto-hide on docks with the saved tab position', () => {
+        const source = make();
+        addEdge(source, 'left', 'edge')?.api.setAutoHide(true);
+        source.pinEdgeGroup('left');
+        const json = source.toJSON();
+        expect(json.edgeGroups?.left?.autoHide).toBe(true);
+        source.dispose();
+        container.remove();
+
+        const dockview = make({ autoHideEdgeGroups: false });
+        dockview.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        dockview.addPanel({
+            id: 'p-left',
+            component: 'default',
+            position: { referenceGroup: 'edge-left', direction: 'within' },
+        });
+        const group = dockview.getEdgeGroupPanel('left');
+        group?.api.expand();
+        const moves: string[] = [];
+        group?.api.onDidHeaderDirectionChange((e) => moves.push(e.position));
+
+        expect(group?.api.isAutoHide()).toBe(false);
+        expect(group?.api.isCollapsed()).toBe(false);
+
+        dockview.fromJSON(json);
+
+        expect(group?.api.isAutoHide()).toBe(true);
+        expect(group?.element.classList).toContain('dv-edge-tool-window');
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(moves).toEqual([]);
+        dockview.dispose();
+    });
+
+    test("switching a pinned top group's tabs re-anchors its always panels", () => {
+        const dockview = make();
+        const group = addEdge(dockview, 'top');
+        dockview.addPanel({
+            id: 'always',
+            component: 'default',
+            renderer: 'always',
+            position: { referenceGroup: 'edge-top', direction: 'within' },
+        });
+        dockview.pinEdgeGroup('top');
+        const reposition = jest.spyOn(dockview, 'repositionPanelOverlay');
+
+        group?.api.setPinnedTabPosition('edge');
+
+        expect(group?.api.getHeaderPosition()).toBe('top');
+        expect(reposition).toHaveBeenCalledWith(
+            dockview.getGroupPanel('always'),
+            false
+        );
+        dockview.dispose();
+    });
+
+    test('turning auto-hide off removes the pinned chrome', () => {
+        const dockview = make({ edgeGroupPeek: { pinnedTabPosition: 'edge' } });
+        const group = addEdge(dockview, 'left');
+        dockview.pinEdgeGroup('left');
+        expect(group?.element.classList).toContain('dv-edge-tool-window');
+
+        group?.api.setAutoHide(false);
+
+        expect(group?.element.classList).not.toContain('dv-edge-tool-window');
+        expect(group?.element.querySelector('.dv-edge-peek-header')).toBeNull();
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(renderers.get('p-left')?.sizes.at(-1)?.height).toBe(
+            group?.height
+        );
         dockview.dispose();
     });
 

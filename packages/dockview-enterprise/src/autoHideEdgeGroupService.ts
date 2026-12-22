@@ -395,6 +395,11 @@ class EdgeGroupController extends CompositeDisposable {
         if (tabPosition !== this._docked.tabPosition) {
             this._docked.tabPosition = tabPosition;
             this._moveDockedTabs(tabPosition);
+            // A top group's content moves without changing size, which
+            // re-anchors no `always` overlay on its own.
+            for (const panel of this.group.panels) {
+                this.host.repositionPanelOverlay(panel, false);
+            }
         }
     }
 
