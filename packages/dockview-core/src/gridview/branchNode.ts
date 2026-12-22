@@ -519,11 +519,11 @@ export class BranchNode extends CompositeDisposable implements IView {
     }
 
     /**
-     * Holds `pendingSizes` (one per child, in order) for the children
-     * adopted with `skipLayout` until the branch has room for them, and lays
-     * them out. Does nothing when none is held.
+     * Lays out the children adopted with `skipLayout`, holding
+     * `pendingSizes` (one per child, in order) until the branch has room for
+     * them. Does nothing when none is held.
      */
-    adoptPendingSizes(pendingSizes: (number | undefined)[]): void {
+    layoutWithPendingSizes(pendingSizes: (number | undefined)[]): void {
         if (pendingSizes.every((size) => size === undefined)) {
             return;
         }

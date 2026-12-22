@@ -69,7 +69,7 @@ function cloneNode<T extends Node>(
         }
 
         // sizes held for the children carry over, in pixels
-        result.adoptPendingSizes(
+        result.layoutWithPendingSizes(
             node.children.map((_, i) => node.getChildPendingSize(i))
         );
 
@@ -132,7 +132,7 @@ function flipNode<T extends Node>(
         }
 
         // sizes held for the children carry over, in pixels
-        result.adoptPendingSizes(
+        result.layoutWithPendingSizes(
             node.children.map((_, i) => node.getChildPendingSize(i))
         );
 
