@@ -82,6 +82,28 @@ function buildSeparator(): HTMLElement {
     return el;
 }
 
+/**
+ * Remove separators with no item on one side, which items left out (an
+ * unavailable action) leave behind. Returns whether any item remains.
+ */
+function tidySeparators(menuEl: HTMLElement): boolean {
+    const isSeparator = (el: Element | null) =>
+        !!el?.classList.contains('dv-context-menu-separator');
+    for (const el of Array.from(menuEl.children)) {
+        if (
+            isSeparator(el) &&
+            (!el.previousElementSibling ||
+                isSeparator(el.previousElementSibling))
+        ) {
+            el.remove();
+        }
+    }
+    while (isSeparator(menuEl.lastElementChild)) {
+        menuEl.lastElementChild?.remove();
+    }
+    return menuEl.childElementCount > 0;
+}
+
 function isCoarsePrimaryInput(): boolean {
     if (globalThis.window === undefined || !globalThis.matchMedia) {
         return false;
@@ -428,8 +450,6 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
-        event.preventDefault();
-
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
         const renderers = new CompositeDisposable();
@@ -460,7 +480,25 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
 
-        popupService.openPopover(
+        this.openMenu(menuEl, group, event, renderers);
+    }
+
+    /**
+     * Open `menuEl` at the pointer, or leave the browser's own menu if no item
+     * is left to show.
+     */
+    private openMenu(
+        menuEl: HTMLElement,
+        group: DockviewGroupPanel,
+        event: MouseEvent,
+        renderers: CompositeDisposable
+    ): void {
+        if (!tidySeparators(menuEl)) {
+            renderers.dispose();
+            return;
+        }
+        event.preventDefault();
+        this.accessor.getPopupServiceForGroup(group).openPopover(
             menuEl,
             {
                 x: event.clientX,
@@ -490,8 +528,6 @@ export class ContextMenuController implements IContextMenuService {
         if (items.length === 0) {
             return;
         }
-
-        event.preventDefault();
 
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
@@ -539,15 +575,7 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
 
-        popupService.openPopover(
-            menuEl,
-            {
-                x: event.clientX,
-                y: event.clientY,
-                zIndex: popoverZIndexFor(event.target, group),
-            },
-            { onClose: () => renderers.dispose() }
-        );
+        this.openMenu(menuEl, group, event, renderers);
     }
 }
 

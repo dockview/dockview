@@ -298,26 +298,19 @@ class EdgeGroupController extends CompositeDisposable {
         titleEl.textContent = opts.title;
         bar.appendChild(titleEl);
 
-        const mk = (
-            cls: string,
-            icon: SVGElement,
-            label: string,
-            onClick: () => void
-        ): void => {
-            const btn = doc.createElement('button');
-            btn.className = cls;
-            btn.type = 'button';
-            btn.title = label;
-            btn.setAttribute('aria-label', label);
-            // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
-            // tab close button. Cosmetics (incl. the hover background) are owned
-            // by the stylesheet; inline styles here would beat its `:hover`.
-            icon.setAttribute('aria-hidden', 'true');
-            btn.appendChild(icon);
-            btn.addEventListener('click', onClick);
-            bar.appendChild(btn);
-        };
-        mk('dv-edge-peek-pin', createPinButton(), opts.pinLabel, opts.onPin);
+        const pin = doc.createElement('button');
+        pin.className = 'dv-edge-peek-pin';
+        pin.type = 'button';
+        pin.title = opts.pinLabel;
+        pin.setAttribute('aria-label', opts.pinLabel);
+        // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
+        // tab close button. Cosmetics (incl. the hover background) are owned
+        // by the stylesheet; inline styles here would beat its `:hover`.
+        const icon = createPinButton();
+        icon.setAttribute('aria-hidden', 'true');
+        pin.appendChild(icon);
+        pin.addEventListener('click', opts.onPin);
+        bar.appendChild(pin);
         return { element: bar, title: titleEl };
     }
 
