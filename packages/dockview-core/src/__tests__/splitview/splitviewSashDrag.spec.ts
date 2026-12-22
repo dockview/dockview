@@ -657,6 +657,37 @@ describe('cancelling a sash drag', () => {
 
     test.each(
         cancels
+    )('%s leaves a size held for when the views fit', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(50), new TestView(50), new TestView(50)];
+        const container = document.createElement('div');
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: true,
+            descriptor: {
+                size: 120,
+                views: views.map((view) => ({ view, size: 40 })),
+            },
+        });
+        splitview.layout(120, 100);
+        // too small for three views: the size is held
+        splitview.resizeView(0, 400);
+        // two views fit, but nothing has laid out since
+        splitview.setViewVisible(2, false);
+        expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+        drag(sashesOf(container)[0], 50, 56);
+        frames.flush();
+        cancel();
+
+        expect(sizes(splitview)).toEqual([50, 70, 0]);
+        // the next layout applies the held size
+        splitview.layout(600, 100);
+        expect(splitview.getViewSize(0)).toBe(400);
+    });
+
+    test.each(
+        cancels
     )('%s restores the start sizes after a mid-drag resize of a view', (_, cancel) => {
         const frames = mockAnimationFrames();
         const views = [new TestView(), new TestView(), new TestView()];
@@ -672,6 +703,10 @@ describe('cancelling a sash drag', () => {
 
         expect(sizes(splitview)).toEqual([200, 200, 200]);
         expect(views.map((v) => v.size)).toEqual([200, 200, 200]);
+
+        // and the start proportions, for the layouts that follow
+        splitview.layout(900, 100);
+        expect(sizes(splitview)).toEqual([300, 300, 300]);
     });
 
     function withPointerId<T extends Event>(event: T, pointerId: number): T {

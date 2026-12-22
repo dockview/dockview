@@ -1007,15 +1007,20 @@ export class Splitview {
 
                     // Laying out by the start proportions fits the start
                     // layout to the splitview, which may have been resized
-                    // during the drag.
+                    // during the drag. Not through `layout`, which would
+                    // apply and drop any held sizes.
                     if (this._proportionalLayout) {
                         this._proportions = proportionsAtStart;
                         this._hiddenProportions = hiddenProportionsAtStart;
-                        this.layout(this._size, this._orthogonalSize);
-                    } else {
-                        this.distributeEmptySpace();
-                        this.layoutViews();
+                        if (proportionsAtStart) {
+                            this.layoutProportionally(
+                                proportionsAtStart,
+                                this.layoutSize
+                            );
+                        }
                     }
+                    this.distributeEmptySpace();
+                    this.layoutViews();
                 };
 
                 const onPointerUp = (event: PointerEvent) => {
