@@ -668,6 +668,53 @@ Besides its close button, a tab can be closed in two ways:
 
 Configure both with the `tabCloseGestures` option. `keys` takes one binding or an array, in the same format as the [keyboard keymap](/docs/advanced/keyboard), and `false` turns keyboard close off. `middleClick: false` turns middle-click close off.
 
+<FrameworkSpecific framework='React'>
+```tsx
+const tabCloseGestures = {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+};
+
+return <DockviewReact tabCloseGestures={tabCloseGestures} />
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```vue
+<script setup lang="ts">
+const tabCloseGestures = {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+};
+</script>
+
+<template>
+    <dockview-vue :tabCloseGestures="tabCloseGestures" @ready="onReady" />
+</template>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```ts
+@Component({
+    template: `
+        <dv-dockview
+            [tabCloseGestures]="tabCloseGestures"
+            (ready)="onReady($event)">
+        </dv-dockview>
+    `,
+})
+export class AppComponent {
+    tabCloseGestures = {
+        keys: ['delete', 'meta+backspace', 'backspace'],
+        middleClick: false,
+    };
+    // ...
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
 ```ts
 const api = createDockview(parentElement, {
     // ...
@@ -677,8 +724,9 @@ const api = createDockview(parentElement, {
     },
 });
 ```
+</FrameworkSpecific>
 
-In React, Vue and Angular, pass `tabCloseGestures` as a prop or input. It can be changed later with `api.updateOptions`.
+It can be changed later with `api.updateOptions`. Middle-click closes a tab in the [pinned tabs](/docs/core/panels/pinnedTabs) row too, under the same setting.
 
 Neither gesture closes a tab when the layout or the tab's group is [locked](/docs/core/locked). The close button and the context menu still work there.
 
@@ -700,7 +748,7 @@ element.addEventListener(
 );
 ```
 
-The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented.
+The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented. On touch, a long-press opens the tab or chip context menu; to stop it, call `preventDefault()` on the `pointerdown` event.
 
 ## Tab groups
 
