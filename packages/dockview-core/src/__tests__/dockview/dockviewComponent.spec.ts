@@ -12885,10 +12885,10 @@ describe('dockviewComponent', () => {
                 expect(p2.api.isActive).toBe(false);
                 expect(p3.api.isActive).toBe(false);
 
-                // p1 is re-homed before its new group is activated, and p3
-                // heads the source group until that group loses activation
+                // p1 stays active across the move; p3 heads the source group
+                // until that group loses activation
                 expect(events).toEqual({
-                    p1: [false, true],
+                    p1: [],
                     p2: [],
                     p3: [true, false],
                 });

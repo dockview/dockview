@@ -6225,6 +6225,28 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Open a panel taken from another group. The group is made active inside
+     * `openPanel`, once the panel is its active panel, so a panel that stays
+     * active does not report inactive in between. The moving lock holds back
+     * the active group event, so it is fired here.
+     */
+    private openMovedPanel(
+        group: DockviewGroupPanel,
+        panel: IDockviewPanel,
+        options: {
+            at?: TabStripTarget;
+            skipSetActive?: boolean;
+            skipSetGroupActive?: boolean;
+        }
+    ): void {
+        const previousActiveGroup = this.activeGroup;
+        this.movingLock(() => group.model.openPanel(panel, options));
+        if (this.activeGroup !== previousActiveGroup) {
+            this._onDidActiveGroupChange.fire(this.activeGroup);
+        }
+    }
+
     /** Move a panel into `options.to.group`, optionally into one of its tab
      *  groups. */
     private movePanelIntoGroup(
@@ -6274,15 +6296,12 @@ export class DockviewComponent
         // Check if destination group is empty - if so, force render the component
         const isDestinationGroupEmpty = destinationGroup.model.size === 0;
 
-        this.movingLock(() =>
-            destinationGroup.model.openPanel(removedPanel, {
-                at,
-                skipSetActive:
-                    (options.skipSetActive ?? false) &&
-                    !isDestinationGroupEmpty,
-                skipSetGroupActive: true,
-            })
-        );
+        this.openMovedPanel(destinationGroup, removedPanel, {
+            at,
+            skipSetActive:
+                (options.skipSetActive ?? false) && !isDestinationGroupEmpty,
+            skipSetGroupActive: options.skipSetActive ?? false,
+        });
         if (!options.skipSetActive) {
             this.doSetGroupAndPanelActive(destinationGroup);
         }
@@ -6499,11 +6518,7 @@ export class DockviewComponent
                         undefined,
                         destinationGridview
                     );
-                    this.movingLock(() =>
-                        newGroup.model.openPanel(removedPanel, {
-                            skipSetGroupActive: true,
-                        })
-                    );
+                    this.openMovedPanel(newGroup, removedPanel, {});
                     this.doSetGroupAndPanelActive(newGroup);
 
                     this.fireDidMovePanel(removedPanel, sourceGroup);
@@ -6574,11 +6589,7 @@ export class DockviewComponent
                     undefined,
                     destinationGridview
                 );
-                this.movingLock(() =>
-                    group.model.openPanel(removedPanel, {
-                        skipSetGroupActive: true,
-                    })
-                );
+                this.openMovedPanel(group, removedPanel, {});
                 this.doSetGroupAndPanelActive(group);
 
                 this.fireDidMovePanel(removedPanel, sourceGroup);

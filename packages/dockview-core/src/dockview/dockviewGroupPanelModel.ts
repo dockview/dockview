@@ -1619,7 +1619,7 @@ export class DockviewGroupPanelModel
         const skipSetActive = !!options.skipSetActive || !!tabGroup?.collapsed;
 
         // ensure the group is updated before we fire any events
-        panel.updateParentGroup(this.groupPanel, { skipSetActive });
+        panel.updateParentGroup(this.groupPanel);
 
         this.doAddPanel(panel, index, {
             skipSetActive: skipSetActive,
@@ -1642,6 +1642,7 @@ export class DockviewGroupPanelModel
         if (this._activePanel === panel) {
             // already on display: a re-render would remount the content
             this.contentContainer.openPanel(panel);
+            panel.runEvents();
             return this._panels.indexOf(panel);
         }
 
