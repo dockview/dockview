@@ -408,6 +408,39 @@ describe('a drag frame lays out only the views it resizes or moves', () => {
     });
 });
 
+describe('snapping a view hidden at the start of a drag', () => {
+    test('open and shut again, it keeps the size it had when hidden', () => {
+        const frames = mockAnimationFrames();
+        const views = [
+            new TestView(),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+        let ends = 0;
+        splitview.onDidSashEnd(() => ends++);
+
+        drag(sashes()[1], 200, 300);
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(true);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 40, clientY: 0 })
+        );
+        frames.flush();
+        release(40);
+
+        expect(splitview.isViewVisible(1)).toBe(false);
+        expect(sizes(splitview)).toEqual([40, 0, 560]);
+        expect(ends).toBe(1);
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+});
+
 describe('cancelling a sash drag', () => {
     function pressEscape() {
         const event = new KeyboardEvent('keydown', {
@@ -562,6 +595,83 @@ describe('cancelling a sash drag', () => {
         expect(sizes(splitview)).toEqual([200, 0, 400]);
         splitview.setViewVisible(1, true);
         expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s keeps the size of a view snapped open and shut with no other change', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [
+            // at its minimum, so snapping B shut puts every size back
+            new TestView(200),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+
+        drag(sashes()[1], 200, 300);
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(true);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 200, clientY: 0 })
+        );
+        frames.flush();
+        expect(sizes(splitview)).toEqual([200, 0, 400]);
+
+        cancel();
+
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s restores the kept size of a view shown, resized and hidden mid-drag', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [
+            new TestView(),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+
+        drag(sashes()[0], 200, 190);
+        frames.flush();
+        splitview.setViewVisible(1, true);
+        splitview.resizeView(1, 120);
+        splitview.setViewVisible(1, false);
+
+        cancel();
+
+        expect(sizes(splitview)).toEqual([200, 0, 400]);
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s restores the start sizes after a mid-drag resize of a view', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+
+        drag(sashes()[0], 200, 260);
+        frames.flush();
+        // saves the mid-drag sizes as the proportions
+        splitview.resizeView(2, 100);
+        expect(sizes(splitview)).not.toEqual([200, 200, 200]);
+
+        cancel();
+
+        expect(sizes(splitview)).toEqual([200, 200, 200]);
+        expect(views.map((v) => v.size)).toEqual([200, 200, 200]);
     });
 
     function withPointerId<T extends Event>(event: T, pointerId: number): T {

@@ -116,6 +116,10 @@ function setSashPosition(sash: ISashItem, left: string, top: string): void {
 interface ISashDragSnapState {
     readonly index: number;
     readonly limitDelta: number;
+    /**
+     * The size the view keeps while snapped shut: its size at the start, or
+     * the size it kept if it started hidden.
+     */
     readonly size: number;
 }
 
@@ -779,6 +783,10 @@ export class Splitview {
                 const cachedSizesAtStart = this.viewItems.map(
                     (x) => x.cachedVisibleSize
                 );
+                // a layout mid-drag (a view's constraints changing, an API
+                // call) may save the mid-drag sizes as the proportions
+                const proportionsAtStart = this._proportions;
+                const hiddenProportionsAtStart = this._hiddenProportions;
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -828,7 +836,9 @@ export class Splitview {
                         limitDelta: snappedViewItem.visible
                             ? minDelta - halfSize
                             : minDelta + halfSize,
-                        size: snappedViewItem.size,
+                        size:
+                            snappedViewItem.cachedVisibleSize ??
+                            snappedViewItem.size,
                     };
                 }
 
@@ -843,7 +853,9 @@ export class Splitview {
                         limitDelta: snappedViewItem.visible
                             ? maxDelta + halfSize
                             : maxDelta - halfSize,
-                        size: snappedViewItem.size,
+                        size:
+                            snappedViewItem.cachedVisibleSize ??
+                            snappedViewItem.size,
                     };
                 }
 
@@ -987,16 +999,18 @@ export class Splitview {
                             item.size = sizes[i];
                         } else {
                             item.setVisible(false, cachedSize);
-                            // snapping a view shut mid-drag replaces the
-                            // size it keeps
+                            // showing and hiding it mid-drag through the
+                            // API replaces the size it keeps
                             item.setCachedVisibleSize(cachedSize);
                         }
                     }
 
-                    // The splitview may have been resized during the drag.
-                    // The proportions are still those of the start sizes,
-                    // so laying out by them fits the start layout to it.
-                    if (this._proportions) {
+                    // Laying out by the start proportions fits the start
+                    // layout to the splitview, which may have been resized
+                    // during the drag.
+                    if (this._proportionalLayout) {
+                        this._proportions = proportionsAtStart;
+                        this._hiddenProportions = hiddenProportionsAtStart;
                         this.layout(this._size, this._orthogonalSize);
                     } else {
                         this.distributeEmptySpace();
