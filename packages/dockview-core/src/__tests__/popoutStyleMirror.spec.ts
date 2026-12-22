@@ -182,6 +182,36 @@ describe('PopoutStyleMirror', () => {
         ]);
     });
 
+    test('replacing or adding the first source leaves the other link copies in place', async () => {
+        const first = addLink('/a.css');
+        addLink('/b.css');
+        mirror = new PopoutStyleMirror();
+        const doc = newDoc();
+        mirror.attach(doc);
+        const removed: string[] = [];
+        const observer = new MutationObserver((records) => {
+            for (const record of records) {
+                for (const node of Array.from(record.removedNodes)) {
+                    removed.push((node as Element).getAttribute('href') ?? '');
+                }
+            }
+        });
+        observer.observe(doc.head, { childList: true });
+
+        first.href = '/a2.css';
+        await tick();
+        document.head.prepend(document.createElement('style'));
+        await tick();
+        observer.disconnect();
+
+        expect(copies(doc)).toEqual([
+            'style:',
+            `link:${new URL('/a2.css', document.baseURI).href}`,
+            `link:${new URL('/b.css', document.baseURI).href}`,
+        ]);
+        expect(removed).toEqual([new URL('/a.css', document.baseURI).href]);
+    });
+
     test('changing a link href replaces its copy', async () => {
         const link = addLink('http://localhost/v1.css');
         mirror = new PopoutStyleMirror();

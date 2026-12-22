@@ -1,5 +1,5 @@
 import { CspNonceProvider, isShadowRoot } from './dom';
-import { IDisposable } from './lifecycle';
+import { Disposable, IDisposable } from './lifecycle';
 
 export interface PopoutStyleMirrorOptions {
     /** The dock's root node, read on every sync; shadow roots are walked out. */
@@ -29,17 +29,20 @@ interface Target {
 }
 
 const STYLE_SELECTOR = 'style, link[rel]';
-/** Every attribute a copy takes from its source, plus `disabled`. */
-const WATCHED_ATTRIBUTES = [
-    'rel',
-    'href',
+/** The `<link>` attributes a copy takes as they are, beside `rel` and `href`. */
+const COPIED_LINK_ATTRIBUTES = [
     'media',
-    'disabled',
     'type',
     'title',
     'crossorigin',
     'referrerpolicy',
     'integrity',
+];
+const WATCHED_ATTRIBUTES = [
+    'rel',
+    'href',
+    'disabled',
+    ...COPIED_LINK_ATTRIBUTES,
 ];
 
 function isStylesheetLink(el: Element): el is HTMLLinkElement {
@@ -134,7 +137,7 @@ export class PopoutStyleMirror implements IDisposable {
     /** Sources whose spec must be recomputed at the next sync. */
     private readonly _dirty = new Set<SourceKey>();
     private readonly _specs = new Map<SourceKey, CopySpec>();
-    private readonly _adoptedKeys = new Map<StyleRoot, AdoptedKey>();
+    private readonly _adoptedKeys = new WeakMap<StyleRoot, AdoptedKey>();
 
     constructor(private readonly options: PopoutStyleMirrorOptions = {}) {}
 
@@ -150,7 +153,7 @@ export class PopoutStyleMirror implements IDisposable {
         if (doc === document) {
             // Copying the page into itself would feed the observer its own
             // copies.
-            return { dispose: () => {} };
+            return Disposable.NONE;
         }
         const { nonce } = this.options;
         const target: Target = {
@@ -159,9 +162,6 @@ export class PopoutStyleMirror implements IDisposable {
             copies: new Map(),
         };
         if (this._targets.size === 0) {
-            // Nothing was observed while detached: recompute everything.
-            this._specs.clear();
-            this._dirty.clear();
             this.startObserving();
         }
         this._targets.add(target);
@@ -271,14 +271,7 @@ export class PopoutStyleMirror implements IDisposable {
                 // resolved against the main document, as `href` reads
                 ['href', link.href],
             ];
-            for (const name of [
-                'media',
-                'type',
-                'title',
-                'crossorigin',
-                'referrerpolicy',
-                'integrity',
-            ]) {
+            for (const name of COPIED_LINK_ATTRIBUTES) {
                 const value = link.getAttribute(name);
                 if (value !== null) {
                     attributes.push([name, value]);
@@ -317,13 +310,21 @@ export class PopoutStyleMirror implements IDisposable {
         for (const [key, spec] of sources) {
             live.add(key);
             const el = this.copyFor(target, key, spec);
-            // Keep copies in source order: the cascade depends on it.
+            // Keep copies in source order: the cascade depends on it. A copy
+            // already in place stays put, since moving a <link> reloads it.
             if (previous) {
                 if (previous.nextSibling !== el) {
                     previous.after(el);
                 }
             } else if (!el.isConnected) {
-                doc.head.appendChild(el);
+                const firstCopy = sources
+                    .map(([source]) => copies.get(source)?.el)
+                    .find((copy) => copy?.isConnected);
+                if (firstCopy) {
+                    firstCopy.before(el);
+                } else {
+                    doc.head.appendChild(el);
+                }
             }
             this.applyDisabled(el, spec);
             previous = el;
@@ -397,6 +398,8 @@ export class PopoutStyleMirror implements IDisposable {
         for (const target of this._targets) {
             this.syncTarget(target, sources);
         }
+        // collect() recomputed every live source; what is left is gone
+        this._dirty.clear();
     }
 
     private startObserving(): void {
@@ -416,8 +419,10 @@ export class PopoutStyleMirror implements IDisposable {
         this.observeContainers();
     }
 
-    /** Marks style elements a childList record touches, or that were added
-     *  or removed inside another element; true if any. */
+    /**
+     * Marks style elements a childList record touches, or that were added
+     * or removed inside another element; true if any.
+     */
     private markChildList(record: MutationRecord): boolean {
         const container = record.target;
         if (isSourceElement(container)) {
@@ -515,7 +520,10 @@ export class PopoutStyleMirror implements IDisposable {
     private stopObserving(): void {
         this._observer?.disconnect();
         this._observer = undefined;
-        // A fresh observer must re-register every element.
+        // A fresh observer must re-register every element, and nothing is
+        // observed while detached, so every spec is recomputed on attach.
         this._observed = new WeakSet();
+        this._specs.clear();
+        this._dirty.clear();
     }
 }

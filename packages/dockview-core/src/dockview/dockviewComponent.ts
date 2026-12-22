@@ -7385,10 +7385,7 @@ export class DockviewComponent
             : orthogonal(rootOrientation);
     }
 
-    /**
-     * Re-copies every stylesheet into every open popout, for changes no DOM
-     * mutation reports (`insertRule`, `sheet.disabled`, `adoptedStyleSheets`).
-     */
+    /** See {@link DockviewApi.refreshPopoutStyles}. */
     refreshPopoutStyles(): void {
         this._popoutStyleMirror?.refresh();
     }
