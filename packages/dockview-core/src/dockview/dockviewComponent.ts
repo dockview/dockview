@@ -4714,14 +4714,8 @@ export class DockviewComponent
                 // saved layout, where a missing value clears its own setting so
                 // it follows the option. Its `autoReveal` and size limits are
                 // its own and are left alone.
-                if (
-                    edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
-                ) {
-                    this.setEdgeGroupAutoHide(
-                        existingGroup,
-                        fixedData.autoHide
-                    );
-                }
+                // The tab position goes first, so a group that starts to
+                // auto-hide here docks with the saved one.
                 if (
                     edgeService.getPinnedTabPosition(existingGroup) !==
                     fixedData.pinnedTabPosition
@@ -4731,6 +4725,14 @@ export class DockviewComponent
                         fixedData.pinnedTabPosition
                     );
                     movedTabs.push(existingGroup);
+                }
+                if (
+                    edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
+                ) {
+                    this.setEdgeGroupAutoHide(
+                        existingGroup,
+                        fixedData.autoHide
+                    );
                 }
             } else {
                 const groupState = fixedData.group as

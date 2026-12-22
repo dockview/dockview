@@ -1853,7 +1853,7 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Reserve `height` px across the top of the group for a title bar mounted
+     * Reserve `height` px above the content for a title bar mounted
      * outside the header (the pinned auto-hide tool window's), so panels and
      * `always` overlays are laid out in the content box below it.
      * @internal

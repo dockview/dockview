@@ -64,10 +64,10 @@ class EdgeGroupController extends CompositeDisposable {
           }
         | undefined;
     private _closeListeners: CompositeDisposable | undefined;
-    /** The docked (pinned) tool-window chrome: a title bar at the top of the
-     *  expanded group, with the tab strip at the bottom or on the group's
-     *  edge (`pinnedTabPosition`). Present only
-     *  while the group is expanded (pinned); torn down when it auto-hides. */
+    /** The docked (pinned) tool-window chrome: a title bar above the content,
+     *  with the tab strip at the bottom or on the group's edge
+     *  (`pinnedTabPosition`). Present only while the group is expanded
+     *  (pinned); torn down when it auto-hides. */
     private _docked:
         | {
               bar: HTMLElement;

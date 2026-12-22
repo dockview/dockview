@@ -316,6 +316,38 @@ describe('pinned tab position of auto-hide edge groups', () => {
         dockview.dispose();
     });
 
+    test('a restore that turns auto-hide on for an empty group moves no tabs', () => {
+        const source = make();
+        addEdge(source, 'left', 'edge')?.api.setAutoHide(true);
+        source.pinEdgeGroup('left');
+        const json = source.toJSON();
+        source.dispose();
+        container.remove();
+
+        const dockview = make({ autoHideEdgeGroups: false });
+        dockview.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        const group = dockview.getEdgeGroupPanel('left');
+        group?.api.expand();
+        const moves: string[] = [];
+        group?.api.onDidHeaderDirectionChange((e) => moves.push(e.position));
+        // the saved layout is an expanded, empty edge group
+        const saved = json.edgeGroups?.left;
+        if (!saved?.group) {
+            throw new Error('no saved left edge group');
+        }
+        json.panels = {};
+        saved.group.views = [];
+        saved.group.activeView = undefined;
+        saved.collapsed = false;
+
+        dockview.fromJSON(json);
+
+        expect(group?.api.isAutoHide()).toBe(true);
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(moves).toEqual([]);
+        dockview.dispose();
+    });
+
     test("switching a pinned top group's tabs re-anchors its always panels", () => {
         const dockview = make();
         const group = addEdge(dockview, 'top');
