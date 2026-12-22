@@ -149,7 +149,7 @@ export class DockviewPanel
                 api: this.api,
                 containerApi: this.containerApi,
             },
-            { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
+            { deferContent: this.accessor.shouldDeferContent(this) }
         );
     }
 
