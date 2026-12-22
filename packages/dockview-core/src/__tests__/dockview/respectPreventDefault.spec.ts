@@ -84,6 +84,24 @@ describe('core handlers respect preventDefault', () => {
             fireEvent.contextMenu(inner);
             expect(show).not.toHaveBeenCalled();
         });
+
+        test('a host preventDefault on contextmenu stops the touch long-press menu', () => {
+            jest.useFakeTimers();
+            try {
+                const { inner, show } = setup();
+                vetoOn(inner, 'contextmenu');
+                fireEvent.pointerDown(inner, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                jest.advanceTimersByTime(500);
+                expect(show).not.toHaveBeenCalled();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
     });
 
     describe('tab group chip (tabGroupChip.ts)', () => {

@@ -679,9 +679,7 @@ export class TabGroupManager {
             disposables.push(chip.onContextMenu(onContextMenu));
         } else {
             disposables.push(
-                new LongPressDetector(chip.element, {
-                    onLongPress: onContextMenu,
-                }),
+                new LongPressDetector(chip.element),
                 addDisposableListener(
                     chip.element,
                     'contextmenu',

@@ -2512,4 +2512,41 @@ describe('tab context menu and Enter on the focused tab', () => {
         dockview.dispose();
         container.remove();
     });
+
+    test('a touch long-press on the close button opens the menu and the release click keeps the tab', () => {
+        jest.useFakeTimers();
+        try {
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const dockview = new DockviewComponent(container, {
+                createComponent: () => new TestPanel(),
+                getTabContextMenuItems: () => ['close'],
+            });
+            dockview.layout(1000, 600);
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            const closeButton = present(
+                dockview.element.querySelector<HTMLElement>(
+                    '.dv-tab[aria-label="p1"] .dv-default-tab-action'
+                )
+            );
+
+            fireEvent.pointerDown(closeButton, {
+                pointerId: 1,
+                pointerType: 'touch',
+                bubbles: true,
+                cancelable: true,
+            });
+            jest.advanceTimersByTime(500);
+            expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+
+            fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
+            fireEvent.click(closeButton);
+            expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
+
+            dockview.dispose();
+            container.remove();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 });

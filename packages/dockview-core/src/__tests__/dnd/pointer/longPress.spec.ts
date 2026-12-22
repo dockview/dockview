@@ -26,8 +26,9 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const onLongPress = jest.fn();
+
+        element.addEventListener('contextmenu', onLongPress);
         const cut = new LongPressDetector(element, {
-            onLongPress,
             delay: 500,
         });
 
@@ -47,8 +48,9 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const onLongPress = jest.fn();
+
+        element.addEventListener('contextmenu', onLongPress);
         const cut = new LongPressDetector(element, {
-            onLongPress,
             delay: 500,
             tolerance: 8,
         });
@@ -73,8 +75,9 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const onLongPress = jest.fn();
+
+        element.addEventListener('contextmenu', onLongPress);
         const cut = new LongPressDetector(element, {
-            onLongPress,
             delay: 500,
         });
 
@@ -95,8 +98,9 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const onLongPress = jest.fn();
+
+        element.addEventListener('contextmenu', onLongPress);
         const cut = new LongPressDetector(element, {
-            onLongPress,
             delay: 500,
         });
 
@@ -115,8 +119,9 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const onLongPress = jest.fn();
+
+        element.addEventListener('contextmenu', onLongPress);
         const cut = new LongPressDetector(element, {
-            onLongPress,
             delay: 100,
             touchOnly: false,
         });
@@ -136,7 +141,6 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const cut = new LongPressDetector(element, {
-            onLongPress: jest.fn(),
             delay: 500,
         });
 
@@ -165,7 +169,6 @@ describe('LongPressDetector', () => {
         element.addEventListener('click', onClick);
 
         const cut = new LongPressDetector(element, {
-            onLongPress: jest.fn(),
             delay: 500,
         });
 
@@ -198,7 +201,6 @@ describe('LongPressDetector', () => {
         other.addEventListener('click', onOtherClick);
 
         const cut = new LongPressDetector(element, {
-            onLongPress: jest.fn(),
             delay: 500,
         });
 
@@ -230,7 +232,6 @@ describe('LongPressDetector', () => {
         element.addEventListener('click', onClick);
 
         const cut = new LongPressDetector(element, {
-            onLongPress: jest.fn(),
             delay: 500,
         });
 
@@ -258,7 +259,6 @@ describe('LongPressDetector', () => {
         document.body.appendChild(element);
 
         const cut = new LongPressDetector(element, {
-            onLongPress: jest.fn(),
             delay: 500,
         });
 
@@ -283,25 +283,49 @@ describe('LongPressDetector', () => {
         cut.dispose();
         document.body.removeChild(element);
     });
-    test('does not fire when a host listener prevented the pointerdown', () => {
+    test('a cancelled pointerdown does not stop it', () => {
+        // a close button prevents pointerdown only to keep focus
         jest.useFakeTimers();
         const element = document.createElement('div');
         document.body.appendChild(element);
-
-        const veto = (event: Event) => event.preventDefault();
-        window.addEventListener('pointerdown', veto, { capture: true });
+        element.addEventListener('pointerdown', (e) => e.preventDefault());
 
         const onLongPress = jest.fn();
-        const cut = new LongPressDetector(element, {
-            onLongPress,
-            delay: 500,
-        });
+        element.addEventListener('contextmenu', onLongPress);
+        const cut = new LongPressDetector(element, { delay: 500 });
 
         fireEvent.pointerDown(element, pointerInit());
         jest.advanceTimersByTime(500);
-        expect(onLongPress).not.toHaveBeenCalled();
+        expect(onLongPress).toHaveBeenCalledTimes(1);
 
-        window.removeEventListener('pointerdown', veto, { capture: true });
+        cut.dispose();
+        document.body.removeChild(element);
+    });
+
+    test('dispatches a cancelable contextmenu at the pressed element', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        const child = document.createElement('span');
+        element.appendChild(child);
+        document.body.appendChild(element);
+
+        let seen: MouseEvent | undefined;
+        element.addEventListener('contextmenu', (e) => {
+            seen = e;
+        });
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(child, pointerInit({ clientX: 12, clientY: 34 }));
+        jest.advanceTimersByTime(500);
+
+        if (!seen) {
+            throw new Error('expected a contextmenu');
+        }
+        expect(seen.target).toBe(child);
+        expect(seen.cancelable).toBe(true);
+        expect(seen.clientX).toBe(12);
+        expect(seen.clientY).toBe(34);
+
         cut.dispose();
         document.body.removeChild(element);
     });

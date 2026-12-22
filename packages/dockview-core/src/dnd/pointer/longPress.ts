@@ -9,14 +9,18 @@ export interface LongPressOptions {
     tolerance?: number;
     /** Default true: mouse users have right-click and don't need this. */
     touchOnly?: boolean;
-    /** Receives the `pointerdown` event so consumers can read `clientX/Y`. */
-    onLongPress: (event: PointerEvent) => void;
 }
 
 const DEFAULT_DELAY = 500;
 const DEFAULT_TOLERANCE = 8;
 
 /**
+ * Turns a held press into a `contextmenu` event dispatched at the pressed
+ * element, so a consumer handles long-press and right-click in one
+ * `contextmenu` listener, and a host's `preventDefault()` on `contextmenu`
+ * vetoes both. A cancelled `pointerdown` is not a veto: controls such as a
+ * tab's close button prevent it only to keep focus.
+ *
  * Doesn't consume the pointer; movement past `tolerance` cancels
  * silently so a sibling `PointerDragSource` can take over.
  */
@@ -31,7 +35,7 @@ export class LongPressDetector extends CompositeDisposable {
 
     constructor(
         private readonly element: HTMLElement,
-        private readonly options: LongPressOptions
+        private readonly options: LongPressOptions = {}
     ) {
         super();
         this.addDisposables(
@@ -42,13 +46,6 @@ export class LongPressDetector extends CompositeDisposable {
     }
 
     private _onPointerDown(event: PointerEvent): void {
-        // A host listener that already called `preventDefault()` vetoes the
-        // long-press, as it vetoes the `contextmenu` that a long-press stands
-        // in for.
-        if (event.defaultPrevented) {
-            return;
-        }
-
         const touchOnly = this.options.touchOnly ?? true;
         if (
             touchOnly &&
@@ -74,26 +71,17 @@ export class LongPressDetector extends CompositeDisposable {
         this._timer = setTimeout(() => {
             this._timer = undefined;
             this._cancelPending();
-            // Touch browsers synthesize a compatibility `contextmenu` event
-            // for long-press. preventDefault on the original pointerdown is
-            // too late (already dispatched), so install a one-shot
-            // capture-phase guard for the next contextmenu. Without this,
-            // consumers that don't preventDefault inside their onLongPress
-            // (or that early-return before doing so) leak the browser's
-            // native menu on top of theirs.
+            this._dispatchContextMenu(event);
+            // Touch browsers may also synthesise their own `contextmenu` for
+            // the long-press. Swallow it with a one-shot capture-phase guard,
+            // so neither the native menu nor a second dockview menu opens.
             this._installContextMenuGuard(targetWindow);
-            // Same idea for `click`: when the user releases their finger
-            // after the long-press, touch browsers dispatch a `click` to
-            // the element the touch ended on (the source). Consumers
-            // typically wire click to a primary action (e.g. tab activate,
-            // tab-group chip collapse-toggle). Without this guard, the
-            // long-press immediately fires both the context menu and the
-            // primary action, and the action's side effects (e.g. a chip
-            // collapse animation) read as a screen wobble while the menu
-            // is supposed to be open. Scoped to the source element so
-            // clicks on menu items elsewhere remain effective.
+            // When the finger lifts, touch browsers dispatch a `click` to the
+            // element the touch ended on. Consumers wire click to a primary
+            // action (activate a tab, collapse a chip, close a tab from its
+            // close button), which must not run under the open menu. Scoped
+            // to the source element so clicks on menu items still work.
             this._installClickGuard(targetWindow);
-            this.options.onLongPress(event);
         }, delay);
 
         this._moveListener = addDisposableListener(
@@ -131,6 +119,29 @@ export class LongPressDetector extends CompositeDisposable {
                 }
                 this._cancelPending();
             }
+        );
+    }
+
+    private _dispatchContextMenu(press: PointerEvent): void {
+        // The pressed element, unless a re-render removed it from the source.
+        const pressed = press.target as Node | null;
+        const target =
+            pressed && this.element.contains(pressed) ? pressed : this.element;
+        target.dispatchEvent(
+            new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                button: 2,
+                clientX: press.clientX,
+                clientY: press.clientY,
+                screenX: press.screenX,
+                screenY: press.screenY,
+                ctrlKey: press.ctrlKey,
+                shiftKey: press.shiftKey,
+                altKey: press.altKey,
+                metaKey: press.metaKey,
+            })
         );
     }
 

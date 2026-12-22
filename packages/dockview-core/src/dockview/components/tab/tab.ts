@@ -290,6 +290,9 @@ export class Tab extends CompositeDisposable {
                 if (event.defaultPrevented) {
                     return;
                 }
+                // After a touch long-press, don't let a subsequent finger move
+                // arm a drag on top of the menu.
+                this.pointerDragSource.cancelPending();
                 this.accessor.contextMenuService?.show(
                     this.panel,
                     this.group,
@@ -317,18 +320,8 @@ export class Tab extends CompositeDisposable {
                 event.preventDefault();
                 this.panel.api.close();
             }),
-            new LongPressDetector(this._element, {
-                onLongPress: (event) => {
-                    // Don't let a subsequent finger move arm a drag on top
-                    // of the just-opened menu.
-                    this.pointerDragSource.cancelPending();
-                    this.accessor.contextMenuService?.show(
-                        this.panel,
-                        this.group,
-                        event
-                    );
-                },
-            }),
+            // A touch long-press arrives as the `contextmenu` above.
+            new LongPressDetector(this._element),
             this.dropTarget.onDrop((event) => {
                 this._onDropped.fire(event);
             }),
