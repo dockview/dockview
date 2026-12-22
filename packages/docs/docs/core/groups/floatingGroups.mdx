@@ -57,6 +57,12 @@ You can control the bounding box of floating groups through the optional `floati
 - `{minimumHeightWithinViewport?: number, minimumWidthWithinViewport?: number}` sets the respective dimension minimums that must appear within the dock's viewport
 - If no options are provided the defaults of `100px` minimum height and width within the viewport are set.
 
+### Turning floating off
+
+`disableFloatingGroups` stops panels being floated. Shift-drag doesn't float a tab, the tab menu leaves out its `'float'` item, and keyboard move refuses to float. `api.addFloatingGroup` does nothing and logs a warning, and `addPanel` with a `floating` option logs a warning and adds the panel as if `floating` had not been given.
+
+Floating groups that already exist are kept and can still be moved and resized. That includes ones a saved layout restores with `fromJSON`, and a group popped out of a floating position, which floats again when its window closes.
+
 ### Drag handle
 
 `floatingGroupDragHandle` selects which element moves a floating group when dragged:

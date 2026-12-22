@@ -341,6 +341,9 @@ export class ContextMenuController implements IContextMenuService {
             case 'maximize':
                 return this.buildMaximizeItem(panel, close);
             case 'float':
+                if (this.accessor.options.disableFloatingGroups) {
+                    return undefined;
+                }
                 return buildItem(
                     'Float',
                     close,

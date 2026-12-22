@@ -1,6 +1,7 @@
-import { fireEvent } from '@testing-library/dom';
+import { createEvent, fireEvent } from '@testing-library/dom';
 import { DockviewComponent, themeSlate, themeSlateDark } from 'dockview-core';
 import { IContentRenderer } from 'dockview-core';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -130,6 +131,52 @@ describe('auto-hide edge groups', () => {
 
         d.fromJSON(plain);
         expect(isToolWindow()).toBe(false);
+
+        d.dispose();
+    });
+
+    test('a vetoed click does not peek', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+
+        withHostVeto('click', () => {
+            fireEvent.click(tabs(d)[0]);
+        });
+        expect(peek()).toBeNull();
+        expect(collapsed(d)).toBe(true);
+
+        d.dispose();
+    });
+
+    test('a vetoed Enter does not peek', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(tabs(d)[0], { key: 'Enter' });
+        });
+        expect(peek()).toBeNull();
+
+        fireEvent.keyDown(tabs(d)[0], { key: 'Enter' });
+        expect(peek()).toBeTruthy();
+
+        d.dispose();
+    });
+
+    test('Space and Enter in a control inside a tab are left to the control', () => {
+        const d = make(true);
+        collapsedEdgeWithPanel(d);
+        const content = tabs(d)[0].firstElementChild as HTMLElement;
+        // an inline rename input as the tab's whole content
+        const input = document.createElement('input');
+        content.replaceChildren(input);
+
+        for (const key of [' ', 'Enter']) {
+            const event = createEvent.keyDown(input, { key });
+            fireEvent(input, event);
+            expect(event.defaultPrevented).toBe(false);
+        }
+        expect(peek()).toBeNull();
 
         d.dispose();
     });
