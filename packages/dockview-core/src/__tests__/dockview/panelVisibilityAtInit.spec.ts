@@ -105,6 +105,39 @@ describe('panel isVisible at init (DV-122)', () => {
         });
     });
 
+    test('fromJSON: the active panel of a hidden group inits hidden and fires nothing', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const hiddenGroup = dockview.getGroupPanel('p2')?.group;
+        if (!hiddenGroup) {
+            throw new Error('no group for p2');
+        }
+        hiddenGroup.api.setVisible(false);
+        const json = dockview.toJSON();
+
+        seen = {};
+        const restored = create();
+        const groupEvents: boolean[] = [];
+        restored.onDidAddGroup((group) => {
+            if (group.id === hiddenGroup.id) {
+                group.api.onDidVisibilityChange((event) => {
+                    groupEvents.push(event.isVisible);
+                });
+            }
+        });
+        restored.fromJSON(json);
+
+        expect(restored.getGroupPanel('p2')?.api.isVisible).toBe(false);
+        expect(seen.p2).toEqual([false]);
+        expect(seen.p1).toEqual([false, true]);
+        expect(groupEvents).toEqual([false]);
+        restored.dispose();
+    });
+
     test('addPanel: each panel is shown once, then hidden by the next', () => {
         dockview.addPanel({ id: 'p1', component: 'x' });
         for (const id of ['p2', 'p3']) {

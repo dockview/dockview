@@ -4364,7 +4364,8 @@ export class DockviewComponent
             const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
-                data: GroupPanelViewState
+                data: GroupPanelViewState,
+                visible?: boolean
             ) => {
                 const {
                     id,
@@ -4391,6 +4392,12 @@ export class DockviewComponent
                     headerPosition,
                 });
                 this._onDidAddGroup.fire(group);
+
+                // Hide the group before its panels open so the active panel
+                // starts hidden instead of reporting visible, then hidden.
+                if (visible === false) {
+                    group.setVisible(false);
+                }
 
                 const createdPanels: IDockviewPanel[] = [];
 
@@ -4476,7 +4483,10 @@ export class DockviewComponent
 
             this.gridview.deserialize(grid, {
                 fromJSON: (node: ISerializedLeafNode<GroupPanelViewState>) => {
-                    return createGroupFromSerializedState(node.data);
+                    return createGroupFromSerializedState(
+                        node.data,
+                        node.visible
+                    );
                 },
             });
 
