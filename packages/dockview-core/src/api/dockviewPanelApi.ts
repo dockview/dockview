@@ -1,11 +1,7 @@
-import { Emitter, Event } from '../events';
+import { addDisposableListener, Emitter, Event } from '../events';
 import { GridviewPanelApiImpl, GridviewPanelApi } from './gridviewPanelApi';
 import { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
-import {
-    CompositeDisposable,
-    Disposable,
-    MutableDisposable,
-} from '../lifecycle';
+import { CompositeDisposable, MutableDisposable } from '../lifecycle';
 import { DockviewPanel, IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { DockviewPanelRenderer } from '../overlay/overlayRenderContainer';
@@ -374,10 +370,10 @@ export class DockviewPanelApiImpl
         const doc = this.group.element.ownerDocument;
         if (doc !== this._windowDocument) {
             this._windowDocument = doc;
-            const onChange = (): void => this.updateWindowVisibility();
-            doc.addEventListener('visibilitychange', onChange);
-            this.windowVisibilityDisposable.value = Disposable.from(() =>
-                doc.removeEventListener('visibilitychange', onChange)
+            this.windowVisibilityDisposable.value = addDisposableListener(
+                doc,
+                'visibilitychange',
+                () => this.updateWindowVisibility()
             );
         }
         this.updateWindowVisibility();

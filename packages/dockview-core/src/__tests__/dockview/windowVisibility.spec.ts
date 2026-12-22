@@ -141,6 +141,26 @@ describe('panel window visibility', () => {
         expect(panel?.api.isWindowVisible).toBe(true);
     });
 
+    test('a panel back from a closed popout follows the main window', async () => {
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        const p2 = dockview.addPanel({ id: 'p2', component: 'default' });
+        const p3 = dockview.addPanel({ id: 'p3', component: 'default' });
+        await dockview.addPopoutGroup(p2);
+        p3.api.moveTo({ group: p2.group, position: 'right' });
+        const popout = p2.api.getWindow();
+
+        popout.close();
+        setHidden(popoutDoc, true);
+
+        for (const panel of [p2, p3]) {
+            expect(panel.api.location.type).toBe('grid');
+            expect(panel.api.isWindowVisible).toBe(true);
+        }
+        setHidden(document, true);
+        expect(p2.api.isWindowVisible).toBe(false);
+        expect(p3.api.isWindowVisible).toBe(false);
+    });
+
     test('a closed panel stops listening', () => {
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
         const fired = events(panel);
