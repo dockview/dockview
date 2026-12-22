@@ -826,4 +826,9 @@ export interface IContentLifecycleService extends IDisposable {
      * now, `undefined` to leave the decision to `options.deferContent`.
      */
     deferContent(panel: IDockviewPanel): boolean | undefined;
+    /**
+     * Drop what the service holds for `panel`. Called for a panel disposed
+     * without `onDidRemovePanel`, which happens when a restore fails partway.
+     */
+    forgetPanel(panel: IDockviewPanel): void;
 }

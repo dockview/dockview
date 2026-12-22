@@ -3041,6 +3041,10 @@ export class DockviewComponent
 
             if (!skip) {
                 if (popoutReferenceGroup) {
+                    // Shown first, so the active panel never reads as hidden.
+                    if (!popoutReferenceGroup.api.isVisible) {
+                        popoutReferenceGroup.api.setVisible(true);
+                    }
                     this.movingLock(() =>
                         moveGroupWithoutDestroying({
                             from: item,
@@ -4554,7 +4558,7 @@ export class DockviewComponent
              * staging group leaks its `ResizeObserver`, its
              * `onDidOptionsChange` subscription (retained by this
              * component's emitter) and the watermark its model mounts when
-             * the group empties — once per reused panel, per `fromJSON`.
+             * the group empties, once per staging group, per `fromJSON`.
              */
             const record = this._groups.get(temporaryGroup.api.id);
             this._groups.delete(temporaryGroup.api.id);
@@ -4568,10 +4572,9 @@ export class DockviewComponent
                      * unreferenced is still staged here — and `dispose()`
                      * on a non-empty group reaches the consumer's
                      * `IContentRenderer.dispose()`. Emptying the group
-                     * first leaves those panels exactly as they were before
-                     * this teardown existed, which also keeps this safe
-                     * against any future path that rebuilds a panel under
-                     * an id that is live in the new layout.
+                     * first leaves those panels untouched, and keeps this
+                     * safe if a panel is rebuilt under an id that is live in
+                     * the new layout.
                      */
                     this.movingLock(() => {
                         // `panels` is the group's live array and
@@ -5598,6 +5601,9 @@ export class DockviewComponent
             }
         } catch (err) {
             for (const panel of panels) {
+                this._moduleRegistry.services.contentLifecycleService?.forgetPanel(
+                    panel
+                );
                 panel.dispose();
             }
             throw err;

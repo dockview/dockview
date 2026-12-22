@@ -38,7 +38,7 @@ export class LazyRenderingService implements IContentLifecycleService {
     constructor(private readonly host: ILazyRenderingHost) {
         this.maxCached = host.options.lazyRendering?.maxCached;
         this.disposable = new CompositeDisposable(
-            host.onDidRemovePanel((panel) => this.untrack(panel)),
+            host.onDidRemovePanel((panel) => this.forgetPanel(panel)),
             host.onDidOptionsChange(() => this.optionsChanged())
         );
     }
@@ -88,7 +88,7 @@ export class LazyRenderingService implements IContentLifecycleService {
         return entry;
     }
 
-    private untrack(panel: IDockviewPanel): void {
+    forgetPanel(panel: IDockviewPanel): void {
         const entry = this.entries.get(panel);
         if (entry) {
             this.clearTimer(entry);

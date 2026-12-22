@@ -6,6 +6,7 @@ import {
     type LazyRenderingOptions,
     type SerializedDockview,
 } from 'dockview';
+import { LazyRenderingService } from '../lazyRenderingService';
 import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/mockWindow';
 
 let parts: Part[] = [];
@@ -629,6 +630,35 @@ describe('LazyRendering: leaving lazy', () => {
         dockview.updateOptions({ defaultRenderer: 'lazy' });
         dockview.updateOptions({ defaultRenderer: 'always' });
         expect(mounted()).toEqual(['a']);
+        dockview.dispose();
+    });
+});
+
+describe('LazyRendering: bookkeeping', () => {
+    test('a panel from a group restore that fails is forgotten', () => {
+        const forget = jest.spyOn(
+            LazyRenderingService.prototype,
+            'forgetPanel'
+        );
+        const dockview = create();
+        tabs(dockview, ['a', 'b']);
+        const a = dockview.getGroupPanel('a');
+        if (!a) {
+            throw new Error('no panel a');
+        }
+        const envelope = dockview.serializeGroup(a.group);
+        // created at once, so its component throws during the restore
+        envelope.panels.b.renderer = 'always';
+        envelope.panels.b.contentComponent = 'broken';
+        dockview.clear();
+        forget.mockClear();
+
+        expect(() => dockview.addGroupFromJSON(envelope)).toThrow(
+            'no such component'
+        );
+
+        expect(forget.mock.calls.map(([panel]) => panel.id)).toEqual(['a']);
+        forget.mockRestore();
         dockview.dispose();
     });
 });
