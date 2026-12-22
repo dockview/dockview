@@ -40,6 +40,45 @@ async function savedLayout(): Promise<SerializedDockview> {
     return json;
 }
 
+/** A saved layout with p1 and p2 in one grid group and p2 popped out of
+ *  it, so the popout returns to that group. */
+async function savedLayoutFromGroup(): Promise<SerializedDockview> {
+    window.open = () => setupMockWindow();
+    const source = createComponent();
+    source.addPanel({ id: 'p1', component: 'default' });
+    const p2 = source.addPanel({ id: 'p2', component: 'default' });
+    await source.addPopoutGroup(p2);
+    const json = source.toJSON();
+    source.dispose();
+    return json;
+}
+
+/** A saved layout with p1 in the grid and a popout window holding p2's
+ *  group beside p3's. */
+async function savedMultiGroupLayout(): Promise<SerializedDockview> {
+    window.open = () => setupMockWindow();
+    const source = createComponent();
+    source.addPanel({ id: 'p1', component: 'default' });
+    const p2 = source.addPanel({
+        id: 'p2',
+        component: 'default',
+        position: { direction: 'right' },
+    });
+    const p3 = source.addPanel({
+        id: 'p3',
+        component: 'default',
+        position: { direction: 'right' },
+    });
+    await source.addPopoutGroup(p2.group);
+    source.moveGroupOrPanel({
+        from: { groupId: p3.group.id },
+        to: { group: p2.group, position: 'right' },
+    });
+    const json = source.toJSON();
+    source.dispose();
+    return json;
+}
+
 /** Restore `json`, recording p2's visibility events from the moment it is added. */
 function restore(json: SerializedDockview) {
     const dockview = createComponent();
@@ -83,40 +122,23 @@ describe('fromJSON with a popout group', () => {
         const json = await savedLayout();
         window.open = () => null;
         const error = jest.spyOn(console, 'error').mockImplementation();
-        const { dockview, p2, seen } = restore(json);
+        try {
+            const { dockview, p2, seen } = restore(json);
 
-        jest.runAllTimers();
-        await dockview.popoutRestorationPromise;
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
 
-        expect(p2.api.location.type).toBe('grid');
-        expect(p2.api.isVisible).toBe(true);
-        expect(seen).toEqual([true]);
-        error.mockRestore();
-        dockview.dispose();
+            expect(p2.api.location.type).toBe('grid');
+            expect(p2.api.isVisible).toBe(true);
+            expect(seen).toEqual([true]);
+            dockview.dispose();
+        } finally {
+            error.mockRestore();
+        }
     });
 
     test('a group saved hidden in a multi-group popout stays hidden', async () => {
-        window.open = () => setupMockWindow();
-        const source = createComponent();
-        source.addPanel({ id: 'p1', component: 'default' });
-        const p2 = source.addPanel({
-            id: 'p2',
-            component: 'default',
-            position: { direction: 'right' },
-        });
-        const p3 = source.addPanel({
-            id: 'p3',
-            component: 'default',
-            position: { direction: 'right' },
-        });
-        await source.addPopoutGroup(p2.group);
-        source.moveGroupOrPanel({
-            from: { groupId: p3.group.id },
-            to: { group: p2.group, position: 'right' },
-        });
-        const json = source.toJSON();
-        source.dispose();
-
+        const json = await savedMultiGroupLayout();
         // hide p3's group inside the popout's grid
         const leaves = (json.popoutGroups?.[0].grid?.root.data ?? []) as {
             data: { views: string[] };
@@ -135,6 +157,61 @@ describe('fromJSON with a popout group', () => {
         expect(restoredP2.api.isVisible).toBe(true);
         expect(dockview.getGroupPanel('p3')?.api.isVisible).toBe(false);
         dockview.dispose();
+    });
+
+    test('a blocked multi-group popout returns every group to the grid, visible', async () => {
+        const json = await savedMultiGroupLayout();
+        window.open = () => null;
+        const error = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            const { dockview, p2 } = restore(json);
+            const p3 = dockview.getGroupPanel('p3');
+            expect(p2.api.isVisible).toBe(false);
+            expect(p3?.api.isVisible).toBe(false);
+
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
+
+            expect(p2.api.location.type).toBe('grid');
+            expect(p2.api.isVisible).toBe(true);
+            expect(p3?.api.isVisible).toBe(true);
+            dockview.dispose();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    test('a popout taken from a grid group is hidden until its window opens', async () => {
+        const json = await savedLayoutFromGroup();
+        const { dockview, p2, seen } = restore(json);
+        expect(p2.api.isVisible).toBe(false);
+
+        jest.runAllTimers();
+        await dockview.popoutRestorationPromise;
+
+        expect(p2.api.location.type).toBe('popout');
+        expect(p2.api.isVisible).toBe(true);
+        expect(seen).toEqual([true]);
+        dockview.dispose();
+    });
+
+    test('a blocked popout taken from a grid group returns there, visible', async () => {
+        const json = await savedLayoutFromGroup();
+        window.open = () => null;
+        const error = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            const { dockview, p2 } = restore(json);
+
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
+
+            expect(p2.api.location.type).toBe('grid');
+            expect(p2.group).toBe(dockview.getGroupPanel('p1')?.group);
+            expect(p2.api.isVisible).toBe(p2.api.isActive);
+            dockview.dispose();
+        } finally {
+            error.mockRestore();
+        }
     });
 
     test('grid panels are unaffected', async () => {

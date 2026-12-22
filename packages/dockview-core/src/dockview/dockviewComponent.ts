@@ -2755,16 +2755,12 @@ export class DockviewComponent
         }
     }
 
-    /**
-     * A group `fromJSON` restored for a popout starts hidden. Show it, and its
-     * active panel, once it is attached to the popout window or docked into
-     * the grid after the window failed to open.
-     */
+    /** Show a group that `fromJSON` left hidden for its popout window; a
+     *  visible group is left alone. */
     private showRestoredGroup(group: DockviewGroupPanel): void {
         if (!group.api.isVisible) {
             group.api._onDidVisibilityChange.fire({ isVisible: true });
         }
-        group.activePanel?.updateVisibility();
     }
 
     /**
@@ -4509,8 +4505,8 @@ export class DockviewComponent
 
             const popoutPromises = this.deserializePopoutWindows(
                 data.popoutGroups ?? [],
-                // Hidden until the popout window opens and attaches them, and
-                // before their panels open, so none of them reports visible.
+                // Start hidden, before the panels open, so none reports visible
+                // until the window attaches the group.
                 (state) =>
                     createGroupFromSerializedState(state, (group) =>
                         group.api._onDidVisibilityChange.fire({
