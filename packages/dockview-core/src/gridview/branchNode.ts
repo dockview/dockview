@@ -181,7 +181,9 @@ export class BranchNode extends CompositeDisposable implements IView {
         let hasLow = false;
         for (const child of this.children) {
             const priority = child.priority ?? LayoutPriority.Normal;
-            if (priority === LayoutPriority.High) {
+            if (priority === LayoutPriority.Fill) {
+                return LayoutPriority.Fill;
+            } else if (priority === LayoutPriority.High) {
                 hasHigh = true;
             } else if (priority === LayoutPriority.Low) {
                 hasLow = true;

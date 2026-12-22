@@ -82,6 +82,7 @@ export enum LayoutPriority {
     Low = 'low', // view is offered space last
     High = 'high', // view is offered space first
     Normal = 'normal', // view is offered space in view order
+    Fill = 'fill', // view takes all the space its siblings leave; they keep their sizes
 }
 
 export interface IBaseView extends IDisposable {
@@ -555,6 +556,7 @@ export class Splitview {
 
         viewItem.setVisible(visible, viewItem.size);
 
+        this.distributeToFillViews([index]);
         if (this._visibilityDistribution === 'proportional') {
             this.distributeProportionally(index);
         }
@@ -716,6 +718,11 @@ export class Splitview {
         } else {
             viewSize = view.minimumSize;
         }
+
+        const fillSize = this.fillIndexes().reduce(
+            (total, i) => total + this.viewItems[i].size,
+            0
+        );
 
         const disposable = view.onDidChange((newSize) =>
             this.onDidChange(viewItem, newSize.size)
@@ -1051,6 +1058,21 @@ export class Splitview {
             this.sizeExactView(index, size);
         }
 
+        const distribute =
+            !skipLayout &&
+            typeof size !== 'number' &&
+            size.type === 'distribute';
+        const takeFromFill = distribute && fillSize > 0 && !this.isUndersized;
+
+        if (takeFromFill) {
+            // an even share, but no more than half of what the fill views
+            // have, so that the other views keep their sizes
+            viewItem.size = this.roundToExtent(
+                Math.min(this.layoutSize / this.visibleViewCount, fillSize / 2)
+            );
+            this.takeSpaceForView(index);
+        }
+
         if (!skipLayout) {
             // a pending size detached by a skipLayout removal belongs to the
             // view added in its place, which only `layoutAdoptedViews` knows
@@ -1058,11 +1080,7 @@ export class Splitview {
             this.relayout([index]);
         }
 
-        if (
-            !skipLayout &&
-            typeof size !== 'number' &&
-            size.type === 'distribute'
-        ) {
+        if (distribute && !takeFromFill) {
             this.distributeViewSizes();
         }
 
@@ -1294,7 +1312,11 @@ export class Splitview {
             this.relayout();
         }
 
-        if (sizing?.type === 'distribute') {
+        // a fill view has already taken the space the removed view left
+        if (
+            sizing?.type === 'distribute' &&
+            (skipLayout || this.fillIndexes().length === 0)
+        ) {
             this.distributeViewSizes();
         }
 
@@ -1346,6 +1368,11 @@ export class Splitview {
         this.size = size;
         this.orthogonalSize = orthogonalSize;
 
+        if (this.canLayoutAroundFillViews()) {
+            this.layoutAroundFillViews();
+            return;
+        }
+
         if (this._pendingSizes.size > 0 && !this.isUndersized) {
             this.applyPendingSizes();
         }
@@ -1381,6 +1408,118 @@ export class Splitview {
 
         this.distributeEmptySpace();
         this.layoutViews();
+        this.settleSizes();
+    }
+
+    /** The visible views with `LayoutPriority.Fill`. */
+    private fillIndexes(): number[] {
+        const indexes: number[] = [];
+        for (let i = 0; i < this.viewItems.length; i++) {
+            const item = this.viewItems[i];
+            if (item.visible && item.priority === LayoutPriority.Fill) {
+                indexes.push(i);
+            }
+        }
+        return indexes;
+    }
+
+    /**
+     * Whether a visible view fills and every other visible view has a size
+     * to keep. Before the first layout there are none, and a size asked for
+     * on the fill view itself is for `applyPendingSizes`.
+     */
+    private canLayoutAroundFillViews(): boolean {
+        let hasFill = false;
+        for (const item of this.viewItems) {
+            if (!item.visible) {
+                continue;
+            }
+            const isPending = this._pendingSizes.has(item);
+            if (item.priority === LayoutPriority.Fill) {
+                if (isPending) {
+                    return false;
+                }
+                hasFill = true;
+            } else if (!isPending && item.settledSize === undefined) {
+                return false;
+            }
+        }
+        return hasFill;
+    }
+
+    /**
+     * Gives every view the size it settled at and the fill views the rest.
+     * The settled sizes are left as they are, so that views the fill views
+     * could not make room for return to them once there is room.
+     */
+    private layoutAroundFillViews(): void {
+        const applyPending = !this.isUndersized;
+
+        for (const item of this.viewItems) {
+            if (!item.visible) {
+                continue;
+            }
+            const pending = this._pendingSizes.get(item);
+            if (applyPending && pending !== undefined) {
+                item.settledSize = pending;
+            }
+            item.size = pending ?? item.settledSize ?? item.size;
+        }
+        if (applyPending) {
+            this._pendingSizes.clear();
+        }
+
+        this.distributeToFillViews();
+        this.distributeEmptySpace();
+        this.layoutViews();
+        this.updateProportions();
+    }
+
+    /**
+     * Gives the room the views leave (or takes what they lack) to the fill
+     * views, other than those at `except`, in proportion to their sizes and
+     * within their limits. Does nothing without a fill view.
+     */
+    private distributeToFillViews(except: number[] = []): void {
+        const indexes = this.fillIndexes().filter((i) => !except.includes(i));
+        if (indexes.length === 0) {
+            return;
+        }
+
+        let contentSize = 0;
+        for (const item of this.viewItems) {
+            item.size = clamp(item.size, item.minimumSize, item.maximumSize);
+            contentSize += item.size;
+        }
+
+        // a view that reaches a limit leaves its share to the others
+        let flexible = indexes.map((i) => this.viewItems[i]);
+        let emptyDelta = this.layoutSize - contentSize;
+        while (flexible.length > 1 && Math.abs(emptyDelta) > 1e-6) {
+            const delta = emptyDelta;
+            const total = flexible.reduce((sum, item) => sum + item.size, 0);
+            const unlimited: ViewItem[] = [];
+
+            for (const item of flexible) {
+                const share =
+                    total > 0 ? item.size / total : 1 / flexible.length;
+                const target = this.roundToExtent(item.size + delta * share);
+                const size = clamp(target, item.minimumSize, item.maximumSize);
+                emptyDelta -= size - item.size;
+                item.size = size;
+                if (size === target) {
+                    unlimited.push(item);
+                }
+            }
+
+            if (unlimited.length === flexible.length) {
+                break;
+            }
+            flexible = unlimited;
+        }
+
+        // the last fill view, or what rounding left over
+        this.distributeDelta(indexes);
     }
 
     /**
@@ -1535,6 +1674,7 @@ export class Splitview {
         // the other views give only what the new view can keep
         const added = this.viewItems[index];
         added.size = clamp(added.size, added.minimumSize, added.maximumSize);
+        this.distributeToFillViews([index]);
 
         const count = this.viewItems.length;
         let reference = index - 1;
@@ -1555,6 +1695,7 @@ export class Splitview {
      * view itself gives back only what the others can't absorb.
      */
     private takeSpaceFromNeighbours(index: number): void {
+        this.distributeToFillViews([index]);
         const first = index + 1 < this.viewItems.length ? index + 1 : index - 1;
         this.distributeDelta([...this.neighbourOrder(index, first), index]);
     }
@@ -1718,6 +1859,8 @@ export class Splitview {
         lowPriorityIndexes?: number[],
         highPriorityIndexes?: number[]
     ): void {
+        this.distributeToFillViews(lowPriorityIndexes);
+
         const contentSize = this.viewItems.reduce((r, i) => r + i.size, 0);
 
         this.resize(
@@ -1794,7 +1937,8 @@ export class Splitview {
         for (const item of this.viewItems) {
             if (
                 item.priority === LayoutPriority.Low ||
-                item.priority === LayoutPriority.High
+                item.priority === LayoutPriority.High ||
+                item.priority === LayoutPriority.Fill
             ) {
                 hasPriority = true;
                 break;
@@ -1810,6 +1954,10 @@ export class Splitview {
             );
 
             for (const index of highPriorityIndexes) {
+                pushToStart(indexes, index);
+            }
+
+            for (const index of this.fillIndexes()) {
                 pushToStart(indexes, index);
             }
 
@@ -1855,7 +2003,22 @@ export class Splitview {
         this._contentSize = rescaledSize;
     }
 
+    /** Adopts the current sizes as those the views keep around a fill view. */
+    private settleSizes(): void {
+        if (this.isUndersized) {
+            return;
+        }
+        for (const item of this.viewItems) {
+            item.settledSize = item.visible ? item.size : undefined;
+        }
+    }
+
     private saveProportions(): void {
+        this.settleSizes();
+        this.updateProportions();
+    }
+
+    private updateProportions(): void {
         if (!this.proportionalLayout) {
             return;
         }

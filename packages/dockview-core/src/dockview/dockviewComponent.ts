@@ -4354,6 +4354,7 @@ export class DockviewComponent
                     locked,
                     hideHeader,
                     headerPosition,
+                    priority,
                     views,
                     activeView,
                 } = data;
@@ -4372,6 +4373,7 @@ export class DockviewComponent
                     locked: locked ?? false,
                     hideHeader: !!hideHeader,
                     headerPosition,
+                    priority,
                 });
                 this._onDidAddGroup.fire(group);
 
@@ -5420,6 +5422,7 @@ export class DockviewComponent
             locked,
             hideHeader,
             headerPosition,
+            priority,
             constraints,
             activeView,
             tabGroups,
@@ -5440,6 +5443,7 @@ export class DockviewComponent
             locked: locked ?? false,
             hideHeader: !!hideHeader,
             headerPosition,
+            priority,
             constraints,
             initialWidth: options?.initialWidth,
             initialHeight: options?.initialHeight,
@@ -7119,7 +7123,11 @@ export class DockviewComponent
         }
 
         const view = new DockviewGroupPanel(this, id, options);
-        view.init({ params: {}, accessor: this });
+        view.init({
+            params: {},
+            accessor: this,
+            priority: options.priority,
+        });
 
         if (!this._groups.has(view.id)) {
             const disposable = new CompositeDisposable(
