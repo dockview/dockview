@@ -111,6 +111,8 @@ export class KeyboardNavigationService
             this._onFloatingEscape(e as KeyboardEvent);
         // The float's Tab trap also runs in the bubble phase, so a field
         // that uses Tab itself (a code editor indenting) prevents it first.
+        // Content that stops the event's propagation opts out too: no phase
+        // runs after content handlers and before the browser moves focus.
         const onTab = (e: Event): void =>
             this._onFloatingTab(e as KeyboardEvent);
 

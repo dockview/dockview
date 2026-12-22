@@ -119,6 +119,9 @@ has focus: from its last control `Tab` moves to the first, and from its first
 control `Shift+Tab` moves to the last. A control that uses `Tab` itself, such as
 a code editor that indents, keeps the key: call `preventDefault()` on the
 `keydown` in the control's own listener and the floating group leaves it alone.
+The floating group handles `Tab` once the event has bubbled to `document`, so a
+listener that calls `stopPropagation()` on it also opts out, and the browser
+then moves focus as it would anywhere else, possibly out of the floating group.
 `Esc` returns focus to the control that had it before the floating group.
 
 ## Moving between tabs and groups

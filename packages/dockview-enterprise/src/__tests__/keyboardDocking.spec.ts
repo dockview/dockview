@@ -1222,6 +1222,22 @@ describe('accessibility: floating group Tab containment', () => {
         expect(document.activeElement).toBe(editor);
     });
 
+    test('Tab whose propagation content stops is left alone', () => {
+        make(true);
+        const editor = document.createElement('textarea');
+        editor.addEventListener('keydown', (e) => e.stopPropagation());
+        floatContent().appendChild(editor);
+
+        editor.focus();
+        const notCancelled = fireEvent.keyDown(editor, {
+            key: 'Tab',
+            bubbles: true,
+            cancelable: true,
+        });
+        expect(notCancelled).toBe(true);
+        expect(document.activeElement).toBe(editor);
+    });
+
     test('Tab from a text input that does not handle it still cycles', () => {
         make(true);
         const content = floatContent();
