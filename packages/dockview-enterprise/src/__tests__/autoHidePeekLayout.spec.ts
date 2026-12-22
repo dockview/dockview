@@ -122,6 +122,43 @@ describe('auto-hide peek layout (DV-139)', () => {
         expect(lastLayout.p2).toEqual(size);
     });
 
+    test.each([
+        ['right', { width: 35, height: 800 }],
+        ['top', { width: 800, height: 35 }],
+        ['bottom', { width: 800, height: 35 }],
+    ] as const)('a peek on the %s edge lays its panel out at the peek size', (position, rect) => {
+        dockview.addEdgeGroup(position, {
+            id: `edge-${position}`,
+            initialSize: EXPANDED,
+        });
+        const id = `p-${position}`;
+        dockview.addPanel({
+            id,
+            component: 'x',
+            position: {
+                referenceGroup: `edge-${position}`,
+                direction: 'within',
+            },
+        });
+        dockview.autoHideEdgeGroup(position);
+        const edgeStrip = dockview.getEdgeGroupPanel(position)?.element;
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            return this === edgeStrip
+                ? new DOMRect(0, 0, rect.width, rect.height)
+                : new DOMRect(0, 0, 0, 0);
+        });
+
+        dockview.peekEdgeGroup(position, true);
+
+        const size = peekContentSize();
+        expect(size.width).toBeGreaterThan(0);
+        expect(size.height).toBeGreaterThan(0);
+        expect(lastLayout[id]).toEqual(size);
+    });
+
     test('peeking an inactive panel lays it out only at the peek size', () => {
         fireEvent.click(tabs()[0]);
 

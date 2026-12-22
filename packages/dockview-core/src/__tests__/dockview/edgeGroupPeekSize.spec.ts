@@ -55,6 +55,24 @@ describe('setEdgeGroupPeekSize', () => {
         expect(renderers.p1.size).toEqual(own);
     });
 
+    test('setting the same peek size again does not lay the panel out again', () => {
+        dockview.addEdgeGroup('left', { id: 'left-group' });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'left-group' },
+        });
+        const group = dockview.getEdgeGroupPanel('left');
+        if (!group) {
+            throw new Error('no edge group');
+        }
+        dockview.setEdgeGroupPeekSize(group, { width: 300, height: 400 });
+        const layout = jest.spyOn(renderers.p1, 'layout');
+
+        dockview.setEdgeGroupPeekSize(group, { width: 300, height: 400 });
+        expect(layout).not.toHaveBeenCalled();
+    });
+
     test('a grid group ignores the peek size', () => {
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
         const own = renderers.p1.size;
