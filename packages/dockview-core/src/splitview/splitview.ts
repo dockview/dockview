@@ -71,12 +71,6 @@ export interface SplitViewOptions {
  */
 export interface SashSettings {
     disableSashDoubleClick: boolean;
-    /**
-     * A double-click looks past fixed-size views (as well as hidden ones) for
-     * the views it evens, instead of doing nothing. A paneview sets it, so a
-     * collapsed pane between two expanded ones doesn't block the double-click.
-     */
-    skipFixedSashNeighbours?: boolean;
 }
 
 export enum LayoutPriority {
@@ -224,6 +218,7 @@ export class Splitview {
     private _endSnappingEnabled = true;
     private _disabled = false;
     private readonly _sashSettings: SashSettings;
+    private readonly _skipFixedSashNeighbours: boolean;
     /** Touch and pen taps on the sashes, for double taps. */
     private readonly _sashTaps = new DoubleTapTracker();
     /**
@@ -449,13 +444,17 @@ export class Splitview {
     }
 
     /**
+     * @param options `skipFixedSashNeighbours` makes a double-click look past
+     * fixed-size views (as well as hidden ones) for the views it evens,
+     * instead of doing nothing. A paneview sets it, so a collapsed pane
+     * between two expanded ones doesn't block the double-click.
      * @param sashSettings a settings object to read by reference, shared
      * with other splitviews; without one the splitview keeps its own, from
      * `options`
      */
     constructor(
         private readonly container: HTMLElement,
-        options: SplitViewOptions,
+        options: SplitViewOptions & { skipFixedSashNeighbours?: boolean },
         sashSettings?: SashSettings
     ) {
         this._orientation = options.orientation ?? Orientation.VERTICAL;
@@ -465,6 +464,7 @@ export class Splitview {
         this._sashSettings = sashSettings ?? {
             disableSashDoubleClick: !!options.disableSashDoubleClick,
         };
+        this._skipFixedSashNeighbours = !!options.skipFixedSashNeighbours;
 
         this._proportionalLayout =
             options.proportionalLayout === undefined
@@ -1097,7 +1097,7 @@ export class Splitview {
 
         const isFlexible = (item: ViewItem) =>
             item.maximumSize - item.minimumSize > 0;
-        const isNeighbour = this._sashSettings.skipFixedSashNeighbours
+        const isNeighbour = this._skipFixedSashNeighbours
             ? (item: ViewItem) => item.visible && isFlexible(item)
             : (item: ViewItem) => item.visible;
 
