@@ -419,7 +419,7 @@ class EdgeGroupController extends CompositeDisposable {
         // content box.
         this.group.element.classList.add('dv-edge-tool-window');
         this.group.element.appendChild(element);
-        this.group.model.setTitleBarHeight(TITLEBAR_HEIGHT);
+        this.host.setEdgeGroupTitleBarHeight(this.group, TITLEBAR_HEIGHT);
         this._docked = { bar: element, title: titleEl, tabPosition };
     }
 
@@ -430,7 +430,7 @@ class EdgeGroupController extends CompositeDisposable {
         this._docked.bar.remove();
         this._docked = undefined;
         this.group.element.classList.remove('dv-edge-tool-window');
-        this.group.model.setTitleBarHeight(0);
+        this.host.setEdgeGroupTitleBarHeight(this.group, 0);
         // Restore the strip's edge orientation (left/right/top/bottom).
         this.group.api.setHeaderPosition(this._position ?? 'top');
     }

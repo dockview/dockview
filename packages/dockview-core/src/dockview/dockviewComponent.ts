@@ -3972,6 +3972,17 @@ export class DockviewComponent
         }
     }
 
+    /** Set or clear a pinned edge group's title bar height (called by the
+     *  auto-hide service); does nothing for any other group. */
+    setEdgeGroupTitleBarHeight(
+        group: DockviewGroupPanel,
+        height: number
+    ): void {
+        if (this._edgeGroupService?.includes(group)) {
+            group.model.setTitleBarHeight(height);
+        }
+    }
+
     /**
      * Resolve whether an edge group should behave as an auto-hide (pinnable)
      * tool window: the per-group flag when set, otherwise the per-edge

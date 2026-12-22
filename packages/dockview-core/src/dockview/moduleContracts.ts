@@ -501,6 +501,9 @@ export interface IAutoHideEdgeGroupHost {
         group: DockviewGroupPanel,
         size: Size | undefined
     ): void;
+    /** Reserve `height` px above a pinned group's content for its title bar;
+     *  `0` removes it. */
+    setEdgeGroupTitleBarHeight(group: DockviewGroupPanel, height: number): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
      *  group's content container into the slide-out overlay; the always-rendered

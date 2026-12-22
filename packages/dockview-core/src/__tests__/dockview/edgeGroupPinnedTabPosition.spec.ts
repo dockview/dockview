@@ -148,4 +148,24 @@ describe('edge group pinned tab position', () => {
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 300 });
         dockview.dispose();
     });
+
+    test('setEdgeGroupTitleBarHeight applies only to edge groups', () => {
+        const dockview = createComponent();
+        const gridPanel = dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+        const edgePanel = dockview.addPanel({
+            id: 'e',
+            component: 'default',
+            position: { referenceGroup: 'edge' },
+        });
+        const gridSpy = jest.spyOn(gridPanel.group.model, 'setTitleBarHeight');
+        const edgeSpy = jest.spyOn(edgePanel.group.model, 'setTitleBarHeight');
+
+        dockview.setEdgeGroupTitleBarHeight(gridPanel.group, 28);
+        dockview.setEdgeGroupTitleBarHeight(edgePanel.group, 28);
+
+        expect(gridSpy).not.toHaveBeenCalled();
+        expect(edgeSpy).toHaveBeenCalledWith(28);
+        dockview.dispose();
+    });
 });
