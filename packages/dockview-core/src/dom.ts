@@ -830,6 +830,21 @@ export function findRelativeZIndexParent(el: HTMLElement): HTMLElement | null {
     return tmp;
 }
 
+/** Whether `doc`'s window is showing: not minimised or in a background tab. */
+export function isDocumentVisible(doc: Document): boolean {
+    return doc.visibilityState !== 'hidden';
+}
+
+/** Calls `cb` with {@link isDocumentVisible} each time `doc` reports a change. */
+export function onDidDocumentVisibilityChange(
+    doc: Document,
+    cb: (isVisible: boolean) => void
+): IDisposable {
+    return addDisposableListener(doc, 'visibilitychange', () =>
+        cb(isDocumentVisible(doc))
+    );
+}
+
 /** Whether the user has requested reduced motion: the JS counterpart to the
  *  `prefers-reduced-motion` media query, for animations driven in script. */
 export function prefersReducedMotion(doc: Document = document): boolean {

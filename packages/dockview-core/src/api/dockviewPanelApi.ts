@@ -1,4 +1,5 @@
-import { addDisposableListener, Emitter, Event } from '../events';
+import { Emitter, Event } from '../events';
+import { isDocumentVisible, onDidDocumentVisibilityChange } from '../dom';
 import { GridviewPanelApiImpl, GridviewPanelApi } from './gridviewPanelApi';
 import { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
 import { CompositeDisposable, MutableDisposable } from '../lifecycle';
@@ -377,18 +378,15 @@ export class DockviewPanelApiImpl
             : this.accessor.rootElement.ownerDocument;
         if (doc !== this._windowDocument) {
             this._windowDocument = doc;
-            this.windowVisibilityDisposable.value = addDisposableListener(
-                doc,
-                'visibilitychange',
-                () => this.updateWindowVisibility()
-            );
+            this.windowVisibilityDisposable.value =
+                onDidDocumentVisibilityChange(doc, (isVisible) =>
+                    this.setWindowVisible(isVisible)
+                );
         }
-        this.updateWindowVisibility();
+        this.setWindowVisible(isDocumentVisible(doc));
     }
 
-    private updateWindowVisibility(): void {
-        const isWindowVisible =
-            this._windowDocument.visibilityState !== 'hidden';
+    private setWindowVisible(isWindowVisible: boolean): void {
         if (isWindowVisible !== this._isWindowVisible) {
             this._isWindowVisible = isWindowVisible;
             this._onDidWindowVisibilityChange.fire({ isWindowVisible });
