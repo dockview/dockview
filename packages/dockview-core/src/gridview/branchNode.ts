@@ -17,6 +17,7 @@ import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
 import { Node } from './types';
 import { CompositeDisposable, IDisposable, Disposable } from '../lifecycle';
+import { range } from '../math';
 
 /** A node to adopt into a branch: see {@link BranchNode.replaceChildWith}. */
 export interface AdoptedChild {
@@ -501,16 +502,13 @@ export class BranchNode extends CompositeDisposable implements IView {
      * hidden unless `visible`. A node adopted hidden keeps `shownSize`, at
      * least a pixel, for when it is shown. With `skipLayout` nothing is laid
      * out: for building a branch that its parent lays out afterwards.
-     * `pendingSize` is a size held for a shown node until the branch has
-     * room for it.
      */
     adoptChild(
         node: Node,
         index: number,
         shownSize: number,
         visible: boolean,
-        skipLayout?: boolean,
-        pendingSize?: number
+        skipLayout?: boolean
     ): void {
         this.addChild(
             node,
@@ -518,9 +516,22 @@ export class BranchNode extends CompositeDisposable implements IView {
             index,
             skipLayout
         );
-        if (visible && pendingSize !== undefined) {
-            this.splitview.setViewPendingSize(index, pendingSize);
+    }
+
+    /**
+     * Holds `pendingSizes` (one per child, in order) for the children
+     * adopted with `skipLayout` until the branch has room for them, and lays
+     * them out. Does nothing when none is held.
+     */
+    adoptPendingSizes(pendingSizes: (number | undefined)[]): void {
+        if (pendingSizes.every((size) => size === undefined)) {
+            return;
         }
+        this.splitview.layoutAdoptedViews(
+            range(this.children.length),
+            pendingSizes
+        );
+        this.invalidateCachedSizes();
     }
 
     /**

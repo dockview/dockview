@@ -1523,11 +1523,6 @@ export class Splitview {
         return item ? this._pendingSizes.get(item) : undefined;
     }
 
-    /** Holds `size` for the view at `index` until the first layout that fits. */
-    setViewPendingSize(index: number, size: number): void {
-        this._pendingSizes.set(this.viewItems[index], size);
-    }
-
     /**
      * Makes room for the view just added at `index` at its own size. The
      * space comes from the reference view (`referenceIndex`, counted before
