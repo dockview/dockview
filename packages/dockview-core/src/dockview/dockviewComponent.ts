@@ -125,7 +125,13 @@ import {
     IAdvancedOverflowService,
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
-import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
+import {
+    AnchoredBox,
+    AnchorPosition,
+    Box,
+    LayoutChangeReason,
+    Size,
+} from '../types';
 import { ITabGroup } from './tabGroup';
 import {
     flatIndexOfTarget,
@@ -3953,6 +3959,17 @@ export class DockviewComponent
             this._peekingGroups.delete(group);
         }
         group.api._onDidPeekChange.fire({ isPeeking: peeking });
+    }
+
+    /** Set or clear a peeking edge group's content size (called by the
+     *  auto-hide service); does nothing for any other group. */
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: Size | undefined
+    ): void {
+        if (this._edgeGroupService?.includes(group)) {
+            group.model.setContentSizeOverride(size);
+        }
     }
 
     /**
