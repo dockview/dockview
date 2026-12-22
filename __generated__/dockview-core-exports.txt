@@ -211,6 +211,7 @@ IViewSize
 IWatermarkPanelProps
 IWatermarkRenderer
 InvisibleSizing
+KeepAliveOptions
 KeyboardNavigationOptions
 LayoutChangeEvent
 LayoutChangeReason

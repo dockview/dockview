@@ -10,6 +10,8 @@ DndCompassModule
 DndCompassService
 ILicenseHost
 ILicenseService
+KeepAliveModule
+KeepAliveService
 KeyboardDockingModule
 KeyboardDockingService
 KeyboardNavigationModule
