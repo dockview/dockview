@@ -345,7 +345,10 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            this._host.fromJSON(snapshot, { reuseExistingPanels: true });
+            this._host.fromJSON(snapshot, {
+                reuseExistingPanels: true,
+                keepEdgeGroupAutoHide: true,
+            });
             // The applied layout is the new resting state; its trailing layout
             // ping is a settle, not a resize.
             this._baseline = snapshot;

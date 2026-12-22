@@ -52,6 +52,22 @@ describe('fromJSON restores an edge group auto-hide flag', () => {
         dockview.dispose();
     });
 
+    test('a restore that keeps edge group auto-hide leaves the live flag', () => {
+        const dockview = createComponent();
+        const edge = dockview.addEdgeGroup('left', {
+            id: 'left-group',
+            autoHide: true,
+        });
+
+        dockview.fromJSON(savedLayout(false), {
+            reuseExistingPanels: true,
+            keepEdgeGroupAutoHide: true,
+        });
+
+        expect(edge.isAutoHide()).toBe(true);
+        dockview.dispose();
+    });
+
     test('the saved value wins over the addEdgeGroup value', () => {
         const dockview = createComponent();
         const edge = dockview.addEdgeGroup('left', {

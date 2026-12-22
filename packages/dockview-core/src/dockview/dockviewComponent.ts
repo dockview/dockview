@@ -122,6 +122,7 @@ import {
     ITabGroupChipsHost,
     IPinnedTabsService,
     IAdvancedOverflowService,
+    FromJSONOptions,
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
 import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
@@ -4156,10 +4157,7 @@ export class DockviewComponent
         return shellSerialized;
     }
 
-    fromJSON(
-        data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
-    ): void {
+    fromJSON(data: SerializedDockview, options?: FromJSONOptions): void {
         // One 'load' transaction for the whole deserialization; the many
         // nested add/remove mutations join it via the depth counter.
         this.mutation('load', () => this._doFromJSON(data, options));
@@ -4167,7 +4165,7 @@ export class DockviewComponent
 
     private _doFromJSON(
         data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
+        options?: FromJSONOptions
     ): void {
         // Cancel any popout-restoration timers queued by a previous fromJSON
         // that haven't fired yet. The cancel path also disposes orphan groups
@@ -4467,7 +4465,8 @@ export class DockviewComponent
                     data.edgeGroups,
                     panels,
                     existingPanels,
-                    temporaryGroups
+                    temporaryGroups,
+                    !!options?.keepEdgeGroupAutoHide
                 );
             }
 
@@ -4592,7 +4591,8 @@ export class DockviewComponent
          * by id exactly as a grid panel is. Empty on the ordinary restore path.
          */
         existingPanels: Map<string, IDockviewPanel>,
-        temporaryGroups: Map<string, DockviewGroupPanel>
+        temporaryGroups: Map<string, DockviewGroupPanel>,
+        keepAutoHide: boolean
     ): void {
         const edgeService = assertModule(
             this._edgeGroupService,
@@ -4605,9 +4605,7 @@ export class DockviewComponent
 
         // Auto-create edge groups for positions in the serialized state that
         // don't already have a group registered (e.g. when fromJSON is called
-        // before the user has called addEdgeGroup). A group already registered
-        // takes its auto-hide flag from the saved layout; a missing value
-        // clears the override, so the edge follows `autoHideEdgeGroups`.
+        // before the user has called addEdgeGroup).
         for (const _position of [
             'top',
             'bottom',
@@ -4618,10 +4616,20 @@ export class DockviewComponent
             if (!fixedData) {
                 continue;
             }
-            const existing = edgeService.get(_position);
-            if (existing) {
-                if (edgeService.isAutoHide(existing) !== fixedData.autoHide) {
-                    this.setEdgeGroupAutoHide(existing, fixedData.autoHide);
+            const existingGroup = edgeService.get(_position);
+            if (existingGroup) {
+                // It takes its auto-hide flag from the saved layout, where a
+                // missing value clears the override so the edge follows
+                // `autoHideEdgeGroups`. Its `autoReveal` and size limits are
+                // its own and are left alone.
+                if (
+                    !keepAutoHide &&
+                    edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
+                ) {
+                    this.setEdgeGroupAutoHide(
+                        existingGroup,
+                        fixedData.autoHide
+                    );
                 }
             } else {
                 const groupState = fixedData.group as

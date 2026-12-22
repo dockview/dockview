@@ -232,6 +232,17 @@ export interface IAdvancedDnDService extends IDisposable {
 // --- LayoutHistory ---
 
 /**
+ * The options `fromJSON` takes from inside dockview.
+ * @internal
+ */
+export interface FromJSONOptions {
+    reuseExistingPanels: boolean;
+    /** Keep each existing edge group's auto-hide flag. Undo and redo restore
+     *  the layout, and a runtime auto-hide toggle is not part of it. */
+    keepEdgeGroupAutoHide?: boolean;
+}
+
+/**
  * The narrow surface the layout-history service needs from the host
  * (`DockviewComponent`). It reads/writes whole-layout snapshots and listens to
  * the mutation-transaction boundary, the only place a *pre-image* can be taken
@@ -242,10 +253,7 @@ export interface IAdvancedDnDService extends IDisposable {
 export interface ILayoutHistoryHost {
     readonly options: DockviewComponentOptions;
     toJSON(): SerializedDockview;
-    fromJSON(
-        data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
-    ): void;
+    fromJSON(data: SerializedDockview, options?: FromJSONOptions): void;
     /** Fires before a structural mutation; used to capture the pre-image. */
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
