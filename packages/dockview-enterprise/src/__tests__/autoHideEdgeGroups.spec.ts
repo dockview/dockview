@@ -676,6 +676,35 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
+        test('Enter on a tab closes a context menu opened on it, and peeks', () => {
+            const d = make(true, { getTabContextMenuItems: () => ['close'] });
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+            fireEvent.contextMenu(tab);
+            expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: 'Enter' });
+            expect(notCancelled).toBe(true);
+            expect(document.querySelector('.dv-context-menu')).toBeNull();
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
+
+        test('Space on a tab is default-prevented and peeks', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: ' ' });
+            expect(notCancelled).toBe(false);
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
+
         test('Escape returns focus to the tab', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);

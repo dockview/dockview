@@ -100,10 +100,10 @@ class EdgeGroupController extends CompositeDisposable {
             this._toggle(panel);
         };
         // Enter/Space on a focused tab is the keyboard equivalent of a click.
-        // Capture phase like the click, so it runs before core's tab keydown,
-        // which activates the tab on Enter/Space. Like core, it acts
-        // only on a key pressed on the tab itself: anything focused inside
-        // the tab (an input, the close button) handles its own keys.
+        // Capture phase like the click, so it peeks before core's tab keydown
+        // activates the tab. Like core, it acts only on a key pressed on the
+        // tab itself: anything focused inside the tab (an input, the close
+        // button) handles its own keys.
         const onKeyDown = (e: Event): void => {
             const ke = e as KeyboardEvent;
             if (ke.defaultPrevented || (ke.key !== 'Enter' && ke.key !== ' ')) {
@@ -116,7 +116,11 @@ class EdgeGroupController extends CompositeDisposable {
             if (!panel || !this._gate()) {
                 return;
             }
-            ke.preventDefault();
+            // Only Space is default-prevented, as in core: Enter has no
+            // default on a tab, and an open popover closes on it.
+            if (ke.key === ' ') {
+                ke.preventDefault();
+            }
             this._toggle(panel);
         };
         strip.addEventListener('click', onClick, true);

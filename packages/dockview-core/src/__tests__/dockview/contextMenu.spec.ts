@@ -2490,4 +2490,26 @@ describe('tab context menu and Enter on the focused tab', () => {
         dockview.dispose();
         container.remove();
     });
+
+    test('Space on a tab is default-prevented and Enter is not', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+        const tab = present(
+            dockview.element.querySelector<HTMLElement>(
+                '.dv-tab[aria-label="p1"]'
+            )
+        );
+
+        expect(fireEvent.keyDown(tab, { key: ' ' })).toBe(false);
+        expect(fireEvent.keyDown(tab, { key: 'Enter' })).toBe(true);
+
+        dockview.dispose();
+        container.remove();
+    });
 });
