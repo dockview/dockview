@@ -45,6 +45,29 @@ function savedLayout(
 }
 
 describe('edge group pinned tab position', () => {
+    test('a change pings onDidLayoutChange, so a saved layout picks it up', async () => {
+        const dockview = createComponent();
+        const edge = dockview.addEdgeGroup('left', { id: 'left-group' });
+        await Promise.resolve();
+        const pings: string[][] = [];
+        dockview.onDidLayoutChange((e) => pings.push([...e.reasons]));
+
+        edge.setPinnedTabPosition('edge');
+        await Promise.resolve();
+        edge.setPinnedTabPosition('edge');
+        const group = dockview.getEdgeGroupPanel('left');
+        if (!group) {
+            throw new Error('no left edge group');
+        }
+        dockview.setEdgeGroupAutoHide(group, true);
+        await Promise.resolve();
+        dockview.setEdgeGroupAutoHide(group, true);
+        await Promise.resolve();
+
+        expect(pings).toEqual([['edgeGroupSettings'], ['edgeGroupSettings']]);
+        dockview.dispose();
+    });
+
     test('a group setting wins over the option, and undefined clears it', () => {
         const dockview = createComponent({ pinnedTabPosition: 'edge' });
         const edge = dockview.addEdgeGroup('left', { id: 'left-group' });
@@ -130,13 +153,17 @@ describe('edge group pinned tab position', () => {
         dockview.dispose();
     });
 
-    test('a title bar height is taken off the content box', () => {
+    test('a title bar is mounted, and its height taken off the content box', () => {
         const dockview = createComponent();
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
         const renderer = panel.view.content as TestPanel;
         const group = panel.group;
+        const bar = document.createElement('div');
 
-        group.model.setTitleBarHeight(28);
+        group.model.setTitleBar({ element: bar, height: 28 });
+        expect(bar.parentElement).toBe(group.element);
+        expect(bar.style.height).toBe('28px');
+        expect(group.element.classList).toContain('dv-edge-tool-window');
         group.layout(400, 300);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 272 });
 
@@ -144,12 +171,14 @@ describe('edge group pinned tab position', () => {
         group.layout(400, 300);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 272 });
 
-        group.model.setTitleBarHeight(0);
+        group.model.setTitleBar(undefined);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 300 });
+        expect(bar.isConnected).toBe(false);
+        expect(group.element.classList).not.toContain('dv-edge-tool-window');
         dockview.dispose();
     });
 
-    test('setEdgeGroupTitleBarHeight applies only to edge groups', () => {
+    test('setEdgeGroupTitleBar applies only to edge groups', () => {
         const dockview = createComponent();
         const gridPanel = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
@@ -158,14 +187,15 @@ describe('edge group pinned tab position', () => {
             component: 'default',
             position: { referenceGroup: 'edge' },
         });
-        const gridSpy = jest.spyOn(gridPanel.group.model, 'setTitleBarHeight');
-        const edgeSpy = jest.spyOn(edgePanel.group.model, 'setTitleBarHeight');
+        const gridSpy = jest.spyOn(gridPanel.group.model, 'setTitleBar');
+        const edgeSpy = jest.spyOn(edgePanel.group.model, 'setTitleBar');
+        const bar = { element: document.createElement('div'), height: 28 };
 
-        dockview.setEdgeGroupTitleBarHeight(gridPanel.group, 28);
-        dockview.setEdgeGroupTitleBarHeight(edgePanel.group, 28);
+        dockview.setEdgeGroupTitleBar(gridPanel.group, bar);
+        dockview.setEdgeGroupTitleBar(edgePanel.group, bar);
 
         expect(gridSpy).not.toHaveBeenCalled();
-        expect(edgeSpy).toHaveBeenCalledWith(28);
+        expect(edgeSpy).toHaveBeenCalledWith(bar);
         dockview.dispose();
     });
 });

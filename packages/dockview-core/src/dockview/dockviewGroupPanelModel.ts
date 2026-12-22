@@ -333,7 +333,7 @@ export class DockviewGroupPanelModel
     private _locked: DockviewGroupPanelLocked = false;
     private _headerPosition: DockviewHeaderPosition | undefined;
     private _headerDirection: DockviewHeaderDirection | undefined;
-    private _titleBarHeight = 0;
+    private _titleBar: { element: HTMLElement; height: number } | undefined;
     private _location: DockviewGroupLocation = { type: 'grid' };
     /**
      * The header (`dv-tabs-and-actions-container`) extent along its occupied
@@ -1853,16 +1853,25 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Reserve `height` px above the content for a title bar mounted
-     * outside the header (the pinned auto-hide tool window's), so panels and
-     * `always` overlays are laid out in the content box below it.
+     * Mount a title bar `height` px tall above the content (the pinned
+     * auto-hide tool window's), or remove it with `undefined`. The group is
+     * laid out as a grid with the bar between the tabs and the content, and
+     * panels and `always` overlays get the content box below it.
      * @internal
      */
-    setTitleBarHeight(height: number): void {
-        if (height === this._titleBarHeight) {
+    setTitleBar(
+        bar: { element: HTMLElement; height: number } | undefined
+    ): void {
+        if (bar?.element === this._titleBar?.element) {
             return;
         }
-        this._titleBarHeight = height;
+        this._titleBar?.element.remove();
+        this._titleBar = bar;
+        this.container.classList.toggle('dv-edge-tool-window', !!bar);
+        if (bar) {
+            bar.element.style.height = `${bar.height}px`;
+            this.container.appendChild(bar.element);
+        }
         if (this.panels.length > 0) {
             this.layoutContent();
         }
@@ -1914,7 +1923,7 @@ export class DockviewGroupPanelModel
                 0,
                 this._height -
                     (horizontal ? headerSize : 0) -
-                    this._titleBarHeight
+                    (this._titleBar?.height ?? 0)
             ),
         };
     }

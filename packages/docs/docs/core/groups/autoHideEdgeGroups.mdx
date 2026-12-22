@@ -88,6 +88,38 @@ A pinned group puts its tabs at the bottom by default. Set `edgeGroupPeek.pinned
 - **Top:** the tabs sit along the top edge, with the title bar below them.
 - **Bottom:** the same as `'bottom'`.
 
+<FrameworkSpecific framework="React">
+```tsx
+<DockviewReact
+    autoHideEdgeGroups={true}
+    edgeGroupPeek={{ pinnedTabPosition: 'edge' }}
+    onReady={onReady}
+    components={components}
+/>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework="Vue">
+```vue
+<dockview-vue
+    :auto-hide-edge-groups="true"
+    :edge-group-peek="{ pinnedTabPosition: 'edge' }"
+    @ready="onReady"
+/>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework="Angular">
+```html
+<dockview-angular
+    [autoHideEdgeGroups]="true"
+    [edgeGroupPeek]="{ pinnedTabPosition: 'edge' }"
+    (ready)="onReady($event)"
+></dockview-angular>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework="JavaScript">
 ```ts
 const api = createDockview(element, {
     autoHideEdgeGroups: true,
@@ -95,6 +127,7 @@ const api = createDockview(element, {
     createComponent,
 });
 ```
+</FrameworkSpecific>
 
 A single group can override the option with `pinnedTabPosition` on `addEdgeGroup`, or at runtime with `setPinnedTabPosition`. Pass `undefined` to go back to the option. Changing either while a group is pinned moves its tabs straight away.
 
@@ -162,11 +195,7 @@ Each edge group's `api` exposes its peek state alongside the existing collapse s
 
 <DocRef
     declaration="DockviewGroupPanelApi"
-    methods={[
-        'isPeeking',
-        'onDidPeekChange',
-        'isAutoHide',
-    ]}
+    methods={['isPeeking', 'onDidPeekChange', 'isAutoHide']}
 />
 
 ```ts

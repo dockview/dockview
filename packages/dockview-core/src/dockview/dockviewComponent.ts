@@ -3972,14 +3972,14 @@ export class DockviewComponent
         }
     }
 
-    /** Set or clear a pinned edge group's title bar height (called by the
+    /** Mount or remove a pinned edge group's title bar (called by the
      *  auto-hide service); does nothing for any other group. */
-    setEdgeGroupTitleBarHeight(
+    setEdgeGroupTitleBar(
         group: DockviewGroupPanel,
-        height: number
+        bar: { element: HTMLElement; height: number } | undefined
     ): void {
         if (this._edgeGroupService?.includes(group)) {
-            group.model.setTitleBarHeight(height);
+            group.model.setTitleBar(bar);
         }
     }
 
@@ -4013,8 +4013,12 @@ export class DockviewComponent
         if (!service?.includes(group)) {
             return;
         }
+        const changed = service.isAutoHide(group) !== value;
         service.setAutoHide(group, value);
         this._onDidEdgeGroupAutoHideChange.fire(group);
+        if (changed) {
+            this.fireLayoutChange('edgeGroupSettings');
+        }
     }
 
     /**
@@ -4048,6 +4052,7 @@ export class DockviewComponent
         }
         service.setPinnedTabPosition(group, value);
         this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     private updateDragAndDropState(): void {
