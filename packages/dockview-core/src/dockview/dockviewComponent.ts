@@ -197,6 +197,20 @@ function logFailedPopout(failure: PopoutWindowFailure): void {
     }
 }
 
+/**
+ * Panels in an order safe to remove one by one: each group's active panel
+ * last. A group opens another panel when its active one is removed, which
+ * would show a panel only to remove it.
+ */
+function activeLast(panels: readonly IDockviewPanel[]): IDockviewPanel[] {
+    const isActive = (panel: IDockviewPanel) =>
+        panel.group.activePanel === panel;
+    return [
+        ...panels.filter((panel) => !isActive(panel)),
+        ...panels.filter(isActive),
+    ];
+}
+
 function buildTabGroupColorPalette(options: {
     tabGroupColors?: DockviewTabGroupColorEntry[];
     tabGroupAccent?: 'palette' | 'off';
@@ -4268,10 +4282,12 @@ export class DockviewComponent
              * Visible, always-rendered panels need individual staging groups
              * to remain active. Other visible panels share a staging group,
              * and hidden panels share one that reports itself hidden. Hidden
-             * panels are moved first, so their own groups never open them in
-             * place of a visible panel that left. Either way a hidden panel
-             * never reads as shown (a lazy panel would create its content).
-             * The staging groups are excluded from the layout clear below.
+             * panels move first, then the panels the new layout drops are
+             * removed, then the visible panels move: a group opens another
+             * panel when its active one leaves, and this order leaves it
+             * none to open. So no hidden panel ever reads as shown (a lazy
+             * panel would create its content). The staging groups are
+             * excluded from the layout clear below.
              */
             const newPanels = Object.keys(data.panels);
             let sharedTemporaryGroup: DockviewGroupPanel | undefined;
@@ -4356,26 +4372,33 @@ export class DockviewComponent
                     }
                 }
 
+                const stage = (staged: typeof stagedPanels) =>
+                    this.movingLock(() => {
+                        for (const { panel, temporaryGroup } of staged) {
+                            this.moveGroupOrPanel({
+                                from: {
+                                    groupId: panel.api.group.api.id,
+                                    panelId: panel.api.id,
+                                },
+                                to: {
+                                    group: temporaryGroup,
+                                    position: 'center',
+                                },
+                                keepEmptyGroups: true,
+                            });
+                        }
+                    });
                 const isHidden = (staged: { temporaryGroup: unknown }) =>
                     staged.temporaryGroup === hiddenTemporaryGroup;
-                this.movingLock(() => {
-                    [
-                        ...stagedPanels.filter(isHidden),
-                        ...stagedPanels.filter((staged) => !isHidden(staged)),
-                    ].forEach(({ panel, temporaryGroup }) => {
-                        this.moveGroupOrPanel({
-                            from: {
-                                groupId: panel.api.group.api.id,
-                                panelId: panel.api.id,
-                            },
-                            to: {
-                                group: temporaryGroup,
-                                position: 'center',
-                            },
-                            keepEmptyGroups: true,
-                        });
-                    });
-                });
+
+                stage(stagedPanels.filter(isHidden));
+                const dropped = this.panels.filter(
+                    (panel) => !existingPanels.has(panel.api.id)
+                );
+                for (const panel of activeLast(dropped)) {
+                    this.removePanel(panel, { removeEmptyGroup: false });
+                }
+                stage(stagedPanels.filter((staged) => !isHidden(staged)));
 
                 this.clear();
             } catch (err) {
@@ -4927,8 +4950,7 @@ export class DockviewComponent
         for (const group of groups) {
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself
-                const panels = [...group.panels];
-                for (const panel of panels) {
+                for (const panel of activeLast(group.panels)) {
                     this.removePanel(panel, { removeEmptyGroup: false });
                 }
                 continue;
@@ -5852,10 +5874,8 @@ export class DockviewComponent
             return group;
         }
 
-        const panels = [...group.panels]; // reassign since group panels will mutate
-
         if (!options?.skipDispose) {
-            for (const panel of panels) {
+            for (const panel of activeLast(group.panels)) {
                 this.removePanel(panel, {
                     removeEmptyGroup: false,
                     skipDispose: options?.skipDispose ?? false,

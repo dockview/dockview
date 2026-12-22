@@ -2864,6 +2864,69 @@ describe('dockviewComponent', () => {
             dockview.dispose();
         });
 
+        test('removing a group or clearing shows none of its hidden panels', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 1000);
+            for (const id of ['a', 'b', 'c']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+            dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+            for (const id of ['x', 'y', 'z']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'x',
+                    position: { referenceGroup: 'edge' },
+                });
+            }
+            const shown: string[] = [];
+            for (const id of ['b', 'c', 'y', 'z']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange(
+                        (e) => e.isVisible && shown.push(id)
+                    );
+            }
+
+            dockview.clear();
+
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('reuseExistingPanels shows no panel the layout drops', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'a', component: 'default' });
+            const json = dockview.toJSON();
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                inactive: true,
+            });
+            const shown: boolean[] = [];
+            b.api.onDidVisibilityChange((e) => shown.push(e.isVisible));
+            const removed: string[] = [];
+            dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+
+            dockview.fromJSON(json, { reuseExistingPanels: true });
+
+            expect(shown).toEqual([]);
+            expect(removed).toEqual(['b']);
+            expect(dockview.panels.map((panel) => panel.id)).toEqual(['a']);
+            dockview.dispose();
+        });
+
         test('reuseExistingPanels replaces panel params rather than merging', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent(options) {

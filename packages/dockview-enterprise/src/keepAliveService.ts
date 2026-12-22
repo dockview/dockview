@@ -118,7 +118,10 @@ export class KeepAliveService implements IContentLifecycleService {
         if (!lazy) {
             this.clearTimer(entry);
             this.createPending(entry);
-        } else if (!entry.panel.api.isVisible) {
+        } else if (entry.panel.api.isVisible) {
+            // shown without content the app's deferContent held back
+            this.create(entry);
+        } else {
             this.hidden(entry);
         }
     }
@@ -174,6 +177,19 @@ export class KeepAliveService implements IContentLifecycleService {
         entry.pending = true;
     }
 
+    /**
+     * A tab switch reports its panels in tab order, so the panel being shown
+     * can still read as hidden while the one leaving is reported: it is
+     * already its visible group's active panel.
+     */
+    private isHidden(panel: IDockviewPanel): boolean {
+        const group = panel.api.group;
+        return (
+            !panel.api.isVisible &&
+            !(group.activePanel === panel && group.api.isVisible)
+        );
+    }
+
     private isReleasable(panel: IDockviewPanel): boolean {
         return panel.api.renderer === 'lazy' && panel.api.isContentCreated;
     }
@@ -186,7 +202,7 @@ export class KeepAliveService implements IContentLifecycleService {
         const hidden = [...this.entries.values()]
             .filter(
                 (entry) =>
-                    !entry.panel.api.isVisible && this.isReleasable(entry.panel)
+                    this.isHidden(entry.panel) && this.isReleasable(entry.panel)
             )
             .sort((a, b) => a.lastHidden - b.lastHidden);
         for (const entry of hidden.slice(0, Math.max(0, hidden.length - max))) {

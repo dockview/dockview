@@ -310,6 +310,19 @@ describe('KeepAlive: release', () => {
         }
     });
 
+    test('switching tabs never releases the panel being shown', () => {
+        const dockview = create({ keepAlive: { maxHidden: 1 } });
+        tabs(dockview, ['a', 'b']);
+
+        show(dockview, 'b');
+        show(dockview, 'a');
+        show(dockview, 'b');
+
+        expect(created('b')).toBe(1);
+        expect(mounted()).toEqual(['a', 'b']);
+        dockview.dispose();
+    });
+
     test('lowering maxHidden with updateOptions releases straight away', () => {
         const dockview = create({ keepAlive: { maxHidden: 5 } });
         tabs(dockview, ['a', 'b', 'c']);
@@ -549,6 +562,22 @@ describe('KeepAlive: leaving lazy', () => {
         dockview.dispose();
     });
 
+    test("a shown panel the app's deferContent held back is created on turning lazy", () => {
+        const dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: (o) => new Part(o.id),
+            defaultRenderer: 'always',
+            deferContent: () => true,
+        });
+        dockview.layout(1000, 800);
+        tabs(dockview, ['a', 'b']);
+        expect(mounted()).toEqual([]);
+
+        dockview.updateOptions({ defaultRenderer: 'lazy' });
+
+        expect(mounted()).toEqual(['a']);
+        dockview.dispose();
+    });
+
     test("leaving lazy does not create content the app's deferContent kept back", () => {
         const dockview = new DockviewComponent(document.createElement('div'), {
             createComponent: (o) => new Part(o.id),
@@ -644,6 +673,42 @@ describe('KeepAlive: saved layouts', () => {
 
         expect(mounted()).toEqual(['a']);
         expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(false);
+        dockview.dispose();
+    });
+
+    test('reuse creates no panel the restored layout drops', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'a', component: 'x' });
+        const json = dockview.toJSON();
+        dockview.addPanel({ id: 'b', component: 'x', inactive: true });
+
+        dockview.fromJSON(json, { reuseExistingPanels: true });
+
+        expect(created('b')).toBe(0);
+        expect(mounted()).toEqual(['a']);
+        dockview.dispose();
+    });
+
+    test('a new layout creates none of the panels it replaces', () => {
+        const dockview = create();
+        tabs(dockview, ['a', 'b', 'c']);
+        dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+        for (const id of ['x', 'y', 'z']) {
+            dockview.addPanel({
+                id,
+                component: 'x',
+                inactive: id !== 'x',
+                position: { referenceGroup: 'edge' },
+            });
+        }
+        expect(mounted()).toEqual(['a', 'x']);
+
+        dockview.fromJSON(withCollapsedEdge());
+        dockview.clear();
+
+        for (const id of ['b', 'c', 'y', 'z']) {
+            expect([id, created(id)]).toEqual([id, 0]);
+        }
         dockview.dispose();
     });
 
