@@ -226,7 +226,7 @@ describe('pinned tab position of auto-hide edge groups', () => {
         dockview.dispose();
     });
 
-    test('restoring a collapsed layout onto a pinned group moves its tabs once', () => {
+    test('restoring a collapsed layout onto a pinned group puts its strip back on its edge', () => {
         const source = make();
         addEdge(source, 'top');
         const json = source.toJSON();
@@ -252,7 +252,6 @@ describe('pinned tab position of auto-hide edge groups', () => {
         expect(group?.api.isCollapsed()).toBe(true);
         expect(group?.api.getHeaderPosition()).toBe('top');
         expect(group?.api.getPinnedTabPosition()).toBe('bottom');
-        // only the collapse putting the strip back on its edge
         expect(moves).toEqual(['top']);
         dockview.dispose();
     });
