@@ -21,6 +21,7 @@ import {
     DockviewWillShowOverlayLocationEvent,
 } from './events';
 import { IViewSize } from '../gridview/gridview';
+import { LayoutPriority } from '../splitview/splitview';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import {
     IPanel,
@@ -87,6 +88,12 @@ interface CoreGroupOptions {
     constraints?: Partial<Constraints>;
     initialWidth?: number;
     initialHeight?: number;
+    /**
+     * How the group shares in space changes within the grid. A group with
+     * `LayoutPriority.Fill` takes all the space the groups beside it leave,
+     * and they keep their sizes when the layout is resized.
+     */
+    priority?: LayoutPriority;
 }
 
 export interface GroupOptions extends CoreGroupOptions {
@@ -1509,6 +1516,10 @@ export class DockviewGroupPanelModel
 
         if (this.headerPosition !== 'top') {
             result.headerPosition = this.headerPosition;
+        }
+
+        if (this.groupPanel?.priority !== undefined) {
+            result.priority = this.groupPanel.priority;
         }
 
         if (this._tabGroups.length > 0) {

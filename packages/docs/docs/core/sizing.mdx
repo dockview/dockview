@@ -153,6 +153,27 @@ Under a proportional layout a hidden group keeps its share of the row or column
 too: the size it comes back at when shown follows the container while it is
 hidden, rather than being the pixel size it had when it was hidden.
 
+## Keeping groups at a fixed size
+
+Give a group `LayoutPriority.Fill` to have it take all the space the groups
+beside it leave. Those groups then keep their sizes when the container is
+resized, or when a group is added, removed, hidden or shown. This suits a main
+area with side and bottom panels around it.
+
+```ts
+// when the group is created
+api.addGroup({ direction: 'right', priority: LayoutPriority.Fill });
+
+// or on an existing group
+panel.group.api.priority = LayoutPriority.Fill;
+```
+
+Several `Fill` groups in one row or column share the space in proportion to
+their sizes. When a `Fill` group reaches its minimum or maximum size, the other
+groups give or take the rest; they return to their sizes once there is room.
+While the `Fill` group is hidden the layout behaves as if it had no priority.
+The priority is saved with the layout.
+
 ## Hiding and showing groups
 
 When a group is hidden with `setVisible(false)`, the room it frees goes to the

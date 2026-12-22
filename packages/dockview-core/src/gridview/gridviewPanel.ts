@@ -70,6 +70,15 @@ export abstract class GridviewPanel<
         return this._priority;
     }
 
+    set priority(value: LayoutPriority | undefined) {
+        if (this._priority === value) {
+            return;
+        }
+        this._priority = value;
+        // the containing branches cache a priority derived from their children
+        this._onDidChange.fire(undefined);
+    }
+
     get snap(): boolean {
         return this._snap;
     }

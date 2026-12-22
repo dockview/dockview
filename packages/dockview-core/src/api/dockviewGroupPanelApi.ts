@@ -12,6 +12,7 @@ import {
     DockviewHeaderPosition,
 } from '../dockview/options';
 import { Emitter, Event } from '../events';
+import { LayoutPriority } from '../splitview/splitview';
 import {
     GridviewPanelApi,
     GridviewPanelApiImpl,
@@ -82,6 +83,13 @@ export interface DockviewGroupPanelApi extends GridviewPanelApi {
      * - `'no-drop-target'`: all drop zones are disabled for this group.
      */
     locked: DockviewGroupPanelLocked;
+    /**
+     * How this group shares in space changes within the grid. With
+     * `LayoutPriority.Fill` it takes all the space the groups beside it
+     * leave, and they keep their sizes when the layout is resized. No effect
+     * on an edge group.
+     */
+    priority: LayoutPriority | undefined;
     /**
      * If you require the Window object
      */
@@ -206,6 +214,20 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             throw new Error(NOT_INITIALIZED_MESSAGE);
         }
         this._group.locked = value;
+    }
+
+    get priority(): LayoutPriority | undefined {
+        if (!this._group) {
+            throw new Error(NOT_INITIALIZED_MESSAGE);
+        }
+        return this._group.priority;
+    }
+
+    set priority(value: LayoutPriority | undefined) {
+        if (!this._group) {
+            throw new Error(NOT_INITIALIZED_MESSAGE);
+        }
+        this._group.priority = value;
     }
 
     constructor(

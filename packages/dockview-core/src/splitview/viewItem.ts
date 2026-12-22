@@ -5,6 +5,12 @@ import { IView, LayoutPriority } from './splitview';
 export class ViewItem {
     private _size: number;
     private _cachedVisibleSize: number | undefined = undefined;
+    /**
+     * The size the view was last given other than by a container resize. A
+     * splitview with a `LayoutPriority.Fill` view lays out from it, so that a
+     * view squeezed by a small container gets its size back.
+     */
+    settledSize: number | undefined = undefined;
 
     /**
      * The geometry styles last written to `container` by `layoutViews`. Sizes
@@ -130,6 +136,8 @@ export class ViewItem {
      * Rescales the size, or the cached size while hidden, by `factor`.
      */
     scale(factor: number): void {
+        this.settledSize = undefined;
+
         if (this._cachedVisibleSize !== undefined) {
             // a hidden view keeps at least a pixel to come back to
             this._cachedVisibleSize = Math.max(
