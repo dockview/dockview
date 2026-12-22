@@ -5666,13 +5666,18 @@ export class DockviewComponent
                     );
                 }
             } else {
-                const group = this.orthogonalize(
-                    directionToPosition(<Direction>options.direction),
-                    options
+                const position = directionToPosition(
+                    <Direction>options.direction
                 );
+                const { along, across } = splitEdgeSize(position, {
+                    width: options.initialWidth,
+                    height: options.initialHeight,
+                });
+                const group = this.orthogonalize(position, options, along);
                 if (!options.skipSetActive) {
                     this.doSetGroupAndPanelActive(group);
                 }
+                group.api.setSize(across);
                 return group;
             }
 

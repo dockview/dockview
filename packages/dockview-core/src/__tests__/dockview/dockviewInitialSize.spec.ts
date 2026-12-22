@@ -263,6 +263,33 @@ describe('group.api.setSize and absolute adds take space from the neighbours (DV
         expect(widths(dockview)).toEqual({ A: 1000 });
     });
 
+    test('addGroup to the left edge with initialWidth takes from the first group', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        const added = dockview.addGroup({
+            direction: 'left',
+            initialWidth: 100,
+        });
+        expect(added.api.width).toBe(100);
+        // the same as addPanel to the left edge
+        expect(
+            ['A', 'B', 'C'].map((id) => group(dockview, id).api.width)
+        ).toEqual([200, 400, 300]);
+    });
+
+    test('addGroup to the bottom edge with initialHeight keeps the row', () => {
+        const dockview = create();
+        row(dockview, 300, 300);
+        const added = dockview.addGroup({
+            direction: 'below',
+            initialHeight: 200,
+        });
+        expect(added.api.height).toBe(200);
+        expect(
+            ['A', 'B', 'C'].map((id) => group(dockview, id).api.width)
+        ).toEqual([300, 400, 300]);
+    });
+
     test('an add within a middle group with initialWidth changes the group after it', () => {
         const dockview = create();
         row4(dockview);
