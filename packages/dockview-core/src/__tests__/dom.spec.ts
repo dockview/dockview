@@ -566,6 +566,13 @@ describe('isNestedControl', () => {
         );
     });
 
+    test('a comment beside the control is not content', () => {
+        const container = tab('<div><button>Title</button><!--v-if--></div>');
+        expect(
+            isNestedControl(container.querySelector('button'), container)
+        ).toBe(false);
+    });
+
     test('a target outside the container is not nested', () => {
         const container = tab('<div><span>Title</span></div>');
         const outside = tab('<div><span>x</span><button></button></div>');

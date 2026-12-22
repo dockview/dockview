@@ -382,6 +382,9 @@ describe('accessibility: keyboard docking', () => {
         });
 
         expect(region().textContent).toBe('That move is not allowed.');
+        expect(
+            container.querySelector('.dv-keyboard-docking-hint')?.textContent
+        ).toBe('That move is not allowed.');
         expect(dockview.floatingGroups).toHaveLength(0);
         // the move goes on, so another target can be picked
         expect(container.querySelector('[data-dv-kbd-moving]')).not.toBeNull();

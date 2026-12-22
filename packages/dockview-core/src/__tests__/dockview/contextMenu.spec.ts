@@ -93,6 +93,7 @@ describe('ContextMenuController', () => {
             controller.show(makePanel(), makeGroup(), event);
 
             expect(spy).toHaveBeenCalled();
+            expect(event.defaultPrevented).toBe(true);
         });
 
         test('does not call event.preventDefault() when no callback provided', () => {
@@ -440,6 +441,7 @@ describe('ContextMenuController', () => {
                 const event = dispatchContextMenu(chip);
                 controller.showForChip(fromPartial({}), peekingGroup(), event);
 
+                expect(event.defaultPrevented).toBe(true);
                 expect(openPopover).toHaveBeenCalledWith(
                     expect.any(HTMLElement),
                     expect.objectContaining({

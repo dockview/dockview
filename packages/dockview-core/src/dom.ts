@@ -850,7 +850,8 @@ export function isNestedControl(
         return false;
     }
     // Climb to the content root (`container`'s child): any wrapper on the way
-    // that holds something besides the control makes it nested.
+    // that holds another element or non-blank text makes it nested. Comments
+    // don't count: frameworks leave them as anchors (Vue `v-if`, Angular `@if`).
     let node = control;
     while (node.parentElement && node.parentElement !== container) {
         const parent: Element = node.parentElement;
@@ -859,7 +860,8 @@ export function isNestedControl(
             (sibling) =>
                 sibling !== child &&
                 (sibling.nodeType === Node.ELEMENT_NODE ||
-                    !!sibling.textContent?.trim())
+                    (sibling.nodeType === Node.TEXT_NODE &&
+                        !!sibling.textContent?.trim()))
         );
         if (hasSibling) {
             return true;

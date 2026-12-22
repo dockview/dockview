@@ -98,8 +98,10 @@ function tidySeparators(menuEl: HTMLElement): boolean {
             el.remove();
         }
     }
-    while (isSeparator(menuEl.lastElementChild)) {
-        menuEl.lastElementChild?.remove();
+    let last = menuEl.lastElementChild;
+    while (last && isSeparator(last)) {
+        last.remove();
+        last = menuEl.lastElementChild;
     }
     return menuEl.childElementCount > 0;
 }
