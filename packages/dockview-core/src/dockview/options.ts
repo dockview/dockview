@@ -826,14 +826,16 @@ export interface PinnedTabsOptions {
 
 export interface KeepAliveOptions {
     /**
-     * Keep the content of at most this many hidden panels, releasing the
-     * least recently shown first. Applied again straight away when changed
-     * with `updateOptions`.
+     * Keep the content of at most this many hidden panels, releasing the one
+     * hidden longest ago first. Applied again straight away when changed with
+     * `updateOptions`.
      */
     maxHidden?: number;
     /**
      * Release a hidden panel's content once it has been hidden this long, in
-     * milliseconds. A change applies to panels hidden after it.
+     * milliseconds. A change applies to panels hidden after it. A value over
+     * 2147483647 (about 24.8 days), the longest timer browsers allow, never
+     * releases.
      */
     maxHiddenMs?: number;
 }

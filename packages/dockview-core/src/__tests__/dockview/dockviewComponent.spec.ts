@@ -2831,6 +2831,39 @@ describe('dockviewComponent', () => {
     });
 
     describe('serialization', () => {
+        test.each([
+            'onlyWhenVisible',
+            'always',
+        ] as const)('reuseExistingPanels never shows a hidden %s panel', (renderer) => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+                defaultRenderer: renderer,
+            });
+            dockview.layout(1000, 1000);
+            for (const id of ['a', 'b', 'c']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+            const shown: string[] = [];
+            for (const id of ['b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange(
+                        (e) => e.isVisible && shown.push(id)
+                    );
+            }
+
+            dockview.fromJSON(dockview.toJSON(), { reuseExistingPanels: true });
+
+            expect(shown).toEqual([]);
+            expect(dockview.getGroupPanel('a')?.api.isVisible).toBe(true);
+            dockview.dispose();
+        });
+
         test('reuseExistingPanels replaces panel params rather than merging', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent(options) {

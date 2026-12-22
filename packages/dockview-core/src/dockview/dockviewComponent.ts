@@ -4266,11 +4266,16 @@ export class DockviewComponent
         if (options?.reuseExistingPanels) {
             /**
              * Visible, always-rendered panels need individual staging groups
-             * to remain active. Other reused panels can share a staging group.
+             * to remain active. Other visible panels share a staging group,
+             * and hidden panels share one that reports itself hidden. Hidden
+             * panels are moved first, so their own groups never open them in
+             * place of a visible panel that left. Either way a hidden panel
+             * never reads as shown (a lazy panel would create its content).
              * The staging groups are excluded from the layout clear below.
              */
             const newPanels = Object.keys(data.panels);
             let sharedTemporaryGroup: DockviewGroupPanel | undefined;
+            let hiddenTemporaryGroup: DockviewGroupPanel | undefined;
 
             const createTemporaryGroup = () => {
                 const temporaryGroup = this.createGroup();
@@ -4334,10 +4339,13 @@ export class DockviewComponent
                     if (newPanels.includes(panel.api.id)) {
                         existingPanels.set(panel.api.id, panel);
                         let temporaryGroup: DockviewGroupPanel;
-                        if (
-                            panel.api.renderer !== 'onlyWhenVisible' &&
-                            panel.api.isVisible
-                        ) {
+                        if (!panel.api.isVisible) {
+                            if (!hiddenTemporaryGroup) {
+                                hiddenTemporaryGroup = createTemporaryGroup();
+                                hiddenTemporaryGroup.setVisible(false);
+                            }
+                            temporaryGroup = hiddenTemporaryGroup;
+                        } else if (panel.api.renderer !== 'onlyWhenVisible') {
                             temporaryGroup = createTemporaryGroup();
                         } else {
                             sharedTemporaryGroup ??= createTemporaryGroup();
@@ -4348,8 +4356,13 @@ export class DockviewComponent
                     }
                 }
 
+                const isHidden = (staged: { temporaryGroup: unknown }) =>
+                    staged.temporaryGroup === hiddenTemporaryGroup;
                 this.movingLock(() => {
-                    stagedPanels.forEach(({ panel, temporaryGroup }) => {
+                    [
+                        ...stagedPanels.filter(isHidden),
+                        ...stagedPanels.filter((staged) => !isHidden(staged)),
+                    ].forEach(({ panel, temporaryGroup }) => {
                         this.moveGroupOrPanel({
                             from: {
                                 groupId: panel.api.group.api.id,

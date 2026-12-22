@@ -8,11 +8,14 @@ import {
     type IKeepAliveHost,
 } from 'dockview';
 
+/** Longer `setTimeout` delays overflow and fire at once. */
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 interface Entry {
     readonly panel: IDockviewPanel;
     readonly disposable: IDisposable;
-    /** Order of the last show, for releasing the least recently shown. */
-    lastShown: number;
+    /** Order of the last hide, for releasing the one hidden longest ago. */
+    lastHidden: number;
     /** The content is uncreated because this service deferred or released it. */
     pending: boolean;
     /** The renderer last seen, to act only when it moves into or out of lazy. */
@@ -23,13 +26,13 @@ interface Entry {
 /**
  * `renderer: 'lazy'`: a panel's content is created the first time the panel
  * is shown and then kept like `'always'`. With `keepAlive` limits, the content
- * of hidden lazy panels is released, least recently shown first or after a
- * time hidden, and created again on the next show.
+ * of hidden lazy panels is released, the one hidden longest ago first or
+ * after a time hidden, and created again on the next show.
  */
 export class KeepAliveService implements IContentLifecycleService {
     private readonly entries = new Map<IDockviewPanel, Entry>();
     private readonly disposable: CompositeDisposable;
-    private showCount = 0;
+    private hideCount = 0;
     private maxHidden: number | undefined;
 
     constructor(private readonly host: IKeepAliveHost) {
@@ -66,7 +69,7 @@ export class KeepAliveService implements IContentLifecycleService {
         }
         const entry: Entry = {
             panel,
-            lastShown: 0,
+            lastHidden: 0,
             pending: false,
             lazy: panel.api.renderer === 'lazy',
             disposable: new CompositeDisposable(
@@ -74,6 +77,7 @@ export class KeepAliveService implements IContentLifecycleService {
                     if (isVisible) {
                         this.shown(entry);
                     } else {
+                        entry.lastHidden = ++this.hideCount;
                         this.hidden(entry);
                     }
                 }),
@@ -121,7 +125,6 @@ export class KeepAliveService implements IContentLifecycleService {
 
     private shown(entry: Entry): void {
         this.clearTimer(entry);
-        entry.lastShown = ++this.showCount;
         if (entry.pending || entry.panel.api.renderer === 'lazy') {
             this.create(entry);
         }
@@ -132,7 +135,7 @@ export class KeepAliveService implements IContentLifecycleService {
             return;
         }
         const ms = this.host.options.keepAlive?.maxHiddenMs;
-        if (ms !== undefined) {
+        if (ms !== undefined && ms <= MAX_TIMEOUT_MS) {
             this.clearTimer(entry);
             entry.timer = setTimeout(() => {
                 entry.timer = undefined;
@@ -185,7 +188,7 @@ export class KeepAliveService implements IContentLifecycleService {
                 (entry) =>
                     !entry.panel.api.isVisible && this.isReleasable(entry.panel)
             )
-            .sort((a, b) => a.lastShown - b.lastShown);
+            .sort((a, b) => a.lastHidden - b.lastHidden);
         for (const entry of hidden.slice(0, Math.max(0, hidden.length - max))) {
             this.release(entry);
         }

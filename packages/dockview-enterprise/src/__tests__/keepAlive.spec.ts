@@ -245,7 +245,7 @@ describe('KeepAlive: lazy mounting', () => {
 });
 
 describe('KeepAlive: release', () => {
-    test('maxHidden releases the least recently shown hidden panel', () => {
+    test('maxHidden releases the panel hidden longest ago', () => {
         const dockview = create({ keepAlive: { maxHidden: 1 } });
         tabs(dockview, ['a', 'b', 'c']);
         show(dockview, 'b');
@@ -264,6 +264,50 @@ describe('KeepAlive: release', () => {
         expect(created('a')).toBe(2);
         expect(mounted()).toEqual(['a', 'c']);
         dockview.dispose();
+    });
+
+    test('maxHidden keeps the panel hidden most recently across groups', () => {
+        const dockview = create({ keepAlive: { maxHidden: 2 } });
+        dockview.addPanel({ id: 'a', component: 'x' });
+        for (const id of ['b', 'c', 'd']) {
+            dockview.addPanel({
+                id,
+                component: 'x',
+                position:
+                    id === 'b'
+                        ? { direction: 'right' }
+                        : { referencePanel: 'b', direction: 'within' },
+            });
+        }
+        expect(mounted()).toEqual(['a', 'b', 'c', 'd']);
+
+        // a was on screen until now, so b, hidden longest ago, goes first
+        dockview.addPanel({
+            id: 'e',
+            component: 'x',
+            position: { referencePanel: 'a', direction: 'within' },
+        });
+
+        expect(mounted()).toEqual(['a', 'c', 'd', 'e']);
+        dockview.dispose();
+    });
+
+    test('a maxHiddenMs beyond the longest timer never releases', () => {
+        jest.useFakeTimers();
+        try {
+            const dockview = create({
+                keepAlive: { maxHiddenMs: 30 * 24 * 60 * 60 * 1000 },
+            });
+            tabs(dockview, ['a', 'b']);
+            show(dockview, 'b');
+
+            jest.advanceTimersByTime(60_000);
+
+            expect(mounted()).toEqual(['a', 'b']);
+            dockview.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('lowering maxHidden with updateOptions releases straight away', () => {
@@ -467,7 +511,7 @@ describe('KeepAlive: leaving lazy', () => {
         dockview.dispose();
     });
 
-    test('a released panel is created on its next show after leaving lazy', () => {
+    test("leaving lazy creates a released panel's content", () => {
         const dockview = create({
             defaultRenderer: 'onlyWhenVisible',
             keepAlive: { maxHidden: 0 },
@@ -477,9 +521,31 @@ describe('KeepAlive: leaving lazy', () => {
         expect(mounted()).toEqual(['b']);
 
         dockview.getGroupPanel('a')?.api.setRenderer('onlyWhenVisible');
-        show(dockview, 'a');
 
         expect(dockview.getGroupPanel('a')?.api.isContentCreated).toBe(true);
+        dockview.dispose();
+    });
+
+    test("a lazy panel is not passed to the app's deferContent", () => {
+        const deferContent = jest.fn(() => true);
+        const dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: (o) => new Part(o.id),
+            defaultRenderer: 'lazy',
+            deferContent,
+        });
+        dockview.layout(1000, 800);
+        tabs(dockview, ['a', 'b']);
+        dockview.addPanel({
+            id: 'c',
+            component: 'x',
+            renderer: 'onlyWhenVisible',
+            inactive: true,
+        });
+
+        expect(deferContent.mock.calls.map(([panel]) => panel.id)).toEqual([
+            'c',
+        ]);
+        expect(mounted()).toEqual(['a']);
         dockview.dispose();
     });
 
@@ -496,6 +562,47 @@ describe('KeepAlive: leaving lazy', () => {
         dockview.updateOptions({ defaultRenderer: 'onlyWhenVisible' });
 
         expect(mounted()).toEqual([]);
+        dockview.dispose();
+    });
+});
+
+describe('KeepAlive: app calls', () => {
+    test('content the app creates is kept and counted by the limits', () => {
+        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        tabs(dockview, ['a', 'b']);
+
+        dockview.getGroupPanel('b')?.api.createContent();
+        expect(mounted()).toEqual(['a', 'b']);
+
+        show(dockview, 'b');
+        show(dockview, 'a');
+
+        expect(mounted()).toEqual(['a']);
+        dockview.dispose();
+    });
+
+    test('content the app releases is created again on the next show', () => {
+        const dockview = create();
+        tabs(dockview, ['a', 'b']);
+        show(dockview, 'b');
+        show(dockview, 'a');
+
+        dockview.getGroupPanel('b')?.api.releaseContent();
+        expect(mounted()).toEqual(['a']);
+        show(dockview, 'b');
+
+        expect(created('b')).toBe(2);
+        dockview.dispose();
+    });
+
+    test('closing a panel that was never shown creates nothing', () => {
+        const dockview = create();
+        tabs(dockview, ['a', 'b']);
+
+        dockview.getGroupPanel('b')?.api.close();
+
+        expect(created('b')).toBe(0);
+        expect(mounted()).toEqual(['a']);
         dockview.dispose();
     });
 });
@@ -527,6 +634,37 @@ describe('KeepAlive: saved layouts', () => {
         dockview.getEdgeGroup('left')?.expand();
 
         expect(mounted()).toEqual(['a', 'e']);
+        dockview.dispose();
+    });
+    test('reusing existing panels creates none of the hidden ones', () => {
+        const dockview = create();
+        tabs(dockview, ['a', 'b', 'c']);
+
+        dockview.fromJSON(dockview.toJSON(), { reuseExistingPanels: true });
+
+        expect(mounted()).toEqual(['a']);
+        expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(false);
+        dockview.dispose();
+    });
+
+    test('undo creates none of the hidden panels', () => {
+        const dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: (o) => new Part(o.id),
+            defaultRenderer: 'lazy',
+            layoutHistory: { enabled: true },
+        });
+        dockview.layout(1000, 800);
+        tabs(dockview, ['a', 'b', 'c']);
+        dockview.addPanel({
+            id: 'd',
+            component: 'x',
+            position: { direction: 'right' },
+        });
+
+        dockview.getGroupPanel('d')?.api.close();
+        dockview.undo();
+
+        expect(mounted()).toEqual(['a', 'd']);
         dockview.dispose();
     });
 });

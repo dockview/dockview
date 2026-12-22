@@ -298,7 +298,7 @@ A released component's `dispose()` runs while its panel stays open, so a JavaScr
 `renderer: 'lazy'` is a Dockview Enterprise feature. Without `dockview-enterprise`, `'lazy'` renders like `'always'`.
 :::
 
-With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
+With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and (without `keepAlive` limits) collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
 
 <FrameworkSpecific framework='React'>
 ```tsx
@@ -347,8 +347,8 @@ A single panel can be lazy under another default with `renderer: 'lazy'` in `add
 
 The `keepAlive` option limits how many hidden lazy panels keep their component:
 
-- `maxHidden`: the most hidden lazy panels that keep their component. When there are more, the components of the panels shown least recently are released. Changing it with `updateOptions` applies straight away.
-- `maxHiddenMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it.
+- `maxHidden`: the most hidden lazy panels that keep their component. When there are more, the components of the panels hidden longest ago are released. Changing it with `updateOptions` applies straight away.
+- `maxHiddenMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it. A value over 2147483647 (about 24.8 days) never releases.
 
 A panel in a collapsed edge group counts as hidden, so these limits can release it. A panel in a minimised window or a background browser tab does not: only the panel's own `isVisible` counts.
 
