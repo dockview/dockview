@@ -1791,10 +1791,10 @@ export class Splitview {
         for (const item of this.viewItems) {
             contentSize += item.size;
         }
-        let emptyDelta = this.layoutSize - contentSize;
+        const emptyDelta = this.layoutSize - contentSize;
 
         // nothing to redistribute — bail before allocating any index bookkeeping
-        // (the loop below would no-op anyway). Common on frames where the
+        // (`distributeDelta` would no-op anyway). Common on frames where the
         // content already fills the container exactly; fractional sizes
         // (a whole extent less its gap share) leave a float residue that is
         // not worth moving.
@@ -1840,18 +1840,7 @@ export class Splitview {
             pushToEnd(indexes, lowPriorityIndex);
         }
 
-        for (let i = 0; emptyDelta !== 0 && i < indexes.length; i++) {
-            const item = this.viewItems[indexes[i]];
-            const size = clamp(
-                item.size + emptyDelta,
-                item.minimumSize,
-                item.maximumSize
-            );
-            const viewDelta = size - item.size;
-
-            emptyDelta -= viewDelta;
-            item.size = size;
-        }
+        this.distributeDelta(indexes);
     }
 
     private rescaleViews(size: number): void {
