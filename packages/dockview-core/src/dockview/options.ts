@@ -751,7 +751,7 @@ export interface DockviewOptions {
      */
     dockToEdgeGroups?: EdgeGroupSet;
     /**
-     * Peek interaction tuning for `autoHideEdgeGroups` (global, not per-edge).
+     * Peek and pinned settings for `autoHideEdgeGroups` (global, not per-edge).
      */
     edgeGroupPeek?: EdgeGroupPeekOptions;
     /**

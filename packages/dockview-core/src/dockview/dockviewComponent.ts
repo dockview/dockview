@@ -110,6 +110,7 @@ import { IEdgeGroupServiceHost } from './edgeGroupService';
 import {
     IKeyboardNavigationHost,
     IAdvancedDnDHost,
+    EdgeGroupTitleBar,
     IAutoHideEdgeGroupHost,
     IContextMenuHost,
     IContextMenuService,
@@ -3976,7 +3977,7 @@ export class DockviewComponent
      *  auto-hide service); does nothing for any other group. */
     setEdgeGroupTitleBar(
         group: DockviewGroupPanel,
-        bar: { element: HTMLElement; height: number } | undefined
+        bar: EdgeGroupTitleBar | undefined
     ): void {
         if (this._edgeGroupService?.includes(group)) {
             group.model.setTitleBar(bar);

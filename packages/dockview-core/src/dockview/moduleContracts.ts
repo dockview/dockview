@@ -501,11 +501,11 @@ export interface IAutoHideEdgeGroupHost {
         group: DockviewGroupPanel,
         size: Size | undefined
     ): void;
-    /** Mount `bar.element`, `bar.height` px tall, above a pinned group's
-     *  content; `undefined` removes it. */
+    /** Mount a title bar above a pinned group's content; `undefined`
+     *  removes it. */
     setEdgeGroupTitleBar(
         group: DockviewGroupPanel,
-        bar: { element: HTMLElement; height: number } | undefined
+        bar: EdgeGroupTitleBar | undefined
     ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
@@ -809,6 +809,12 @@ export interface IAdvancedOverflowHost {
     readonly onDidAddGroup: Event<DockviewGroupPanel>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
     readonly onDidActivePanelChange: Event<DockviewActivePanelChangeEvent>;
+}
+
+/** A title bar `height` px tall that a group shows above its content. */
+export interface EdgeGroupTitleBar {
+    readonly element: HTMLElement;
+    readonly height: number;
 }
 
 /**

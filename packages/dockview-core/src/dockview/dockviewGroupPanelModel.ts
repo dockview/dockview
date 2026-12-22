@@ -44,7 +44,7 @@ import {
 import { IWatermarkRenderer } from './types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
-import { TabDropResolution } from './moduleContracts';
+import { EdgeGroupTitleBar, TabDropResolution } from './moduleContracts';
 import {
     DockviewDndOverlayEvent,
     DockviewUnhandledDragOverEvent,
@@ -333,7 +333,7 @@ export class DockviewGroupPanelModel
     private _locked: DockviewGroupPanelLocked = false;
     private _headerPosition: DockviewHeaderPosition | undefined;
     private _headerDirection: DockviewHeaderDirection | undefined;
-    private _titleBar: { element: HTMLElement; height: number } | undefined;
+    private _titleBar: EdgeGroupTitleBar | undefined;
     private _location: DockviewGroupLocation = { type: 'grid' };
     /**
      * The header (`dv-tabs-and-actions-container`) extent along its occupied
@@ -1855,13 +1855,11 @@ export class DockviewGroupPanelModel
     /**
      * Mount a title bar `height` px tall above the content (the pinned
      * auto-hide tool window's), or remove it with `undefined`. The group is
-     * laid out as a grid with the bar between the tabs and the content, and
-     * panels and `always` overlays get the content box below it.
+     * laid out as a grid with the bar above the content, spanning a side rail
+     * of tabs, and panels and `always` overlays get the content box below it.
      * @internal
      */
-    setTitleBar(
-        bar: { element: HTMLElement; height: number } | undefined
-    ): void {
+    setTitleBar(bar: EdgeGroupTitleBar | undefined): void {
         if (bar?.element === this._titleBar?.element) {
             return;
         }

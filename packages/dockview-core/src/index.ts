@@ -228,6 +228,7 @@ export {
     type IKeyboardNavigationService,
     type IAdvancedDnDHost,
     type IAdvancedDnDService,
+    type EdgeGroupTitleBar,
     type IAutoHideEdgeGroupHost,
     type IAutoHideEdgeGroupService,
     type IAutoEdgeGroupHost,
