@@ -14,6 +14,8 @@ describe('auto-hide peek layout (DV-139)', () => {
     let sizeWhenShown: Record<string, Size[]>;
     /** The last `layout()` call each panel's renderer received. */
     let lastLayout: Record<string, Size>;
+    /** Every `layout()` call each panel's renderer received. */
+    let layouts: Record<string, Size[]>;
 
     class Recorder implements IContentRenderer {
         readonly element = document.createElement('div');
@@ -22,6 +24,7 @@ describe('auto-hide peek layout (DV-139)', () => {
 
         init(params: GroupPanelPartInitParameters): void {
             sizeWhenShown[this.id] = [];
+            layouts[this.id] = [];
             params.api.onDidVisibilityChange((event) => {
                 if (event.isVisible) {
                     sizeWhenShown[this.id].push({
@@ -34,6 +37,7 @@ describe('auto-hide peek layout (DV-139)', () => {
 
         layout(width: number, height: number): void {
             lastLayout[this.id] = { width, height };
+            layouts[this.id].push({ width, height });
         }
     }
 
@@ -43,6 +47,7 @@ describe('auto-hide peek layout (DV-139)', () => {
     beforeEach(() => {
         sizeWhenShown = {};
         lastLayout = {};
+        layouts = {};
         strip = { width: 35, height: 800 };
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -66,6 +71,7 @@ describe('auto-hide peek layout (DV-139)', () => {
         dockview.autoHideEdgeGroup('left');
         // only record what happens from the collapsed strip on
         sizeWhenShown = { p1: [], p2: [] };
+        layouts = { p1: [], p2: [] };
 
         // jsdom has no layout: give the strip a size so the peek has one.
         const stripElement = dockview.getEdgeGroupPanel('left')?.element;
@@ -114,6 +120,14 @@ describe('auto-hide peek layout (DV-139)', () => {
         expect(size.width).toBe(EXPANDED);
         expect(sizeWhenShown.p2).toEqual([size]);
         expect(lastLayout.p2).toEqual(size);
+    });
+
+    test('peeking an inactive panel lays it out only at the peek size', () => {
+        fireEvent.click(tabs()[0]);
+
+        const size = peekContentSize();
+        expect(layouts.p1.length).toBeGreaterThan(0);
+        expect(layouts.p1).toEqual(layouts.p1.map(() => size));
     });
 
     test('switching the peeked panel lays the new one out at the peek size', () => {

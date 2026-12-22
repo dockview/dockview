@@ -32,7 +32,7 @@ describe('setEdgeGroupPeekSize', () => {
 
     afterEach(() => dockview.dispose());
 
-    test('an edge group lays its active panel out at the size until cleared', () => {
+    test('an edge group lays its active panel out at the peek size until cleared', () => {
         dockview.addEdgeGroup('left', { id: 'left-group' });
         dockview.addPanel({
             id: 'p1',
@@ -55,7 +55,7 @@ describe('setEdgeGroupPeekSize', () => {
         expect(renderers.p1.size).toEqual(own);
     });
 
-    test('a grid group ignores it', () => {
+    test('a grid group ignores the peek size', () => {
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
         const own = renderers.p1.size;
 

@@ -124,7 +124,13 @@ import {
     IAdvancedOverflowService,
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
-import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
+import {
+    AnchoredBox,
+    AnchorPosition,
+    Box,
+    LayoutChangeReason,
+    Size,
+} from '../types';
 import { ITabGroup } from './tabGroup';
 import {
     flatIndexOfTarget,
@@ -3938,7 +3944,7 @@ export class DockviewComponent
      *  auto-hide service); does nothing for any other group. */
     setEdgeGroupPeekSize(
         group: DockviewGroupPanel,
-        size: { width: number; height: number } | undefined
+        size: Size | undefined
     ): void {
         if (this._edgeGroupService?.includes(group)) {
             group.model.setContentSizeOverride(size);

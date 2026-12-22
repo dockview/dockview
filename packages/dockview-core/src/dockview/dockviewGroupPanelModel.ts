@@ -21,6 +21,7 @@ import {
     DockviewWillShowOverlayLocationEvent,
 } from './events';
 import { IViewSize } from '../gridview/gridview';
+import type { Size } from '../types';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import {
     IPanel,
@@ -349,7 +350,8 @@ export class DockviewGroupPanelModel
      * display:none transitions). `undefined` means "dirty; measure on read".
      */
     private _cachedHeaderSize: number | undefined;
-    private _contentSizeOverride: { width: number; height: number } | undefined;
+    /** Replaces the content box while set, see `setContentSizeOverride`. */
+    private _contentSizeOverride: Size | undefined;
 
     private mostRecentlyUsed: IDockviewPanel[] = [];
     private _overwriteRenderContainer: OverlayRenderContainer | null = null;
@@ -1805,9 +1807,9 @@ export class DockviewGroupPanelModel
     /**
      * Apply the current content box (group box minus header extent, or the
      * content size override while one is set) to the content container and
-     * the active panel. Every path that can change that box goes through
-     * here so the container's recorded dimensions, which size
-     * overlay-rendered panels, never lag the active panel's. Callers other
+     * the active panel. Every path that can change that box goes through here
+     * so the container's recorded dimensions, which size overlay-rendered
+     * panels, never lag the active panel's. Callers other
      * than `layout()` skip it for a group with no panels: there is nothing to
      * size, and measuring the header of a group that is not in the document
      * yet (the constructor sets `headerPosition`) would cache a zero extent.
@@ -1862,9 +1864,7 @@ export class DockviewGroupPanelModel
      * uses it while peeking, so its panel is sized to the peek overlay rather
      * than the collapsed strip.
      */
-    setContentSizeOverride(
-        size: { width: number; height: number } | undefined
-    ): void {
+    setContentSizeOverride(size: Size | undefined): void {
         const current = this._contentSizeOverride;
         if (
             current?.width === size?.width &&

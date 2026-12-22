@@ -17,7 +17,7 @@ import {
     PositionResolverArgs,
     PositionResolverResult,
 } from '../dnd/droptarget';
-import { Box, LayoutChangeEvent } from '../types';
+import { Box, LayoutChangeEvent, Size } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -487,7 +487,7 @@ export interface IAutoHideEdgeGroupHost {
      *  layouts until cleared with `undefined`. */
     setEdgeGroupPeekSize(
         group: DockviewGroupPanel,
-        size: { width: number; height: number } | undefined
+        size: Size | undefined
     ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
