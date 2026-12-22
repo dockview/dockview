@@ -3908,6 +3908,12 @@ export class DockviewComponent
             // gradually shrinks the group.
             return;
         }
+        if (!collapsed) {
+            // A peek's content size stops applying once the group docks. The
+            // shell lays the group out at its docked size next, so drop the
+            // size without a layout of its own.
+            group.model.setContentSizeOverride(undefined, { skipLayout: true });
+        }
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });

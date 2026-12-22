@@ -128,6 +128,17 @@ describe('auto-hide peek and panel visibility (DV-121)', () => {
         expect(seen.p2.visibility).not.toContain(false);
     });
 
+    test('pinning a peek keeps the panel visible with no events', () => {
+        dockview = create();
+        dockview.api.peekEdgeGroup('left', true);
+        seen.p2.visibility.length = 0;
+
+        dockview.api.pinEdgeGroup('left');
+        expect(dockview.getEdgeGroup('left')?.isCollapsed()).toBe(false);
+        expect(panel('p2').api.isVisible).toBe(true);
+        expect(seen.p2.visibility).toEqual([]);
+    });
+
     test("renderer 'always': the overlay is shown after the peek reports true", async () => {
         dockview = create({ defaultRenderer: 'always' });
         await new Promise((resolve) => setTimeout(resolve, 50));

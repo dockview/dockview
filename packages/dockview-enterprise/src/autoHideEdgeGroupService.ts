@@ -157,7 +157,9 @@ class EdgeGroupController extends CompositeDisposable {
             // (a window resize closes the peek instead). This fires before the
             // group lays out its content, which then uses the new peek size.
             this.group.api.onDidDimensionsChange(() => {
-                if (this._peek) {
+                // an expanding group is docked: the collapse change that
+                // follows closes the peek
+                if (this._peek && this.group.api.isCollapsed()) {
                     this._positionOverlay();
                     this._syncOverlay();
                 }
@@ -768,10 +770,11 @@ class EdgeGroupController extends CompositeDisposable {
         this._closePeek();
     }
 
-    /** Re-dock: restore content, then expand (pin) the group via the host. */
+    /** Re-dock: expand (pin) the group via the host. The collapse change
+     *  closes any peek once the group is docked, so the panel stays visible
+     *  and is not laid out at the strip size in between. */
     pin(): void {
         const title = this._peek?.panel.title ?? this.group.activePanel?.title;
-        this._closePeek();
         this.host.setEdgeGroupCollapsed(this.group, false);
         if (title) {
             this.host.announce(`${title} pinned`);
