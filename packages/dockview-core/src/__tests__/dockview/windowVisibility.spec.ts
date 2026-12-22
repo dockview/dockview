@@ -168,6 +168,25 @@ describe('panel window visibility', () => {
         expect(p3.api.isWindowVisible).toBe(false);
     });
 
+    test('the last group in a closed popout follows the main window', async () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        const p2 = dockview.addPanel({ id: 'p2', component: 'default' });
+        const p3 = dockview.addPanel({ id: 'p3', component: 'default' });
+        await dockview.addPopoutGroup(p2);
+        p3.api.moveTo({ group: p2.group, position: 'right' });
+        const popout = p2.api.getWindow();
+        // p3's group is left alone in the window, still in its document
+        p2.group.api.moveTo({ group: p1.group, position: 'right' });
+
+        popout.close();
+        setHidden(popoutDoc, true);
+
+        expect(p3.api.location.type).toBe('grid');
+        expect(p3.api.isWindowVisible).toBe(true);
+        setHidden(document, true);
+        expect(p3.api.isWindowVisible).toBe(false);
+    });
+
     test('a closed panel removes its listener', () => {
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
         const remove = jest.spyOn(document, 'removeEventListener');
