@@ -3517,9 +3517,6 @@ export class DockviewComponent
         ) {
             return;
         }
-        if (width > 0 && height > 0 && !this._inShellLayout) {
-            this._hasHadUsableSize = true;
-        }
 
         if (this._shellManager && !this._inShellLayout) {
             this._shellManager.layout(width, height);
@@ -3534,15 +3531,12 @@ export class DockviewComponent
         this._moduleRegistry?.services.floatingGroupService?.constrainBounds();
     }
 
-    /** Whether `layout` has been called with a non-zero size. */
-    private _hasHadUsableSize = false;
-
     /**
-     * Whether the component has had a non-zero size, given to `layout` or to
-     * the shell (by its ResizeObserver or `layoutFromElement`).
+     * Whether the component has had a non-zero size. Every size reaches the
+     * shell, from `layout`, its ResizeObserver or `layoutFromElement`.
      */
     private get hasHadUsableSize(): boolean {
-        return this._hasHadUsableSize || !!this._shellManager?.hasHadSize;
+        return !!this._shellManager?.hasHadSize;
     }
 
     /**
