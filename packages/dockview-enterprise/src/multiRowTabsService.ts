@@ -7,6 +7,7 @@ import {
     OVERFLOW_MAX_TAB_ROWS_VARIABLE as MAX_ROWS_VAR,
     OVERFLOW_WRAP_TABS_VERTICAL_TAB_HEIGHT_VARIABLE as VERTICAL_TAB_HEIGHT_VAR,
     defineModule,
+    isTabKeyTarget,
     IMultiRowTabsHost,
     IMultiRowTabsService,
     type DockviewModule,
@@ -422,15 +423,10 @@ class WrapController extends CompositeDisposable {
         ) {
             return;
         }
-        // Only when a tab element itself holds focus, never a control inside a
-        // custom tab renderer (matches core's `_onKeyDown` target check).
-        const focused = event.target;
-        if (
-            !(focused instanceof HTMLElement) ||
-            !focused.classList.contains(TAB_CLASS)
-        ) {
+        if (!isTabKeyTarget(event)) {
             return;
         }
+        const focused = event.target as HTMLElement;
         const tabs = Array.from(
             list.querySelectorAll<HTMLElement>(`.${TAB_CLASS}`)
         );

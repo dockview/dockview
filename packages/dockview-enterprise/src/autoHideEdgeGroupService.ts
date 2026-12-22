@@ -9,6 +9,7 @@ import {
     createDismissableLayer,
     createPinButton,
     getActiveElement,
+    isTabKeyTarget,
     prefersReducedMotion,
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
@@ -108,11 +109,10 @@ class EdgeGroupController extends CompositeDisposable {
             if (ke.defaultPrevented || (ke.key !== 'Enter' && ke.key !== ' ')) {
                 return;
             }
-            const target = ke.target;
-            if (!(target instanceof Element) || !target.matches('.dv-tab')) {
+            if (!isTabKeyTarget(ke)) {
                 return;
             }
-            const panel = this._resolveTabPanel(target);
+            const panel = this._resolveTabPanel(ke.target);
             if (!panel || !this._gate()) {
                 return;
             }

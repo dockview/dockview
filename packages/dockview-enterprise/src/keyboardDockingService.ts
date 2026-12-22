@@ -5,6 +5,8 @@ import {
     DockviewGroupPanel,
     IDockviewPanel,
     resolveMessages,
+    isEditableEvent,
+    matchesBinding,
     defineModule,
     AdvancedDnDModule,
     LiveRegionModule,
@@ -14,8 +16,6 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
-    isEditableEvent,
-    matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
 import { bindDocumentListeners, eventOrigin } from './shadowDom';

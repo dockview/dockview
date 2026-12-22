@@ -252,6 +252,60 @@ export function isEventWithin(
     return target instanceof Node && elements.some((el) => el.contains(target));
 }
 
+/** Input types that take no typed text, so their keys stay free for the dock. */
+const NON_TEXT_INPUT_TYPES = new Set([
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'hidden',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+]);
+
+/**
+ * Whether a key event comes from a field that takes typed text: a text-like
+ * `input`, a `textarea`, a `select` or a contenteditable region. Reads the
+ * innermost node of the composed path, so a field inside an open shadow root
+ * counts too. Must be called during dispatch.
+ */
+export function isEditableEvent(event: Event): boolean {
+    const origin = (event.composedPath?.()[0] ??
+        event.target) as Element | null;
+    if (!origin || typeof origin.closest !== 'function') {
+        return false;
+    }
+    // Tag names rather than `instanceof`: a popout's nodes come from another
+    // window's constructors.
+    switch (origin.tagName) {
+        case 'INPUT':
+            return !NON_TEXT_INPUT_TYPES.has((origin as HTMLInputElement).type);
+        case 'TEXTAREA':
+        case 'SELECT':
+            return true;
+    }
+    const host = origin.closest('[contenteditable]');
+    return !!host && host.getAttribute('contenteditable') !== 'false';
+}
+
+/**
+ * Whether a key event was pressed on a tab element (`.dv-tab`) itself. A
+ * control focused inside a custom tab renderer handles its own keys, so tab
+ * key handlers act only when this holds. Duck-typed, not `instanceof`, so it
+ * holds for a tab in a popout window too.
+ */
+export function isTabKeyTarget(event: Event): boolean {
+    const target = event.target as Element | null;
+    return (
+        !!target &&
+        typeof target.matches === 'function' &&
+        target.matches('.dv-tab')
+    );
+}
+
 /** Every shadow root between `element` and its document, innermost first. An
  *  element in a component nested inside another component sits in more than
  *  one, and an event is cut at each boundary. */

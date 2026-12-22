@@ -266,6 +266,8 @@ export { canMiddleClickCloseTab } from './dockview/components/tab/tabCloseGestur
 export {
     findRelativeZIndexParent,
     getActiveElement,
+    isEditableEvent,
+    isTabKeyTarget,
     prefersReducedMotion,
     resolveOpaqueBackground,
 } from './dom';

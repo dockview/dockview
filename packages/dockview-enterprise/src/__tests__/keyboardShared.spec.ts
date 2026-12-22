@@ -1,10 +1,10 @@
-import type {
-    DockviewIDisposable as IDisposable,
-    KeyboardNavigationOptions,
+import {
+    type DockviewIDisposable as IDisposable,
+    type KeyboardNavigationOptions,
+    matchesBinding,
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
-    matchesBinding,
     readKeyboardNavigation,
 } from '../keyboardShared';
 import { type DocumentListenerSpec, bindDocumentListeners } from '../shadowDom';

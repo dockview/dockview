@@ -9,6 +9,7 @@ import {
     addClasses,
     forceReflow,
     isChildEntirelyVisibleWithinParent,
+    isTabKeyTarget,
     OverflowObserver,
     removeClasses,
     toggleClass,
@@ -771,8 +772,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         if (event.defaultPrevented) {
             return;
         }
-        // Only handle when a tab element itself is focused; never hijack keys
-        // typed inside a custom tab renderer's own controls (inputs etc.).
+        if (!isTabKeyTarget(event)) {
+            return;
+        }
         const index = this._tabs.findIndex(
             (tab) => tab.value.element === event.target
         );

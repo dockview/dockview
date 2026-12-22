@@ -357,11 +357,13 @@ getRelativeLocation
 indexInParent
 isAnyEdgeGroupEnabled
 isEdgeGroupEnabled
+isEditableEvent
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
+isTabKeyTarget
 matchesBinding
 orthogonal
 positionToDirection
