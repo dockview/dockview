@@ -124,11 +124,11 @@ const components = { default: RenderWhenVisible(MyComponent) };
 import { ref, onMounted, onUnmounted } from 'vue';
 import type { IDockviewPanelProps } from 'dockview-vue';
 
-const props = defineProps<IDockviewPanelProps>();
+const { params } = defineProps<{ params: IDockviewPanelProps }>();
 
-const visible = ref(props.api.isVisible);
+const visible = ref(params.api.isVisible);
 
-const disposable = props.api.onDidVisibilityChange((event) => {
+const disposable = params.api.onDidVisibilityChange((event) => {
 visible.value = event.isVisible;
 });
 
@@ -193,7 +193,7 @@ class MyPanel implements IContentRenderer {
         this._element = document.createElement('div');
     }
 
-    init(parameters: GroupviewPanelState): void {
+    init(parameters: GroupPanelPartInitParameters): void {
         parameters.api.onDidVisibilityChange((event) => {
             if (event.isVisible) {
                 // panel is now visible, start expensive work
@@ -302,12 +302,12 @@ function Prices(props: IDockviewPanelProps) {
 import { onUnmounted } from 'vue';
 import type { IDockviewPanelProps } from 'dockview-vue';
 
-const props = defineProps<IDockviewPanelProps>();
+const { params } = defineProps<{ params: IDockviewPanelProps }>();
 
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const update = () => {
-    const onScreen = props.api.isVisible && props.api.isWindowVisible;
+    const onScreen = params.api.isVisible && params.api.isWindowVisible;
     if (onScreen && !timer) {
         timer = setInterval(fetchPrices, 5000);
     } else if (!onScreen && timer) {
@@ -317,8 +317,8 @@ const update = () => {
 };
 
 const disposables = [
-    props.api.onDidVisibilityChange(update),
-    props.api.onDidWindowVisibilityChange(update),
+    params.api.onDidVisibilityChange(update),
+    params.api.onDidWindowVisibilityChange(update),
 ];
 update();
 
@@ -379,7 +379,7 @@ class PricesPanel implements IContentRenderer {
     private timer?: ReturnType<typeof setInterval>;
     private disposables: { dispose(): void }[] = [];
 
-    init(parameters: GroupviewPanelState): void {
+    init(parameters: GroupPanelPartInitParameters): void {
         const { api } = parameters;
         const update = () => {
             const onScreen = api.isVisible && api.isWindowVisible;
