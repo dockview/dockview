@@ -9,6 +9,7 @@ import {
     toggleClass,
     disableIframePointEvents,
     disableTextSelection,
+    DoubleTapTracker,
 } from '../dom';
 import { Event, Emitter } from '../events';
 import { pushToStart, pushToEnd, firstIndex } from '../array';
@@ -188,11 +189,6 @@ export interface ISplitViewDescriptor {
     }[];
 }
 
-/** Two taps on a sash at most this many ms apart make a double tap. */
-const DOUBLE_TAP_TIME = 300;
-/** Two taps on a sash at most this many px apart make a double tap. */
-const DOUBLE_TAP_DISTANCE = 10;
-
 /** The size a view takes on screen: its size, or 0 while it is hidden. */
 function shownSize(item: ViewItem): number {
     return item.visible ? item.size : 0;
@@ -228,13 +224,8 @@ export class Splitview {
     private _endSnappingEnabled = true;
     private _disabled = false;
     private readonly _sashSettings: SashSettings;
-    /**
-     * The last touch or pen tap on a sash, to detect a double tap from two
-     * `pointerdown`s: mobile Safari doesn't reliably fire `dblclick`.
-     */
-    private _lastSashTap:
-        | { sash: HTMLElement; time: number; x: number; y: number }
-        | undefined;
+    /** Touch and pen taps on the sashes, for double taps. */
+    private readonly _sashTaps = new DoubleTapTracker();
     /**
      * The sash drag in progress, if any: `end` finishes it as a release
      * does, `stop` drops it where it is (on dispose).
@@ -752,7 +743,7 @@ export class Splitview {
                 // that can't (double-click off, locked, nothing to even)
                 // is an ordinary press, so the drag still starts.
                 if (
-                    this.isSashDoubleTap(sash, event) &&
+                    this._sashTaps.tap(sash, event) &&
                     this.onSashDoubleClick(sash, event.shiftKey)
                 ) {
                     return;
@@ -960,7 +951,7 @@ export class Splitview {
                     }
                     // a drag that resized something is not the first tap of
                     // a double tap
-                    this._lastSashTap = undefined;
+                    this._sashTaps.reset();
 
                     this.saveProportions();
                     this._onDidSashEnd.fire(undefined);
@@ -986,7 +977,7 @@ export class Splitview {
                     if (!moved) {
                         return;
                     }
-                    this._lastSashTap = undefined;
+                    this._sashTaps.reset();
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
@@ -1058,9 +1049,7 @@ export class Splitview {
                 disposable: () => {
                     sash.removeEventListener('pointerdown', onPointerStart);
                     sash.removeEventListener('dblclick', onDoubleClick);
-                    if (this._lastSashTap?.sash === sash) {
-                        this._lastSashTap = undefined;
-                    }
+                    this._sashTaps.reset(sash);
                     sash.remove();
                 },
             };
@@ -1199,38 +1188,6 @@ export class Splitview {
         return this.evenSashNeighbours(
             firstIndex(this.sashes, (s) => s.container === sash)
         );
-    }
-
-    /**
-     * Whether this `pointerdown` is the second tap of a touch or pen double
-     * tap on `sash`: within {@link DOUBLE_TAP_TIME} ms and
-     * {@link DOUBLE_TAP_DISTANCE} px of the first. A mouse double-click comes
-     * through `dblclick` instead.
-     */
-    private isSashDoubleTap(sash: HTMLElement, event: PointerEvent): boolean {
-        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
-            return false;
-        }
-
-        const tap = {
-            sash,
-            time: performance.now(),
-            x: event.clientX,
-            y: event.clientY,
-        };
-        const last = this._lastSashTap;
-
-        if (
-            last?.sash === sash &&
-            tap.time - last.time <= DOUBLE_TAP_TIME &&
-            Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE
-        ) {
-            this._lastSashTap = undefined;
-            return true;
-        }
-
-        this._lastSashTap = tap;
-        return false;
     }
 
     distributeViewSizes(): void {
