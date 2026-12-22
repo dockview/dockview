@@ -6261,8 +6261,10 @@ export class DockviewComponent
         }
     ): void {
         const previousActiveGroup = this.activeGroup;
+        // an outer moving lock (a layout restore) holds the event back too
+        const wasMoving = this._moving;
         this.movingLock(() => group.model.openPanel(panel, options));
-        if (this.activeGroup !== previousActiveGroup) {
+        if (!wasMoving && this.activeGroup !== previousActiveGroup) {
             this._onDidActiveGroupChange.fire(this.activeGroup);
         }
     }

@@ -2965,6 +2965,40 @@ describe('dockviewComponent', () => {
             });
         };
 
+        test('reuseExistingPanels reports no staging group as the active group', () => {
+            dockview.layout(1000, 1000);
+
+            const panel1 = dockview.addPanel({
+                id: 'panel1',
+                component: 'default',
+                renderer: 'always',
+            });
+            dockview.addPanel({
+                id: 'panel2',
+                component: 'default',
+                renderer: 'always',
+                position: {
+                    referencePanel: panel1,
+                    direction: 'right',
+                },
+            });
+
+            const reported: (DockviewGroupPanel | undefined)[] = [];
+            const disposable = dockview.onDidActiveGroupChange((group) =>
+                reported.push(group)
+            );
+            dockview.fromJSON(dockview.toJSON(), {
+                reuseExistingPanels: true,
+            });
+            disposable.dispose();
+
+            for (const group of reported) {
+                if (group) {
+                    expect(dockview.groups).toContain(group);
+                }
+            }
+        });
+
         test('reuseExistingPanels disposes the staging groups it creates', () => {
             // The staging groups are removed from `_groups` so the layout clear
             // skips them, which also means nothing else will ever tear them
@@ -10952,6 +10986,43 @@ describe('dockviewComponent', () => {
             walk(gridRoot);
             return result;
         };
+
+        test('moving the active panel out of a single-panel popout keeps it active without events', async () => {
+            const container = document.createElement('div');
+
+            window.open = () => setupMockWindow();
+
+            const dockview = new DockviewComponent(container, {
+                createComponent(options) {
+                    return new PanelContentPartTest(options.id, options.name);
+                },
+            });
+            dockview.layout(1000, 500);
+
+            const panel1 = dockview.addPanel({
+                id: 'panel_1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel_2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            await dockview.addPopoutGroup(panel2);
+            panel2.api.setActive();
+            expect(panel2.api.isActive).toBe(true);
+
+            const active: boolean[] = [];
+            panel2.api.onDidActiveChange((event) =>
+                active.push(event.isActive)
+            );
+            panel2.api.moveTo({ group: panel1.api.group, position: 'right' });
+
+            expect(panel2.api.location.type).toBe('grid');
+            expect(panel2.api.isActive).toBe(true);
+            expect(dockview.activeGroup).toBe(panel2.api.group);
+            expect(active).toEqual([]);
+        });
 
         test('issue #1004: panel from single-panel popout lands at correct index past original slot', async () => {
             const container = document.createElement('div');
