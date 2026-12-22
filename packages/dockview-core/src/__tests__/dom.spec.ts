@@ -21,6 +21,7 @@ import {
     resolveOpaqueBackground,
     trackFocus,
     watchElementResize,
+    isNestedControl,
 } from '../dom';
 
 function stubRect(
@@ -530,6 +531,48 @@ describe('findRelativeZIndexParent', () => {
         const el = document.createElement('div');
         el.style.zIndex = 'auto';
         expect(findRelativeZIndexParent(el)).toBeNull();
+    });
+});
+
+describe('isNestedControl', () => {
+    const tab = (html: string): HTMLElement => {
+        const element = document.createElement('div');
+        element.innerHTML = html;
+        return element;
+    };
+
+    test('a button beside other content is nested', () => {
+        const container = tab('<div><span>Title</span><button></button></div>');
+        const button = container.querySelector('button');
+        expect(isNestedControl(button, container)).toBe(true);
+        expect(
+            isNestedControl(container.querySelector('span'), container)
+        ).toBe(false);
+    });
+
+    test('a button beside bare text is nested', () => {
+        const container = tab('<div>Title <button></button></div>');
+        expect(
+            isNestedControl(container.querySelector('button'), container)
+        ).toBe(true);
+    });
+
+    test('a button that wraps the whole content stands for the container', () => {
+        const root = tab('<button><span>Title</span></button>');
+        expect(isNestedControl(root.querySelector('span'), root)).toBe(false);
+        const wrapped = tab('<div> <button>Title</button> </div>');
+        expect(isNestedControl(wrapped.querySelector('button'), wrapped)).toBe(
+            false
+        );
+    });
+
+    test('a target outside the container is not nested', () => {
+        const container = tab('<div><span>Title</span></div>');
+        const outside = tab('<div><span>x</span><button></button></div>');
+        expect(
+            isNestedControl(outside.querySelector('button'), container)
+        ).toBe(false);
+        expect(isNestedControl(null, container)).toBe(false);
     });
 });
 

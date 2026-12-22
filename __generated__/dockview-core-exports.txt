@@ -359,6 +359,7 @@ isEdgeGroupEnabled
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
+isNestedControl
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
 matchesBinding
