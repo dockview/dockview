@@ -213,6 +213,26 @@ Toggling the checkbox in the live example shows the panel component being destro
 
 <CodeRunner id="dockview/render-mode" />
 
+## Window visibility
+
+`api.isVisible` says whether the panel is shown in the layout. It stays `true` when the user minimises the browser window or switches to another browser tab. `api.isWindowVisible` covers that case: it is `false` while the window holding the panel is minimised or in a background tab. For a panel in a popout window, that is the popout window. It follows the panel into and out of popouts, and `api.onDidWindowVisibilityChange` fires when the value changes.
+
+A window hidden behind other windows still counts as visible, because browsers don't report it consistently.
+
+The panel is on screen when both are `true`. Use this to pause work such as polling while nobody can see it:
+
+```ts
+const onScreen = () => panel.api.isVisible && panel.api.isWindowVisible;
+
+const update = () => (onScreen() ? startPolling() : stopPolling());
+
+panel.api.onDidVisibilityChange(update);
+panel.api.onDidWindowVisibilityChange(update);
+update();
+```
+
+Window visibility does not change `isVisible` or the render mode, so switching browser tabs never releases a panel's content.
+
 ## Visibility lifecycle hooks
 
 When you implement a custom `IContentRenderer` (typically only relevant for JavaScript consumers), you can opt into two optional lifecycle hooks that fire when a panel transitions between hidden and visible. These hooks complement `api.onDidVisibilityChange` and run regardless of which `renderer` mode is in use:

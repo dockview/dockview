@@ -26,6 +26,7 @@ describe('groupPanelApi', () => {
 
         const panel = new panelMock();
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
@@ -172,6 +173,7 @@ describe('groupPanelApi', () => {
         };
 
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'group_id',
             isActive: false,
             api: groupApi,
@@ -358,6 +360,7 @@ describe('groupPanelApi', () => {
     test('moveTo with a target group forwards position, index and skipSetActive', () => {
         const { cut, accessor, group, panel } = createFixture();
         const targetGroup = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'target_group',
         });
 
@@ -382,6 +385,7 @@ describe('groupPanelApi', () => {
     test('moveTo with a target group defaults position to center', () => {
         const { cut, accessor } = createFixture();
         const targetGroup = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'target_group',
         });
 
@@ -431,6 +435,7 @@ describe('groupPanelApi', () => {
         const { cut, emitters, panel } = createFixture();
         // make the panel report a different group than the one under test
         (panel as any).group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'other_group',
         });
 
@@ -508,6 +513,7 @@ describe('groupPanelApi', () => {
 
         const onDidActiveChange = new Emitter<any>();
         const nextGroup = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'next_group',
             isActive: true,
             api: {
@@ -544,6 +550,7 @@ describe('groupPanelApi', () => {
         function createNextGroup(isActive: boolean) {
             const onDidActiveChange = new Emitter<any>();
             const group = fromPartial<DockviewGroupPanel>({
+                element: document.createElement('div'),
                 id: 'next_group',
                 isActive,
                 api: {
@@ -668,6 +675,7 @@ describe('groupPanelApi', () => {
     test('group active change is ignored when group is not the panel group', () => {
         const { cut, group, emitters, panel } = createFixture();
         (panel as any).group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             id: 'other_group',
         });
 

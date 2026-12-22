@@ -1,7 +1,11 @@
 import { Emitter, Event } from '../events';
 import { GridviewPanelApiImpl, GridviewPanelApi } from './gridviewPanelApi';
 import { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
-import { CompositeDisposable, MutableDisposable } from '../lifecycle';
+import {
+    CompositeDisposable,
+    Disposable,
+    MutableDisposable,
+} from '../lifecycle';
 import { DockviewPanel, IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { DockviewPanelRenderer } from '../overlay/overlayRenderContainer';
@@ -36,6 +40,10 @@ export interface WillReleaseContentEvent {
 
 export interface ActiveGroupEvent {
     readonly isActive: boolean;
+}
+
+export interface WindowVisibilityEvent {
+    readonly isWindowVisible: boolean;
 }
 
 export interface GroupChangedEvent {
@@ -77,6 +85,16 @@ export interface DockviewPanelApi
     readonly onDidRendererChange: Event<RendererChangedEvent>;
     readonly location: DockviewGroupLocation;
     readonly onDidLocationChange: Event<DockviewGroupPanelLocationChangeEvent>;
+    /**
+     * Whether the window the panel is in is visible: the main window, or its
+     * popout window. `false` while that window is minimised or in a background
+     * tab. A window covered by other windows still counts as visible.
+     *
+     * Separate from `isVisible`, which is about the layout: the panel is on
+     * screen when both are `true`.
+     */
+    readonly isWindowVisible: boolean;
+    readonly onDidWindowVisibilityChange: Event<WindowVisibilityEvent>;
     /**
      * Whether the panel's content (`createComponent` and the framework
      * component) exists. `false` while its creation is deferred, or after
@@ -152,7 +170,19 @@ export class DockviewPanelApiImpl
     readonly onDidLocationChange: Event<DockviewGroupPanelLocationChangeEvent> =
         this._onDidLocationChange.event;
 
+    private readonly _onDidWindowVisibilityChange =
+        new Emitter<WindowVisibilityEvent>();
+    readonly onDidWindowVisibilityChange =
+        this._onDidWindowVisibilityChange.event;
+
     private readonly groupEventsDisposable = new MutableDisposable();
+    private readonly windowVisibilityDisposable = new MutableDisposable();
+    private _windowDocument: Document | undefined;
+    private _isWindowVisible = true;
+
+    get isWindowVisible(): boolean {
+        return this._isWindowVisible;
+    }
 
     get location(): DockviewGroupLocation {
         return this.group.api.location;
@@ -235,9 +265,12 @@ export class DockviewPanelApiImpl
 
         this._group = group;
         this.setupGroupEventListeners();
+        this.trackWindowVisibility();
 
         this.addDisposables(
             this.groupEventsDisposable,
+            this.windowVisibilityDisposable,
+            this._onDidWindowVisibilityChange,
             this._onDidRendererChange,
             this._onDidContentChange,
             this._onWillReleaseContent,
@@ -327,8 +360,36 @@ export class DockviewPanelApiImpl
                 return;
             }
 
+            this.trackWindowVisibility();
             this._onDidLocationChange.fire({ location: this.location });
         });
+    }
+
+    /**
+     * Listen to the document that holds the panel's group, which changes when
+     * the panel moves into or out of a popout window. `ownerDocument` rather
+     * than `getWindow()`, which is the top window for a dock in an iframe.
+     */
+    private trackWindowVisibility(): void {
+        const doc = this.group.element.ownerDocument;
+        if (doc !== this._windowDocument) {
+            this._windowDocument = doc;
+            const onChange = (): void => this.updateWindowVisibility();
+            doc.addEventListener('visibilitychange', onChange);
+            this.windowVisibilityDisposable.value = Disposable.from(() =>
+                doc.removeEventListener('visibilitychange', onChange)
+            );
+        }
+        this.updateWindowVisibility();
+    }
+
+    private updateWindowVisibility(): void {
+        const isWindowVisible =
+            this._windowDocument?.visibilityState !== 'hidden';
+        if (isWindowVisible !== this._isWindowVisible) {
+            this._isWindowVisible = isWindowVisible;
+            this._onDidWindowVisibilityChange.fire({ isWindowVisible });
+        }
     }
 
     private setupGroupEventListeners() {

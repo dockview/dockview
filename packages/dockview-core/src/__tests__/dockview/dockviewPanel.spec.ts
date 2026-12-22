@@ -10,6 +10,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
@@ -60,6 +61,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
@@ -100,6 +102,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest
                     .fn()
@@ -146,6 +149,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
@@ -184,6 +188,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
@@ -225,6 +230,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({});
         const group = fromPartial<DockviewGroupPanel>({
+            element: document.createElement('div'),
             api: {
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
