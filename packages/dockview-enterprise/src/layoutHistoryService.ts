@@ -5,6 +5,7 @@ import {
     DockviewComponentOptions,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
+    EdgeGroupPosition,
     SerializedDockview,
     defineModule,
     ILayoutHistoryHost,
@@ -14,6 +15,8 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
+
+const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
 interface HistoryEntry {
     readonly kind: LayoutHistoryKind;
@@ -383,10 +386,8 @@ export class LayoutHistoryService
             return snapshot;
         }
         const edgeGroups = { ...saved };
-        for (const position of Object.keys(edgeGroups) as Array<
-            keyof typeof edgeGroups
-        >) {
-            const savedGroup = edgeGroups[position];
+        for (const position of EDGES) {
+            const savedGroup = saved[position];
             const liveGroup = live[position];
             if (savedGroup && liveGroup) {
                 edgeGroups[position] = {
