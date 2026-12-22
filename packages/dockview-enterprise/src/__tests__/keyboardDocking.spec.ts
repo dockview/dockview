@@ -1194,6 +1194,47 @@ describe('accessibility: floating group Tab containment', () => {
         expect(document.activeElement).toBe(tabbables()[0]); // not the grid
     });
 
+    const floatContent = (): Element => {
+        const content = container.querySelector(
+            '[role="dialog"] .dv-content-container'
+        );
+        if (!content) {
+            throw new Error('expected a floating content container');
+        }
+        return content;
+    };
+
+    test('Tab that the field itself handles stays with it', () => {
+        // a code editor that indents on Tab prevents it in its own listener,
+        // which runs after the document capture phase
+        make(true);
+        const content = floatContent();
+        const editor = document.createElement('textarea');
+        editor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+            }
+        });
+        content.appendChild(editor);
+
+        editor.focus();
+        fireEvent.keyDown(editor, { key: 'Tab', bubbles: true });
+        expect(document.activeElement).toBe(editor);
+    });
+
+    test('Tab from a text input that does not handle it still cycles', () => {
+        make(true);
+        const content = floatContent();
+        const input = document.createElement('input');
+        content.appendChild(input);
+        const t = tabbables();
+        expect(t[t.length - 1]).toBe(input);
+
+        input.focus();
+        fireEvent.keyDown(input, { key: 'Tab', bubbles: true });
+        expect(document.activeElement).toBe(t[0]);
+    });
+
     test('off when keyboardNavigation is disabled', () => {
         make(false);
         const t = tabbables();

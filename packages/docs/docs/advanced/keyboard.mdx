@@ -106,6 +106,15 @@ The same check applies to the key that starts a keyboard move, to `ArrowUp` and
 Keys pressed during a keyboard move are not vetoed, so a move can always finish.
 For a key pressed in a popout window, add the listener to that window.
 
+### Tab inside a floating group
+
+With the keymap on, `Tab` and `Shift+Tab` stay inside the floating group that
+has focus: from its last control `Tab` moves to the first, and from its first
+control `Shift+Tab` moves to the last. A control that uses `Tab` itself, such as
+a code editor that indents, keeps the key: call `preventDefault()` on the
+`keydown` in the control's own listener and the floating group leaves it alone.
+`Esc` returns focus to the control that had it before the floating group.
+
 ## Moving between tabs and groups
 
 | Action                                          | Default              | Binding key                      |
