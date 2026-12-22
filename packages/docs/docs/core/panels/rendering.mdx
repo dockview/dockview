@@ -254,7 +254,7 @@ Both hooks are optional. The framework wrappers (React, Vue, Angular) handle vis
 
 `api.isVisible` says whether the panel is shown in the layout. It stays `true` when the user minimises the browser window or switches to another browser tab. `api.isWindowVisible` covers that case: it is `false` while the window holding the panel is minimised or in a background tab. For a panel in a popout window, that is the popout window. It follows the panel into and out of popouts, and `api.onDidWindowVisibilityChange` fires when the value changes.
 
-A window hidden behind other windows still counts as visible, because browsers don't report it consistently.
+Browsers differ on a window hidden behind other windows: some report it as hidden, others as visible.
 
 The panel is on screen when both are `true`. Use this to pause work such as polling while nobody can see it:
 

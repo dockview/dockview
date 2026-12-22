@@ -84,7 +84,8 @@ export interface DockviewPanelApi
     /**
      * Whether the window the panel is in is visible: the main window, or its
      * popout window. `false` while that window is minimised or in a background
-     * tab. A window covered by other windows still counts as visible.
+     * tab. Browsers differ on a window covered by other windows: some report
+     * it as hidden, others as visible.
      *
      * Separate from `isVisible`, which is about the layout: the panel is on
      * screen when both are `true`.
@@ -173,7 +174,7 @@ export class DockviewPanelApiImpl
 
     private readonly groupEventsDisposable = new MutableDisposable();
     private readonly windowVisibilityDisposable = new MutableDisposable();
-    private _windowDocument: Document | undefined;
+    private _windowDocument!: Document;
     private _isWindowVisible = true;
 
     get isWindowVisible(): boolean {
@@ -365,10 +366,15 @@ export class DockviewPanelApiImpl
      * Listen to the document that holds the panel's group, which changes when
      * the panel moves into or out of a popout window. `ownerDocument` rather
      * than `getWindow()`, which returns the script's window, not the one
-     * holding a dock mounted in another document.
+     * holding a dock mounted in another document. A group that is not
+     * attached yet (one `fromJSON` is still building) takes the dock's
+     * document: attaching it fires no location change to bind again.
      */
     private trackWindowVisibility(): void {
-        const doc = this.group.element.ownerDocument;
+        const element = this.group.element;
+        const doc = element.isConnected
+            ? element.ownerDocument
+            : this.accessor.rootElement.ownerDocument;
         if (doc !== this._windowDocument) {
             this._windowDocument = doc;
             this.windowVisibilityDisposable.value = addDisposableListener(
@@ -382,7 +388,7 @@ export class DockviewPanelApiImpl
 
     private updateWindowVisibility(): void {
         const isWindowVisible =
-            this._windowDocument?.visibilityState !== 'hidden';
+            this._windowDocument.visibilityState !== 'hidden';
         if (isWindowVisible !== this._isWindowVisible) {
             this._isWindowVisible = isWindowVisible;
             this._onDidWindowVisibilityChange.fire({ isWindowVisible });

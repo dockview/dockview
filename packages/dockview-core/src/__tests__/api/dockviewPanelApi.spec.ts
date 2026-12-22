@@ -8,6 +8,7 @@ import { Emitter } from '../../events';
 describe('groupPanelApi', () => {
     test('title', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -54,6 +55,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -90,6 +92,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -190,6 +193,7 @@ describe('groupPanelApi', () => {
         }
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},

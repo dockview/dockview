@@ -139,6 +139,13 @@ describe('panel window visibility', () => {
 
         await dockview.popoutRestorationPromise;
         expect(panel?.api.isWindowVisible).toBe(true);
+
+        // closing the restored popout puts its group back in the main grid
+        setHidden(document, false);
+        panel?.api.getWindow().close();
+        setHidden(popoutDoc, true);
+        expect(panel?.api.location.type).toBe('grid');
+        expect(panel?.api.isWindowVisible).toBe(true);
     });
 
     test('a panel back from a closed popout follows the main window', async () => {
@@ -161,13 +168,39 @@ describe('panel window visibility', () => {
         expect(p3.api.isWindowVisible).toBe(false);
     });
 
-    test('a closed panel stops listening', () => {
+    test('a closed panel removes its listener', () => {
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
-        const fired = events(panel);
+        const remove = jest.spyOn(document, 'removeEventListener');
+        try {
+            panel.api.close();
 
-        panel.api.close();
+            expect(remove).toHaveBeenCalledWith(
+                'visibilitychange',
+                expect.any(Function),
+                undefined
+            );
+        } finally {
+            remove.mockRestore();
+        }
+    });
+
+    test('a dock mounted in another document follows that document, after fromJSON too', () => {
+        const otherDoc = document.implementation.createHTMLDocument();
+        const container = otherDoc.createElement('div');
+        otherDoc.body.appendChild(container);
+        const other = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        other.layout(1000, 800);
+        other.addPanel({ id: 'p1', component: 'default' });
+        other.fromJSON(other.toJSON());
+        const panel = other.getGroupPanel('p1');
+
         setHidden(document, true);
+        expect(panel?.api.isWindowVisible).toBe(true);
 
-        expect(fired).toEqual([]);
+        setHidden(otherDoc, true);
+        expect(panel?.api.isWindowVisible).toBe(false);
+        other.dispose();
     });
 });

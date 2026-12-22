@@ -2759,7 +2759,7 @@ export class DockviewComponent
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
         // Added first, so the location change sees the group in the main
-        // window's document
+        // window's document.
         this.doAddGroup(group, [0]);
         group.model.location = { type: 'grid' };
     }

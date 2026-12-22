@@ -8,7 +8,9 @@ import { fromPartial } from '@total-typescript/shoehorn';
 describe('dockviewPanel', () => {
     test('update title', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
@@ -59,7 +61,9 @@ describe('dockviewPanel', () => {
 
     test('that .setTitle updates the title', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
@@ -100,7 +104,9 @@ describe('dockviewPanel', () => {
 
     test('dispose cleanup', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
@@ -147,7 +153,9 @@ describe('dockviewPanel', () => {
 
     test('get params', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
@@ -186,7 +194,9 @@ describe('dockviewPanel', () => {
 
     test('setSize propagates to underlying group', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
@@ -228,7 +238,9 @@ describe('dockviewPanel', () => {
 
     test('updateParameter', () => {
         const api = fromPartial<DockviewApi>({});
-        const accessor = fromPartial<DockviewComponent>({});
+        const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
+        });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
             api: {
