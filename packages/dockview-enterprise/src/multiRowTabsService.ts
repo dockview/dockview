@@ -408,7 +408,10 @@ class WrapController extends CompositeDisposable {
     }
 
     private onRowKeyDown(event: KeyboardEvent, list: HTMLElement): void {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+        if (
+            event.defaultPrevented ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+        ) {
             return;
         }
         // Inert unless the strip is currently wrapping a horizontal header;

@@ -82,6 +82,30 @@ shadow root), the dock leaves every shortcut to the field except `F6` and
 can always leave the field from the keyboard. Checkboxes, radio buttons and
 other inputs that take no text don't count as text fields.
 
+### Stopping a shortcut from your own code
+
+To turn a shortcut off everywhere, set its binding to `false` in the keymap. To
+stop it for a single key press, call `preventDefault()` on the `keydown` event.
+The dock listens in the capture phase on `document`, so your listener has to
+run first: add it to `window` in the capture phase.
+
+```ts
+window.addEventListener(
+    'keydown',
+    (event) => {
+        if (event.key === 'F6' && isBusy()) {
+            event.preventDefault();
+        }
+    },
+    { capture: true }
+);
+```
+
+The same check applies to the key that starts a keyboard move, to `ArrowUp` and
+`ArrowDown` between wrapped tab rows, and to the keys in the tab overflow menu.
+Keys pressed during a keyboard move are not vetoed, so a move can always finish.
+For a key pressed in a popout window, add the listener to that window.
+
 ## Moving between tabs and groups
 
 | Action                                          | Default              | Binding key                      |

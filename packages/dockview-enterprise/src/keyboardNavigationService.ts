@@ -57,6 +57,7 @@ const DEFAULT_KEYMAP: DockviewKeybindings = {
  *
  * Stands down while an advanced keyboard move is in progress (see
  * {@link KEYBOARD_MOVE_ATTRIBUTE}) so the docking module owns the keys then.
+ * Ignores a key press that a host listener has already default-prevented.
  */
 export class KeyboardNavigationService
     extends CompositeDisposable
@@ -280,7 +281,7 @@ export class KeyboardNavigationService
     }
 
     private _onKeyDown(e: KeyboardEvent): void {
-        if (!this._nav) {
+        if (!this._nav || e.defaultPrevented) {
             return;
         }
         // Stand down while the docking module is driving a keyboard move.
