@@ -348,7 +348,7 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            const restored = this._withLiveEdgeAutoHide(snapshot);
+            const restored = this._withLiveEdgeSettings(snapshot);
             this._host.fromJSON(restored, { reuseExistingPanels: true });
             // The applied layout is the new resting state; its trailing layout
             // ping is a settle, not a resize.
@@ -373,11 +373,12 @@ export class LayoutHistoryService
     }
 
     /**
-     * A copy of `snapshot` whose edge groups keep their live auto-hide flags.
-     * Toggling auto-hide is not an undo step, so undo and redo must not
-     * revert it, and `fromJSON` restores the flag onto existing edge groups.
+     * A copy of `snapshot` whose edge groups keep their live auto-hide and
+     * pinned tab position settings. Changing those is not an undo step, so
+     * undo and redo must not revert them, and `fromJSON` restores them onto
+     * existing edge groups.
      */
-    private _withLiveEdgeAutoHide(
+    private _withLiveEdgeSettings(
         snapshot: SerializedDockview
     ): SerializedDockview {
         const saved = snapshot.edgeGroups;
@@ -393,6 +394,7 @@ export class LayoutHistoryService
                 edgeGroups[position] = {
                     ...savedGroup,
                     autoHide: liveGroup.autoHide,
+                    pinnedTabPosition: liveGroup.pinnedTabPosition,
                 };
             }
         }

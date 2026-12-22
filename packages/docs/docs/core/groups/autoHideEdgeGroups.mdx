@@ -96,7 +96,7 @@ const api = createDockview(element, {
 });
 ```
 
-A single group can override the option, with `pinnedTabPosition` on `addEdgeGroup` or at runtime with `setPinnedTabPosition`. Pass `undefined` to go back to the option. Changing either while a group is pinned moves its tabs straight away.
+A single group can override the option with `pinnedTabPosition` on `addEdgeGroup`, or at runtime with `setPinnedTabPosition`. Pass `undefined` to go back to the option. Changing either while a group is pinned moves its tabs straight away.
 
 ```ts
 api.addEdgeGroup('left', { pinnedTabPosition: 'edge' });
@@ -105,7 +105,7 @@ api.getEdgeGroup('right')?.setPinnedTabPosition('edge');
 api.getEdgeGroup('right')?.getPinnedTabPosition(); // 'edge'
 ```
 
-A group's own setting is saved with the layout. `fromJSON` restores it onto an edge group you added before the restore too, and a layout saved without one clears it.
+A group's own setting is saved with the layout. `fromJSON` restores it, including onto an edge group you added with `addEdgeGroup` before the restore, and a layout saved without one clears it. Undo and redo leave it alone.
 
 ## Peek animation
 
@@ -157,7 +157,13 @@ Each edge group's `api` exposes its peek state alongside the existing collapse s
 
 <DocRef
     declaration="DockviewGroupPanelApi"
-    methods={['isPeeking', 'onDidPeekChange', 'isAutoHide']}
+    methods={[
+        'isPeeking',
+        'onDidPeekChange',
+        'isAutoHide',
+        'setPinnedTabPosition',
+        'getPinnedTabPosition',
+    ]}
 />
 
 ```ts

@@ -163,42 +163,101 @@ describe('pinned tab position of auto-hide edge groups', () => {
         dockview.dispose();
     });
 
-    test('a saved group setting is restored onto a new or an existing group', async () => {
+    test('a pinned side rail also takes the title bar off the content height', () => {
+        const dockview = make({ edgeGroupPeek: { pinnedTabPosition: 'edge' } });
+        const group = addEdge(dockview, 'left');
+        dockview.pinEdgeGroup('left');
+
+        group?.layout(300, 600);
+
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(renderers.get('p-left')?.sizes.at(-1)).toEqual({
+            width: 300,
+            height: 572,
+        });
+        dockview.dispose();
+    });
+
+    const savedPinnedLeft = () => {
         const source = make();
         addEdge(source, 'left', 'edge');
         source.pinEdgeGroup('left');
         const json = source.toJSON();
+        source.dispose();
+        container.remove();
         expect(json.edgeGroups?.left?.pinnedTabPosition).toBe('edge');
+        return json;
+    };
+
+    test('a saved group setting is restored onto a new group', async () => {
+        const json = savedPinnedLeft();
+        const dockview = make();
+
+        dockview.fromJSON(json);
+        const group = dockview.getEdgeGroupPanel('left');
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        await flush();
+
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(
+            group?.element.querySelector('.dv-edge-peek-header')
+        ).toBeTruthy();
+        expect(dockview.toJSON().edgeGroups?.left?.pinnedTabPosition).toBe(
+            'edge'
+        );
+        dockview.dispose();
+    });
+
+    test('a saved group setting is restored onto an existing group', async () => {
+        const json = savedPinnedLeft();
+        const dockview = make();
+        dockview.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        await flush();
+
+        dockview.fromJSON(json);
+        await flush();
+
+        const group = dockview.getEdgeGroupPanel('left');
+        expect(group?.api.isCollapsed()).toBe(false);
+        expect(group?.api.getHeaderPosition()).toBe('left');
+        expect(
+            group?.element.querySelector('.dv-edge-peek-header')
+        ).toBeTruthy();
+        dockview.dispose();
+    });
+
+    test('restoring a collapsed layout onto a pinned group moves its tabs once', () => {
+        const source = make();
+        addEdge(source, 'top');
+        const json = source.toJSON();
         source.dispose();
         container.remove();
 
-        const created = make();
-        created.fromJSON(json);
-        const createdGroup = created.getEdgeGroupPanel('left');
-        expect(createdGroup?.api.getHeaderPosition()).toBe('left');
-        await flush();
-        expect(createdGroup?.api.getHeaderPosition()).toBe('left');
-        expect(
-            createdGroup?.element.querySelector('.dv-edge-peek-header')
-        ).toBeTruthy();
-        expect(created.toJSON().edgeGroups?.left?.pinnedTabPosition).toBe(
-            'edge'
-        );
-        created.dispose();
-        container.remove();
+        const dockview = make();
+        const group = addEdge(dockview, 'top', 'edge');
+        dockview.pinEdgeGroup('top');
+        const moves: string[] = [];
+        group?.api.onDidHeaderDirectionChange((e) => moves.push(e.position));
 
-        const existing = make();
-        existing.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
-        await flush();
-        existing.fromJSON(json);
-        await flush();
-        const existingGroup = existing.getEdgeGroupPanel('left');
-        expect(existingGroup?.api.isCollapsed()).toBe(false);
-        expect(existingGroup?.api.getHeaderPosition()).toBe('left');
-        expect(
-            existingGroup?.element.querySelector('.dv-edge-peek-header')
-        ).toBeTruthy();
-        existing.dispose();
+        dockview.fromJSON(json);
+
+        expect(group?.api.isCollapsed()).toBe(true);
+        expect(group?.api.getHeaderPosition()).toBe('top');
+        expect(group?.api.getPinnedTabPosition()).toBe('bottom');
+        expect(moves).toEqual([]);
+        dockview.dispose();
+    });
+
+    test('other option changes leave a header position the app set', () => {
+        const dockview = make();
+        const group = addEdge(dockview, 'left');
+        dockview.pinEdgeGroup('left');
+
+        group?.api.setHeaderPosition('top');
+        dockview.updateOptions({ disableFloatingGroups: true });
+
+        expect(group?.api.getHeaderPosition()).toBe('top');
+        dockview.dispose();
     });
 
     test('restoring a pinned layout onto a pinned group keeps one title bar', () => {

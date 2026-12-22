@@ -1803,7 +1803,7 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Apply the current content box (group box minus header extent) to the
+     * Apply the current content box (group box minus header and title bar) to the
      * content container and the active panel. Every path that can change that
      * box goes through here so the container's recorded dimensions, which size
      * overlay-rendered panels, never lag the active panel's. Callers other
@@ -1834,13 +1834,6 @@ export class DockviewGroupPanelModel
         this.layout(this._width, this._height);
     }
 
-    /**
-     * The dimensions available to the content/panel: the group box minus the
-     * header along its axis. The header (`dv-tabs-and-actions-container`) is
-     * laid out top/bottom (subtract its height) or left/right (subtract its
-     * width); a hidden header has `display:none` so its `offset*` is 0 and
-     * nothing is subtracted.
-     */
     /**
      * Measure the header's extent along its occupied axis. This is the single
      * forced-reflow read; it now runs only on a cache miss (first layout after
@@ -1874,6 +1867,13 @@ export class DockviewGroupPanelModel
         this._cachedHeaderSize = undefined;
     }
 
+    /**
+     * The dimensions available to the content/panel: the group box minus the
+     * header along its axis and minus the title bar height. The header
+     * (`dv-tabs-and-actions-container`) is laid out top/bottom (subtract its
+     * height) or left/right (subtract its width); a hidden header has
+     * `display:none` so its `offset*` is 0 and nothing is subtracted.
+     */
     private contentDimensions(): { width: number; height: number } {
         const horizontal =
             this.headerPosition === 'top' || this.headerPosition === 'bottom';

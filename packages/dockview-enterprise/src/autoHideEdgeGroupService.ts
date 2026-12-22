@@ -2,6 +2,7 @@ import {
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewGroupPanel,
     DockviewHeaderPosition,
+    EdgeGroupPinnedTabPosition,
     IDockviewPanel,
     EdgeGroupPosition,
     EdgeGroupPeekOptions,
@@ -67,7 +68,13 @@ class EdgeGroupController extends CompositeDisposable {
      *  expanded group, with the tab strip at the bottom or on the group's
      *  edge (`pinnedTabPosition`). Present only
      *  while the group is expanded (pinned); torn down when it auto-hides. */
-    private _docked: { bar: HTMLElement; title: HTMLElement } | undefined;
+    private _docked:
+        | {
+              bar: HTMLElement;
+              title: HTMLElement;
+              tabPosition: EdgeGroupPinnedTabPosition;
+          }
+        | undefined;
 
     constructor(
         private readonly group: DockviewGroupPanel,
@@ -126,8 +133,8 @@ class EdgeGroupController extends CompositeDisposable {
 
         this.addDisposables(
             // Collapse change: tear the peek down, then reconcile the docked
-            // tool-window chrome (expanded ⇒ title bar + tabs-bottom; collapsed
-            // ⇒ only the strip).
+            // tool-window chrome (expanded ⇒ title bar and tabs; collapsed ⇒
+            // only the strip).
             this.group.api.onDidCollapsedChange(() => {
                 this._closePeek();
                 this._updateDocked();
@@ -168,8 +175,8 @@ class EdgeGroupController extends CompositeDisposable {
                 this._updateDocked();
             }),
             this.host.onDidEdgeGroupPinnedTabPositionChange((group) => {
-                if (group === this.group && this._docked) {
-                    this._applyDockedHeaderPosition();
+                if (group === this.group) {
+                    this._updateDockedTabPosition();
                 }
             }),
             // Chrome backgrounds are resolved colours set inline, so a theme
@@ -177,9 +184,7 @@ class EdgeGroupController extends CompositeDisposable {
             // may have changed too.
             this.host.onDidOptionsChange(() => {
                 this._refreshChrome();
-                if (this._docked) {
-                    this._applyDockedHeaderPosition();
-                }
+                this._updateDockedTabPosition();
             }),
             {
                 dispose: () => {
@@ -362,21 +367,32 @@ class EdgeGroupController extends CompositeDisposable {
         }
     }
 
-    /** Put the pinned group's tabs at the bottom, or on its own edge for
-     *  `pinnedTabPosition: 'edge'`. */
-    private _applyDockedHeaderPosition(): void {
+    /** Put the pinned group's tabs at the bottom, or on its own edge. */
+    private _moveDockedTabs(tabPosition: EdgeGroupPinnedTabPosition): void {
         const position: DockviewHeaderPosition =
-            this.host.getEdgeGroupPinnedTabPosition(this.group) === 'edge'
-                ? (this._position ?? 'top')
-                : 'bottom';
+            tabPosition === 'edge' ? (this._position ?? 'top') : 'bottom';
         if (this.group.api.getHeaderPosition() !== position) {
             this.group.api.setHeaderPosition(position);
         }
     }
 
+    /** Move a pinned group's tabs when its resolved `pinnedTabPosition`
+     *  changes. Other option changes leave a header position the app set. */
+    private _updateDockedTabPosition(): void {
+        if (!this._docked) {
+            return;
+        }
+        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
+        if (tabPosition !== this._docked.tabPosition) {
+            this._docked.tabPosition = tabPosition;
+            this._moveDockedTabs(tabPosition);
+        }
+    }
+
     private _setupDocked(): void {
         // The strip's edge orientation is restored on teardown.
-        this._applyDockedHeaderPosition();
+        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
+        this._moveDockedTabs(tabPosition);
 
         const title = this.group.activePanel?.title ?? '';
         const { element, title: titleEl } = this._buildTitleBar({
@@ -389,17 +405,13 @@ class EdgeGroupController extends CompositeDisposable {
             background: this._titleBarBackground(),
         });
         element.style.height = `${TITLEBAR_HEIGHT}px`;
-        // Mark the group as a docked tool window so the spaced themes can
-        // reshape its rounding (title bar caps the top; tab strip caps the
-        // bottom; the content-container's default bottom rounding — which would
-        // otherwise carve notches mid-card now the header is at the bottom — is
-        // dropped). Removed on teardown.
-        this.group.element.classList.add('dv-edge-tool-window');
         // The class lays the group out as a grid with the bar above the
-        // content. Its height is taken off the content box.
+        // content; removed on teardown. The bar's height is taken off the
+        // content box.
+        this.group.element.classList.add('dv-edge-tool-window');
         this.group.element.appendChild(element);
         this.group.model.setTitleBarHeight(TITLEBAR_HEIGHT);
-        this._docked = { bar: element, title: titleEl };
+        this._docked = { bar: element, title: titleEl, tabPosition };
     }
 
     private _teardownDocked(): void {

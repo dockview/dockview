@@ -137,7 +137,8 @@ export interface DockviewGroupPanelApi extends GridviewPanelApi {
     setPinnedTabPosition(value: EdgeGroupPinnedTabPosition | undefined): void;
     /**
      * Where this edge group puts its tabs while pinned: its own setting, else
-     * `edgeGroupPeek.pinnedTabPosition`, else `'bottom'`.
+     * `edgeGroupPeek.pinnedTabPosition`, else `'bottom'`. Non-edge groups have
+     * no setting of their own and return the option's value.
      */
     getPinnedTabPosition(): EdgeGroupPinnedTabPosition;
 }

@@ -4662,6 +4662,11 @@ export class DockviewComponent
             return;
         }
 
+        // Groups whose pinned tab position the restore changes. Reported once
+        // their collapse state is restored, so a group the restore collapses
+        // doesn't move its tabs first.
+        const movedTabs: DockviewGroupPanel[] = [];
+
         // Auto-create edge groups for positions in the serialized state that
         // don't already have a group registered (e.g. when fromJSON is called
         // before the user has called addEdgeGroup).
@@ -4689,10 +4694,16 @@ export class DockviewComponent
                         fixedData.autoHide
                     );
                 }
-                this.setEdgeGroupPinnedTabPosition(
-                    existingGroup,
+                if (
+                    edgeService.getPinnedTabPosition(existingGroup) !==
                     fixedData.pinnedTabPosition
-                );
+                ) {
+                    edgeService.setPinnedTabPosition(
+                        existingGroup,
+                        fixedData.pinnedTabPosition
+                    );
+                    movedTabs.push(existingGroup);
+                }
             } else {
                 const groupState = fixedData.group as
                     | GroupPanelViewState
@@ -4736,6 +4747,9 @@ export class DockviewComponent
             if (isCollapsed !== collapsed) {
                 group.api._onDidCollapsedChange.fire({ isCollapsed });
             }
+        }
+        for (const group of movedTabs) {
+            this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
         }
 
         // Restore panel contents of edge groups
