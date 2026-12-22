@@ -117,7 +117,9 @@ export class LazyRenderingService implements IContentLifecycleService {
         entry.lazy = lazy;
         if (!lazy) {
             this.clearTimer(entry);
-            this.createPending(entry);
+            if (entry.pending) {
+                this.create(entry);
+            }
         } else if (entry.panel.api.isVisible) {
             // shown without content the app's deferContent held back
             this.create(entry);
@@ -146,12 +148,6 @@ export class LazyRenderingService implements IContentLifecycleService {
             }, ms);
         }
         this.enforceMaxCached();
-    }
-
-    private createPending(entry: Entry): void {
-        if (entry.pending) {
-            this.create(entry);
-        }
     }
 
     /**

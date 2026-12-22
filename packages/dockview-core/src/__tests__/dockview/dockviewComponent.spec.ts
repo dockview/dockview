@@ -2901,6 +2901,47 @@ describe('dockviewComponent', () => {
             dockview.dispose();
         });
 
+        test('popping a group out and back shows no hidden panel and hides no shown one', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 1000);
+            for (const id of ['a', 'b', 'c']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+            dockview.addPanel({
+                id: 'other',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            if (!a) {
+                throw new Error('no panel a');
+            }
+            const events: string[] = [];
+            for (const id of ['a', 'b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange((e) =>
+                        events.push(`${id}:${e.isVisible}`)
+                    );
+            }
+
+            await dockview.addPopoutGroup(a.group);
+            expect(events).toEqual([]);
+
+            dockview.getPopouts()[0].window.close();
+            expect(a.api.location.type).toBe('grid');
+            expect(events).toEqual([]);
+            dockview.dispose();
+        });
+
         test('reuseExistingPanels shows no panel the layout drops', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent: (options) =>

@@ -142,6 +142,33 @@ describe('LazyRendering: lazy mounting', () => {
         dockview.dispose();
     });
 
+    test('popping a whole group out and back creates none of its hidden panels', async () => {
+        window.open = () =>
+            Object.assign(setupMockWindow(), {
+                focus: () => {
+                    // noop
+                },
+            });
+        const dockview = create();
+        tabs(dockview, ['a', 'b', 'c']);
+        dockview.addPanel({
+            id: 'd',
+            component: 'x',
+            position: { direction: 'right' },
+        });
+        const a = dockview.getGroupPanel('a');
+        if (!a) {
+            throw new Error('no panel a');
+        }
+
+        await dockview.addPopoutGroup(a.group);
+        dockview.getPopouts()[0].window.close();
+
+        expect(mounted()).toEqual(['a', 'd']);
+        expect(created('a')).toBe(1);
+        dockview.dispose();
+    });
+
     test('collapsing and expanding an edge group keeps the content', () => {
         const dockview = create();
         dockview.addPanel({ id: 'a', component: 'x' });
