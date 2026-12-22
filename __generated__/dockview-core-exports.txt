@@ -106,6 +106,7 @@ DroptargetOverlayModel
 EdgeGroupModule
 EdgeGroupOptions
 EdgeGroupPeekOptions
+EdgeGroupPinnedTabPosition
 EdgeGroupPosition
 EdgeGroupSet
 ExactSizing
