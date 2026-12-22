@@ -1,4 +1,4 @@
-import type { PanelApi } from '../../api/panelApi';
+import { type PanelApi, PanelApiImpl } from '../../api/panelApi';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { GridviewComponent } from '../../gridview/gridviewComponent';
 import { GridviewPanel } from '../../gridview/gridviewPanel';
@@ -180,6 +180,13 @@ describe('panelApi', () => {
             ]);
             disposable.dispose();
         });
+    });
+
+    test('getParameters is empty before the api is attached to a panel', () => {
+        const api = new PanelApiImpl('panel', 'default');
+
+        expect(api.getParameters()).toEqual({});
+        api.dispose();
     });
 
     test('dockview getParameters returns the restored params of a reused panel', () => {
