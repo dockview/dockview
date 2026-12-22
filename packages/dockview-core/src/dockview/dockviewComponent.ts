@@ -4614,6 +4614,28 @@ export class DockviewComponent
         return { gridview, members };
     }
 
+    /**
+     * Apply the serialized edge shell state (sizes, visibility, collapsed).
+     * The shell sets it without events, so the changes are reported here.
+     */
+    private applyEdgeShellState(edgeGroups: SerializedEdgeGroups): void {
+        const before = Array.from(
+            this._edgeGroupService?.entries() ?? [],
+            ([, group]) => ({
+                group,
+                collapsed: this.isEdgeGroupCollapsed(group),
+            })
+        );
+        this._shellManager!.fromJSON(edgeGroups);
+        for (const { group, collapsed } of before) {
+            this.syncEdgeGroupVisibility(group);
+            const isCollapsed = this.isEdgeGroupCollapsed(group);
+            if (isCollapsed !== collapsed) {
+                group.api._onDidCollapsedChange.fire({ isCollapsed });
+            }
+        }
+    }
+
     private deserializeEdgeGroups(
         edgeGroups: SerializedEdgeGroups,
         panels: Record<string, GroupviewPanelState>,
@@ -4668,24 +4690,9 @@ export class DockviewComponent
             }
         }
 
-        const edgeGroupsBefore = Array.from(
-            this._edgeGroupService?.entries() ?? [],
-            ([, group]) => ({
-                group,
-                collapsed: this.isEdgeGroupCollapsed(group),
-            })
-        );
-        this._shellManager!.fromJSON(edgeGroups);
-        // Applied before the panels open, so the active panel of a collapsed
-        // group never reports visible. The shell sets the state without
-        // events, so report the changes here.
-        for (const { group, collapsed } of edgeGroupsBefore) {
-            this.syncEdgeGroupVisibility(group);
-            const isCollapsed = this.isEdgeGroupCollapsed(group);
-            if (isCollapsed !== collapsed) {
-                group.api._onDidCollapsedChange.fire({ isCollapsed });
-            }
-        }
+        // before the panels open, so the active panel of a collapsed group
+        // never reports visible
+        this.applyEdgeShellState(edgeGroups);
 
         // Restore panel contents of edge groups
         for (const [position, edgeGroup] of edgeService.entries()) {
