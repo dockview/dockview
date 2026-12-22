@@ -489,7 +489,7 @@ export interface DockviewOptions {
     /**
      * Limits on how many hidden `renderer: 'lazy'` panels keep their content.
      * A released panel's content is created again the next time it is shown.
-     * Needs the KeepAlive module from dockview-enterprise.
+     * Needs dockview-enterprise.
      */
     keepAlive?: KeepAliveOptions;
     defaultHeaderPosition?: DockviewHeaderPosition;

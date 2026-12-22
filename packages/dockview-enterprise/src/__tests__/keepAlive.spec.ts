@@ -301,7 +301,7 @@ describe('KeepAlive: release', () => {
         }
     });
 
-    test('a created again panel gets the latest params', () => {
+    test('a panel created again gets the latest params', () => {
         const dockview = create({ keepAlive: { maxHidden: 0 } });
         tabs(dockview, ['a', 'b']);
         show(dockview, 'b');
@@ -402,6 +402,27 @@ describe('KeepAlive: release', () => {
 
             dockview.getGroupPanel('b')?.api.setRenderer('lazy');
             dockview.getGroupPanel('c')?.api.setRenderer('lazy');
+            expect(mounted()).toEqual(['a', 'c']);
+
+            jest.advanceTimersByTime(1000);
+            expect(mounted()).toEqual(['a']);
+            dockview.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('switching defaultRenderer to lazy applies both limits to hidden panels', () => {
+        jest.useFakeTimers();
+        try {
+            const dockview = create({ defaultRenderer: 'always' });
+            tabs(dockview, ['a', 'b', 'c']);
+            expect(mounted()).toEqual(['a', 'b', 'c']);
+
+            dockview.updateOptions({
+                defaultRenderer: 'lazy',
+                keepAlive: { maxHidden: 1, maxHiddenMs: 1000 },
+            });
             expect(mounted()).toEqual(['a', 'c']);
 
             jest.advanceTimersByTime(1000);

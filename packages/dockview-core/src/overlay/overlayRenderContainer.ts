@@ -67,8 +67,8 @@ class PositionCache {
  * - `'always'`: the content's element stays in the DOM, in an overlay, while
  *   the panel is hidden.
  * - `'lazy'`: like `'always'`, but the content is created the first time the
- *   panel is shown. Needs the KeepAlive module from dockview-enterprise;
- *   without it, the same as `'always'`.
+ *   panel is shown. Needs dockview-enterprise; without it, the same as
+ *   `'always'`.
  */
 export type DockviewPanelRenderer = 'onlyWhenVisible' | 'always' | 'lazy';
 

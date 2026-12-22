@@ -300,12 +300,48 @@ A released component's `dispose()` runs while its panel stays open, so a JavaScr
 
 With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
 
+<FrameworkSpecific framework='React'>
+```tsx
+<DockviewReact
+    defaultRenderer="lazy"
+    keepAlive={{ maxHidden: 5 }}
+    onReady={onReady}
+    components={components}
+/>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```html
+<dockview-vue
+    defaultRenderer="lazy"
+    :keepAlive="{ maxHidden: 5 }"
+    :components="components"
+    @ready="onReady">
+</dockview-vue>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```html
+<dv-dockview
+    defaultRenderer="lazy"
+    [keepAlive]="{ maxHidden: 5 }"
+    [components]="components"
+    (ready)="onReady($event)">
+</dv-dockview>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
 ```ts
 const api = createDockview(element, {
     defaultRenderer: 'lazy',
+    keepAlive: { maxHidden: 5 },
     createComponent: (options) => new MyPanel(),
 });
 ```
+</FrameworkSpecific>
 
 A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`. A lazy panel decides for itself when its component is created, so `deferContent` is not called for it.
 
@@ -314,7 +350,9 @@ The `keepAlive` option limits how many hidden lazy panels keep their component:
 - `maxHidden`: the most hidden lazy panels that keep their component. When there are more, the components of the panels shown least recently are released. Changing it with `updateOptions` applies straight away.
 - `maxHiddenMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it.
 
-A panel in a collapsed edge group counts as hidden, so these limits can release it.
+A panel in a collapsed edge group counts as hidden, so these limits can release it. A panel in a minimised window or a background browser tab does not: only the panel's own `isVisible` counts.
+
+Both limits can change at runtime:
 
 ```ts
 api.updateOptions({ keepAlive: { maxHidden: 5, maxHiddenMs: 60_000 } });

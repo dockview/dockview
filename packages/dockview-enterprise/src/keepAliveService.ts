@@ -15,6 +15,8 @@ interface Entry {
     lastShown: number;
     /** The content is uncreated because this service deferred or released it. */
     pending: boolean;
+    /** The renderer last seen, to act only when it moves into or out of lazy. */
+    lazy: boolean;
     timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -66,6 +68,7 @@ export class KeepAliveService implements IContentLifecycleService {
             panel,
             lastShown: 0,
             pending: false,
+            lazy: panel.api.renderer === 'lazy',
             disposable: new CompositeDisposable(
                 panel.api.onDidVisibilityChange(({ isVisible }) => {
                     if (isVisible) {
@@ -74,16 +77,7 @@ export class KeepAliveService implements IContentLifecycleService {
                         this.hidden(entry);
                     }
                 }),
-                panel.api.onDidRendererChange(({ renderer }) => {
-                    if (renderer === 'lazy') {
-                        if (!panel.api.isVisible) {
-                            this.hidden(entry);
-                        }
-                    } else {
-                        this.clearTimer(entry);
-                        this.createPending(entry);
-                    }
-                })
+                panel.api.onDidRendererChange(() => this.rendererChanged(entry))
             ),
         };
         this.entries.set(panel, entry);
@@ -100,16 +94,28 @@ export class KeepAliveService implements IContentLifecycleService {
     }
 
     private optionsChanged(): void {
-        // panels that stopped being lazy through `defaultRenderer`
+        // `defaultRenderer` can move panels into or out of lazy
         for (const entry of this.entries.values()) {
-            if (entry.panel.api.renderer !== 'lazy') {
-                this.createPending(entry);
-            }
+            this.rendererChanged(entry);
         }
         const maxHidden = this.host.options.keepAlive?.maxHidden;
         if (maxHidden !== this.maxHidden) {
             this.maxHidden = maxHidden;
             this.enforceMaxHidden();
+        }
+    }
+
+    private rendererChanged(entry: Entry): void {
+        const lazy = entry.panel.api.renderer === 'lazy';
+        if (lazy === entry.lazy) {
+            return;
+        }
+        entry.lazy = lazy;
+        if (!lazy) {
+            this.clearTimer(entry);
+            this.createPending(entry);
+        } else if (!entry.panel.api.isVisible) {
+            this.hidden(entry);
         }
     }
 
