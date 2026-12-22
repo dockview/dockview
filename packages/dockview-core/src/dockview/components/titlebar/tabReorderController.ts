@@ -335,6 +335,15 @@ export class TabReorderController extends CompositeDisposable {
         return mainAxisCursor({ clientX, clientY }, this._direction);
     }
 
+    /** How far the strip is scrolled along the main axis. */
+    private _mainAxisScroll(): number {
+        const { scrollLeft, scrollTop } = this._tabsList;
+        return mainAxisStart(
+            { left: scrollLeft, top: scrollTop },
+            this._direction
+        );
+    }
+
     /** The margin that opens the insertion gap. It must run along the main
      *  axis, so a vertical header pushes tabs down rather than sideways. */
     private get _gapMarginProperty(): 'margin-left' | 'margin-top' {
@@ -994,11 +1003,7 @@ export class TabReorderController extends CompositeDisposable {
      *  edge, less how far it is scrolled. Read live, since the strip can
      *  scroll during a drag (the dragged tab collapsing, or the wheel). */
     private _stripOrigin(animState: TabAnimationState): number {
-        const scroll =
-            this._direction === 'vertical'
-                ? this._tabsList.scrollTop
-                : this._tabsList.scrollLeft;
-        return animState.containerStart - scroll;
+        return animState.containerStart - this._mainAxisScroll();
     }
 
     /** The original main-axis offset of insertion slot `index`, before the

@@ -41,6 +41,11 @@ async function setup(page: Page, mode: Mode, vertical: boolean) {
         },
         { ids: IDS, vertical }
     );
+    if (vertical) {
+        await expect(
+            page.locator('.dv-tabs-container-vertical')
+        ).toHaveCount(1);
+    }
 }
 
 const order = (page: Page): Promise<string[]> =>

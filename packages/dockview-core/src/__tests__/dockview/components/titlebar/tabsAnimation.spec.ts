@@ -2753,6 +2753,27 @@ describe('tabs - animation', () => {
             expect(getAnimState(tabs).currentInsertionIndex).toBe(3);
         });
 
+        test('scrolling the strip during a drag moves the slot with it', () => {
+            const { tabs, elements, internals } = createScrolledTabs(
+                'horizontal',
+                80,
+                160
+            );
+
+            fireEvent.dragStart(elements[5]);
+            flushRAF();
+            internals.handleDragOver({ clientX: 100, clientY: 15 });
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(3);
+
+            // scrolled back by a tab: the same point is now over b and c
+            Object.defineProperty(internals._tabsList, 'scrollLeft', {
+                value: 80,
+                configurable: true,
+            });
+            internals.handleDragOver({ clientX: 100, clientY: 15 });
+            expect(getAnimState(tabs).currentInsertionIndex).toBe(2);
+        });
+
         test('a vertical drag lands at the slot under the drag image', () => {
             // 30px tabs scrolled by two tabs: c and d meet at y=30 on screen.
             const { tabs, elements, internals } = createScrolledTabs(
@@ -2771,7 +2792,7 @@ describe('tabs - animation', () => {
         test('joining a tab group measures its chip from the scrolled position', () => {
             // [a][b][c][d][chip][e], 80px tabs and a 30px chip before e,
             // scrolled by 160: the chip starts at x=80 on screen. Dragging d
-            // with the cursor a third of the way across the collapsed chip
+            // with the cursor two thirds of the way across the collapsed chip
             // joins the group.
             const { tabs, group, elements, internals } = createScrolledTabs(
                 'horizontal',
