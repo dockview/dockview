@@ -1301,6 +1301,15 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
+     * Re-copy the page's stylesheets into every open popout window. Call this
+     * after changes no DOM mutation reports, such as `insertRule`, toggling
+     * `sheet.disabled` or changing `adoptedStyleSheets`.
+     */
+    refreshPopoutStyles(): void {
+        this.component.refreshPopoutStyles();
+    }
+
+    /**
      * Add a popout group in a new Window
      */
     addPopoutGroup(

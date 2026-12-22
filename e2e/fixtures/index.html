@@ -692,6 +692,7 @@
                     },
                     popoutActiveGroup: () =>
                         dockview.addPopoutGroup(dockview.activeGroup),
+                    refreshPopoutStyles: () => dockview.api.refreshPopoutStyles(),
                     groupCount: () => dockview.groups.length,
                     popoutCount: () => dockview.getPopouts().length,
                     closeActivePopout: () =>

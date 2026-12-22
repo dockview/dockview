@@ -163,6 +163,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() dropPositionResolver?: DockviewOptions['dropPositionResolver'];
     @Input() popoutWindowFactory?: DockviewOptions['popoutWindowFactory'];
     @Input() popoutWindowFeatures?: DockviewOptions['popoutWindowFeatures'];
+    @Input() disablePopoutStyleSync?: DockviewOptions['disablePopoutStyleSync'];
     @Input() tabCloseGestures?: DockviewOptions['tabCloseGestures'];
 
     @Output() ready = new EventEmitter<DockviewReadyEvent>();

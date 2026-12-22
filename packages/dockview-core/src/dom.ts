@@ -291,65 +291,6 @@ export type CspNonceProvider =
     | string
     | ((targetDocument: Document) => string | undefined);
 
-export interface AddStylesOptions {
-    nonce?: CspNonceProvider;
-}
-
-export function addStyles(
-    document: Document,
-    styleSheetList: StyleSheetList | readonly CSSStyleSheet[],
-    options: AddStylesOptions = {}
-) {
-    const styleSheets = Array.from(styleSheetList);
-    const { nonce } = options;
-    const resolvedNonce = typeof nonce === 'function' ? nonce(document) : nonce;
-
-    for (const styleSheet of styleSheets) {
-        if (styleSheet.href) {
-            const link = document.createElement('link');
-            link.href = styleSheet.href;
-            link.type = styleSheet.type;
-            link.rel = 'stylesheet';
-            // `style-src 'nonce-…'` covers external stylesheets too, so a
-            // copied <link> needs the nonce just as a generated <style> does.
-            if (resolvedNonce) {
-                link.setAttribute('nonce', resolvedNonce);
-            }
-            document.head.appendChild(link);
-            // The <link> will load and apply its rules in the target
-            // document. Reading cssRules here would duplicate them
-            // (and throws for cross-origin sheets).
-            continue;
-        }
-
-        let cssTexts: string[] = [];
-
-        try {
-            if (styleSheet.cssRules) {
-                cssTexts = Array.from(styleSheet.cssRules).map(
-                    (rule) => rule.cssText
-                );
-            }
-        } catch (err) {
-            console.warn(
-                'dockview: failed to access stylesheet rules due to security restrictions',
-                err
-            );
-        }
-
-        const fragment = document.createDocumentFragment();
-        for (const rule of cssTexts) {
-            const style = document.createElement('style');
-            if (resolvedNonce) {
-                style.setAttribute('nonce', resolvedNonce);
-            }
-            style.appendChild(document.createTextNode(rule));
-            fragment.appendChild(style);
-        }
-        document.head.appendChild(fragment);
-    }
-}
-
 export function getDomNodePagePosition(domNode: Element): {
     left: number;
     top: number;

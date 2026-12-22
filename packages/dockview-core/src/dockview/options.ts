@@ -478,6 +478,13 @@ export interface DockviewOptions {
      * with a warning.
      */
     popoutWindowFeatures?: Record<string, string | number | boolean>;
+    /**
+     * Stops Dockview copying the page's stylesheets into popout windows and
+     * keeping them in step. The app then styles each popout itself, for
+     * example from the page at `popoutUrl`. Read each time a popout opens;
+     * popouts already open keep their behaviour.
+     */
+    disablePopoutStyleSync?: boolean;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
     /**
@@ -920,6 +927,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         popoutUrl: undefined,
         popoutWindowFactory: undefined,
         popoutWindowFeatures: undefined,
+        disablePopoutStyleSync: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
         deferContent: undefined,
