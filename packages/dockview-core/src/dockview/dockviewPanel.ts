@@ -112,6 +112,9 @@ export class DockviewPanel
     ) {
         super();
         this._renderer = options.renderer;
+        if (options.renderer === 'lazy') {
+            accessor.reportLazyRenderer();
+        }
         this._group = group;
         this._minimumWidth = options.minimumWidth;
         this._minimumHeight = options.minimumHeight;
@@ -271,6 +274,9 @@ export class DockviewPanel
         const didChange = renderer !== this.renderer;
 
         if (didChange) {
+            if (renderer === 'lazy') {
+                this.accessor.reportLazyRenderer();
+            }
             this._renderer = renderer;
             this.api._onDidRendererChange.fire({
                 renderer: renderer,

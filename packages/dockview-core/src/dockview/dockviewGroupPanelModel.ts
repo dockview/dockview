@@ -1999,7 +1999,7 @@ export class DockviewGroupPanelModel
 
         if (!options?.skipSetActive) {
             this.contentContainer.openPanel(panel);
-        } else if (panel.api.renderer === 'always') {
+        } else if (panel.api.renderer !== 'onlyWhenVisible') {
             this.contentContainer.renderPanel(panel, { asActive: false });
         }
 

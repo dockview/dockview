@@ -486,6 +486,12 @@ export interface DockviewOptions {
      * `panel.api.createContent()` is called. Read each time a panel is added.
      */
     deferContent?: (panel: IDockviewPanel) => boolean;
+    /**
+     * Limits on how many hidden `renderer: 'lazy'` panels keep their content.
+     * A released panel's content is created again the next time it is shown.
+     * Needs the KeepAlive module from dockview-enterprise.
+     */
+    keepAlive?: KeepAliveOptions;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -818,6 +824,20 @@ export interface PinnedTabsOptions {
     contextMenuItem?: boolean;
 }
 
+export interface KeepAliveOptions {
+    /**
+     * Keep the content of at most this many hidden panels, releasing the
+     * least recently shown first. Applied again straight away when changed
+     * with `updateOptions`.
+     */
+    maxHidden?: number;
+    /**
+     * Release a hidden panel's content once it has been hidden this long, in
+     * milliseconds. A change applies to panels hidden after it.
+     */
+    maxHiddenMs?: number;
+}
+
 export interface LayoutHistoryOptions {
     /** Record mutations. Default `false` (module is registered but inert). */
     enabled?: boolean;
@@ -923,6 +943,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         nonce: undefined,
         defaultRenderer: undefined,
         deferContent: undefined,
+        keepAlive: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,

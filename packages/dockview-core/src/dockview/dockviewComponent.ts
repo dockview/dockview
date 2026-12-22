@@ -97,6 +97,7 @@ import {
     assertModule,
     DockviewModule,
     getRegisteredModules,
+    logMissingModule,
     missingModuleMessage,
     ModuleRegistry,
 } from './modules';
@@ -3494,6 +3495,16 @@ export class DockviewComponent
      * once per module+reason; never throws, matching the module system's
      * degrade-to-no-op contract.
      */
+    /**
+     * Logs a missing-module error for a panel's own `renderer: 'lazy'` when
+     * the KeepAlive module isn't registered. The panel renders as `'always'`.
+     */
+    reportLazyRenderer(): void {
+        if (!this._moduleRegistry.has('KeepAlive')) {
+            logMissingModule('KeepAlive', "renderer: 'lazy'");
+        }
+    }
+
     private reportMissingOptionModules(
         options: Partial<DockviewComponentOptions>
     ): void {
@@ -4320,7 +4331,7 @@ export class DockviewComponent
                         existingPanels.set(panel.api.id, panel);
                         let temporaryGroup: DockviewGroupPanel;
                         if (
-                            panel.api.renderer === 'always' &&
+                            panel.api.renderer !== 'onlyWhenVisible' &&
                             panel.api.isVisible
                         ) {
                             temporaryGroup = createTemporaryGroup();
