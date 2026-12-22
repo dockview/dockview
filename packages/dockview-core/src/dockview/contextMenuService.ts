@@ -2,6 +2,7 @@ import { findRelativeZIndexParent } from '../dom';
 import { CompositeDisposable } from '../lifecycle';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
+import { activeLast } from './panelRemovalOrder';
 import {
     BuiltInChipContextMenuItem,
     BuiltInContextMenuItem,
@@ -80,6 +81,22 @@ function buildSeparator(): HTMLElement {
     el.className = 'dv-context-menu-separator';
     el.setAttribute('role', 'separator');
     return el;
+}
+
+/**
+ * Close `panels` of `group`, its active one last so no other is shown on the
+ * way.
+ */
+function closeEach(
+    group: DockviewGroupPanel,
+    panels: readonly IDockviewPanel[]
+): void {
+    for (const panel of activeLast(
+        panels,
+        (panel) => panel === group.activePanel
+    )) {
+        panel.api.close();
+    }
 }
 
 function isCoarsePrimaryInput(): boolean {
@@ -304,24 +321,25 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem('Close', close, () => panel.api.close());
             case 'closeOthers':
                 return buildItem('Close Others', close, () => {
-                    group.panels
-                        .filter((p) => p !== panel)
-                        .forEach((p) => p.api.close());
+                    closeEach(
+                        group,
+                        group.panels.filter((p) => p !== panel)
+                    );
                 });
             case 'closeAll':
                 return buildItem('Close All', close, () => {
-                    [...group.panels].forEach((p) => p.api.close());
+                    closeEach(group, group.panels);
                 });
             case 'closeLeft': {
                 const index = group.panels.indexOf(panel);
                 return buildItem(
                     'Close to the Left',
                     close,
-                    () => {
-                        group.panels
-                            .filter((_, i) => i < index)
-                            .forEach((p) => p.api.close());
-                    },
+                    () =>
+                        closeEach(
+                            group,
+                            group.panels.filter((_, i) => i < index)
+                        ),
                     index <= 0
                 );
             }
@@ -330,11 +348,11 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem(
                     'Close to the Right',
                     close,
-                    () => {
-                        group.panels
-                            .filter((_, i) => i > index)
-                            .forEach((p) => p.api.close());
-                    },
+                    () =>
+                        closeEach(
+                            group,
+                            group.panels.filter((_, i) => i > index)
+                        ),
                     index === -1 || index >= group.panels.length - 1
                 );
             }
@@ -517,11 +535,14 @@ export class ContextMenuController implements IContextMenuService {
                     menuEl.appendChild(this.buildCollapseItem(tabGroup, close));
                 } else if (item === 'close') {
                     menuEl.appendChild(
-                        buildItem('Close All', close, () => {
-                            group.panels
-                                .filter((p) => tabGroup.containsPanel(p.id))
-                                .forEach((p) => p.api.close());
-                        })
+                        buildItem('Close All', close, () =>
+                            closeEach(
+                                group,
+                                group.panels.filter((p) =>
+                                    tabGroup.containsPanel(p.id)
+                                )
+                            )
+                        )
                     );
                 } else if (isItemConfig(item)) {
                     this.appendConfigItem(

@@ -657,7 +657,35 @@ describe('LazyRendering: bookkeeping', () => {
             'no such component'
         );
 
-        expect(forget.mock.calls.map(([panel]) => panel.id)).toEqual(['a']);
+        expect(forget.mock.calls.map(([panel]) => panel.id)).toEqual([
+            'b',
+            'a',
+        ]);
+        forget.mockRestore();
+        dockview.dispose();
+    });
+
+    test('panels from a layout restore that fails are forgotten', () => {
+        const forget = jest.spyOn(
+            LazyRenderingService.prototype,
+            'forgetPanel'
+        );
+        const dockview = create();
+        tabs(dockview, ['a', 'b']);
+        const json = dockview.toJSON();
+        // created at once, so its component throws during the restore
+        json.panels.b.renderer = 'always';
+        json.panels.b.contentComponent = 'broken';
+        dockview.clear();
+        forget.mockClear();
+
+        expect(() => dockview.fromJSON(json)).toThrow('no such component');
+
+        expect(
+            forget.mock.calls
+                .map(([panel]) => panel.id)
+                .sort((x, y) => x.localeCompare(y))
+        ).toEqual(['a', 'b']);
         forget.mockRestore();
         dockview.dispose();
     });

@@ -2911,6 +2911,73 @@ describe('dockviewComponent', () => {
             }
         };
 
+        test('closing all groups shows none of their hidden panels', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            const shown = recordShown(dockview, ['b', 'c']);
+
+            dockview.closeAllGroups();
+
+            expect(dockview.panels).toEqual([]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a popout restore cut short shows none of its hidden panels', () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            const panelState = (id: string) => ({
+                id,
+                contentComponent: 'default',
+            });
+            const shown: string[] = [];
+            dockview.onDidAddPanel((panel) =>
+                panel.api.onDidVisibilityChange(
+                    (e) =>
+                        e.isVisible && panel.id !== 'a' && shown.push(panel.id)
+                )
+            );
+
+            dockview.fromJSON({
+                grid: {
+                    root: {
+                        type: 'branch',
+                        data: [
+                            {
+                                type: 'leaf',
+                                data: { views: [], id: 'g1' },
+                                visible: false,
+                            },
+                        ],
+                    },
+                    orientation: Orientation.VERTICAL,
+                    width: 1000,
+                    height: 1000,
+                },
+                panels: {
+                    a: panelState('a'),
+                    b: panelState('b'),
+                    c: panelState('c'),
+                },
+                popoutGroups: [
+                    {
+                        data: {
+                            views: ['a', 'b', 'c'],
+                            activeView: 'a',
+                            id: 'g2',
+                        },
+                        gridReferenceGroup: 'g1',
+                        position: { top: 0, left: 0, width: 100, height: 100 },
+                    },
+                ],
+            });
+            dockview.clear();
+
+            expect(dockview.panels).toEqual([]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
         test('removing an edge group shows none of its hidden panels', () => {
             const dockview = createDock();
             dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
@@ -2945,6 +3012,25 @@ describe('dockviewComponent', () => {
             expect(() => dockview.fromJSON(json)).toThrow('broken');
 
             expect(shown.filter((id) => id !== 'a')).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a fromJSON that fails discards the edge panels it built', () => {
+            const dockview = createDock();
+            dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+            addTabs(dockview, ['x', 'y'], { referenceGroup: 'edge' });
+            const json = dockview.toJSON();
+            json.panels.y.renderer = 'always';
+            json.panels.y.contentComponent = 'broken';
+            dockview.clear();
+            const discard = jest.spyOn(dockview, 'discardPanel');
+
+            expect(() => dockview.fromJSON(json)).toThrow('broken');
+
+            expect(discard.mock.calls.map(([panel]) => panel.id)).toEqual([
+                'y',
+                'x',
+            ]);
             dockview.dispose();
         });
 

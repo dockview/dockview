@@ -44,6 +44,7 @@ import {
 import { IWatermarkRenderer } from './types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
+import { activeLast } from './panelRemovalOrder';
 import { TabDropResolution } from './moduleContracts';
 import {
     DockviewDndOverlayEvent,
@@ -1734,9 +1735,10 @@ export class DockviewGroupPanelModel
 
     public closeAllPanels(): void {
         if (this.panels.length > 0) {
-            // take a copy since we will be edting the array as we iterate through
-            const arrPanelCpy = [...this.panels];
-            for (const panel of arrPanelCpy) {
+            for (const panel of activeLast(
+                this.panels,
+                (panel) => panel === this.activePanel
+            )) {
                 this.doClose(panel);
             }
         } else {

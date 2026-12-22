@@ -24,6 +24,7 @@ import {
 import { tail, sequenceEquals } from '../array';
 import { DndCapabilities, resolveDndCapabilities } from './dndCapabilities';
 import { DockviewPanel, IDockviewPanel } from './dockviewPanel';
+import { activeLast } from './panelRemovalOrder';
 import {
     CompositeDisposable,
     Disposable,
@@ -195,20 +196,6 @@ function logFailedPopout(failure: PopoutWindowFailure): void {
     } else {
         console.error(`dockview: failed to create popout (${failure.reason}).`);
     }
-}
-
-/**
- * Panels in an order safe to remove one by one: each group's active panel
- * last. A group opens another panel when its active one is removed, which
- * would show a panel only to remove it.
- */
-function activeLast(panels: readonly IDockviewPanel[]): IDockviewPanel[] {
-    const isActive = (panel: IDockviewPanel) =>
-        panel.group.activePanel === panel;
-    return [
-        ...panels.filter((panel) => !isActive(panel)),
-        ...panels.filter(isActive),
-    ];
 }
 
 function buildTabGroupColorPalette(options: {
@@ -1024,6 +1011,18 @@ export class DockviewComponent
             this.options.deferContent?.(panel) ??
             false
         );
+    }
+
+    /**
+     * Dispose a panel that never reached a group, as when a restore fails,
+     * and drop what modules hold for it.
+     * @internal
+     */
+    discardPanel(panel: IDockviewPanel): void {
+        this._moduleRegistry.services.contentLifecycleService?.forgetPanel(
+            panel
+        );
+        panel.dispose();
     }
 
     get defaultHeaderPosition(): DockviewHeaderPosition {
@@ -4356,30 +4355,39 @@ export class DockviewComponent
                     (child: string) => panels[child]
                 );
 
-                for (const child of presentViews) {
-                    /**
-                     * Run the deserializer step seperately since this may fail to due corrupted external state.
-                     * In running this section first we avoid firing lots of 'add' events in the event of a failure
-                     * due to a corruption of input data.
-                     */
+                /**
+                 * Run the deserializer step separately since this may fail due
+                 * to corrupted external state. Running it first avoids firing
+                 * lots of 'add' events when the input data is corrupt.
+                 */
+                const builtPanels: IDockviewPanel[] = [];
+                try {
+                    for (const child of presentViews) {
+                        const existingPanel = existingPanels.get(child);
+                        const temporaryGroup = temporaryGroups.get(child);
 
-                    const existingPanel = existingPanels.get(child);
-                    const temporaryGroup = temporaryGroups.get(child);
+                        if (temporaryGroup && existingPanel) {
+                            this.movingLock(() => {
+                                temporaryGroup.model.removePanel(existingPanel);
+                            });
 
-                    if (temporaryGroup && existingPanel) {
-                        this.movingLock(() => {
-                            temporaryGroup.model.removePanel(existingPanel);
-                        });
-
-                        createdPanels.push(existingPanel);
-                        existingPanel.updateFromStateModel(panels[child]);
-                    } else {
-                        const panel = this._deserializer.fromJSON(
-                            panels[child],
-                            group
-                        );
-                        createdPanels.push(panel);
+                            createdPanels.push(existingPanel);
+                            existingPanel.updateFromStateModel(panels[child]);
+                        } else {
+                            const panel = this._deserializer.fromJSON(
+                                panels[child],
+                                group
+                            );
+                            builtPanels.push(panel);
+                            createdPanels.push(panel);
+                        }
                     }
+                } catch (err) {
+                    // never opened, so the revert below cannot reach them
+                    for (const panel of builtPanels) {
+                        this.discardPanel(panel);
+                    }
+                    throw err;
                 }
 
                 // Iterate the panels that were actually created (a view whose
@@ -4749,38 +4757,48 @@ export class DockviewComponent
                 edgeGroup.header.hidden = !!hideHeader;
                 const createdPanels: IDockviewPanel[] = [];
 
-                for (const panelId of views) {
-                    if (!panels[panelId]) {
-                        continue;
+                const builtPanels: IDockviewPanel[] = [];
+                try {
+                    for (const panelId of views) {
+                        if (!panels[panelId]) {
+                            continue;
+                        }
+
+                        /**
+                         * Reclaim a staged panel rather than rebuilding it, the
+                         * same way the grid path does. Deserializing here instead
+                         * would honour `reuseExistingPanels` everywhere except edge
+                         * groups: the live panel keeps sitting in its staging group
+                         * while a second panel is built under the same id, so the
+                         * consumer's renderer for the original is orphaned — never
+                         * disposed, and its element left inside the id-keyed
+                         * overlay entry the replacement now shares.
+                         */
+                        const existingPanel = existingPanels.get(panelId);
+                        const temporaryGroup = temporaryGroups.get(panelId);
+
+                        if (temporaryGroup && existingPanel) {
+                            this.movingLock(() => {
+                                temporaryGroup.model.removePanel(existingPanel);
+                            });
+
+                            createdPanels.push(existingPanel);
+                            existingPanel.updateFromStateModel(panels[panelId]);
+                        } else {
+                            const panel = this._deserializer.fromJSON(
+                                panels[panelId],
+                                edgeGroup
+                            );
+                            builtPanels.push(panel);
+                            createdPanels.push(panel);
+                        }
                     }
-
-                    /**
-                     * Reclaim a staged panel rather than rebuilding it, the
-                     * same way the grid path does. Deserializing here instead
-                     * would honour `reuseExistingPanels` everywhere except edge
-                     * groups: the live panel keeps sitting in its staging group
-                     * while a second panel is built under the same id, so the
-                     * consumer's renderer for the original is orphaned — never
-                     * disposed, and its element left inside the id-keyed
-                     * overlay entry the replacement now shares.
-                     */
-                    const existingPanel = existingPanels.get(panelId);
-                    const temporaryGroup = temporaryGroups.get(panelId);
-
-                    if (temporaryGroup && existingPanel) {
-                        this.movingLock(() => {
-                            temporaryGroup.model.removePanel(existingPanel);
-                        });
-
-                        createdPanels.push(existingPanel);
-                        existingPanel.updateFromStateModel(panels[panelId]);
-                    } else {
-                        const panel = this._deserializer.fromJSON(
-                            panels[panelId],
-                            edgeGroup
-                        );
-                        createdPanels.push(panel);
+                } catch (err) {
+                    // never opened, so the revert cannot reach them
+                    for (const panel of builtPanels) {
+                        this.discardPanel(panel);
                     }
+                    throw err;
                 }
 
                 for (const panel of createdPanels) {
@@ -5601,10 +5619,7 @@ export class DockviewComponent
             }
         } catch (err) {
             for (const panel of panels) {
-                this._moduleRegistry.services.contentLifecycleService?.forgetPanel(
-                    panel
-                );
-                panel.dispose();
+                this.discardPanel(panel);
             }
             throw err;
         }
