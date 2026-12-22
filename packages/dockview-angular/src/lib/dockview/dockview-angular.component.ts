@@ -117,7 +117,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() hideBorders?: boolean;
     @Input() tabHeight?: number;
     @Input() disableFloatingGroups?: boolean;
-    @Input() floatingGroupBounds?: 'boundedWithinViewport';
+    @Input() floatingGroupBounds?: DockviewOptions['floatingGroupBounds'];
     @Input() popoutUrl?: string;
     @Input() nonce?: CspNonceProvider;
     @Input() debug?: boolean;
