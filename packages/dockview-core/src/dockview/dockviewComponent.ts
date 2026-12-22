@@ -3824,6 +3824,13 @@ export class DockviewComponent
     }
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
+        if (!visible) {
+            // a peek is anchored to the edge's strip, so it goes with it
+            this._moduleRegistry.services.autoHideEdgeGroupService?.peek(
+                position,
+                false
+            );
+        }
         this._shellManager!.setEdgeGroupVisible(position, visible);
         const group = this._edgeGroupService?.get(position);
         if (group) {

@@ -139,6 +139,18 @@ describe('auto-hide peek and panel visibility (DV-121)', () => {
         expect(seen.p2.visibility).toEqual([]);
     });
 
+    test('hiding the edge while it peeks closes the peek', () => {
+        dockview = create();
+        dockview.api.peekEdgeGroup('left', true);
+        seen.p2.visibility.length = 0;
+
+        dockview.api.setEdgeGroupVisible('left', false);
+        expect(dockview.getEdgeGroupPanel('left')?.api.isPeeking()).toBe(false);
+        expect(document.querySelector('.dv-edge-peek')).toBeNull();
+        expect(panel('p2').api.isVisible).toBe(false);
+        expect(seen.p2.visibility).toEqual([false]);
+    });
+
     test("renderer 'always': the overlay is shown after the peek reports true", async () => {
         dockview = create({ defaultRenderer: 'always' });
         await new Promise((resolve) => setTimeout(resolve, 50));
