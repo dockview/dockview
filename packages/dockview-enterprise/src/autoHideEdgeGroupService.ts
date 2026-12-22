@@ -100,7 +100,7 @@ class EdgeGroupController extends CompositeDisposable {
         };
         // Enter/Space on a focused tab is the keyboard equivalent of a click.
         // Capture phase like the click, so it runs before core's tab keydown,
-        // which claims Enter/Space to activate the tab. Like core, it acts
+        // which activates the tab on Enter/Space. Like core, it acts
         // only on a key pressed on the tab itself: anything focused inside
         // the tab (an input, the close button) handles its own keys.
         const onKeyDown = (e: Event): void => {

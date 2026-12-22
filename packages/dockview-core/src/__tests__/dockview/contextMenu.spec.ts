@@ -2433,3 +2433,61 @@ describe('the free package serves context menus', () => {
         }
     });
 });
+
+describe('tab context menu and Enter on the focused tab', () => {
+    class TestPanel {
+        element = document.createElement('div');
+        init(): void {
+            // noop
+        }
+        layout(): void {
+            // noop
+        }
+        dispose(): void {
+            // noop
+        }
+    }
+
+    function present<T>(value: T | null | undefined): T {
+        if (value === null || value === undefined) {
+            throw new Error('expected a value');
+        }
+        return value;
+    }
+
+    test('Enter on the tab the menu was opened from activates it and closes the menu', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+            getTabContextMenuItems: () => ['close'],
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        const p2 = dockview.addPanel({ id: 'p2', component: 'default' });
+        const p1 = present(dockview.getGroupPanel('p1'));
+
+        const tab = present(
+            dockview.element.querySelector<HTMLElement>(
+                '.dv-tab[aria-label="p1"]'
+            )
+        );
+        tab.focus();
+        fireEvent.contextMenu(tab);
+        expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+        expect(p2.api.isActive).toBe(true);
+
+        const enter = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        tab.dispatchEvent(enter);
+
+        expect(p1.api.isActive).toBe(true);
+        expect(document.querySelector('.dv-context-menu')).toBeNull();
+
+        dockview.dispose();
+        container.remove();
+    });
+});

@@ -804,8 +804,13 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 break;
             case 'Enter':
             case ' ':
-                // Manual activation of the focused tab.
-                event.preventDefault();
+                // Manual activation of the focused tab. Only Space is
+                // default-prevented (it would scroll the page): Enter has no
+                // default on a tab, and leaving it unprevented lets an open
+                // popover, such as this tab's context menu, close on it.
+                if (event.key === ' ') {
+                    event.preventDefault();
+                }
                 this.accessor.withOrigin('user', () =>
                     this._tabs[index].value.panel.api.setActive()
                 );
