@@ -345,13 +345,11 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            this._host.fromJSON(snapshot, {
-                reuseExistingPanels: true,
-                keepEdgeGroupAutoHide: true,
-            });
+            const restored = this._withLiveEdgeAutoHide(snapshot);
+            this._host.fromJSON(restored, { reuseExistingPanels: true });
             // The applied layout is the new resting state; its trailing layout
             // ping is a settle, not a resize.
-            this._baseline = snapshot;
+            this._baseline = restored;
             this._mutationSettlePending = true;
             restoresPopout = (snapshot.popoutGroups?.length ?? 0) > 0;
         } catch (e) {
@@ -369,6 +367,35 @@ export class LayoutHistoryService
             // right after undo/redo is still recorded.
             release();
         }
+    }
+
+    /**
+     * A copy of `snapshot` whose edge groups keep their live auto-hide flags.
+     * Toggling auto-hide is not an undo step, so undo and redo must not
+     * revert it, and `fromJSON` restores the flag onto existing edge groups.
+     */
+    private _withLiveEdgeAutoHide(
+        snapshot: SerializedDockview
+    ): SerializedDockview {
+        const saved = snapshot.edgeGroups;
+        const live = saved ? this._host.toJSON().edgeGroups : undefined;
+        if (!saved || !live) {
+            return snapshot;
+        }
+        const edgeGroups = { ...saved };
+        for (const position of Object.keys(edgeGroups) as Array<
+            keyof typeof edgeGroups
+        >) {
+            const savedGroup = edgeGroups[position];
+            const liveGroup = live[position];
+            if (savedGroup && liveGroup) {
+                edgeGroups[position] = {
+                    ...savedGroup,
+                    autoHide: liveGroup.autoHide,
+                };
+            }
+        }
+        return { ...snapshot, edgeGroups };
     }
 
     clear(): void {

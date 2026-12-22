@@ -122,7 +122,6 @@ import {
     ITabGroupChipsHost,
     IPinnedTabsService,
     IAdvancedOverflowService,
-    FromJSONOptions,
 } from './moduleContracts';
 import { IHeaderActionsHost } from './headerActionsService';
 import { AnchoredBox, AnchorPosition, Box, LayoutChangeReason } from '../types';
@@ -4160,7 +4159,10 @@ export class DockviewComponent
         return shellSerialized;
     }
 
-    fromJSON(data: SerializedDockview, options?: FromJSONOptions): void {
+    fromJSON(
+        data: SerializedDockview,
+        options?: { reuseExistingPanels: boolean }
+    ): void {
         // One 'load' transaction for the whole deserialization; the many
         // nested add/remove mutations join it via the depth counter.
         this.mutation('load', () => this._doFromJSON(data, options));
@@ -4168,7 +4170,7 @@ export class DockviewComponent
 
     private _doFromJSON(
         data: SerializedDockview,
-        options?: FromJSONOptions
+        options?: { reuseExistingPanels: boolean }
     ): void {
         // Cancel any popout-restoration timers queued by a previous fromJSON
         // that haven't fired yet. The cancel path also disposes orphan groups
@@ -4468,8 +4470,7 @@ export class DockviewComponent
                     data.edgeGroups,
                     panels,
                     existingPanels,
-                    temporaryGroups,
-                    !!options?.keepEdgeGroupAutoHide
+                    temporaryGroups
                 );
             }
 
@@ -4594,8 +4595,7 @@ export class DockviewComponent
          * by id exactly as a grid panel is. Empty on the ordinary restore path.
          */
         existingPanels: Map<string, IDockviewPanel>,
-        temporaryGroups: Map<string, DockviewGroupPanel>,
-        keepAutoHide: boolean
+        temporaryGroups: Map<string, DockviewGroupPanel>
     ): void {
         const edgeService = assertModule(
             this._edgeGroupService,
@@ -4626,7 +4626,6 @@ export class DockviewComponent
                 // `autoHideEdgeGroups`. Its `autoReveal` and size limits are
                 // its own and are left alone.
                 if (
-                    !keepAutoHide &&
                     edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
                 ) {
                     this.setEdgeGroupAutoHide(
