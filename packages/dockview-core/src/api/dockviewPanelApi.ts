@@ -364,7 +364,8 @@ export class DockviewPanelApiImpl
     /**
      * Listen to the document that holds the panel's group, which changes when
      * the panel moves into or out of a popout window. `ownerDocument` rather
-     * than `getWindow()`, which is the top window for a dock in an iframe.
+     * than `getWindow()`, which returns the script's window, not the one
+     * holding a dock mounted in another document.
      */
     private trackWindowVisibility(): void {
         const doc = this.group.element.ownerDocument;
