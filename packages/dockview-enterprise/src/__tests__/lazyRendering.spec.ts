@@ -3,7 +3,7 @@ import {
     type DockviewPanelRenderer,
     type GroupPanelPartInitParameters,
     type IContentRenderer,
-    type KeepAliveOptions,
+    type LazyRenderingOptions,
     type SerializedDockview,
 } from 'dockview';
 import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/mockWindow';
@@ -36,7 +36,7 @@ const mounted = () =>
 function create(
     options: {
         defaultRenderer?: DockviewPanelRenderer;
-        keepAlive?: KeepAliveOptions;
+        lazyRendering?: LazyRenderingOptions;
     } = {}
 ): DockviewComponent {
     const dockview = new DockviewComponent(document.createElement('div'), {
@@ -67,7 +67,7 @@ beforeEach(() => {
     parts = [];
 });
 
-describe('KeepAlive: lazy mounting', () => {
+describe('LazyRendering: lazy mounting', () => {
     test('a lazy panel is created on first show and kept afterwards', () => {
         const dockview = create();
         tabs(dockview, ['a', 'b', 'c']);
@@ -244,9 +244,9 @@ describe('KeepAlive: lazy mounting', () => {
     });
 });
 
-describe('KeepAlive: release', () => {
-    test('maxHidden releases the panel hidden longest ago', () => {
-        const dockview = create({ keepAlive: { maxHidden: 1 } });
+describe('LazyRendering: release', () => {
+    test('maxCached releases the panel hidden longest ago', () => {
+        const dockview = create({ lazyRendering: { maxCached: 1 } });
         tabs(dockview, ['a', 'b', 'c']);
         show(dockview, 'b');
         show(dockview, 'c');
@@ -266,8 +266,8 @@ describe('KeepAlive: release', () => {
         dockview.dispose();
     });
 
-    test('maxHidden keeps the panel hidden most recently across groups', () => {
-        const dockview = create({ keepAlive: { maxHidden: 2 } });
+    test('maxCached keeps the panel hidden most recently across groups', () => {
+        const dockview = create({ lazyRendering: { maxCached: 2 } });
         dockview.addPanel({ id: 'a', component: 'x' });
         for (const id of ['b', 'c', 'd']) {
             dockview.addPanel({
@@ -292,11 +292,11 @@ describe('KeepAlive: release', () => {
         dockview.dispose();
     });
 
-    test('a maxHiddenMs beyond the longest timer never releases', () => {
+    test('a releaseAfterMs beyond the longest timer never releases', () => {
         jest.useFakeTimers();
         try {
             const dockview = create({
-                keepAlive: { maxHiddenMs: 30 * 24 * 60 * 60 * 1000 },
+                lazyRendering: { releaseAfterMs: 30 * 24 * 60 * 60 * 1000 },
             });
             tabs(dockview, ['a', 'b']);
             show(dockview, 'b');
@@ -311,7 +311,7 @@ describe('KeepAlive: release', () => {
     });
 
     test('switching tabs never releases the panel being shown', () => {
-        const dockview = create({ keepAlive: { maxHidden: 1 } });
+        const dockview = create({ lazyRendering: { maxCached: 1 } });
         tabs(dockview, ['a', 'b']);
 
         show(dockview, 'b');
@@ -323,23 +323,25 @@ describe('KeepAlive: release', () => {
         dockview.dispose();
     });
 
-    test('lowering maxHidden with updateOptions releases straight away', () => {
-        const dockview = create({ keepAlive: { maxHidden: 5 } });
+    test('lowering maxCached with updateOptions releases straight away', () => {
+        const dockview = create({ lazyRendering: { maxCached: 5 } });
         tabs(dockview, ['a', 'b', 'c']);
         show(dockview, 'b');
         show(dockview, 'c');
         expect(mounted()).toEqual(['a', 'b', 'c']);
 
-        dockview.updateOptions({ keepAlive: { maxHidden: 0 } });
+        dockview.updateOptions({ lazyRendering: { maxCached: 0 } });
 
         expect(mounted()).toEqual(['c']);
         dockview.dispose();
     });
 
-    test('maxHiddenMs releases a panel hidden that long, not one shown again', () => {
+    test('releaseAfterMs releases a panel hidden that long, not one shown again', () => {
         jest.useFakeTimers();
         try {
-            const dockview = create({ keepAlive: { maxHiddenMs: 1000 } });
+            const dockview = create({
+                lazyRendering: { releaseAfterMs: 1000 },
+            });
             tabs(dockview, ['a', 'b']);
             show(dockview, 'b');
             jest.advanceTimersByTime(500);
@@ -359,7 +361,7 @@ describe('KeepAlive: release', () => {
     });
 
     test('a panel created again gets the latest params', () => {
-        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
         show(dockview, 'b');
         expect(mounted()).toEqual(['b']);
@@ -376,7 +378,7 @@ describe('KeepAlive: release', () => {
     test('always panels are never released', () => {
         const dockview = create({
             defaultRenderer: 'always',
-            keepAlive: { maxHidden: 0 },
+            lazyRendering: { maxCached: 0 },
         });
         tabs(dockview, ['a', 'b']);
         show(dockview, 'b');
@@ -389,7 +391,9 @@ describe('KeepAlive: release', () => {
         const setSpy = jest.spyOn(globalThis, 'setTimeout');
         const clearSpy = jest.spyOn(globalThis, 'clearTimeout');
         try {
-            const dockview = create({ keepAlive: { maxHiddenMs: 1000 } });
+            const dockview = create({
+                lazyRendering: { releaseAfterMs: 1000 },
+            });
             tabs(dockview, ['a', 'b', 'c']);
             show(dockview, 'b'); // a hidden
             show(dockview, 'c'); // b hidden
@@ -411,7 +415,7 @@ describe('KeepAlive: release', () => {
     });
 
     test('onWillReleaseContent fires while the content still exists', () => {
-        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
         const disposedAtRelease: boolean[] = [];
         dockview.getGroupPanel('a')?.api.onWillReleaseContent(() => {
@@ -425,16 +429,18 @@ describe('KeepAlive: release', () => {
         dockview.dispose();
     });
 
-    test('a changed maxHiddenMs applies to panels hidden after the change', () => {
+    test('a changed releaseAfterMs applies to panels hidden after the change', () => {
         jest.useFakeTimers();
         try {
-            const dockview = create({ keepAlive: { maxHiddenMs: 1000 } });
+            const dockview = create({
+                lazyRendering: { releaseAfterMs: 1000 },
+            });
             tabs(dockview, ['a', 'b', 'c']);
             show(dockview, 'b');
             show(dockview, 'c');
             show(dockview, 'a'); // b and c hidden on the 1000ms timer
 
-            dockview.updateOptions({ keepAlive: { maxHiddenMs: 5000 } });
+            dockview.updateOptions({ lazyRendering: { releaseAfterMs: 5000 } });
             show(dockview, 'b'); // a hidden on the 5000ms timer
             jest.advanceTimersByTime(1000);
             expect(mounted()).toEqual(['a', 'b']);
@@ -452,7 +458,7 @@ describe('KeepAlive: release', () => {
         try {
             const dockview = create({
                 defaultRenderer: 'always',
-                keepAlive: { maxHidden: 1, maxHiddenMs: 1000 },
+                lazyRendering: { maxCached: 1, releaseAfterMs: 1000 },
             });
             tabs(dockview, ['a', 'b', 'c']);
             expect(mounted()).toEqual(['a', 'b', 'c']);
@@ -478,7 +484,7 @@ describe('KeepAlive: release', () => {
 
             dockview.updateOptions({
                 defaultRenderer: 'lazy',
-                keepAlive: { maxHidden: 1, maxHiddenMs: 1000 },
+                lazyRendering: { maxCached: 1, releaseAfterMs: 1000 },
             });
             expect(mounted()).toEqual(['a', 'c']);
 
@@ -491,7 +497,7 @@ describe('KeepAlive: release', () => {
     });
 
     test('the limits count a panel in a collapsed edge group as hidden', () => {
-        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        const dockview = create({ lazyRendering: { maxCached: 0 } });
         dockview.addPanel({ id: 'a', component: 'x' });
         const edge = dockview.addEdgeGroup('left', {
             id: 'edge',
@@ -512,7 +518,7 @@ describe('KeepAlive: release', () => {
     });
 });
 
-describe('KeepAlive: leaving lazy', () => {
+describe('LazyRendering: leaving lazy', () => {
     test('changing defaultRenderer creates the panels lazy left uncreated', () => {
         const dockview = create();
         tabs(dockview, ['a', 'b']);
@@ -527,7 +533,7 @@ describe('KeepAlive: leaving lazy', () => {
     test("leaving lazy creates a released panel's content", () => {
         const dockview = create({
             defaultRenderer: 'onlyWhenVisible',
-            keepAlive: { maxHidden: 0 },
+            lazyRendering: { maxCached: 0 },
         });
         dockview.addPanel({ id: 'a', component: 'x', renderer: 'lazy' });
         dockview.addPanel({ id: 'b', component: 'x' });
@@ -586,18 +592,23 @@ describe('KeepAlive: leaving lazy', () => {
         });
         dockview.layout(1000, 800);
         tabs(dockview, ['a', 'b']);
+        const b = dockview.getGroupPanel('b');
 
-        dockview.getGroupPanel('b')?.api.setRenderer('onlyWhenVisible');
-        dockview.updateOptions({ defaultRenderer: 'onlyWhenVisible' });
-
+        b?.api.setRenderer('lazy');
+        b?.api.setRenderer('onlyWhenVisible');
         expect(mounted()).toEqual([]);
+
+        // a is shown, so it is created on turning lazy; b stays held back
+        dockview.updateOptions({ defaultRenderer: 'lazy' });
+        dockview.updateOptions({ defaultRenderer: 'always' });
+        expect(mounted()).toEqual(['a']);
         dockview.dispose();
     });
 });
 
-describe('KeepAlive: app calls', () => {
+describe('LazyRendering: app calls', () => {
     test('content the app creates is kept and counted by the limits', () => {
-        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
 
         dockview.getGroupPanel('b')?.api.createContent();
@@ -636,7 +647,7 @@ describe('KeepAlive: app calls', () => {
     });
 });
 
-describe('KeepAlive: saved layouts', () => {
+describe('LazyRendering: saved layouts', () => {
     function withCollapsedEdge(): SerializedDockview {
         const source = create({ defaultRenderer: 'always' });
         source.addPanel({ id: 'a', component: 'x' });
@@ -709,6 +720,30 @@ describe('KeepAlive: saved layouts', () => {
         for (const id of ['b', 'c', 'y', 'z']) {
             expect([id, created(id)]).toEqual([id, 0]);
         }
+        dockview.dispose();
+    });
+
+    test('a shown panel the restored layout makes lazy keeps its content', () => {
+        const dockview = create({
+            defaultRenderer: 'onlyWhenVisible',
+            lazyRendering: { maxCached: 0 },
+        });
+        dockview.addPanel({ id: 'v1', component: 'x' });
+        dockview.addPanel({
+            id: 'v2',
+            component: 'x',
+            position: { direction: 'right' },
+        });
+        const json = dockview.toJSON();
+        for (const id of ['v1', 'v2']) {
+            json.panels[id] = { ...json.panels[id], renderer: 'lazy' };
+        }
+
+        dockview.fromJSON(json, { reuseExistingPanels: true });
+
+        expect(created('v1')).toBe(1);
+        expect(created('v2')).toBe(1);
+        expect(mounted()).toEqual(['v1', 'v2']);
         dockview.dispose();
     });
 

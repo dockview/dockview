@@ -808,8 +808,8 @@ export interface IAdvancedOverflowService extends IDisposable {
     renderOverflow(params: AdvancedOverflowRenderParams): void;
 }
 
-/** What the KeepAlive module (`renderer: 'lazy'`) reads from its component. */
-export interface IKeepAliveHost {
+/** What the LazyRendering module (`renderer: 'lazy'`) reads from its component. */
+export interface ILazyRenderingHost {
     readonly options: DockviewComponentOptions;
     readonly onDidRemovePanel: Event<IDockviewPanel>;
     readonly onDidOptionsChange: Event<void>;

@@ -298,13 +298,13 @@ A released component's `dispose()` runs while its panel stays open, so a JavaScr
 `renderer: 'lazy'` is a Dockview Enterprise feature. Without `dockview-enterprise`, `'lazy'` renders like `'always'`.
 :::
 
-With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and (without `keepAlive` limits) collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
+With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and (without `lazyRendering` limits) collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
 
 <FrameworkSpecific framework='React'>
 ```tsx
 <DockviewReact
     defaultRenderer="lazy"
-    keepAlive={{ maxHidden: 5 }}
+    lazyRendering={{ maxCached: 5 }}
     onReady={onReady}
     components={components}
 />
@@ -315,7 +315,7 @@ With `renderer: 'lazy'` a panel's component is created the first time the panel 
 ```html
 <dockview-vue
     defaultRenderer="lazy"
-    :keepAlive="{ maxHidden: 5 }"
+    :lazyRendering="{ maxCached: 5 }"
     :components="components"
     @ready="onReady">
 </dockview-vue>
@@ -326,7 +326,7 @@ With `renderer: 'lazy'` a panel's component is created the first time the panel 
 ```html
 <dv-dockview
     defaultRenderer="lazy"
-    [keepAlive]="{ maxHidden: 5 }"
+    [lazyRendering]="{ maxCached: 5 }"
     [components]="components"
     (ready)="onReady($event)">
 </dv-dockview>
@@ -337,7 +337,7 @@ With `renderer: 'lazy'` a panel's component is created the first time the panel 
 ```ts
 const api = createDockview(element, {
     defaultRenderer: 'lazy',
-    keepAlive: { maxHidden: 5 },
+    lazyRendering: { maxCached: 5 },
     createComponent: (options) => new MyPanel(),
 });
 ```
@@ -345,17 +345,17 @@ const api = createDockview(element, {
 
 A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`. A lazy panel decides for itself when its component is created, so `deferContent` is not called for it.
 
-The `keepAlive` option limits how many hidden lazy panels keep their component:
+The `lazyRendering` option sets when hidden lazy panels release their component:
 
-- `maxHidden`: the most hidden lazy panels that keep their component. When there are more, the components of the panels hidden longest ago are released. Changing it with `updateOptions` applies straight away.
-- `maxHiddenMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it. A value over 2147483647 (about 24.8 days) never releases.
+- `maxCached`: the most hidden lazy panels that keep their component. When there are more, the components of the panels hidden longest ago are released. Changing it with `updateOptions` applies straight away.
+- `releaseAfterMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it. A value over 2147483647 (about 24.8 days) never releases.
 
 A panel in a collapsed edge group counts as hidden, so these limits can release it. A panel in a minimised window or a background browser tab does not: only the panel's own `isVisible` counts.
 
 Both limits can change at runtime:
 
 ```ts
-api.updateOptions({ keepAlive: { maxHidden: 5, maxHiddenMs: 60_000 } });
+api.updateOptions({ lazyRendering: { maxCached: 5, releaseAfterMs: 60_000 } });
 ```
 
 A released component is created again the next time its panel is shown, with the panel's current title and parameters. Releasing it disposes the component, the same as `releaseContent()` described above, so anything the component held is lost: its framework state (React or Vue state, Angular fields), scroll positions, focus, form input and anything else in its DOM. Save what you need in `onWillReleaseContent`, for example into the panel's parameters with `updateParameters`, and read it back when the component is created again. Panels with `'always'` or `'onlyWhenVisible'` are never released.

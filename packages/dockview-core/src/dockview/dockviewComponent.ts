@@ -117,7 +117,7 @@ import {
     ILayoutHistoryHost,
     LayoutHistoryChangeEvent,
     IMultiRowTabsHost,
-    IKeepAliveHost,
+    ILazyRenderingHost,
     ISmartGuidesHost,
     SmartGuidesSnapEvent,
     SmartGuidesSnapTogetherEvent,
@@ -718,7 +718,7 @@ export class DockviewComponent
         ISmartGuidesHost,
         IAutoHideEdgeGroupHost,
         IMultiRowTabsHost,
-        IKeepAliveHost
+        ILazyRenderingHost
 {
     private readonly nextGroupId = sequentialNumberGenerator();
     private readonly _deserializer = new DefaultDockviewDeserialzier(this);
@@ -3508,13 +3508,13 @@ export class DockviewComponent
 
     /**
      * Logs a missing-module error for a panel's own `renderer: 'lazy'` when
-     * the KeepAlive module isn't registered. The panel renders as `'always'`.
+     * the LazyRendering module isn't registered. The panel renders as `'always'`.
      *
      * @internal
      */
     reportLazyRenderer(): void {
-        if (!this._moduleRegistry.has('KeepAlive')) {
-            logMissingModule('KeepAlive', "renderer: 'lazy'");
+        if (!this._moduleRegistry.has('LazyRendering')) {
+            logMissingModule('LazyRendering', "renderer: 'lazy'");
         }
     }
 
@@ -4279,18 +4279,17 @@ export class DockviewComponent
 
         if (options?.reuseExistingPanels) {
             /**
-             * Visible, always-rendered panels need individual staging groups
-             * to remain active. Other visible panels share a staging group,
-             * and hidden panels share one that reports itself hidden. Hidden
-             * panels move first, then the panels the new layout drops are
-             * removed, then the visible panels move: a group opens another
-             * panel when its active one leaves, and this order leaves it
-             * none to open. So no hidden panel ever reads as shown (a lazy
-             * panel would create its content). The staging groups are
-             * excluded from the layout clear below.
+             * Each visible panel gets a staging group of its own, so it stays
+             * active and shown; hidden panels share one that reports itself
+             * hidden. Hidden panels move first, then the panels the new
+             * layout drops are removed, then the visible panels move: a group
+             * opens another panel when its active one leaves, and this order
+             * leaves it none to open. So no panel reads as hidden or shown
+             * when it is not (a lazy panel would release or create its
+             * content). The staging groups are excluded from the layout
+             * clear below.
              */
             const newPanels = Object.keys(data.panels);
-            let sharedTemporaryGroup: DockviewGroupPanel | undefined;
             let hiddenTemporaryGroup: DockviewGroupPanel | undefined;
 
             const createTemporaryGroup = () => {
@@ -4361,11 +4360,8 @@ export class DockviewComponent
                                 hiddenTemporaryGroup.setVisible(false);
                             }
                             temporaryGroup = hiddenTemporaryGroup;
-                        } else if (panel.api.renderer !== 'onlyWhenVisible') {
-                            temporaryGroup = createTemporaryGroup();
                         } else {
-                            sharedTemporaryGroup ??= createTemporaryGroup();
-                            temporaryGroup = sharedTemporaryGroup;
+                            temporaryGroup = createTemporaryGroup();
                         }
                         temporaryGroups.set(panel.api.id, temporaryGroup);
                         stagedPanels.push({ panel, temporaryGroup });

@@ -487,11 +487,11 @@ export interface DockviewOptions {
      */
     deferContent?: (panel: IDockviewPanel) => boolean;
     /**
-     * Limits on how many hidden `renderer: 'lazy'` panels keep their content.
+     * When hidden `renderer: 'lazy'` panels release their content.
      * A released panel's content is created again the next time it is shown.
      * Needs dockview-enterprise.
      */
-    keepAlive?: KeepAliveOptions;
+    lazyRendering?: LazyRenderingOptions;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -824,20 +824,20 @@ export interface PinnedTabsOptions {
     contextMenuItem?: boolean;
 }
 
-export interface KeepAliveOptions {
+export interface LazyRenderingOptions {
     /**
      * Keep the content of at most this many hidden panels, releasing the one
      * hidden longest ago first. Applied again straight away when changed with
      * `updateOptions`.
      */
-    maxHidden?: number;
+    maxCached?: number;
     /**
      * Release a hidden panel's content once it has been hidden this long, in
      * milliseconds. A change applies to panels hidden after it. A value over
      * 2147483647 (about 24.8 days), the longest timer browsers allow, never
      * releases.
      */
-    maxHiddenMs?: number;
+    releaseAfterMs?: number;
 }
 
 export interface LayoutHistoryOptions {
@@ -945,7 +945,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         nonce: undefined,
         defaultRenderer: undefined,
         deferContent: undefined,
-        keepAlive: undefined,
+        lazyRendering: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,

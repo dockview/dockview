@@ -7,10 +7,10 @@ import {
     OnInit,
 } from '@angular/core';
 import { DockviewApi, IDockviewPanelProps, registerModules } from 'dockview';
-import { KeepAliveModule } from '../../../dockview-enterprise/src/keepAliveService';
+import { LazyRenderingModule } from '../../../dockview-enterprise/src/lazyRenderingService';
 import { DockviewAngularComponent } from '../lib/dockview/dockview-angular.component';
 
-registerModules([KeepAliveModule]);
+registerModules([LazyRenderingModule]);
 
 const log: string[] = [];
 
@@ -55,7 +55,7 @@ describe('dockview-angular lazy renderer', () => {
             logging: LoggingPanelComponent,
         });
         fixture.componentRef.setInput('defaultRenderer', 'lazy');
-        fixture.componentRef.setInput('keepAlive', { maxHidden: 1 });
+        fixture.componentRef.setInput('lazyRendering', { maxCached: 1 });
         fixture.detectChanges();
         const api = fixture.componentInstance.getDockviewApi() as DockviewApi;
         api.layout(500, 500);
@@ -71,7 +71,7 @@ describe('dockview-angular lazy renderer', () => {
         appRef.tick();
         expect(log).toEqual(['mount:a', 'mount:b']);
 
-        // a, b hidden with maxHidden 1: b, shown least recently, goes
+        // a, b hidden with maxCached 1: b, shown least recently, goes
         api.getPanel('c')?.api.setActive();
         appRef.tick();
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);

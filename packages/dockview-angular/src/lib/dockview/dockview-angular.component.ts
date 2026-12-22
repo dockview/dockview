@@ -132,7 +132,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() disableTabsOverflowList?: boolean;
     @Input() defaultRenderer?: DockviewPanelRenderer;
     @Input() deferContent?: DockviewOptions['deferContent'];
-    @Input() keepAlive?: DockviewOptions['keepAlive'];
+    @Input() lazyRendering?: DockviewOptions['lazyRendering'];
     @Input() defaultHeaderPosition?: DockviewHeaderPosition;
     @Input() disableDnd?: boolean;
     @Input() dndStrategy?: DockviewDndStrategy;

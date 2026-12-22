@@ -138,7 +138,7 @@ export const ENTERPRISE_MODULE_NAMES: ReadonlySet<string> = new Set([
     'AutoEdgeGroup',
     'AutoHideEdgeGroup',
     'DndCompass',
-    'KeepAlive',
+    'LazyRendering',
     'KeyboardDocking',
     'KeyboardNavigation',
     'LayoutHistory',

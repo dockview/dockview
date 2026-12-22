@@ -6,10 +6,10 @@ import {
     IDockviewPanelProps,
     registerModules,
 } from 'dockview';
-import { KeepAliveModule } from '../../../../dockview-enterprise/src/keepAliveService';
+import { LazyRenderingModule } from '../../../../dockview-enterprise/src/lazyRenderingService';
 import { DockviewReact } from '../../dockview/dockview';
 
-registerModules([KeepAliveModule]);
+registerModules([LazyRenderingModule]);
 
 /**
  * `renderer: 'lazy'` with React components: a component mounts on its panel's
@@ -35,7 +35,7 @@ describe('dockview-react lazy renderer', () => {
             <DockviewReact
                 components={{ default: Panel }}
                 defaultRenderer="lazy"
-                keepAlive={{ maxHidden: 1 }}
+                lazyRendering={{ maxCached: 1 }}
                 onReady={(e: DockviewReadyEvent) => (api = e.api)}
             />
         );
@@ -63,7 +63,7 @@ describe('dockview-react lazy renderer', () => {
         act(() => api.getPanel('a')?.api.setActive());
         expect(log).toEqual(['mount:a', 'mount:b']);
 
-        // a, b hidden with maxHidden 1: b, shown least recently, goes
+        // a, b hidden with maxCached 1: b, shown least recently, goes
         act(() => api.getPanel('c')?.api.setActive());
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);
 

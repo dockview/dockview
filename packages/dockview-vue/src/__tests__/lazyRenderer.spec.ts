@@ -3,9 +3,9 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { defineComponent, h, onMounted, onUnmounted } from 'vue';
 import { DockviewApi, registerModules } from 'dockview';
 import DockviewVue from '../dockview/dockview.vue';
-import { KeepAliveModule } from '../../../dockview-enterprise/src/keepAliveService';
+import { LazyRenderingModule } from '../../../dockview-enterprise/src/lazyRenderingService';
 
-registerModules([KeepAliveModule]);
+registerModules([LazyRenderingModule]);
 
 /**
  * `renderer: 'lazy'` with Vue components: a component mounts on its panel's
@@ -32,7 +32,7 @@ describe('dockview-vue lazy renderer', () => {
         log.length = 0;
         wrapper = mount(DockviewVue, {
             attachTo: document.body,
-            props: { defaultRenderer: 'lazy', keepAlive: { maxHidden: 1 } },
+            props: { defaultRenderer: 'lazy', lazyRendering: { maxCached: 1 } },
             global: { components: { LoggingPanel } },
         });
         await flushPromises();
@@ -54,7 +54,7 @@ describe('dockview-vue lazy renderer', () => {
         await flushPromises();
         expect(log).toEqual(['mount:a', 'mount:b']);
 
-        // a, b hidden with maxHidden 1: b, shown least recently, goes
+        // a, b hidden with maxCached 1: b, shown least recently, goes
         api.getPanel('c')?.api.setActive();
         await flushPromises();
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);

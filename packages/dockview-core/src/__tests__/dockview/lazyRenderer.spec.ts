@@ -28,10 +28,10 @@ const inOverlay = (panel: IDockviewPanel) =>
     !!panel.view.content.element.closest('.dv-render-overlay');
 
 /**
- * Without the KeepAlive module (dockview-enterprise), `'lazy'` renders as
+ * Without the LazyRendering module (dockview-enterprise), `'lazy'` renders as
  * `'always'` and says which module it needs.
  */
-describe("renderer: 'lazy' without the KeepAlive module", () => {
+describe("renderer: 'lazy' without the LazyRendering module", () => {
     let consoleError: jest.SpyInstance;
 
     beforeEach(() => {
@@ -56,7 +56,7 @@ describe("renderer: 'lazy' without the KeepAlive module", () => {
         expect(b.api.isContentCreated).toBe(true);
         expect(inOverlay(a)).toBe(true);
         expect(messages()).toEqual([
-            expect.stringMatching(/defaultRenderer: 'lazy'.*KeepAlive/),
+            expect.stringMatching(/defaultRenderer: 'lazy'.*LazyRendering/),
         ]);
         dockview.dispose();
     });
@@ -74,7 +74,7 @@ describe("renderer: 'lazy' without the KeepAlive module", () => {
         expect(a.api.renderer).toBe('lazy');
         expect(inOverlay(a)).toBe(true);
         expect(messages()).toEqual([
-            expect.stringMatching(/renderer: 'lazy'.*KeepAlive/),
+            expect.stringMatching(/renderer: 'lazy'.*LazyRendering/),
         ]);
         dockview.dispose();
     });

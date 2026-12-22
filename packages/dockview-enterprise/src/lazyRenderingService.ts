@@ -5,7 +5,7 @@ import {
     type IContentLifecycleService,
     type DockviewIDisposable as IDisposable,
     type IDockviewPanel,
-    type IKeepAliveHost,
+    type ILazyRenderingHost,
 } from 'dockview';
 
 /** Longer `setTimeout` delays overflow and fire at once. */
@@ -25,18 +25,18 @@ interface Entry {
 
 /**
  * `renderer: 'lazy'`: a panel's content is created the first time the panel
- * is shown and then kept like `'always'`. With `keepAlive` limits, the content
+ * is shown and then kept like `'always'`. With `lazyRendering` limits, the content
  * of hidden lazy panels is released, the one hidden longest ago first or
  * after a time hidden, and created again on the next show.
  */
-export class KeepAliveService implements IContentLifecycleService {
+export class LazyRenderingService implements IContentLifecycleService {
     private readonly entries = new Map<IDockviewPanel, Entry>();
     private readonly disposable: CompositeDisposable;
     private hideCount = 0;
-    private maxHidden: number | undefined;
+    private maxCached: number | undefined;
 
-    constructor(private readonly host: IKeepAliveHost) {
-        this.maxHidden = host.options.keepAlive?.maxHidden;
+    constructor(private readonly host: ILazyRenderingHost) {
+        this.maxCached = host.options.lazyRendering?.maxCached;
         this.disposable = new CompositeDisposable(
             host.onDidRemovePanel((panel) => this.untrack(panel)),
             host.onDidOptionsChange(() => this.optionsChanged())
@@ -102,10 +102,10 @@ export class KeepAliveService implements IContentLifecycleService {
         for (const entry of this.entries.values()) {
             this.rendererChanged(entry);
         }
-        const maxHidden = this.host.options.keepAlive?.maxHidden;
-        if (maxHidden !== this.maxHidden) {
-            this.maxHidden = maxHidden;
-            this.enforceMaxHidden();
+        const maxCached = this.host.options.lazyRendering?.maxCached;
+        if (maxCached !== this.maxCached) {
+            this.maxCached = maxCached;
+            this.enforceMaxCached();
         }
     }
 
@@ -137,7 +137,7 @@ export class KeepAliveService implements IContentLifecycleService {
         if (!this.isReleasable(entry.panel)) {
             return;
         }
-        const ms = this.host.options.keepAlive?.maxHiddenMs;
+        const ms = this.host.options.lazyRendering?.releaseAfterMs;
         if (ms !== undefined && ms <= MAX_TIMEOUT_MS) {
             this.clearTimer(entry);
             entry.timer = setTimeout(() => {
@@ -145,7 +145,7 @@ export class KeepAliveService implements IContentLifecycleService {
                 this.release(entry);
             }, ms);
         }
-        this.enforceMaxHidden();
+        this.enforceMaxCached();
     }
 
     private createPending(entry: Entry): void {
@@ -194,8 +194,8 @@ export class KeepAliveService implements IContentLifecycleService {
         return panel.api.renderer === 'lazy' && panel.api.isContentCreated;
     }
 
-    private enforceMaxHidden(): void {
-        const max = this.host.options.keepAlive?.maxHidden;
+    private enforceMaxCached(): void {
+        const max = this.host.options.lazyRendering?.maxCached;
         if (max === undefined) {
             return;
         }
@@ -218,12 +218,10 @@ export class KeepAliveService implements IContentLifecycleService {
     }
 }
 
-export const KeepAliveModule: DockviewModule<IKeepAliveHost> = defineModule<
-    'contentLifecycleService',
-    IKeepAliveHost
->({
-    name: 'KeepAlive',
-    options: ['keepAlive', 'defaultRenderer'],
-    serviceKey: 'contentLifecycleService',
-    create: (host) => new KeepAliveService(host),
-});
+export const LazyRenderingModule: DockviewModule<ILazyRenderingHost> =
+    defineModule<'contentLifecycleService', ILazyRenderingHost>({
+        name: 'LazyRendering',
+        options: ['lazyRendering', 'defaultRenderer'],
+        serviceKey: 'contentLifecycleService',
+        create: (host) => new LazyRenderingService(host),
+    });

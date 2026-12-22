@@ -10,14 +10,14 @@ DndCompassModule
 DndCompassService
 ILicenseHost
 ILicenseService
-KeepAliveModule
-KeepAliveService
 KeyboardDockingModule
 KeyboardDockingService
 KeyboardNavigationModule
 KeyboardNavigationService
 LayoutHistoryModule
 LayoutHistoryService
+LazyRenderingModule
+LazyRenderingService
 LicenseManager
 LicenseModule
 LicenseService

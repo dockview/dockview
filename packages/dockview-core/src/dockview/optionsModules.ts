@@ -64,14 +64,14 @@ export const OPTION_MODULE_RULES: OptionModuleRule[] = [
     {
         optionKey: 'defaultRenderer',
         reason: "defaultRenderer: 'lazy'",
-        moduleName: 'KeepAlive',
+        moduleName: 'LazyRendering',
         when: (o) => o.defaultRenderer === 'lazy',
     },
     {
-        optionKey: 'keepAlive',
-        reason: 'keepAlive',
-        moduleName: 'KeepAlive',
-        when: (o) => !!o.keepAlive,
+        optionKey: 'lazyRendering',
+        reason: 'lazyRendering',
+        moduleName: 'LazyRendering',
+        when: (o) => !!o.lazyRendering,
     },
     {
         optionKey: 'smartGuides',

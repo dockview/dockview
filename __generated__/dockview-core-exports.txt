@@ -174,12 +174,12 @@ IGroupHeaderProps
 IGroupPanelBaseProps
 IGroupPanelInitParameters
 IHeaderActionsRenderer
-IKeepAliveHost
 IKeyboardDockingService
 IKeyboardNavigationHost
 IKeyboardNavigationService
 ILayoutHistoryHost
 ILayoutHistoryService
+ILazyRenderingHost
 IMultiRowTabsHost
 IMultiRowTabsService
 INodeDescriptor
@@ -212,7 +212,6 @@ IViewSize
 IWatermarkPanelProps
 IWatermarkRenderer
 InvisibleSizing
-KeepAliveOptions
 KeyboardNavigationOptions
 LayoutChangeEvent
 LayoutChangeReason
@@ -220,6 +219,7 @@ LayoutHistoryChangeEvent
 LayoutHistoryKind
 LayoutHistoryOptions
 LayoutPriority
+LazyRenderingOptions
 LiveRegionEvent
 LiveRegionModule
 LocalSelectionTransfer
