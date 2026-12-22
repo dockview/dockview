@@ -58,5 +58,9 @@ describe('dockview-vue lazy renderer', () => {
         api.getPanel('c')?.api.setActive();
         await flushPromises();
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);
+
+        api.getPanel('b')?.api.setActive();
+        await flushPromises();
+        expect(log.slice(4)).toEqual(['unmount:a', 'mount:b']);
     });
 });

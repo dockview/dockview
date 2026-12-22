@@ -117,6 +117,7 @@ import {
     ILayoutHistoryHost,
     LayoutHistoryChangeEvent,
     IMultiRowTabsHost,
+    IKeepAliveHost,
     ISmartGuidesHost,
     SmartGuidesSnapEvent,
     SmartGuidesSnapTogetherEvent,
@@ -702,7 +703,8 @@ export class DockviewComponent
         IDndCompassHost,
         ISmartGuidesHost,
         IAutoHideEdgeGroupHost,
-        IMultiRowTabsHost
+        IMultiRowTabsHost,
+        IKeepAliveHost
 {
     private readonly nextGroupId = sequentialNumberGenerator();
     private readonly _deserializer = new DefaultDockviewDeserialzier(this);
@@ -3491,13 +3493,10 @@ export class DockviewComponent
     }
 
     /**
-     * Report any option the caller set whose module isn't registered. Logs
-     * once per module+reason; never throws, matching the module system's
-     * degrade-to-no-op contract.
-     */
-    /**
      * Logs a missing-module error for a panel's own `renderer: 'lazy'` when
      * the KeepAlive module isn't registered. The panel renders as `'always'`.
+     *
+     * @internal
      */
     reportLazyRenderer(): void {
         if (!this._moduleRegistry.has('KeepAlive')) {
@@ -3505,6 +3504,11 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Report any option the caller set whose module isn't registered. Logs
+     * once per module+reason; never throws, matching the module system's
+     * degrade-to-no-op contract.
+     */
     private reportMissingOptionModules(
         options: Partial<DockviewComponentOptions>
     ): void {

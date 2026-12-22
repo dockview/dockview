@@ -327,24 +327,155 @@ describe('KeepAlive: release', () => {
         dockview.dispose();
     });
 
-    test('a closed panel leaves no timer behind', () => {
+    test('closing a panel or disposing the dock clears its timer', () => {
+        jest.useFakeTimers();
+        const setSpy = jest.spyOn(globalThis, 'setTimeout');
+        const clearSpy = jest.spyOn(globalThis, 'clearTimeout');
+        try {
+            const dockview = create({ keepAlive: { maxHiddenMs: 1000 } });
+            tabs(dockview, ['a', 'b', 'c']);
+            show(dockview, 'b'); // a hidden
+            show(dockview, 'c'); // b hidden
+            const [aTimer, bTimer] = setSpy.mock.results
+                .filter((_, i) => setSpy.mock.calls[i][1] === 1000)
+                .map((result) => result.value);
+
+            dockview.getGroupPanel('a')?.api.close();
+            expect(clearSpy).toHaveBeenCalledWith(aTimer);
+            expect(clearSpy).not.toHaveBeenCalledWith(bTimer);
+
+            dockview.dispose();
+            expect(clearSpy).toHaveBeenCalledWith(bTimer);
+        } finally {
+            setSpy.mockRestore();
+            clearSpy.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
+    test('onWillReleaseContent fires while the content still exists', () => {
+        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        tabs(dockview, ['a', 'b']);
+        const disposedAtRelease: boolean[] = [];
+        dockview.getGroupPanel('a')?.api.onWillReleaseContent(() => {
+            disposedAtRelease.push(parts[0].disposed);
+        });
+
+        show(dockview, 'b');
+
+        expect(disposedAtRelease).toEqual([false]);
+        expect(parts[0].disposed).toBe(true);
+        dockview.dispose();
+    });
+
+    test('a changed maxHiddenMs applies to panels hidden after the change', () => {
         jest.useFakeTimers();
         try {
             const dockview = create({ keepAlive: { maxHiddenMs: 1000 } });
-            tabs(dockview, ['a', 'b']);
+            tabs(dockview, ['a', 'b', 'c']);
             show(dockview, 'b');
-            const a = dockview.getGroupPanel('a');
-            const released = jest.fn();
-            a?.api.onWillReleaseContent(released);
+            show(dockview, 'c');
+            show(dockview, 'a'); // b and c hidden on the 1000ms timer
 
-            a?.api.close();
-            jest.advanceTimersByTime(2000);
+            dockview.updateOptions({ keepAlive: { maxHiddenMs: 5000 } });
+            show(dockview, 'b'); // a hidden on the 5000ms timer
+            jest.advanceTimersByTime(1000);
+            expect(mounted()).toEqual(['a', 'b']);
 
-            expect(released).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(4000);
+            expect(mounted()).toEqual(['b']);
             dockview.dispose();
         } finally {
             jest.useRealTimers();
         }
+    });
+
+    test('making a hidden panel lazy applies the limits to it', () => {
+        jest.useFakeTimers();
+        try {
+            const dockview = create({
+                defaultRenderer: 'always',
+                keepAlive: { maxHidden: 1, maxHiddenMs: 1000 },
+            });
+            tabs(dockview, ['a', 'b', 'c']);
+            expect(mounted()).toEqual(['a', 'b', 'c']);
+
+            dockview.getGroupPanel('b')?.api.setRenderer('lazy');
+            dockview.getGroupPanel('c')?.api.setRenderer('lazy');
+            expect(mounted()).toEqual(['a', 'c']);
+
+            jest.advanceTimersByTime(1000);
+            expect(mounted()).toEqual(['a']);
+            dockview.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('the limits count a panel in a collapsed edge group as hidden', () => {
+        const dockview = create({ keepAlive: { maxHidden: 0 } });
+        dockview.addPanel({ id: 'a', component: 'x' });
+        const edge = dockview.addEdgeGroup('left', {
+            id: 'edge',
+            initialSize: 200,
+        });
+        dockview.addPanel({
+            id: 'e',
+            component: 'x',
+            position: { referenceGroup: 'edge' },
+        });
+
+        edge.collapse();
+        expect(mounted()).toEqual(['a']);
+
+        edge.expand();
+        expect(created('e')).toBe(2);
+        dockview.dispose();
+    });
+});
+
+describe('KeepAlive: leaving lazy', () => {
+    test('changing defaultRenderer creates the panels lazy left uncreated', () => {
+        const dockview = create();
+        tabs(dockview, ['a', 'b']);
+        expect(mounted()).toEqual(['a']);
+
+        dockview.updateOptions({ defaultRenderer: 'always' });
+
+        expect(mounted()).toEqual(['a', 'b']);
+        dockview.dispose();
+    });
+
+    test('a released panel is created on its next show after leaving lazy', () => {
+        const dockview = create({
+            defaultRenderer: 'onlyWhenVisible',
+            keepAlive: { maxHidden: 0 },
+        });
+        dockview.addPanel({ id: 'a', component: 'x', renderer: 'lazy' });
+        dockview.addPanel({ id: 'b', component: 'x' });
+        expect(mounted()).toEqual(['b']);
+
+        dockview.getGroupPanel('a')?.api.setRenderer('onlyWhenVisible');
+        show(dockview, 'a');
+
+        expect(dockview.getGroupPanel('a')?.api.isContentCreated).toBe(true);
+        dockview.dispose();
+    });
+
+    test("leaving lazy does not create content the app's deferContent kept back", () => {
+        const dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: (o) => new Part(o.id),
+            defaultRenderer: 'always',
+            deferContent: () => true,
+        });
+        dockview.layout(1000, 800);
+        tabs(dockview, ['a', 'b']);
+
+        dockview.getGroupPanel('b')?.api.setRenderer('onlyWhenVisible');
+        dockview.updateOptions({ defaultRenderer: 'onlyWhenVisible' });
+
+        expect(mounted()).toEqual([]);
+        dockview.dispose();
     });
 });
 

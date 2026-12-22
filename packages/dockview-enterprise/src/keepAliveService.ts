@@ -1,11 +1,11 @@
 import {
     DockviewCompositeDisposable as CompositeDisposable,
     defineModule,
-    type DockviewComponent,
     type DockviewModule,
     type IContentLifecycleService,
     type DockviewIDisposable as IDisposable,
     type IDockviewPanel,
+    type IKeepAliveHost,
 } from 'dockview';
 
 interface Entry {
@@ -13,6 +13,8 @@ interface Entry {
     readonly disposable: IDisposable;
     /** Order of the last show, for releasing the least recently shown. */
     lastShown: number;
+    /** The content is uncreated because this service deferred or released it. */
+    pending: boolean;
     timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -26,18 +28,24 @@ export class KeepAliveService implements IContentLifecycleService {
     private readonly entries = new Map<IDockviewPanel, Entry>();
     private readonly disposable: CompositeDisposable;
     private showCount = 0;
+    private maxHidden: number | undefined;
 
-    constructor(private readonly host: DockviewComponent) {
+    constructor(private readonly host: IKeepAliveHost) {
+        this.maxHidden = host.options.keepAlive?.maxHidden;
         this.disposable = new CompositeDisposable(
             host.onDidRemovePanel((panel) => this.untrack(panel)),
-            host.onDidOptionsChange(() => this.enforceMaxHidden())
+            host.onDidOptionsChange(() => this.optionsChanged())
         );
     }
 
     deferContent(panel: IDockviewPanel): boolean | undefined {
-        this.track(panel);
-        // A lazy panel is created by its first `onDidVisibilityChange`.
-        return panel.api.renderer === 'lazy' ? true : undefined;
+        const entry = this.track(panel);
+        if (panel.api.renderer !== 'lazy') {
+            return undefined;
+        }
+        // created by the panel's first `onDidVisibilityChange`
+        entry.pending = true;
+        return true;
     }
 
     dispose(): void {
@@ -49,13 +57,15 @@ export class KeepAliveService implements IContentLifecycleService {
         this.disposable.dispose();
     }
 
-    private track(panel: IDockviewPanel): void {
-        if (this.entries.has(panel)) {
-            return;
+    private track(panel: IDockviewPanel): Entry {
+        const existing = this.entries.get(panel);
+        if (existing) {
+            return existing;
         }
         const entry: Entry = {
             panel,
             lastShown: 0,
+            pending: false,
             disposable: new CompositeDisposable(
                 panel.api.onDidVisibilityChange(({ isVisible }) => {
                     if (isVisible) {
@@ -65,14 +75,19 @@ export class KeepAliveService implements IContentLifecycleService {
                     }
                 }),
                 panel.api.onDidRendererChange(({ renderer }) => {
-                    if (renderer !== 'lazy') {
+                    if (renderer === 'lazy') {
+                        if (!panel.api.isVisible) {
+                            this.hidden(entry);
+                        }
+                    } else {
                         this.clearTimer(entry);
-                        this.create(panel);
+                        this.createPending(entry);
                     }
                 })
             ),
         };
         this.entries.set(panel, entry);
+        return entry;
     }
 
     private untrack(panel: IDockviewPanel): void {
@@ -84,11 +99,25 @@ export class KeepAliveService implements IContentLifecycleService {
         }
     }
 
+    private optionsChanged(): void {
+        // panels that stopped being lazy through `defaultRenderer`
+        for (const entry of this.entries.values()) {
+            if (entry.panel.api.renderer !== 'lazy') {
+                this.createPending(entry);
+            }
+        }
+        const maxHidden = this.host.options.keepAlive?.maxHidden;
+        if (maxHidden !== this.maxHidden) {
+            this.maxHidden = maxHidden;
+            this.enforceMaxHidden();
+        }
+    }
+
     private shown(entry: Entry): void {
         this.clearTimer(entry);
         entry.lastShown = ++this.showCount;
-        if (entry.panel.api.renderer === 'lazy') {
-            this.create(entry.panel);
+        if (entry.pending || entry.panel.api.renderer === 'lazy') {
+            this.create(entry);
         }
     }
 
@@ -101,12 +130,16 @@ export class KeepAliveService implements IContentLifecycleService {
             this.clearTimer(entry);
             entry.timer = setTimeout(() => {
                 entry.timer = undefined;
-                if (!entry.panel.api.isVisible) {
-                    entry.panel.api.releaseContent();
-                }
+                this.release(entry);
             }, ms);
         }
         this.enforceMaxHidden();
+    }
+
+    private createPending(entry: Entry): void {
+        if (entry.pending) {
+            this.create(entry);
+        }
     }
 
     /**
@@ -114,15 +147,22 @@ export class KeepAliveService implements IContentLifecycleService {
      * unknown component name, say). Log it rather than let it escape the
      * visibility event that triggered it and break the panel's activation.
      */
-    private create(panel: IDockviewPanel): void {
+    private create(entry: Entry): void {
         try {
-            panel.api.createContent();
+            entry.panel.api.createContent();
         } catch (err) {
             console.error(
-                `dockview: could not create the content of panel '${panel.id}'`,
+                `dockview: could not create the content of panel '${entry.panel.id}'`,
                 err
             );
         }
+        entry.pending = !entry.panel.api.isContentCreated;
+    }
+
+    private release(entry: Entry): void {
+        this.clearTimer(entry);
+        entry.panel.api.releaseContent();
+        entry.pending = true;
     }
 
     private isReleasable(panel: IDockviewPanel): boolean {
@@ -141,8 +181,7 @@ export class KeepAliveService implements IContentLifecycleService {
             )
             .sort((a, b) => a.lastShown - b.lastShown);
         for (const entry of hidden.slice(0, Math.max(0, hidden.length - max))) {
-            this.clearTimer(entry);
-            entry.panel.api.releaseContent();
+            this.release(entry);
         }
     }
 
@@ -154,9 +193,9 @@ export class KeepAliveService implements IContentLifecycleService {
     }
 }
 
-export const KeepAliveModule: DockviewModule<DockviewComponent> = defineModule<
+export const KeepAliveModule: DockviewModule<IKeepAliveHost> = defineModule<
     'contentLifecycleService',
-    DockviewComponent
+    IKeepAliveHost
 >({
     name: 'KeepAlive',
     options: ['keepAlive', 'defaultRenderer'],

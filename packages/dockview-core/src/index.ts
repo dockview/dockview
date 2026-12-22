@@ -253,6 +253,7 @@ export {
     type IPinnedTabsHost,
     type IPinnedTabsService,
     type IContentLifecycleService,
+    type IKeepAliveHost,
     type TabDropResolution,
     type IAdvancedOverflowHost,
     type IAdvancedOverflowService,

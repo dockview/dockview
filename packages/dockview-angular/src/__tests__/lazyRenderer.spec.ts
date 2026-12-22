@@ -75,5 +75,9 @@ describe('dockview-angular lazy renderer', () => {
         api.getPanel('c')?.api.setActive();
         appRef.tick();
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);
+
+        api.getPanel('b')?.api.setActive();
+        appRef.tick();
+        expect(log.slice(4).sort()).toEqual(['mount:b', 'unmount:a']);
     });
 });

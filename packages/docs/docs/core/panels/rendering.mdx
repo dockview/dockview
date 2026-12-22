@@ -295,7 +295,7 @@ A released component's `dispose()` runs while its panel stays open, so a JavaScr
 ## Lazy rendering
 
 :::info
-`renderer: 'lazy'` needs the KeepAlive module from Dockview Enterprise. Without it, `'lazy'` renders like `'always'` and logs which module is missing.
+`renderer: 'lazy'` is a Dockview Enterprise feature. Without `dockview-enterprise`, `'lazy'` renders like `'always'`.
 :::
 
 With `renderer: 'lazy'` a panel's component is created the first time the panel is shown, rather than when it is added. After that it is kept like `'always'`: switching tabs, moving the panel to another group, a floating group or a popout window, and collapsing an edge group all leave the component in place. A layout restored with `fromJSON` creates only the panels it shows.
@@ -307,12 +307,14 @@ const api = createDockview(element, {
 });
 ```
 
-A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`.
+A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`. A lazy panel decides for itself when its component is created, so `deferContent` is not called for it.
 
 The `keepAlive` option limits how many hidden lazy panels keep their component:
 
 - `maxHidden`: the most hidden lazy panels that keep their component. When there are more, the components of the panels shown least recently are released. Changing it with `updateOptions` applies straight away.
 - `maxHiddenMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it.
+
+A panel in a collapsed edge group counts as hidden, so these limits can release it.
 
 ```ts
 api.updateOptions({ keepAlive: { maxHidden: 5, maxHiddenMs: 60_000 } });
