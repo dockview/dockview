@@ -1,5 +1,9 @@
 import { fireEvent } from '@testing-library/dom';
-import { DockviewComponent, IContentRenderer } from 'dockview-core';
+import {
+    createDismissableLayer,
+    DockviewComponent,
+    IContentRenderer,
+} from 'dockview-core';
 import { OverflowListView, matchesQuery } from '../advancedOverflowService';
 import { MruTracker } from '../mruTracker';
 import { withHostVeto } from './__test_utils__/hostVeto';
@@ -413,7 +417,7 @@ describe('OverflowListView: search filtering + keyboard', () => {
         view.dispose();
     });
 
-    test('a key a host listener default-prevented is left alone', () => {
+    test('a vetoed key is left alone', () => {
         const activated: string[] = [];
         const { view, opened } = setup((id) => activated.push(id));
         const body = opened.body as HTMLElement;
@@ -430,22 +434,25 @@ describe('OverflowListView: search filtering + keyboard', () => {
         view.dispose();
     });
 
-    test('a vetoed Enter or Escape does not reach the popover dismissal', () => {
+    test('a vetoed Enter or Escape leaves the popover open', () => {
         const { view, opened, closed } = setup();
         const body = opened.body as HTMLElement;
         document.body.appendChild(body);
-        const dismissal: string[] = [];
-        const onWindowKeyDown = (e: KeyboardEvent) => dismissal.push(e.key);
-        window.addEventListener('keydown', onWindowKeyDown);
+        // PopupService's dismissal: Escape and Enter at the window
+        const dismissed = jest.fn();
+        const layer = createDismissableLayer({
+            onDismiss: dismissed,
+            keys: ['Enter'],
+        });
 
         withHostVeto('keydown', () => {
             fireEvent.keyDown(body, { key: 'Enter' });
             fireEvent.keyDown(body, { key: 'Escape' });
         });
 
-        window.removeEventListener('keydown', onWindowKeyDown);
+        layer.dispose();
         body.remove();
-        expect(dismissal).toEqual([]);
+        expect(dismissed).not.toHaveBeenCalled();
         expect(closed.count).toBe(0);
         view.dispose();
     });

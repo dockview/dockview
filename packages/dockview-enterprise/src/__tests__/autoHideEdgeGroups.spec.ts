@@ -109,7 +109,7 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('a click a host listener default-prevented does not peek', () => {
+    test('a vetoed click does not peek', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);
 
@@ -122,7 +122,7 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('Enter a host listener default-prevented does not peek', () => {
+    test('a vetoed Enter does not peek', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);
 
@@ -137,17 +137,19 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
-    test('Space in an input inside a tab is left to the input', () => {
+    test('Space and Enter in a control inside a tab are left to the control', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);
         const content = tabs(d)[0].firstElementChild as HTMLElement;
+        // an inline rename input as the tab's whole content
         const input = document.createElement('input');
-        content.appendChild(input);
+        content.replaceChildren(input);
 
-        const event = createEvent.keyDown(input, { key: ' ' });
-        fireEvent(input, event);
-
-        expect(event.defaultPrevented).toBe(false);
+        for (const key of [' ', 'Enter']) {
+            const event = createEvent.keyDown(input, { key });
+            fireEvent(input, event);
+            expect(event.defaultPrevented).toBe(false);
+        }
         expect(peek()).toBeNull();
 
         d.dispose();

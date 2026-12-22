@@ -171,7 +171,7 @@ describe('accessibility: keyboard docking', () => {
         expect(dockview.groups).toHaveLength(2);
     });
 
-    test('a dock key a host listener default-prevented does not start a move', () => {
+    test('a vetoed dock key does not start a move', () => {
         make(true);
         twoGroups();
 
@@ -194,6 +194,7 @@ describe('accessibility: keyboard docking', () => {
         });
         expect(region().textContent).toBe('Move cancelled.');
     });
+
     test('shows a visible on-screen hint mirroring the narration and removes it on cancel', () => {
         make(true);
         twoGroups();

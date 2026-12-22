@@ -80,6 +80,9 @@ const DEFAULT_KEYMAP: DockingKeybindings = {
  *   From the target phase, `Ctrl+Shift+F` floats the panel as a terminal
  *   action; `Escape` cancels.
  *
+ * A key press a host listener has already default-prevented does not start
+ * a move; keys during a move are not vetoed.
+ *
  * While a move is in progress it marks the root with
  * {@link KEYBOARD_MOVE_ATTRIBUTE} so the default navigation listener stands
  * down and the move keys aren't double-handled.
@@ -146,9 +149,8 @@ export class KeyboardDockingService
             this._onMoveKey(e);
             return;
         }
-        // A host veto stops a move starting. Keys during a move are not
-        // vetoed: a host that blocks arrows or Enter to stop page scrolling
-        // would leave the move unable to finish.
+        // Keys during a move are not vetoed: a host that blocks arrows or
+        // Enter to stop page scrolling would leave the move unable to finish.
         if (e.defaultPrevented) {
             return;
         }

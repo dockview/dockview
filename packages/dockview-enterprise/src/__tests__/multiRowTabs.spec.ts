@@ -855,7 +855,7 @@ describe('multi-row tabs: cross-row keyboard navigation', () => {
         dockview.dispose();
     });
 
-    test('ArrowDown a host listener default-prevented does not change rows', () => {
+    test('a vetoed ArrowDown does not change rows', () => {
         const dockview = make({ mode: 'wrap' });
         const tabs = sixTabsTwoRows(dockview);
 

@@ -104,6 +104,7 @@ window.addEventListener(
 The same check applies to the key that starts a keyboard move, to `ArrowUp` and
 `ArrowDown` between wrapped tab rows, and to the keys in the tab overflow menu.
 Keys pressed during a keyboard move are not vetoed, so a move can always finish.
+For a key pressed in a popout window, add the listener to that window.
 
 ## Moving between tabs and groups
 

@@ -1263,7 +1263,7 @@ describe('pinned tabs: separate-row mode', () => {
         expect(a.api.isActive).toBe(true);
     });
 
-    test('a row tab click a host listener default-prevented does nothing', () => {
+    test('a vetoed row tab click does nothing', () => {
         const dockview = make({ enabled: true, mode: 'separate-row' });
         const { a, b } = seed(dockview);
 

@@ -330,11 +330,6 @@ export class OverflowListView extends CompositeDisposable {
 
     private _onKeyDown(event: KeyboardEvent): void {
         if (event.defaultPrevented) {
-            // PopupService closes the popover on Enter and Escape at the
-            // window: stop a vetoed one here so the popover stays open.
-            if (event.key === 'Enter' || event.key === 'Escape') {
-                event.stopPropagation();
-            }
             return;
         }
         const { context } = this.params;
