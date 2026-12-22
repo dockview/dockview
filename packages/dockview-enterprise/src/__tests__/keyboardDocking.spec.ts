@@ -343,6 +343,24 @@ describe('accessibility: keyboard docking', () => {
         expect(dockview.floatingGroups).toHaveLength(1);
     });
 
+    test('float is refused while disableFloatingGroups is set', () => {
+        make(true);
+        dockview.updateOptions({ disableFloatingGroups: true });
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        dockview.addPanel({ id: 'p2', component: 'default', title: 'P2' });
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, {
+            key: 'f',
+            ctrlKey: true,
+            shiftKey: true,
+        });
+
+        expect(region().textContent).toBe('That move is not allowed.');
+        expect(dockview.floatingGroups).toHaveLength(0);
+        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
+    });
+
     test('float is rebindable', () => {
         make({ keymap: { float: 'alt+f' } });
         dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });

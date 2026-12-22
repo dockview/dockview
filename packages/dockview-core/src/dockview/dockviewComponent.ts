@@ -1701,6 +1701,9 @@ export class DockviewComponent
     }
 
     floatPanel(panel: IDockviewPanel): void {
+        if (this.options.disableFloatingGroups) {
+            throw new Error('dockview: floating groups are disabled');
+        }
         // The accessibility host surface speaks in the public `IDockviewPanel`;
         // the runtime instance is always a concrete `DockviewPanel`.
         this.addFloatingGroup(panel as DockviewPanel);
@@ -4940,6 +4943,16 @@ export class DockviewComponent
     addPanel<T extends object = Parameters>(
         options: AddPanelOptions<T>
     ): DockviewPanel {
+        if (
+            options.floating &&
+            !options.position &&
+            this.options.disableFloatingGroups
+        ) {
+            console.warn(
+                'dockview: addPanel ignores floating while disableFloatingGroups is set'
+            );
+            options = { ...options, floating: false };
+        }
         this.validateAddPanelPlacement(options);
         return this.mutation('add', () => this._doAddPanel(options));
     }

@@ -1123,12 +1123,19 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Add a floating group
+     * Add a floating group. Ignored, with a console warning, while
+     * `disableFloatingGroups` is set.
      */
     addFloatingGroup(
         item: IDockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptions
     ): void {
+        if (this.component.options.disableFloatingGroups) {
+            console.warn(
+                'dockview: addFloatingGroup is ignored while disableFloatingGroups is set'
+            );
+            return;
+        }
         return this.component.withOrigin('api', () =>
             this.component.addFloatingGroup(item, options)
         );

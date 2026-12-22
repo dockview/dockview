@@ -168,7 +168,10 @@ export interface IKeyboardNavigationHost {
         group: DockviewGroupPanel,
         position: Position
     ): void;
-    /** Float the panel into a new floating group: the keyboard-move "float" terminal action. */
+    /**
+     * Float the panel into a new floating group: the keyboard-move "float"
+     * terminal action. Throws while `disableFloatingGroups` is set.
+     */
     floatPanel(panel: IDockviewPanel): void;
 }
 
