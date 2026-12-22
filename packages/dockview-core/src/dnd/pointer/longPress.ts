@@ -42,6 +42,13 @@ export class LongPressDetector extends CompositeDisposable {
     }
 
     private _onPointerDown(event: PointerEvent): void {
+        // A host listener that already called `preventDefault()` vetoes the
+        // long-press, as it vetoes the `contextmenu` that a long-press stands
+        // in for.
+        if (event.defaultPrevented) {
+            return;
+        }
+
         const touchOnly = this.options.touchOnly ?? true;
         if (
             touchOnly &&

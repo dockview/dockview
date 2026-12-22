@@ -283,4 +283,26 @@ describe('LongPressDetector', () => {
         cut.dispose();
         document.body.removeChild(element);
     });
+    test('does not fire when a host listener prevented the pointerdown', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        document.body.appendChild(element);
+
+        const veto = (event: Event) => event.preventDefault();
+        window.addEventListener('pointerdown', veto, { capture: true });
+
+        const onLongPress = jest.fn();
+        const cut = new LongPressDetector(element, {
+            onLongPress,
+            delay: 500,
+        });
+
+        fireEvent.pointerDown(element, pointerInit());
+        jest.advanceTimersByTime(500);
+        expect(onLongPress).not.toHaveBeenCalled();
+
+        window.removeEventListener('pointerdown', veto, { capture: true });
+        cut.dispose();
+        document.body.removeChild(element);
+    });
 });
