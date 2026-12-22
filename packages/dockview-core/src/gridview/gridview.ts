@@ -64,7 +64,8 @@ function cloneNode<T extends Node>(
                     ? node.getChildSize(i)
                     : Math.round(node.getChildShownSize(i)),
                 visible,
-                true
+                true,
+                node.getChildPendingSize(i)
             );
         }
 
@@ -115,6 +116,7 @@ function flipNode<T extends Node>(
                 newSize += size - totalSize;
             }
 
+            // a held size is asked for in pixels and is kept as it is
             result.adoptChild(
                 flipNode(child, orthogonalSize, newSize),
                 0,
@@ -122,7 +124,8 @@ function flipNode<T extends Node>(
                     ? newSize
                     : Math.round(node.getChildShownSize(i) * cachedSizeScale),
                 visible,
-                true
+                true,
+                node.getChildPendingSize(i)
             );
         }
 

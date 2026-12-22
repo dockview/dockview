@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/dom';
 import { Emitter } from '../../events';
 import {
     type IView,
@@ -244,6 +245,73 @@ describe('sizes held while the splitview has no usable size', () => {
         splitview.moveView(2, 0);
         splitview.layout(1000, 100);
         expect(sizes(splitview)).toEqual([300, 350, 350]);
+    });
+
+    /** Three views at 120 with a 400 held for the first, then the third hidden so the rest fit. */
+    function heldThenFitting(): Splitview {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(120, 100);
+        splitview.resizeView(0, 400);
+        splitview.setViewVisible(2, false);
+        return splitview;
+    }
+
+    test('a size applied directly replaces the size held for the view', () => {
+        const splitview = heldThenFitting();
+        splitview.resizeView(0, 60);
+        expect(sizes(splitview)).toEqual([60, 60, 0]);
+
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([500, 500, 0]);
+    });
+
+    test('a size a view asks for directly replaces its held size', () => {
+        const splitview = create();
+        const first = new View();
+        splitview.addView(first, Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(120, 100);
+        first.requestSize(400);
+        splitview.setViewVisible(2, false);
+        first.requestSize(60);
+
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([500, 500, 0]);
+    });
+
+    test('a sash drag drops the held sizes', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: true,
+        });
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(120, 100);
+        splitview.resizeView(0, 400);
+        splitview.setViewVisible(2, false);
+        expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+        const sash = container.querySelector('.dv-sash');
+        if (!sash) {
+            throw new Error('no sash');
+        }
+        fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+        fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+        fireEvent(document, new MouseEvent('pointerup', { clientX: 6 }));
+        expect(sizes(splitview)).toEqual([56, 64, 0]);
+
+        splitview.layout(1200, 100);
+        expect(sizes(splitview)).toEqual([560, 640, 0]);
+
+        splitview.dispose();
+        container.remove();
     });
 
     test('held sizes larger than the space still respect minimums', () => {

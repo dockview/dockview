@@ -14,11 +14,13 @@ class TestPanel implements IContentRenderer {
     }
 }
 
-function create(): DockviewComponent {
+function create(laidOut = true): DockviewComponent {
     const dockview = new DockviewComponent(document.createElement('div'), {
         createComponent: () => new TestPanel(),
     });
-    dockview.layout(1000, 800);
+    if (laidOut) {
+        dockview.layout(1000, 800);
+    }
     return dockview;
 }
 
@@ -271,5 +273,39 @@ describe('group.api.setSize and absolute adds take space from the neighbours (DV
             initialWidth: 350,
         });
         expect(widths(dockview)).toEqual({ A: 250, E: 350, C: 150, D: 250 });
+    });
+});
+
+describe('sizes held while the dock is too small (DV-128)', () => {
+    test('a size applied once the row fits replaces the held one', () => {
+        const dockview = create();
+        dockview.layout(1000, 500);
+        row(dockview, 333, 333);
+        dockview.layout(250, 500);
+        group(dockview, 'A').api.setSize({ width: 400 });
+        group(dockview, 'C').api.setVisible(false);
+        group(dockview, 'A').api.setSize({ width: 150 });
+        expect(widths(dockview)).toEqual({ A: 150, B: 100, C: 0 });
+
+        dockview.layout(1000, 500);
+        expect(widths(dockview)).toEqual({ A: 600, B: 400, C: 0 });
+    });
+
+    test('a held size survives the root being rebuilt', () => {
+        const dockview = create(false);
+        dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({
+            id: 'b',
+            component: 'default',
+            position: { referencePanel: 'a', direction: 'below' },
+            initialHeight: 300,
+        });
+        dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        dockview.layout(1000, 1000);
+        expect(heights(dockview)).toEqual({ a: 700, b: 300, c: 1000 });
     });
 });

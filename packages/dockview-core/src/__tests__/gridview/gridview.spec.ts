@@ -288,6 +288,42 @@ describe('gridview', () => {
         expect(restoredBranch.size).toBeGreaterThan(0);
     });
 
+    describe('held sizes survive tree restructuring (DV-128)', () => {
+        test('flipping the orientation keeps a held size', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.VERTICAL
+            );
+            const a = new MockGridview();
+            const b = new MockGridview();
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Exact(300, 0), [1]);
+
+            gridview.orientation = Orientation.HORIZONTAL;
+            gridview.layout(1000, 1000);
+            expect([a.width, b.width]).toEqual([700, 300]);
+        });
+
+        test('removing a redundant root keeps a held size', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            const a = new MockGridview();
+            const b = new MockGridview();
+            const c = new MockGridview();
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [0, 1]);
+            gridview.addView(c, Sizing.Exact(300, 0), [0, 2]);
+            gridview.normalize();
+
+            gridview.layout(1000, 1000);
+            expect(c.height).toBe(300);
+        });
+    });
+
     describe('hidden views survive tree restructuring', () => {
         function createGridview(): Gridview {
             const gridview = new Gridview(

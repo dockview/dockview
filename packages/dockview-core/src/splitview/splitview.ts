@@ -592,12 +592,7 @@ export class Splitview {
         // restored layout off the numbers it was saved with.
         const item = this.viewItems[index];
 
-        if (this.isUndersized && item.visible) {
-            this._pendingSizes.set(
-                item,
-                clamp(size, item.minimumSize, item.maximumSize)
-            );
-        }
+        this.holdSize(item, size);
 
         size = clamp(
             size,
@@ -626,10 +621,8 @@ export class Splitview {
         const requested = typeof size === 'number';
         size = clamp(size ?? item.size, item.minimumSize, item.maximumSize);
 
-        // a size asked for while there is no usable size waits for the
-        // first layout that fits, as in `resizeView`
-        if (requested && this.isUndersized && item.visible) {
-            this._pendingSizes.set(item, size);
+        if (requested) {
+            this.holdSize(item, size);
         }
 
         item.size = size;
@@ -757,6 +750,10 @@ export class Splitview {
                 ) {
                     return;
                 }
+
+                // the drag starts from the sizes shown, which a held size
+                // must not replace at the next layout
+                this._pendingSizes.clear();
 
                 for (const item of this.viewItems) {
                     item.enabled = false;
@@ -1526,6 +1523,11 @@ export class Splitview {
         return item ? this._pendingSizes.get(item) : undefined;
     }
 
+    /** Holds `size` for the view at `index` until the first layout that fits. */
+    setViewPendingSize(index: number, size: number): void {
+        this._pendingSizes.set(this.viewItems[index], size);
+    }
+
     /**
      * Makes room for the view just added at `index` at its own size. The
      * space comes from the reference view (`referenceIndex`, counted before
@@ -1616,6 +1618,22 @@ export class Splitview {
             item,
             clamp(sizing.size, item.minimumSize, item.maximumSize)
         );
+    }
+
+    /**
+     * Holds `size` for `item` until the first layout that fits while the
+     * splitview is too small, or drops any size held for it when the size
+     * applies now, so a stale one cannot override it later.
+     */
+    private holdSize(item: ViewItem, size: number): void {
+        if (this.isUndersized && item.visible) {
+            this._pendingSizes.set(
+                item,
+                clamp(size, item.minimumSize, item.maximumSize)
+            );
+        } else {
+            this._pendingSizes.delete(item);
+        }
     }
 
     /**
