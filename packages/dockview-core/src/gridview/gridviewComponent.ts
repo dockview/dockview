@@ -327,6 +327,10 @@ export class GridviewComponent
             Sizing.Adjacent
         ) as GridviewPanel;
 
+        // Pairs with the add event `doAddGroup` fires below. Fired before the
+        // reference is located, in case a listener changes the layout.
+        this._onDidRemoveGroup.fire(removedPanel);
+
         // Locate the reference after the removal: removing a panel that sits
         // before it in the same row, or collapsing a branch, moves it.
         const location = getGridLocation(referenceGroup.element);
@@ -463,6 +467,10 @@ export class GridviewComponent
             skipActive: true,
             skipDispose: true,
         });
+
+        // `skipDispose` skips the remove event; fire it to pair with the add
+        // event `doAddGroup` fires below
+        this._onDidRemoveGroup.fire(targetGroup);
 
         // after deleting the group we need to re-evaulate the ref location
         const updatedReferenceLocation = getGridLocation(
