@@ -655,6 +655,9 @@ export interface IPinnedTabsHost {
      *  the main strip's drop targets accept. */
     readonly id: string;
     readonly options: DockviewComponentOptions;
+    /** Whether the layout is locked; with `options.tabCloseGestures` it
+     *  decides whether a middle-click closes a tab in the pinned row. */
+    readonly locked: boolean;
     readonly onDidAddGroup: Event<DockviewGroupPanel>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
     /** Fires after `updateOptions`; the service re-applies the pinned-tabs

@@ -333,6 +333,7 @@ VisibilityEvent
 WatermarkRendererInitParameters
 WillReleaseContentEvent
 applyTabGroupAccent
+canMiddleClickCloseTab
 clearRegisteredModules
 createCloseButton
 createDismissableLayer

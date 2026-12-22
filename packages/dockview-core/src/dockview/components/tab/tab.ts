@@ -28,7 +28,7 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewHeaderDirection } from '../../options';
 import { resolveDndCapabilities } from '../../dndCapabilities';
-import { canGestureCloseTab } from './tabCloseGestures';
+import { canMiddleClickCloseTab } from './tabCloseGestures';
 
 let _tabId = 0;
 /** Stable DOM id referenced by the tabpanel's `aria-labelledby`. */
@@ -342,10 +342,7 @@ export class Tab extends CompositeDisposable {
     }
 
     private _middleClickCloses(): boolean {
-        return (
-            this.accessor.options.tabCloseGestures?.middleClick !== false &&
-            canGestureCloseTab(this.accessor, this.group)
-        );
+        return canMiddleClickCloseTab(this.accessor, this.group);
     }
 
     private _updatePinnedClasses(): void {

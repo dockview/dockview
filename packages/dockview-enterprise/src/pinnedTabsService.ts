@@ -3,6 +3,7 @@ import {
     DockviewMutableDisposable as MutableDisposable,
     DockviewGroupPanel,
     IDockviewPanel,
+    canMiddleClickCloseTab,
     createPinButton,
     defineModule,
     getPanelData,
@@ -24,6 +25,9 @@ interface IPinnedRowDragHost {
     readonly viewId: string;
     beginRowDrag(panelId: string): void;
     endRowDrag(): void;
+    /** Whether a middle-click closes a row tab in `group`, as it would the
+     *  same tab in the main strip. */
+    middleClickCloses(group: DockviewGroupPanel): boolean;
 }
 
 /**
@@ -73,15 +77,7 @@ class SecondRowController extends CompositeDisposable {
             if (event.defaultPrevented) {
                 return;
             }
-            const tabEl = (event.target as HTMLElement).closest(
-                '.dv-pinned-tab'
-            ) as HTMLElement | null;
-            if (!tabEl) {
-                return;
-            }
-            const panel = this.group.model.panels.find(
-                (p) => p.id === tabEl.dataset.panelId
-            );
+            const panel = this._tabPanel(event);
             if (!panel) {
                 return;
             }
@@ -92,6 +88,35 @@ class SecondRowController extends CompositeDisposable {
             }
         };
         this._row.addEventListener('click', onClick);
+
+        // Middle-click closes a row tab, as `Tab` does in the main strip. The
+        // mousedown is prevented to stop the browser's autoscroll cursor.
+        const onMouseDown = (event: MouseEvent) => {
+            if (
+                event.button === 1 &&
+                this._tabPanel(event) &&
+                this._dragHost.middleClickCloses(this.group)
+            ) {
+                event.preventDefault();
+            }
+        };
+        const onAuxClick = (event: MouseEvent) => {
+            if (
+                event.button !== 1 ||
+                event.defaultPrevented ||
+                !this._dragHost.middleClickCloses(this.group)
+            ) {
+                return;
+            }
+            const panel = this._tabPanel(event);
+            if (!panel) {
+                return;
+            }
+            event.preventDefault();
+            panel.api.close();
+        };
+        this._row.addEventListener('mousedown', onMouseDown);
+        this._row.addEventListener('auxclick', onAuxClick);
 
         const onDragStart = (event: DragEvent) => this._onDragStart(event);
         const onDragOver = (event: DragEvent) => this._onDragOver(event);
@@ -109,6 +134,8 @@ class SecondRowController extends CompositeDisposable {
             {
                 dispose: () => {
                     this._row.removeEventListener('click', onClick);
+                    this._row.removeEventListener('mousedown', onMouseDown);
+                    this._row.removeEventListener('auxclick', onAuxClick);
                     this._row.removeEventListener('dragstart', onDragStart);
                     this._row.removeEventListener('dragover', onDragOver);
                     this._row.removeEventListener('dragleave', onDragLeave);
@@ -172,6 +199,19 @@ class SecondRowController extends CompositeDisposable {
         } else {
             this._unmount();
         }
+    }
+
+    /** The panel of the row tab `event` landed on, if any. */
+    private _tabPanel(event: Event): IDockviewPanel | undefined {
+        const tabEl = (event.target as HTMLElement).closest<HTMLElement>(
+            '.dv-pinned-tab'
+        );
+        if (!tabEl) {
+            return undefined;
+        }
+        return this.group.model.panels.find(
+            (p) => p.id === tabEl.dataset.panelId
+        );
     }
 
     private _buildTab(panel: IDockviewPanel): HTMLElement {
@@ -569,6 +609,10 @@ export class PinnedTabsService
      *  carries so the main strip's drop targets accept a drag out of the row. */
     get viewId(): string {
         return this._host.id;
+    }
+
+    middleClickCloses(group: DockviewGroupPanel): boolean {
+        return canMiddleClickCloseTab(this._host, group);
     }
 
     beginRowDrag(panelId: string): void {
