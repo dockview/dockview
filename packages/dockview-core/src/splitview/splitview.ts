@@ -772,7 +772,8 @@ export class Splitview {
                     this._orientation === Orientation.HORIZONTAL
                         ? event.clientX
                         : event.clientY;
-                // only the pointer that started the drag can cancel it
+                // only the pointer that started the drag moves, ends or
+                // cancels it
                 const pointerId = event.pointerId;
 
                 const sashIndex = firstIndex(
@@ -782,8 +783,8 @@ export class Splitview {
 
                 //
                 const sizes = this.viewItems.map((x) => x.size);
-                // restored if the drag is cancelled
-                const visibleAtStart = this.viewItems.map((x) => x.visible);
+                // restored if the drag is cancelled; set only for the views
+                // hidden at the start
                 const cachedSizesAtStart = this.viewItems.map(
                     (x) => x.cachedVisibleSize
                 );
@@ -903,6 +904,9 @@ export class Splitview {
                 const onFrame = () => flush(true);
 
                 const onPointerMove = (event: PointerEvent) => {
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
                     const current =
                         this._orientation === Orientation.HORIZONTAL
                             ? event.clientX
@@ -926,7 +930,7 @@ export class Splitview {
                     selection.release();
 
                     doc.removeEventListener('pointermove', onPointerMove);
-                    doc.removeEventListener('pointerup', end);
+                    doc.removeEventListener('pointerup', onPointerUp);
                     doc.removeEventListener('pointercancel', onPointerCancel);
                     doc.removeEventListener('contextmenu', end);
                     doc.removeEventListener('keydown', onKeyDown, true);
@@ -977,7 +981,7 @@ export class Splitview {
                     const moved = this.viewItems.some(
                         (item, i) =>
                             item.size !== sizes[i] ||
-                            item.visible !== visibleAtStart[i]
+                            item.cachedVisibleSize !== cachedSizesAtStart[i]
                     );
                     if (!moved) {
                         return;
@@ -986,16 +990,34 @@ export class Splitview {
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
-                        if (visibleAtStart[i]) {
+                        const cachedSize = cachedSizesAtStart[i];
+                        if (cachedSize === undefined) {
                             item.setVisible(true);
                             item.size = sizes[i];
                         } else {
-                            item.setVisible(false, cachedSizesAtStart[i]);
+                            item.setVisible(false, cachedSize);
+                            // snapping a view shut mid-drag replaces the
+                            // size it keeps
+                            item.setCachedVisibleSize(cachedSize);
                         }
                     }
-                    // in case the splitview was resized during the drag
-                    this.distributeEmptySpace();
-                    this.layoutViews();
+
+                    // The splitview may have been resized during the drag.
+                    // The proportions are still those of the start sizes,
+                    // so laying out by them fits the start layout to it.
+                    if (this._proportions) {
+                        this.layout(this._size, this._orthogonalSize);
+                    } else {
+                        this.distributeEmptySpace();
+                        this.layoutViews();
+                    }
+                };
+
+                const onPointerUp = (event: PointerEvent) => {
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
+                    end();
                 };
 
                 const onPointerCancel = (event: PointerEvent) => {
@@ -1018,7 +1040,7 @@ export class Splitview {
                 this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
-                doc.addEventListener('pointerup', end);
+                doc.addEventListener('pointerup', onPointerUp);
                 doc.addEventListener('pointercancel', onPointerCancel);
                 doc.addEventListener('contextmenu', end);
                 doc.addEventListener('keydown', onKeyDown, true);
