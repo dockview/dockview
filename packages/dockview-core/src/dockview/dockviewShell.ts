@@ -407,6 +407,9 @@ class MiddleColumnView implements IView, IDisposable {
             orientation: Orientation.VERTICAL,
             proportionalLayout: false,
             margin: gap,
+            // every sash here borders an edge group: evening one out would
+            // give a sidebar half the dock
+            disableSashDoubleClick: true,
         });
 
         this._centerIndex = 0;
@@ -548,6 +551,7 @@ export class ShellManager implements IDisposable {
     private readonly _pendingSizes = new Map<EdgeGroupPosition, number>();
     private _currentWidth = 0;
     private _currentHeight = 0;
+    private _hasHadSize = false;
     private _defaultCollapsedSize: number;
 
     constructor(
@@ -574,6 +578,8 @@ export class ShellManager implements IDisposable {
             orientation: Orientation.HORIZONTAL,
             proportionalLayout: false,
             margin: gap,
+            // edge group sashes, as in the inner splitview
+            disableSashDoubleClick: true,
         });
         this._middleIndex = 0;
         this._outerSplitview.addView(
@@ -608,6 +614,13 @@ export class ShellManager implements IDisposable {
 
                 const width = Math.round(entry.contentRect.width);
                 const height = Math.round(entry.contentRect.height);
+
+                // A visible but collapsed container (a flex or grid parent
+                // that has not resolved, a zero-height slot) has no size
+                // either: keep the last one, as `layoutFromElement` does.
+                if (width === 0 || height === 0) {
+                    return;
+                }
                 if (
                     width === this._currentWidth &&
                     height === this._currentHeight
@@ -748,9 +761,17 @@ export class ShellManager implements IDisposable {
         this.layout(width, height);
     }
 
+    /** Whether the shell has been laid out at a non-zero size. */
+    get hasHadSize(): boolean {
+        return this._hasHadSize;
+    }
+
     layout(width: number, height: number): void {
         this._currentWidth = width;
         this._currentHeight = height;
+        if (width > 0 && height > 0) {
+            this._hasHadSize = true;
+        }
         // Outer splitview is HORIZONTAL: layout(size=width, orthogonalSize=height)
         this._outerSplitview.layout(width, height);
         this._flushPendingSizes();

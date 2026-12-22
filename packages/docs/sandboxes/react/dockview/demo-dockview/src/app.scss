@@ -109,6 +109,31 @@
         outline: 2px solid var(--ifm-color-primary, #5d94f4) !important;
         outline-offset: 1px;
     }
+
+    // Controls panel (controlsPanel.tsx). Base styles are inline; these add the
+    // states inline styles can't express. !important beats the inline base.
+    .dv-cp-btn:hover:not(:disabled),
+    .dv-cp-row:hover {
+        background: var(--ifm-hover-overlay, rgba(127, 127, 127, 0.1)) !important;
+    }
+
+    .dv-cp-btn[aria-pressed='true']:hover {
+        background: var(--dv-accent-soft, rgba(93, 148, 244, 0.16)) !important;
+    }
+
+    // Destructive actions look like the others until you point at them.
+    .dv-cp-danger:hover:not(:disabled) {
+        color: var(--ifm-color-danger, #e5484d) !important;
+    }
+
+    .dv-cp-edge:hover {
+        border-color: var(--ifm-color-primary, #5d94f4) !important;
+        border-style: solid !important;
+    }
+
+    .dv-cp-btn:focus-visible {
+        outline-offset: -2px !important;
+    }
 }
 
 .dockview-demo {
@@ -164,13 +189,11 @@
         }
     }
 
-    // The tab close and auto-hide peek pin/close controls are <button>s and
+    // The tab close and auto-hide peek pin controls are <button>s and
     // would pick up this rule's outline and height, so exclude them by name.
     // The demo's own buttons rely on the rule, and the side panel kit uses
     // dv-sb- classes, so excluding every dv- class would catch those too.
-    button:not(.dv-default-tab-action):not(.dv-edge-peek-pin):not(
-            .dv-edge-peek-close
-        ) {
+    button:not(.dv-default-tab-action):not(.dv-edge-peek-pin) {
         height: 25px;
         display: flex;
         align-items: center;

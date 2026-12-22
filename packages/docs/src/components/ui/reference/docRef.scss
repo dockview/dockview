@@ -1,48 +1,38 @@
-.doc-ref-table {
-    width: 100%;
-    border-collapse: collapse;
-    display: table;
-    table-layout: fixed;
+.doc-ref-list {
+    margin-bottom: var(--ifm-leading);
+    border-top: 1px solid var(--ifm-toc-border-color);
+}
 
-    thead {
-        text-align: left;
-        background-color: inherit;
+.doc-ref-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--ifm-toc-border-color);
 
-        tr {
-            border: none;
-        }
+    // Signatures wrap at full width rather than scrolling sideways.
+    .doc-code-block .doc-code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
+}
 
-    overflow: hidden;
+.doc-ref-name {
+    margin-bottom: 6px;
+    font-family: var(--ifm-font-family-monospace);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ifm-heading-color);
+}
 
-    th,
-    td {
-        border: none;
-        padding: none;
-        text-align: left;
-    }
-
-    tr {
-        background-color: inherit !important;
-    }
-
-    .theme-code-block {
-        margin-bottom: unset;
-
-        pre {
-            box-sizing: border-box;
-            overflow: auto !important;
-            code {
-                padding: 8px;
-            }
-        }
-    }
+.doc-ref-summary {
+    margin-top: 8px;
 
     .doc-text {
-        font-size: 1em;
-        font-weight: 400;
-        margin-bottom: 8px;
+        margin-bottom: 0;
     }
+}
+
+.doc-text {
+    font-size: 1em;
+    font-weight: 400;
 }
 
 .doc-code-block {

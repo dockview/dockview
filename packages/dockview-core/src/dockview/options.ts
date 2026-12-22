@@ -1,3 +1,4 @@
+import type { DockviewKeyBinding } from '../keybinding';
 import { DockviewApi } from '../api/component.api';
 import { Direction } from '../gridview/baseComponentGridview';
 import { IGridView } from '../gridview/gridview';
@@ -32,6 +33,7 @@ import { DockviewTheme } from './theme';
 import { ITabGroup } from './tabGroup';
 import { CspNonceProvider } from '../dom';
 export { type CspNonceProvider };
+import type { PopoutWindowFactory } from '../popoutWindow';
 import { DockviewTabGroupColorEntry } from './tabGroupAccent';
 
 export interface IHeaderActionsRenderer extends IDisposable {
@@ -137,6 +139,21 @@ export interface DockviewKeybindings {
      * unless the pinned-tabs feature is enabled (`pinnedTabs.enabled`).
      */
     togglePin: string;
+}
+
+/**
+ * Ways to close a tab besides its close button. See
+ * {@link DockviewOptions.tabCloseGestures}.
+ */
+export interface TabCloseGestures {
+    /**
+     * Keys that close the focused tab, in keymap string format (see
+     * {@link DockviewKeyBinding}). `false` turns keyboard close off.
+     * Default `['delete', 'meta+backspace']`.
+     */
+    keys?: DockviewKeyBinding;
+    /** Middle-click a tab to close it. Default `true`. */
+    middleClick?: boolean;
 }
 
 export interface KeyboardNavigationOptions {
@@ -382,8 +399,26 @@ export interface DockviewOptions {
      * Default: `'last'`.
      */
     visibilityDistribution?: VisibilityDistribution;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the groups on either side of it
+     * evenly, and shift-double-click shares the space of every resizable
+     * group in that row or column evenly. Can be changed at runtime with
+     * `updateOptions`. Applies to floating and popout windows
+     * too; never to the sashes beside edge groups.
+     */
+    disableSashDoubleClick?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
+    /**
+     * Stops panels being floated: shift-drag, the tab menu's `'float'` item,
+     * `api.addFloatingGroup` (which warns and does nothing), `addPanel` with
+     * `floating` (which warns and adds the panel as if `floating` were not
+     * given) and keyboard move.
+     * Floating groups that already exist, including ones restored by
+     * `fromJSON` and a popped-out group returning to where it floated, can
+     * still be moved and resized.
+     */
     disableFloatingGroups?: boolean;
     floatingGroupBounds?:
         | 'boundedWithinViewport'
@@ -424,8 +459,33 @@ export interface DockviewOptions {
      */
     floatingGroupDragHandle?: 'titlebar' | 'tabbar';
     popoutUrl?: string;
+    /**
+     * Supplies the popout `Window` in place of `window.open`, for apps that
+     * pre-open, reuse or track their windows, and for tests. The window must
+     * be same-origin. Return `null` or throw to report the popout as blocked
+     * (`onDidOpenPopoutWindowFail`). Read each time a popout opens. In
+     * Electron, keep `window.open` and use `popoutWindowFeatures` instead: the
+     * main process can't hand a `Window` to the renderer. See
+     * {@link PopoutWindowFactory} for when the window is used.
+     */
+    popoutWindowFactory?: PopoutWindowFactory;
+    /**
+     * Extra `window.open` features for every popout, including ones restored
+     * by `fromJSON`, such as a marker for Electron's `setWindowOpenHandler`.
+     * Per-call `extraWindowFeatures` override these. Booleans are written as
+     * 1/0. Geometry keys (and their aliases, in any case), `noopener`,
+     * `noreferrer` and entries containing ',', '=' or whitespace are dropped
+     * with a warning.
+     */
+    popoutWindowFeatures?: Record<string, string | number | boolean>;
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
+    /**
+     * Called for each panel as it is added or restored, before its content is
+     * created. Return `true` to leave the content uncreated until
+     * `panel.api.createContent()` is called. Read each time a panel is added.
+     */
+    deferContent?: (panel: IDockviewPanel) => boolean;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -539,7 +599,7 @@ export interface DockviewOptions {
      * - `'maximize'`: maximize the group (renders as *Restore* and disables
      *   for non-grid panels, tracking the group's live maximized state)
      * - `'float'`: move the panel into a floating window (disabled when
-     *   already floating)
+     *   already floating; left out while `disableFloatingGroups` is set)
      * - `'popout'`: move the panel into a new browser window (disabled when
      *   already popped out)
      * - `'pin'`: toggle the panel's pinned state (PinnedTabs module)
@@ -648,6 +708,13 @@ export interface DockviewOptions {
      * rebind for your platform.
      */
     keyboardNavigation?: boolean | KeyboardNavigationOptions;
+    /**
+     * Ways to close a tab besides its close button: keys on the focused tab
+     * (default Delete and Cmd+Backspace) and middle-click (default on).
+     * Neither closes a tab when the layout or the tab's group is `locked`, or
+     * when a host listener has called `preventDefault()` on the event first.
+     */
+    tabCloseGestures?: TabCloseGestures;
     /**
      * Undo / redo for layout mutations (close / move / float / popout / add /
      * maximize / tab-group changes). Off by default; set `{ enabled: true }`
@@ -842,6 +909,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         disableAutoResizing: undefined,
         proportionalLayout: undefined,
         visibilityDistribution: undefined,
+        disableSashDoubleClick: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,
@@ -850,8 +918,11 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         smartGuides: undefined,
         floatingGroupDragHandle: undefined,
         popoutUrl: undefined,
+        popoutWindowFactory: undefined,
+        popoutWindowFeatures: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
+        deferContent: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,
@@ -880,6 +951,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         announcer: undefined,
         messages: undefined,
         keyboardNavigation: undefined,
+        tabCloseGestures: undefined,
         layoutHistory: undefined,
         autoHideEdgeGroups: undefined,
         dockToEdgeGroups: undefined,

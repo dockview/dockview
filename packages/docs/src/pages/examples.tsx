@@ -2,6 +2,10 @@ import React from 'react';
 import Layout from '@theme/Layout';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import { EnterpriseBadge } from '@site/src/components/ui/enterprise/enterpriseBadge';
+import {
+    FRAMEWORK_OPTIONS,
+    useActiveFramework,
+} from '@site/src/components/frameworkSpecific';
 import './examples.scss';
 
 type Framework = 'react' | 'vue' | 'angular' | 'typescript';
@@ -20,22 +24,30 @@ interface ComponentGroup {
     examples: Example[];
 }
 
-const FRAMEWORK_META: Record<
-    Framework,
-    { label: string; icon: string; color: string }
-> = {
-    react: { label: 'React', icon: 'img/react-icon.svg', color: '#61dafb' },
-    vue: { label: 'Vue', icon: 'img/vue-icon.svg', color: '#42b883' },
-    angular: {
-        label: 'Angular',
-        icon: 'img/angular-icon.svg',
-        color: '#dd0031',
-    },
-    typescript: {
-        label: 'TypeScript',
-        icon: 'img/js-icon.svg',
-        color: '#f7df1e',
-    },
+// The docs framework setting is shared with this page. Its "JavaScript" option
+// maps to the `typescript` template folder, as it does on docs pages.
+const TEMPLATE_FOLDER: Record<string, Framework> = {
+    JavaScript: 'typescript',
+    React: 'react',
+    Vue: 'vue',
+    Angular: 'angular',
+};
+
+const FRAMEWORK_LABEL: Record<Framework, string> = {
+    typescript: 'JavaScript',
+    react: 'React',
+    vue: 'Vue',
+    angular: 'Angular',
+};
+
+// Titles that read badly when generated from the folder name.
+const DISPLAY_NAMES: Record<string, string> = {
+    'demo-dockview': 'Full demo',
+    'dnd-events': 'Drag and drop events',
+    'dnd-external': 'External drag and drop',
+    'dnd-compass': 'Drop compass',
+    iframe: 'Iframes',
+    tabview: 'Tab view',
 };
 
 const COMPONENTS: ComponentGroup[] = [
@@ -225,56 +237,111 @@ const COMPONENTS: ComponentGroup[] = [
 ];
 
 function formatName(name: string): string {
-    return name
-        .split('-')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
+    if (DISPLAY_NAMES[name]) {
+        return DISPLAY_NAMES[name];
+    }
+    const words = name.split('-').join(' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function templateUrl(component: string, example: string, fw: Framework) {
+    return `/templates/${component}/${example}/${fw}/index.html`;
 }
 
 function ExampleCard({
     component,
     example,
+    framework,
 }: {
     component: string;
     example: Example;
+    framework: Framework;
 }) {
     const anchorId = `${component}-${example.name}`;
+    const title = formatName(example.name);
+    const available = example.frameworks.includes(framework);
+
+    const header = (
+        <div className="example-card-header">
+            <h3 className="example-card-title" id={`${anchorId}-title`}>
+                {title}
+            </h3>
+            {example.enterprise && <EnterpriseBadge variant="title" />}
+        </div>
+    );
+
+    if (available) {
+        return (
+            <a
+                className="example-card"
+                id={anchorId}
+                href={templateUrl(component, example.name, framework)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Open ${title} (${FRAMEWORK_LABEL[framework]}) in a new tab`}
+            >
+                {header}
+                <span className="example-card-open" aria-hidden="true">
+                    Open →
+                </span>
+            </a>
+        );
+    }
+
+    // Not available for the chosen framework: link the ones that exist.
     return (
-        <div className="example-card" id={anchorId}>
-            <div className="example-card-header">
-                <h3 className="example-card-title" id={`${anchorId}-title`}>
-                    {formatName(example.name)}
-                </h3>
-                {example.enterprise && <EnterpriseBadge variant="title" />}
-            </div>
-            <div className="example-card-frameworks">
-                {example.frameworks.map((fw) => {
-                    const meta = FRAMEWORK_META[fw];
-                    return (
+        <div className="example-card example-card--unavailable" id={anchorId}>
+            {header}
+            <span className="example-card-alternatives">
+                {example.frameworks.map((fw, i) => (
+                    <React.Fragment key={fw}>
+                        {i > 0 && ' · '}
                         <a
-                            key={fw}
-                            href={`/templates/${component}/${example.name}/${fw}/index.html`}
+                            href={templateUrl(component, example.name, fw)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="example-fw-link"
-                            title={`Open ${formatName(example.name)} in ${meta.label}`}
                         >
-                            <img
-                                src={useBaseUrl(meta.icon)}
-                                width={16}
-                                height={16}
-                                alt=""
-                            />
-                            <span>{meta.label}</span>
+                            {FRAMEWORK_LABEL[fw]}
                         </a>
-                    );
-                })}
-            </div>
+                    </React.Fragment>
+                ))}
+            </span>
         </div>
     );
 }
 
-function ComponentSection({ group }: { group: ComponentGroup }) {
+function FrameworkPicker() {
+    const [active, setActive] = useActiveFramework();
+    return (
+        <div
+            className="examples-framework-picker"
+            role="radiogroup"
+            aria-label="Framework"
+        >
+            {FRAMEWORK_OPTIONS.map((fw) => (
+                <button
+                    key={fw.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active.value === fw.value}
+                    className="examples-framework-option"
+                    onClick={() => setActive(fw.value)}
+                >
+                    <img src={useBaseUrl(fw.icon)} width={14} height={14} alt="" />
+                    {fw.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function ComponentSection({
+    group,
+    framework,
+}: {
+    group: ComponentGroup;
+    framework: Framework;
+}) {
     return (
         <section className="examples-component-section" id={group.component}>
             <div className="examples-component-header">
@@ -294,6 +361,7 @@ function ComponentSection({ group }: { group: ComponentGroup }) {
                         key={ex.name}
                         component={group.component}
                         example={ex}
+                        framework={framework}
                     />
                 ))}
             </div>
@@ -302,6 +370,8 @@ function ComponentSection({ group }: { group: ComponentGroup }) {
 }
 
 export default function Examples(): JSX.Element {
+    const [active] = useActiveFramework();
+    const framework = TEMPLATE_FOLDER[active.value] ?? 'typescript';
     return (
         <Layout
             title="Examples"
@@ -316,9 +386,14 @@ export default function Examples(): JSX.Element {
                             framework. Each example opens in its own page where
                             you can view the source or edit in CodeSandbox.
                         </p>
+                        <FrameworkPicker />
                     </div>
                     {COMPONENTS.map((group) => (
-                        <ComponentSection key={group.component} group={group} />
+                        <ComponentSection
+                            key={group.component}
+                            group={group}
+                            framework={framework}
+                        />
                     ))}
                 </div>
             </main>

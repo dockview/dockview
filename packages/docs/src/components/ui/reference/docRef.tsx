@@ -250,62 +250,18 @@ const Row = (props: { doc: TypeSystem.Type }) => {
         props.doc.kind === 'accessor'
             ? props.doc.value.comment
             : props.doc.comment;
+    // Each entry stacks name, signature and description so long
+    // signatures can wrap at full width instead of being cut off.
     return (
-        <tr>
-            <th
-                style={{
-                    width: '40%',
-                    display: 'flex',
-                }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'start',
-                    }}
-                >
-                    <h6
-                        style={{
-                            fontFamily: 'monospace',
-                            fontSize: '1.2em',
-                        }}
-                    >
-                        {props.doc.name}
-                    </h6>
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'start',
-                        }}
-                    >
-                        {/* <span
-                            style={{
-                                fontSize: '0.75em',
-                                color: 'var(--ifm-color-content-secondary)',
-                            }}
-                        >
-                            {'Type'}
-                        </span>
-                        <span
-                            style={{
-                                color: 'var(--ifm-color-primary)',
-                            }}
-                        >
-                            {doc.type}
-                        </span> */}
-                    </div>
+        <div className="doc-ref-item">
+            <div className="doc-ref-name">{props.doc.name}</div>
+            <TypeCode code={codify(props.doc) ?? ''} />
+            {comment && (
+                <div className="doc-ref-summary">
+                    <Summary summary={comment} />
                 </div>
-            </th>
-            <th style={{ width: '60%' }}>
-                {/* <div>{'-'}</div> */}
-                <div>
-                    <div>{comment && <Summary summary={comment} />}</div>
-                    <TypeCode code={codify(props.doc) ?? ''} />
-                </div>
-            </th>
-        </tr>
+            )}
+        </div>
     );
 };
 
@@ -365,30 +321,10 @@ export const DocRef = (props: DocRefProps) => {
     }
 
     return (
-        <table className="doc-ref-table">
-            <tbody>
-                {filteredDocs.map((doc, i) => {
-                    return (
-                        <>
-                            <Row key={i} doc={doc} />
-                            {/* <th colSpan={2}>
-                                {firstLevel(doc).map((x) => (
-                                    <span style={{ padding: '0px 2px' }}>
-                                        <DocumentRef value={newJson[x]} />
-                                    </span>
-                                ))}
-                            </th> */}
-                            {/* {doc.pieces?.map((piece) => (
-                                <tr>
-                                    <th colSpan={2}>
-                                        <Piece piece={piece} />
-                                    </th>
-                                </tr>
-                            ))} */}
-                        </>
-                    );
-                })}
-            </tbody>
-        </table>
+        <div className="doc-ref-list">
+            {filteredDocs.map((doc, i) => (
+                <Row key={doc.name ?? i} doc={doc} />
+            ))}
+        </div>
     );
 };

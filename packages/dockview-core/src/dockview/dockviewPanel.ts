@@ -40,6 +40,11 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     setTitle(title: string): void;
     update(event: PanelUpdateEvent): void;
     runEvents(): void;
+    updateVisibility(): void;
+    /** See {@link DockviewPanelApi.createContent}. */
+    createContent(): void;
+    /** See {@link DockviewPanelApi.releaseContent}. */
+    releaseContent(): void;
 }
 
 export class DockviewPanel
@@ -53,6 +58,7 @@ export class DockviewPanel
     private _title: string | undefined;
     private _renderer: DockviewPanelRenderer | undefined;
     private _pinned = false;
+    private _releasing = false;
 
     private _minimumWidth: number | undefined;
     private _minimumHeight: number | undefined;
@@ -148,14 +154,64 @@ export class DockviewPanel
 
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
-
-        this.view.init({
-            ...params,
-            api: this.api,
-            containerApi: this.containerApi,
-        });
-
+        // set before the deferContent decision, which may read the title
         this.setTitle(params.title);
+
+        this.view.init(
+            {
+                ...params,
+                api: this.api,
+                containerApi: this.containerApi,
+            },
+            { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
+        );
+    }
+
+    createContent(): void {
+        if (this.api.isDisposed || this.view.isContentCreated) {
+            return;
+        }
+        this.view.createContent();
+        this.contentChanged();
+    }
+
+    releaseContent(): void {
+        if (
+            this._releasing ||
+            this.api.isDisposed ||
+            !this.view.isContentCreated
+        ) {
+            return;
+        }
+        this._releasing = true;
+        try {
+            this.api._onWillReleaseContent.fire({ panel: this });
+        } finally {
+            this._releasing = false;
+        }
+        // a listener may have released or disposed the panel already
+        if (this.api.isDisposed || !this.view.isContentCreated) {
+            return;
+        }
+        if (
+            this.renderer === 'onlyWhenVisible' &&
+            this.view.content.element.parentElement
+        ) {
+            this.view.content.onHide?.();
+        }
+        this.view.releaseContent();
+        this.contentChanged();
+    }
+
+    private contentChanged(): void {
+        // Mount the new element (or placeholder) the way the panel's renderer
+        // mounts content.
+        if (this.group.model.containsPanel(this)) {
+            this.group.model.rerender(this);
+        }
+        this.api._onDidContentChange.fire({
+            isCreated: this.view.isContentCreated,
+        });
     }
 
     focus(): void {
@@ -294,29 +350,46 @@ export class DockviewPanel
             }
         }
 
-        if (this.api.isVisible !== isPanelVisible) {
-            this.api._onDidVisibilityChange.fire({
-                isVisible: isPanelVisible,
-            });
+        // visibility is reported by `runEvents`, once the group has the panel
+    }
+
+    /**
+     * Whether the panel is on screen in the layout: the active panel of a
+     * visible group, or of a shown, collapsed edge group that is peeking. A
+     * collapsed or hidden edge group reports `isVisible: false` itself.
+     */
+    private computeIsVisible(): boolean {
+        const group = this._group;
+        if (!group.model.isPanelActive(this)) {
+            return false;
+        }
+        if (group.api.isVisible) {
+            return true;
+        }
+        const location = group.api.location;
+        return (
+            location.type === 'edge' &&
+            group.api.isPeeking() &&
+            this.accessor.isEdgeGroupVisible(location.position)
+        );
+    }
+
+    updateVisibility(): void {
+        const isVisible = this.computeIsVisible();
+        if (this.api.isVisible !== isVisible) {
+            this.api._onDidVisibilityChange.fire({ isVisible });
         }
     }
 
     runEvents(): void {
-        const isPanelVisible = this._group.model.isPanelActive(this);
-
-        const isActive = this.group.api.isActive && isPanelVisible;
+        const isPanelActive = this._group.model.isPanelActive(this);
+        const isActive = this.group.api.isActive && isPanelActive;
 
         if (this.api.isActive !== isActive) {
-            this.api._onDidActiveChange.fire({
-                isActive: this.group.api.isActive && isPanelVisible,
-            });
+            this.api._onDidActiveChange.fire({ isActive });
         }
 
-        if (this.api.isVisible !== isPanelVisible) {
-            this.api._onDidVisibilityChange.fire({
-                isVisible: isPanelVisible,
-            });
-        }
+        this.updateVisibility();
     }
 
     public layout(width: number, height: number): void {

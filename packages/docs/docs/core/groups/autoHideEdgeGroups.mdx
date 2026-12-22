@@ -68,11 +68,15 @@ Auto-hide is **off by default**; leaving `autoHideEdgeGroups` unset (or `false`)
 
 Auto-hide is entirely **click-driven**; there is no hover interaction. Once an edge group is auto-hidden (collapsed) it renders a strip of its tabs along the edge, and:
 
-- **Click a tab** → that tab's panel **peeks** out as an overlay anchored to the strip's inner edge. The group stays logically collapsed, so **the grid is not reflowed**; the panel simply floats over your content. The overlay carries a **title bar** (the active panel's title on the left; a **pin** and a **close** button on the right).
+- **Click a tab** → that tab's panel **peeks** out as an overlay anchored to the strip's inner edge. The group stays logically collapsed, so **the grid is not reflowed**; the panel simply floats over your content. The overlay carries a **title bar** (the active panel's title on the left, a **pin** button on the right).
 - **Click the same tab again**, **click anywhere outside** the strip and peek, or press **Escape** → the peek hides. Clicking empty space inside the strip does nothing.
 - **Click a different tab** while peeking → the peek switches to that panel and retitles.
 - **Pin** → the group **docks** (expands) permanently. A docked group renders as a tool window: the title bar sits on top and the tab strip moves to the bottom. Pinning again auto-hides it back to the strip.
-- **Close** → closes the active panel.
+- **Close a panel** from its tab's close button, on the strip, while peeking or while docked. Clicking a control inside a tab (its close button, or a button in a custom tab component) never opens a peek. Closing the peeked panel also dismisses the peek.
+
+The title bar has no close button. On an overlay an X reads as "dismiss", but it would close the panel.
+
+A tab click that your own code has already default-prevented does not peek. The strip listens in the capture phase, so call `preventDefault()` from a capture-phase listener on an ancestor of the dock; a listener inside a tab component runs too late. Enter and Space on a focused tab work the same way.
 
 Peeking is a transient interaction and is never serialized: a layout saved during a peek restores as a collapsed (auto-hidden) group.
 

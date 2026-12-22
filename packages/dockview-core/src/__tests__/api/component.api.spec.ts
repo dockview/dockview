@@ -590,6 +590,7 @@ describe('component.api', () => {
                 closeAllGroups: jest.fn(),
                 removeGroup: jest.fn(),
                 addFloatingGroup: jest.fn(),
+                options: {},
                 fromJSON: jest.fn(),
                 clear: jest.fn(),
                 addPopoutGroup,

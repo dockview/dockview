@@ -11,6 +11,7 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
@@ -56,6 +57,7 @@ const DEFAULT_KEYMAP: DockviewKeybindings = {
  *
  * Stands down while an advanced keyboard move is in progress (see
  * {@link KEYBOARD_MOVE_ATTRIBUTE}) so the docking module owns the keys then.
+ * Ignores a key press that a host listener has already default-prevented.
  */
 export class KeyboardNavigationService
     extends CompositeDisposable
@@ -279,7 +281,7 @@ export class KeyboardNavigationService
     }
 
     private _onKeyDown(e: KeyboardEvent): void {
-        if (!this._nav) {
+        if (!this._nav || e.defaultPrevented) {
             return;
         }
         // Stand down while the docking module is driving a keyboard move.
@@ -297,18 +299,22 @@ export class KeyboardNavigationService
             return;
         }
         const keymap = this._keymap;
-        if (matchesBinding(e, keymap.nextTab)) {
-            this._consume(e);
-            this._switchTab(false);
-        } else if (matchesBinding(e, keymap.prevTab)) {
-            this._consume(e);
-            this._switchTab(true);
-        } else if (matchesBinding(e, keymap.focusNextGroup)) {
+        // F6 / Shift+F6 work from a text field so focus can always leave it;
+        // every other shortcut leaves its keys to the field.
+        if (matchesBinding(e, keymap.focusNextGroup)) {
             this._consume(e);
             this._cycleGroup(false);
         } else if (matchesBinding(e, keymap.focusPrevGroup)) {
             this._consume(e);
             this._cycleGroup(true);
+        } else if (isEditableEvent(e)) {
+            return;
+        } else if (matchesBinding(e, keymap.nextTab)) {
+            this._consume(e);
+            this._switchTab(false);
+        } else if (matchesBinding(e, keymap.prevTab)) {
+            this._consume(e);
+            this._switchTab(true);
         } else if (matchesBinding(e, keymap.focusTabs)) {
             this._consume(e);
             this._focusTabs();

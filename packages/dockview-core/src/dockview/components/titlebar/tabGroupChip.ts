@@ -57,9 +57,15 @@ export class TabGroupChip
                 },
             }),
             addDisposableListener(this._element, 'click', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 this._onClick.fire(event);
             }),
             addDisposableListener(this._element, 'contextmenu', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 this._onContextMenu.fire(event);
             })
         );

@@ -379,7 +379,7 @@ describe('accessibility: tab keyboard navigation', () => {
         expect(p3.api.isActive).toBe(true);
     });
 
-    test('Delete / Backspace close the focused tab and keep focus in the strip', () => {
+    test('Delete closes the focused tab and keeps focus in the strip; Backspace does not by default', () => {
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addPanel({ id: 'p2', component: 'default' });
         dockview.addPanel({ id: 'p3', component: 'default' });
@@ -399,10 +399,11 @@ describe('accessibility: tab keyboard navigation', () => {
             (document.activeElement as HTMLElement).classList.contains('dv-tab')
         ).toBe(true);
 
-        // Backspace also closes (the primary delete key on macOS).
+        // Plain Backspace is not a default close key (see
+        // `tabCloseGestures.keys`).
         const focused = document.activeElement as HTMLElement;
         fireEvent.keyDown(focused, { key: 'Backspace' });
-        expect(realTabs()).toHaveLength(1);
+        expect(realTabs()).toHaveLength(2);
     });
 
     test('vertical strips navigate with Up/Down, not Left/Right', () => {

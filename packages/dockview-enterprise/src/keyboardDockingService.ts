@@ -14,6 +14,7 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
@@ -78,6 +79,9 @@ const DEFAULT_KEYMAP: DockingKeybindings = {
  *        centre (tab-into); `Enter` commits, `Escape` steps back.
  *   From the target phase, `Ctrl+Shift+F` floats the panel as a terminal
  *   action; `Escape` cancels.
+ *
+ * A key press a host listener has already default-prevented does not start
+ * a move; keys during a move are not vetoed.
  *
  * While a move is in progress it marks the root with
  * {@link KEYBOARD_MOVE_ATTRIBUTE} so the default navigation listener stands
@@ -145,9 +149,18 @@ export class KeyboardDockingService
             this._onMoveKey(e);
             return;
         }
+        // Keys during a move are not vetoed: a host that blocks arrows or
+        // Enter to stop page scrolling would leave the move unable to finish.
+        if (e.defaultPrevented) {
+            return;
+        }
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
+            return;
+        }
+        // Keys typed into a text field belong to the field.
+        if (isEditableEvent(e)) {
             return;
         }
         const keymap = this._keymap;

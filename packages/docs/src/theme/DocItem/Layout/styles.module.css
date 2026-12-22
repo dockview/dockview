@@ -6,6 +6,9 @@
 @media (min-width: 997px) {
   /* @media (min-width: 1500px) { */
   .docItemCol {
+    /* Let wide code blocks scroll instead of pushing the contents column
+       onto its own line. */
+    min-width: 0;
     max-width: 100% !important;
     /* max-width: 75% !important; */
   }

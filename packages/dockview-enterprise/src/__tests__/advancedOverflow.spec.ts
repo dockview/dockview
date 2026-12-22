@@ -1,7 +1,12 @@
 import { fireEvent } from '@testing-library/dom';
-import { DockviewComponent, IContentRenderer } from 'dockview-core';
+import {
+    createDismissableLayer,
+    DockviewComponent,
+    IContentRenderer,
+} from 'dockview-core';
 import { OverflowListView, matchesQuery } from '../advancedOverflowService';
 import { MruTracker } from '../mruTracker';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 // jsdom does not implement scrollIntoView; the core row activation + the view's
 // active-row scroll both call it. Stub it so those paths don't throw.
@@ -409,6 +414,46 @@ describe('OverflowListView: search filtering + keyboard', () => {
         fireEvent.keyDown(body, { key: 'Enter' });
         expect(activated).toEqual(['c']);
         void input;
+        view.dispose();
+    });
+
+    test('a vetoed key is left alone', () => {
+        const activated: string[] = [];
+        const { view, opened } = setup((id) => activated.push(id));
+        const body = opened.body as HTMLElement;
+        const focused = () =>
+            body.querySelector<HTMLElement>('.dv-tabs-overflow-option--focused')
+                ?.dataset.panelId;
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(body, { key: 'ArrowDown' });
+            fireEvent.keyDown(body, { key: 'Enter' });
+        });
+        expect(focused()).toBe('a');
+        expect(activated).toEqual([]);
+        view.dispose();
+    });
+
+    test('a vetoed Enter or Escape leaves the popover open', () => {
+        const { view, opened, closed } = setup();
+        const body = opened.body as HTMLElement;
+        document.body.appendChild(body);
+        // PopupService's dismissal: Escape and Enter at the window
+        const dismissed = jest.fn();
+        const layer = createDismissableLayer({
+            onDismiss: dismissed,
+            keys: ['Enter'],
+        });
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(body, { key: 'Enter' });
+            fireEvent.keyDown(body, { key: 'Escape' });
+        });
+
+        layer.dispose();
+        body.remove();
+        expect(dismissed).not.toHaveBeenCalled();
+        expect(closed.count).toBe(0);
         view.dispose();
     });
 

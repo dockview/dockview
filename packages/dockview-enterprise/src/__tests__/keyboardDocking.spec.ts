@@ -7,6 +7,7 @@ import {
     IDockviewPanel,
 } from 'dockview-core';
 import { KeyboardDockingModule } from '../keyboardDockingService';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 // Keyboard docking (spatial focus + Ctrl+M move mode) ships in the default
 // `Modules` bundle, but register it explicitly here so this spec is
@@ -168,6 +169,30 @@ describe('accessibility: keyboard docking', () => {
         fireEvent.keyDown(dockview.element, { key: 'Escape' });
         expect(region().textContent).toBe('Move cancelled.');
         expect(dockview.groups).toHaveLength(2);
+    });
+
+    test('a vetoed dock key does not start a move', () => {
+        make(true);
+        twoGroups();
+
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        });
+        expect(region().textContent ?? '').not.toContain('Moving');
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        expect(region().textContent).toContain('Moving P2');
+    });
+
+    test('a host veto does not stop keys during a move', () => {
+        make(true);
+        twoGroups();
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(dockview.element, { key: 'Escape' });
+        });
+        expect(region().textContent).toBe('Move cancelled.');
     });
 
     test('shows a visible on-screen hint mirroring the narration and removes it on cancel', () => {
@@ -341,6 +366,24 @@ describe('accessibility: keyboard docking', () => {
 
         expect(region().textContent).toBe('P2 floated.');
         expect(dockview.floatingGroups).toHaveLength(1);
+    });
+
+    test('float is refused while disableFloatingGroups is set', () => {
+        make(true);
+        dockview.updateOptions({ disableFloatingGroups: true });
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        dockview.addPanel({ id: 'p2', component: 'default', title: 'P2' });
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, {
+            key: 'f',
+            ctrlKey: true,
+            shiftKey: true,
+        });
+
+        expect(region().textContent).toBe('That move is not allowed.');
+        expect(dockview.floatingGroups).toHaveLength(0);
+        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
     });
 
     test('float is rebindable', () => {

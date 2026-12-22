@@ -546,6 +546,9 @@ export class TabsContainer
                 { capture: true }
             ),
             addDisposableListener(root, 'click', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 const relativeParent = findRelativeZIndexParent(root);
                 const anchor = {
                     x: event.clientX,
@@ -643,7 +646,10 @@ export class TabsContainer
                 groupHeader.appendChild(badge);
             }
 
-            groupHeader.addEventListener('click', () => {
+            groupHeader.addEventListener('click', (event) => {
+                if (event.defaultPrevented) {
+                    return;
+                }
                 popup().close();
                 if (tg.collapsed) {
                     tg.expand();

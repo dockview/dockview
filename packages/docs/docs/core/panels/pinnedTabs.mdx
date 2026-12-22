@@ -60,6 +60,8 @@ const api = createDockview(element, {
 `mode: 'separate-row'` renders pinned tabs in a dedicated row. In `'inline'` mode pinned and unpinned tabs share the single strip, with pinned tabs sorted to the front.
 :::
 
+A click on a tab in the pinned row that your own code has already default-prevented does not activate it. Call `preventDefault()` from a capture-phase listener on an ancestor of the dock.
+
 ## Pinning by dragging
 
 In `'separate-row'` mode the pinned row is a live drop target, so pinning is a direct

@@ -6,7 +6,12 @@ import {
     IDisposable,
     MutableDisposable,
 } from '../lifecycle';
-import { LayoutPriority, Orientation, Sizing } from '../splitview/splitview';
+import {
+    LayoutPriority,
+    Orientation,
+    Sizing,
+    type SashSettings,
+} from '../splitview/splitview';
 import { PaneviewComponentOptions, PaneviewDndOverlayEvent } from './options';
 import { Paneview } from './paneview';
 import { IPanePart, PaneviewPanel, IPaneviewPanel } from './paneviewPanel';
@@ -140,6 +145,8 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
     private readonly _disposable = new MutableDisposable();
     private readonly _viewDisposables = new Map<string, IDisposable>();
     private _paneview!: Paneview;
+    /** Shared by every paneview this component makes (`fromJSON`, `clear`). */
+    private readonly _sashSettings: SashSettings;
 
     private readonly _onDidLayoutfromJSON = new Emitter<void>();
     readonly onDidLayoutFromJSON: Event<void> = this._onDidLayoutfromJSON.event;
@@ -238,10 +245,18 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
 
         this._options = options;
 
-        this.paneview = new Paneview(this.element, {
-            // only allow paneview in the vertical orientation for now
-            orientation: Orientation.VERTICAL,
-        });
+        this._sashSettings = {
+            disableSashDoubleClick: !!options.disableSashDoubleClick,
+        };
+
+        this.paneview = new Paneview(
+            this.element,
+            {
+                // only allow paneview in the vertical orientation for now
+                orientation: Orientation.VERTICAL,
+            },
+            this._sashSettings
+        );
 
         this.addDisposables(this._disposable);
     }
@@ -262,6 +277,11 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
 
         if ('disableAutoResizing' in options) {
             this.disableResizing = options.disableAutoResizing ?? false;
+        }
+
+        if ('disableSashDoubleClick' in options) {
+            this._sashSettings.disableSashDoubleClick =
+                !!options.disableSashDoubleClick;
         }
 
         this._options = { ...this.options, ...options };
@@ -406,80 +426,86 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
         // dispose the empty paneview left by clear()
         this.paneview.dispose();
 
-        this.paneview = new Paneview(this.element, {
-            orientation: Orientation.VERTICAL,
-            descriptor: {
-                size,
-                views: views.map((view) => {
-                    const data = view.data;
+        this.paneview = new Paneview(
+            this.element,
+            {
+                orientation: Orientation.VERTICAL,
+                descriptor: {
+                    size,
+                    views: views.map((view) => {
+                        const data = view.data;
 
-                    const body = this.options.createComponent({
-                        id: data.id,
-                        name: data.component,
-                    });
-
-                    let header: IPanePart | undefined;
-
-                    if (
-                        data.headerComponent &&
-                        this.options.createHeaderComponent
-                    ) {
-                        header = this.options.createHeaderComponent({
+                        const body = this.options.createComponent({
                             id: data.id,
-                            name: data.headerComponent,
+                            name: data.component,
                         });
-                    }
 
-                    header ??= new DefaultHeader();
+                        let header: IPanePart | undefined;
 
-                    const panel = new PaneFramework({
-                        id: data.id,
-                        component: data.component,
-                        headerComponent: data.headerComponent,
-                        header,
-                        body,
-                        orientation: Orientation.VERTICAL,
-                        isExpanded: !!view.expanded,
-                        disableDnd: !!this.options.disableDnd,
-                        accessor: this,
-                        headerSize: view.headerSize ?? HEADER_SIZE,
-                        minimumBodySize: view.minimumSize ?? MINIMUM_BODY_SIZE,
-                        maximumBodySize: view.maximumSize ?? MAXIMUM_BODY_SIZE,
-                    });
-
-                    this.doAddPanel(panel);
-
-                    queue.push(() => {
-                        panel.init({
-                            params: data.params ?? {},
-                            minimumBodySize: view.minimumSize,
-                            maximumBodySize: view.maximumSize,
-                            title: data.title,
-                            isExpanded: !!view.expanded,
-                            containerApi: new PaneviewApi(this),
-                            accessor: this,
-                        });
-                        panel.orientation = this.paneview.orientation;
-                        // the descriptor adds the pane hidden without telling
-                        // it, so sync the panel api's isVisible state here
-                        if (view.visible === false) {
-                            panel.setVisible(false);
+                        if (
+                            data.headerComponent &&
+                            this.options.createHeaderComponent
+                        ) {
+                            header = this.options.createHeaderComponent({
+                                id: data.id,
+                                name: data.headerComponent,
+                            });
                         }
-                    });
 
-                    setTimeout(() => {
-                        // the original onDidAddView events are missed since they are fired before we can subcribe to them
-                        this._onDidAddView.fire(panel);
-                    }, 0);
+                        header ??= new DefaultHeader();
 
-                    return {
-                        size: view.size,
-                        view: panel,
-                        visible: view.visible,
-                    };
-                }),
+                        const panel = new PaneFramework({
+                            id: data.id,
+                            component: data.component,
+                            headerComponent: data.headerComponent,
+                            header,
+                            body,
+                            orientation: Orientation.VERTICAL,
+                            isExpanded: !!view.expanded,
+                            disableDnd: !!this.options.disableDnd,
+                            accessor: this,
+                            headerSize: view.headerSize ?? HEADER_SIZE,
+                            minimumBodySize:
+                                view.minimumSize ?? MINIMUM_BODY_SIZE,
+                            maximumBodySize:
+                                view.maximumSize ?? MAXIMUM_BODY_SIZE,
+                        });
+
+                        this.doAddPanel(panel);
+
+                        queue.push(() => {
+                            panel.init({
+                                params: data.params ?? {},
+                                minimumBodySize: view.minimumSize,
+                                maximumBodySize: view.maximumSize,
+                                title: data.title,
+                                isExpanded: !!view.expanded,
+                                containerApi: new PaneviewApi(this),
+                                accessor: this,
+                            });
+                            panel.orientation = this.paneview.orientation;
+                            // the descriptor adds the pane hidden without telling
+                            // it, so sync the panel api's isVisible state here
+                            if (view.visible === false) {
+                                panel.setVisible(false);
+                            }
+                        });
+
+                        setTimeout(() => {
+                            // the original onDidAddView events are missed since they are fired before we can subcribe to them
+                            this._onDidAddView.fire(panel);
+                        }, 0);
+
+                        return {
+                            size: view.size,
+                            view: panel,
+                            visible: view.visible,
+                        };
+                    }),
+                },
             },
-        });
+            this._sashSettings
+        );
 
         this.layout(width, height);
 
@@ -498,9 +524,11 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
         const height = this.height;
 
         this.paneview.dispose();
-        this.paneview = new Paneview(this.element, {
-            orientation: Orientation.VERTICAL,
-        });
+        this.paneview = new Paneview(
+            this.element,
+            { orientation: Orientation.VERTICAL },
+            this._sashSettings
+        );
         this.layout(width, height);
     }
 

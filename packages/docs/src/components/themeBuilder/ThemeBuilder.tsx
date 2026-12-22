@@ -117,6 +117,8 @@ const Section = (props: {
     onToggle?: (open: boolean) => void;
     children: React.ReactNode;
     id?: string;
+    /** Number of edits in this section, shown so you can find your changes. */
+    edits?: number;
 }) => (
     <details
         className={styles.section}
@@ -126,7 +128,14 @@ const Section = (props: {
             props.onToggle?.((e.currentTarget as HTMLDetailsElement).open)
         }
     >
-        <summary>{props.title}</summary>
+        <summary>
+            <span className={styles.sectionTitle}>{props.title}</span>
+            {!!props.edits && (
+                <span className={styles.editCount}>
+                    {props.edits} edited
+                </span>
+            )}
+        </summary>
         <div className={styles.sectionBody}>{props.children}</div>
     </details>
 );
@@ -134,6 +143,12 @@ const Section = (props: {
 const px = (value: string | undefined, fallback: number) => {
     const n = Number.parseFloat(value ?? '');
     return Number.isFinite(n) ? n : fallback;
+};
+
+// Plainer names than the token labels for the sliders in the panel.
+const LENGTH_LABELS: Record<string, string> = {
+    '--dv-spacing': 'Inner spacing',
+    '--dv-border-radius': 'Corner radius',
 };
 
 // ── Theme swatches for the gallery ───────────────────────────────────────────
@@ -195,6 +210,7 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
     const [advancedOpen, setAdvancedOpen] = React.useState(false);
     const [query, setQuery] = React.useState('');
     const [exportTab, setExportTab] = React.useState<ExportTab>('css');
+    const [exportOpen, setExportOpen] = React.useState(false);
     const [copied, setCopied] = React.useState<string | null>(null);
     const [notice, setNotice] = React.useState<string | null>(null);
     const rootRef = React.useRef<HTMLElement | null>(null);
@@ -491,6 +507,31 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
         }
     };
 
+    // Edits per section, so a collapsed section still says it holds changes.
+    const lengthNames = new Set<string>(ESSENTIAL_LENGTHS.map((l) => l.name));
+    const colourEdits = state.derived
+        ? 1
+        : BASE_COLORS.filter((n) => state.vars[n]).length +
+          (state.vars['color-scheme'] ? 1 : 0);
+    const sizeEdits =
+        ESSENTIAL_LENGTHS.filter((l) => state.vars[l.name]).length +
+        (state.settings.gap !== undefined ? 1 : 0);
+    const styleEdits =
+        (state.cards ? 1 : 0) +
+        (state.connectedTabs ? 1 : 0) +
+        (state.settings.tabAnimation !== undefined ? 1 : 0);
+    const dndEdits =
+        (state.settings.dndPanelOverlay !== undefined ? 1 : 0) +
+        (state.settings.dndTabIndicator !== undefined ? 1 : 0);
+    const tokenEdits = TOKENS.filter(
+        (t) =>
+            state.vars[t.name] &&
+            !lengthNames.has(t.name) &&
+            !(BASE_COLORS as readonly string[]).includes(t.name)
+    ).length;
+    const totalEdits =
+        colourEdits + sizeEdits + styleEdits + dndEdits + tokenEdits;
+
     const code = exportTab === 'css' ? exportCss(state) : exportTs(state);
 
     return (
@@ -541,19 +582,8 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                 )}
 
                 <div className={styles.scroll}>
-                    <Section title="Essentials" open>
-                        {!isBase(state) && (
-                            <Segmented
-                                label="Colours"
-                                value={state.derived ? 'derived' : 'theme'}
-                                options={[
-                                    { value: 'theme', label: "Theme's own" },
-                                    { value: 'derived', label: 'Derived' },
-                                ]}
-                                onChange={(v) => setDerived(v === 'derived')}
-                            />
-                        )}
-                        {isBase(state) && (
+                    <Section title="Colours" open edits={colourEdits}>
+                        {isBase(state) ? (
                             <Segmented
                                 label="Scheme"
                                 value={
@@ -575,11 +605,36 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                                     })
                                 }
                             />
+                        ) : (
+                            <div className={styles.source}>
+                                <span>
+                                    {state.derived ? (
+                                        <>
+                                            <strong>Generated</strong> from the
+                                            three colours below.
+                                        </>
+                                    ) : (
+                                        <>
+                                            Using <strong>{labelOf(state.base)}</strong>
+                                            &rsquo;s own palette.
+                                        </>
+                                    )}
+                                </span>
+                                <button
+                                    type="button"
+                                    className={styles.linkButton}
+                                    onClick={() => setDerived(!state.derived)}
+                                >
+                                    {state.derived
+                                        ? `Use ${labelOf(state.base)}'s palette`
+                                        : 'Generate from 3 colours'}
+                                </button>
+                            </div>
                         )}
                         {(
                             [
                                 ['--dv-background-color', 'Background'],
-                                ['--dv-foreground-color', 'Foreground'],
+                                ['--dv-foreground-color', 'Text'],
                                 ['--dv-accent-color', 'Accent'],
                             ] as const
                         ).map(([name, label]) => (
@@ -599,12 +654,17 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                         ))}
                         <p className={styles.hint}>
                             {derives
-                                ? 'The tab strip, tabs, lines and hover all derive from these three.'
-                                : 'This theme sets its own colours. Editing one of these derives them from Background, Foreground and Accent instead, keeping its layout.'}
+                                ? 'Tab strip, tabs, borders and hover colours are worked out from these three.'
+                                : 'Change any of these to generate the whole palette from them. The layout stays the same.'}
                         </p>
+                    </Section>
+
+                    <Section title="Size and spacing" open edits={sizeEdits}>
                         {ESSENTIAL_LENGTHS.map((l) => (
                             <div className={styles.row} key={l.name}>
-                                <span className={styles.rowLabel}>{l.label}</span>
+                                <span className={styles.rowLabel}>
+                                    {LENGTH_LABELS[l.name] ?? l.label}
+                                </span>
                                 <Slider
                                     label={l.label}
                                     value={px(
@@ -618,41 +678,6 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                                 />
                             </div>
                         ))}
-                        {hasOwnCardLayout(state) ? (
-                            <div className={styles.row}>
-                                <span className={styles.rowLabel}>Groups</span>
-                                <span>Built into this theme</span>
-                            </div>
-                        ) : (
-                            <Segmented
-                                label="Groups"
-                                value={state.cards ? 'cards' : 'flat'}
-                                options={[
-                                    { value: 'flat', label: 'Flat' },
-                                    { value: 'cards', label: 'Cards' },
-                                ]}
-                                onChange={(v) =>
-                                    commit({ ...state, cards: v === 'cards' })
-                                }
-                            />
-                        )}
-                        <Segmented
-                            label="Tabs"
-                            value={state.connectedTabs ? 'connected' : 'plain'}
-                            options={[
-                                { value: 'plain', label: 'Plain' },
-                                { value: 'connected', label: 'Connected' },
-                            ]}
-                            onChange={(v) =>
-                                commit({
-                                    ...state,
-                                    connectedTabs: v === 'connected',
-                                })
-                            }
-                        />
-                    </Section>
-
-                    <Section title="Behaviour">
                         <div className={styles.row}>
                             <span className={styles.rowLabel}>Group gap</span>
                             <Slider
@@ -664,21 +689,59 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                                 onChange={(v) => chooseSetting('gap', v, 0)}
                             />
                         </div>
+                    </Section>
+
+                    <Section title="Groups and tabs" open edits={styleEdits}>
+                        {hasOwnCardLayout(state) ? (
+                            <div className={styles.row}>
+                                <span className={styles.rowLabel}>Group style</span>
+                                <span className={styles.fixed}>Built into this theme</span>
+                            </div>
+                        ) : (
+                            <Segmented
+                                label="Group style"
+                                value={state.cards ? 'cards' : 'flat'}
+                                options={[
+                                    { value: 'flat', label: 'Flat' },
+                                    { value: 'cards', label: 'Cards' },
+                                ]}
+                                onChange={(v) =>
+                                    commit({ ...state, cards: v === 'cards' })
+                                }
+                            />
+                        )}
                         <Segmented
-                            label="Tab animation"
+                            label="Active tab"
+                            value={state.connectedTabs ? 'connected' : 'plain'}
+                            options={[
+                                { value: 'plain', label: 'Plain' },
+                                { value: 'connected', label: 'Joins content' },
+                            ]}
+                            onChange={(v) =>
+                                commit({
+                                    ...state,
+                                    connectedTabs: v === 'connected',
+                                })
+                            }
+                        />
+                        <Segmented
+                            label="Tab switch"
                             value={settingOf('tabAnimation', 'default')}
                             options={[
-                                { value: 'default', label: 'Default' },
-                                { value: 'smooth', label: 'Smooth' },
+                                { value: 'default', label: 'Instant' },
+                                { value: 'smooth', label: 'Animated' },
                             ]}
                             onChange={(v) => chooseSetting('tabAnimation', v, 'default')}
                         />
+                    </Section>
+
+                    <Section title="Drag and drop" edits={dndEdits}>
                         <Segmented
-                            label="Drop target"
+                            label="Drop highlight"
                             value={settingOf('dndPanelOverlay', 'content')}
                             options={[
-                                { value: 'content', label: 'Content' },
-                                { value: 'group', label: 'Group' },
+                                { value: 'content', label: 'Content area' },
+                                { value: 'group', label: 'Whole group' },
                             ]}
                             onChange={(v) => chooseSetting('dndPanelOverlay', v, 'content')}
                         />
@@ -691,10 +754,14 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                             ]}
                             onChange={(v) => chooseSetting('dndTabIndicator', v, 'fill')}
                         />
+                        <p className={styles.hint}>
+                            Drag a tab in the preview to see these.
+                        </p>
                     </Section>
 
                     <Section
-                        title="Advanced"
+                        title="All tokens"
+                        edits={tokenEdits}
                         open={advancedOpen}
                         onToggle={setAdvancedOpen}
                         id="tb-advanced"
@@ -763,48 +830,32 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                     </Section>
                 </div>
 
-                <div className={styles.export}>
-                    <div className={styles.exportTabs} role="tablist">
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={exportTab === 'css'}
-                            className={exportTab === 'css' ? styles.segOn : ''}
-                            onClick={() => setExportTab('css')}
-                        >
-                            CSS
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={exportTab === 'ts'}
-                            className={exportTab === 'ts' ? styles.segOn : ''}
-                            onClick={() => setExportTab('ts')}
-                        >
-                            Theme object
-                        </button>
-                        <span className={styles.spacer} />
-                        <button
-                            type="button"
-                            className={styles.button}
-                            onClick={() => copy(code, 'code')}
-                        >
-                            {copied === 'code' ? 'Copied' : 'Copy'}
-                        </button>
-                        <button
-                            type="button"
-                            className={styles.button}
-                            onClick={() =>
-                                copy(
-                                    `${window.location.origin}${shareUrl(state)}`,
-                                    'link'
-                                )
-                            }
-                        >
-                            {copied === 'link' ? 'Copied' : 'Share link'}
-                        </button>
-                    </div>
-                    <pre className={styles.code}>{code}</pre>
+                <div className={styles.footer}>
+                    <span className={styles.footerStatus}>
+                        {totalEdits === 0
+                            ? `No changes to ${labelOf(state.base)}`
+                            : `${totalEdits} change${totalEdits === 1 ? '' : 's'} to ${labelOf(state.base)}`}
+                    </span>
+                    <button
+                        type="button"
+                        className={styles.button}
+                        onClick={() =>
+                            copy(
+                                `${window.location.origin}${shareUrl(state)}`,
+                                'link'
+                            )
+                        }
+                    >
+                        {copied === 'link' ? 'Copied' : 'Share link'}
+                    </button>
+                    <button
+                        type="button"
+                        className={`${styles.button} ${styles.buttonOn}`}
+                        aria-expanded={exportOpen}
+                        onClick={() => setExportOpen((v) => !v)}
+                    >
+                        Export
+                    </button>
                 </div>
             </aside>
 
@@ -869,6 +920,47 @@ export const ThemeBuilder = (props: { initialTheme?: string }) => {
                         {inspecting ? 'Click a part to edit it' : 'Inspect'}
                     </button>
                 </div>
+                {exportOpen && (
+                    <div className={styles.exportDrawer} role="dialog" aria-label="Export theme">
+                        <div className={styles.exportTabs} role="tablist">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={exportTab === 'css'}
+                                className={exportTab === 'css' ? styles.segOn : ''}
+                                onClick={() => setExportTab('css')}
+                            >
+                                CSS
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={exportTab === 'ts'}
+                                className={exportTab === 'ts' ? styles.segOn : ''}
+                                onClick={() => setExportTab('ts')}
+                            >
+                                Theme object
+                            </button>
+                            <span className={styles.spacer} />
+                            <button
+                                type="button"
+                                className={`${styles.button} ${styles.buttonOn}`}
+                                onClick={() => copy(code, 'code')}
+                            >
+                                {copied === 'code' ? 'Copied' : 'Copy'}
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.button}
+                                aria-label="Close export"
+                                onClick={() => setExportOpen(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <pre className={styles.code}>{code}</pre>
+                    </div>
+                )}
                 <Preview
                     theme={theme}
                     vars={state.vars}

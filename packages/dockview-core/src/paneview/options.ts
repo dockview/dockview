@@ -8,6 +8,14 @@ export interface PaneviewOptions {
     disableAutoResizing?: boolean;
     disableDnd?: boolean;
     className?: string;
+    /**
+     * Turns off sash double-click. By default, double-clicking a sash (or
+     * double-tapping it) shares the space of the nearest expanded pane on
+     * each side evenly, looking past collapsed panes, and shift-double-click
+     * shares the space of every expanded pane evenly. Can be changed at
+     * runtime with `updateOptions`.
+     */
+    disableSashDoubleClick?: boolean;
 }
 
 export interface PaneviewFrameworkOptions {
@@ -29,6 +37,7 @@ export const PROPERTY_KEYS_PANEVIEW: (keyof PaneviewOptions)[] = (() => {
         disableAutoResizing: undefined,
         disableDnd: undefined,
         className: undefined,
+        disableSashDoubleClick: undefined,
     };
 
     return Object.keys(properties) as (keyof PaneviewOptions)[];

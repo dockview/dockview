@@ -59,6 +59,10 @@ export interface PanelApi {
 
     readonly onWillFocus: Event<WillFocusEvent>;
 
+    /**
+     * The panel's current parameters: those it was created or restored with,
+     * merged with every later `updateParameters` call.
+     */
     getParameters<T extends Parameters = Parameters>(): T;
 }
 
@@ -74,10 +78,10 @@ export class WillFocusEvent extends DockviewEvent {
 export class PanelApiImpl extends CompositeDisposable implements PanelApi {
     private _isFocused = false;
     private _isActive = false;
-    private _isVisible = true;
+    protected _isVisible = true;
     private _width = 0;
     private _height = 0;
-    private _parameters: Parameters = {};
+    private _panel?: IPanel & { readonly params?: Parameters };
 
     private readonly panelUpdatesDisposable = new MutableDisposable();
 
@@ -163,13 +167,13 @@ export class PanelApiImpl extends CompositeDisposable implements PanelApi {
     }
 
     getParameters<T extends Parameters = Parameters>(): T {
-        return this._parameters as T;
+        return (this._panel?.params ?? {}) as T;
     }
 
-    public initialize(panel: IPanel): void {
+    public initialize(panel: IPanel & { readonly params?: Parameters }): void {
+        this._panel = panel;
         this.panelUpdatesDisposable.value = this._onDidParametersChange.event(
             (parameters) => {
-                this._parameters = parameters;
                 panel.update({
                     params: parameters,
                 });

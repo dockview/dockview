@@ -9,7 +9,7 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 - Zero runtime dependencies
 - Drag and drop with customizable drop zones and overlays
 - Floating/overlay groups (with configurable bounds and drag handles)
-- Popout windows (extracting panels to separate browser windows, with custom URLs)
+- Popout windows (extracting panels to separate browser windows, with custom URLs, extra `window.open` features, or a window you supply via `popoutWindowFactory`)
 - Maximize and restore groups
 - Edge groups (panels pinned to layout edges)
 - Tab groups (visual tab organization with colored chips and custom chip renderers)
@@ -313,22 +313,31 @@ Events (a selection of the full surface):
 
 Built-in themes applied via CSS class on a parent element (or as a theme object
 via the `theme` option/prop):
-- `dockview-theme-dark` — Dark theme
-- `dockview-theme-light` — Light theme
-- `dockview-theme-vs` — Visual Studio theme
-- `dockview-theme-abyss` — Abyss dark theme (based on VS Code)
-- `dockview-theme-dracula` — Dracula theme (based on VS Code)
-- `dockview-theme-nord` — Nord theme
-- `dockview-theme-catppuccin-mocha` — Catppuccin Mocha theme
-- `dockview-theme-monokai` — Monokai theme
-- `dockview-theme-solarized-light` — Solarized Light theme
-- `dockview-theme-github-dark` — GitHub Dark theme
-- `dockview-theme-github-light` — GitHub Light theme
+- `dockview-theme-dark`: Dark theme
+- `dockview-theme-light`: Light theme
+- `dockview-theme-vs`: Visual Studio theme
+- `dockview-theme-abyss`: Abyss dark theme (based on VS Code); used when no theme is given
+- `dockview-theme-dracula`: Dracula theme (based on VS Code)
+- `dockview-theme-nord`: Nord theme
+- `dockview-theme-catppuccin-mocha`: Catppuccin Mocha theme
+- `dockview-theme-monokai`: Monokai theme
+- `dockview-theme-solarized-light`: Solarized Light theme
+- `dockview-theme-github-dark`: GitHub Dark theme
+- `dockview-theme-github-light`: GitHub Light theme
+- `dockview-theme-slate` / `dockview-theme-slate-dark`: rounded content sheets on a flat canvas, light and dark (`themeSlate`, `themeSlateDark`)
+- `dockview-theme-graphite` / `dockview-theme-graphite-dark`: cards on a canvas with flat tabs, light and dark (`themeGraphite`, `themeGraphiteDark`)
+- `dockview-theme-dark-rounded`: dark palette with a rounded, connected active tab (`themeDarkRounded`)
 
 Most themes also ship a `-spaced` variant (e.g. `dockview-theme-abyss-spaced`,
 `dockview-theme-nord-spaced`) that adds padding/gaps between groups.
 
 Custom themes can be created using CSS custom properties (CSS variables).
+`themeBase` (`dockview-theme-base`) derives every colour, radius and padding
+from five base tokens (`--dv-background-color`, `--dv-foreground-color`,
+`--dv-accent-color`, `--dv-spacing`, `--dv-border-radius`), so a custom theme
+class only has to set those. Spread `spacedThemeSettings` into a theme whose
+`className` includes `dockview-spaced`. `api.themeSettings` returns the active
+theme's layout and drag-and-drop settings with defaults filled in.
 
 ## Links
 
