@@ -137,7 +137,7 @@ A single group can override the option with `pinnedTabPosition` on `addEdgeGroup
 />
 
 ```ts
-api.addEdgeGroup('left', { pinnedTabPosition: 'edge' });
+api.addEdgeGroup('left', { id: 'left-group', pinnedTabPosition: 'edge' });
 
 api.getEdgeGroup('right')?.setPinnedTabPosition('edge');
 api.getEdgeGroup('right')?.getPinnedTabPosition(); // 'edge'
