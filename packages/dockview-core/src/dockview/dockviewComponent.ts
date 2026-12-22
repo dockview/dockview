@@ -32,6 +32,7 @@ import {
 } from '../lifecycle';
 import { Event, Emitter, addDisposableListener } from '../events';
 import { Watermark } from './components/watermark/watermark';
+import { canMiddleClickCloseTab } from './components/tab/tabCloseGestures';
 import { IWatermarkRenderer, GroupviewPanelState } from './types';
 import { sequentialNumberGenerator } from '../math';
 import { DefaultDockviewDeserialzier } from './deserializer';
@@ -1719,6 +1720,12 @@ export class DockviewComponent
         // Owned by ContextMenuModule; undefined when the module is not
         // registered, so callers must `?.`-guard.
         return this._moduleRegistry.services.contextMenuService;
+    }
+
+    /** Whether a middle-click closes a tab in `group` (see
+     *  `tabCloseGestures.middleClick`). */
+    middleClickClosesTab(group: DockviewGroupPanel): boolean {
+        return canMiddleClickCloseTab(this, group);
     }
 
     get pinnedTabsService(): IPinnedTabsService | undefined {

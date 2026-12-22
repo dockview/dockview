@@ -3,7 +3,6 @@ import {
     DockviewMutableDisposable as MutableDisposable,
     DockviewGroupPanel,
     IDockviewPanel,
-    canMiddleClickCloseTab,
     createPinButton,
     defineModule,
     getPanelData,
@@ -17,11 +16,11 @@ import {
 
 /**
  * The pinned second row's window into its owner (the `PinnedTabsService`): the
- * component id a within-component drag payload carries, plus a way to flag a
- * drag as originating in the row so the pin-boundary resolver unpins a drag-out
- * regardless of the clamp/flip option.
+ * component id a within-component drag payload carries, a way to flag a drag
+ * as originating in the row so the pin-boundary resolver unpins a drag-out
+ * regardless of the clamp/flip option, and the middle-click close rule.
  */
-interface IPinnedRowDragHost {
+interface IPinnedRowHost {
     readonly viewId: string;
     beginRowDrag(panelId: string): void;
     endRowDrag(): void;
@@ -66,7 +65,7 @@ class SecondRowController extends CompositeDisposable {
 
     constructor(
         private readonly group: DockviewGroupPanel,
-        private readonly _dragHost: IPinnedRowDragHost
+        private readonly _host: IPinnedRowHost
     ) {
         super();
 
@@ -95,7 +94,7 @@ class SecondRowController extends CompositeDisposable {
             if (
                 event.button === 1 &&
                 this._tabPanel(event) &&
-                this._dragHost.middleClickCloses(this.group)
+                this._host.middleClickCloses(this.group)
             ) {
                 event.preventDefault();
             }
@@ -104,7 +103,7 @@ class SecondRowController extends CompositeDisposable {
             if (
                 event.button !== 1 ||
                 event.defaultPrevented ||
-                !this._dragHost.middleClickCloses(this.group)
+                !this._host.middleClickCloses(this.group)
             ) {
                 return;
             }
@@ -289,10 +288,10 @@ class SecondRowController extends CompositeDisposable {
         // the main strip's drop targets accept a drag out of the row; a drop in
         // the unpinned region then unpins the panel via `resolveDropIndex`.
         LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
-            [new PanelTransfer(this._dragHost.viewId, this.group.id, panelId)],
+            [new PanelTransfer(this._host.viewId, this.group.id, panelId)],
             PanelTransfer.prototype
         );
-        this._dragHost.beginRowDrag(panelId);
+        this._host.beginRowDrag(panelId);
     }
 
     private _onDragOver(event: DragEvent): void {
@@ -394,7 +393,7 @@ class SecondRowController extends CompositeDisposable {
         // dockview may share a local group and panel id.
         if (
             data?.panelId == null ||
-            data.viewId !== this._dragHost.viewId ||
+            data.viewId !== this._host.viewId ||
             data.groupId !== this.group.id
         ) {
             return undefined;
@@ -461,7 +460,7 @@ class SecondRowController extends CompositeDisposable {
         LocalSelectionTransfer.getInstance<PanelTransfer>().clearData(
             PanelTransfer.prototype
         );
-        this._dragHost.endRowDrag();
+        this._host.endRowDrag();
         this._dragPanelId = undefined;
         // A move issued on drop reorders the strip (which may have requested a
         // render mid-drag); rebuild now so the row mirrors the new order.
@@ -564,9 +563,7 @@ export function computePinnedFirstOrder(
  * boundary), the pinned second row in `separate-row` mode, and inline sticky
  * scrolling.
  */
-export class PinnedTabsService
-    implements IPinnedTabsService, IPinnedRowDragHost
-{
+export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
     private readonly _host: IPinnedTabsHost;
     private readonly _disposable: CompositeDisposable;
 
@@ -612,7 +609,7 @@ export class PinnedTabsService
     }
 
     middleClickCloses(group: DockviewGroupPanel): boolean {
-        return canMiddleClickCloseTab(this._host, group);
+        return this._host.middleClickClosesTab(group);
     }
 
     beginRowDrag(panelId: string): void {

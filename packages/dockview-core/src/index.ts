@@ -262,7 +262,6 @@ export {
 } from './dockview/moduleContracts';
 export { resolveMessages } from './dockview/accessibilityMessages';
 export { matchesBinding, type DockviewKeyBinding } from './keybinding';
-export { canMiddleClickCloseTab } from './dockview/components/tab/tabCloseGestures';
 export {
     findRelativeZIndexParent,
     getActiveElement,

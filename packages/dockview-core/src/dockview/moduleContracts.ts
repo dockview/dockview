@@ -655,9 +655,6 @@ export interface IPinnedTabsHost {
      *  the main strip's drop targets accept. */
     readonly id: string;
     readonly options: DockviewComponentOptions;
-    /** Whether the layout is locked; with `options.tabCloseGestures` it
-     *  decides whether a middle-click closes a tab in the pinned row. */
-    readonly locked: boolean;
     readonly onDidAddGroup: Event<DockviewGroupPanel>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
     /** Fires after `updateOptions`; the service re-applies the pinned-tabs
@@ -671,6 +668,10 @@ export interface IPinnedTabsHost {
     /** Fires after a `fromJSON` restore completes; the service renders its
      *  pinned second rows. */
     readonly onDidLayoutFromJSON: Event<void>;
+    /** Whether a middle-click closes a tab in `group`, so the pinned second
+     *  row follows `tabCloseGestures.middleClick` and locking as the main
+     *  strip does. */
+    middleClickClosesTab(group: DockviewGroupPanel): boolean;
     /** @deprecated Use the component's `onDidRemovePanel`; the service no
      *  longer reads this. Removed in the next major. */
     readonly onDidRemovePanel: Event<IDockviewPanel>;

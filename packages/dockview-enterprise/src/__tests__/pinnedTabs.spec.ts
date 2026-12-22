@@ -1302,6 +1302,21 @@ describe('pinned tabs: separate-row mode', () => {
             expect(ids(dockview)).toEqual(['b']);
         });
 
+        test('prevents the middle-button mousedown (no autoscroll) only when it closes', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(
+                false
+            );
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 0 })).toBe(true);
+
+            dockview.updateOptions({
+                tabCloseGestures: { middleClick: false },
+            });
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(true);
+        });
+
         test('middleClick: false leaves it open', () => {
             const dockview = make(
                 { enabled: true, mode: 'separate-row' },
