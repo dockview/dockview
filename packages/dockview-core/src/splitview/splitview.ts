@@ -752,11 +752,15 @@ export class Splitview {
                 }
 
                 // a drag that moves a sash replaces the held sizes with the
-                // sizes shown; a click or a cancelled drag keeps them
+                // sizes shown; a click or a cancelled drag keeps them, unless
+                // a size was asked for meanwhile
                 const heldAtStart = new Map(this._pendingSizes);
                 const restoreHeld = () => {
                     for (const [item, size] of heldAtStart) {
-                        if (this.viewItems.includes(item)) {
+                        if (
+                            this.viewItems.includes(item) &&
+                            !this._pendingSizes.has(item)
+                        ) {
                             this._pendingSizes.set(item, size);
                         }
                     }

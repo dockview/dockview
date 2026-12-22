@@ -336,6 +336,16 @@ describe('sizes held while the splitview has no usable size', () => {
             expect(sizes(splitview)).toEqual([400, 600, 0]);
         });
 
+        test('a size asked for during a click is not undone by the release', () => {
+            splitview.layout(80, 100);
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            splitview.resizeView(0, 300);
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 0 }));
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([300, 700, 0]);
+        });
+
         test('a cancelled drag keeps the held sizes', () => {
             const frames = mockAnimationFrames();
             fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
