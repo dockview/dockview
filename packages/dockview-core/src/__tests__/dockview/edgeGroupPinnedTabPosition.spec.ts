@@ -173,7 +173,7 @@ describe('edge group pinned tab position', () => {
 
         group.model.setTitleBar(undefined);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 300 });
-        expect(bar.isConnected).toBe(false);
+        expect(bar.parentElement).toBeNull();
         expect(group.element.classList).not.toContain('dv-edge-tool-window');
         dockview.dispose();
     });

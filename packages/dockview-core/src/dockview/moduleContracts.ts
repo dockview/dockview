@@ -448,6 +448,12 @@ export interface ISmartGuidesService extends IDisposable {
 
 // --- AutoHideEdgeGroup ---
 
+/** A title bar `height` px tall that a group shows above its content. */
+export interface EdgeGroupTitleBar {
+    readonly element: HTMLElement;
+    readonly height: number;
+}
+
 /**
  * The narrow surface the auto-hide service needs from the host
  * (`DockviewComponent`). Collapse/expand is delegated to the existing free
@@ -809,12 +815,6 @@ export interface IAdvancedOverflowHost {
     readonly onDidAddGroup: Event<DockviewGroupPanel>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
     readonly onDidActivePanelChange: Event<DockviewActivePanelChangeEvent>;
-}
-
-/** A title bar `height` px tall that a group shows above its content. */
-export interface EdgeGroupTitleBar {
-    readonly element: HTMLElement;
-    readonly height: number;
 }
 
 /**
