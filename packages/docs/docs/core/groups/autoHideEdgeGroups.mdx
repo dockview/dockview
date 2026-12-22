@@ -71,7 +71,7 @@ Auto-hide is entirely **click-driven**; there is no hover interaction. Once an e
 - **Click a tab** → that tab's panel **peeks** out as an overlay anchored to the strip's inner edge. The group stays logically collapsed, so **the grid is not reflowed**; the panel simply floats over your content. The overlay carries a **title bar** (the active panel's title on the left, a **pin** button on the right).
 - **Click the same tab again**, **click anywhere outside** the strip and peek, or press **Escape** → the peek hides. Clicking empty space inside the strip does nothing.
 - **Click a different tab** while peeking → the peek switches to that panel and retitles.
-- **Pin** → the group **docks** (expands) permanently. A docked group renders as a tool window: the title bar sits on top and the tab strip moves to the bottom. Pinning again auto-hides it back to the strip.
+- **Pin** → the group **docks** (expands) permanently. A docked group renders as a tool window: the title bar sits above the content and the tab strip moves to the bottom, or stays on the group's edge (see [Pinned tab position](#pinned-tab-position)). Pinning again auto-hides it back to the strip.
 - **Close a panel** from its tab's close button, on the strip, while peeking or while docked. Clicking a control inside a tab (its close button, or a button in a custom tab component) never opens a peek. Closing the peeked panel also dismisses the peek.
 
 The title bar has no close button. On an overlay an X reads as "dismiss", but it would close the panel.
@@ -79,6 +79,33 @@ The title bar has no close button. On an overlay an X reads as "dismiss", but it
 A tab click that your own code has already default-prevented does not peek. The strip listens in the capture phase, so call `preventDefault()` from a capture-phase listener on an ancestor of the dock; a listener inside a tab component runs too late. Enter and Space on a focused tab work the same way.
 
 Peeking is a transient interaction and is never serialized: a layout saved during a peek restores as a collapsed (auto-hidden) group.
+
+## Pinned tab position
+
+A pinned group puts its tabs at the bottom by default. Set `edgeGroupPeek.pinnedTabPosition` to `'edge'` to keep them on the group's own edge instead:
+
+- **Left and right:** the tabs stay as a vertical rail on the edge, and the title bar spans the rail and the content.
+- **Top:** the tabs sit along the top edge, with the title bar below them.
+- **Bottom:** the same as `'bottom'`.
+
+```ts
+const api = createDockview(element, {
+    autoHideEdgeGroups: true,
+    edgeGroupPeek: { pinnedTabPosition: 'edge' },
+    createComponent,
+});
+```
+
+A single group can override the option, with `pinnedTabPosition` on `addEdgeGroup` or at runtime with `setPinnedTabPosition`. Pass `undefined` to go back to the option. Changing either while a group is pinned moves its tabs straight away.
+
+```ts
+api.addEdgeGroup('left', { pinnedTabPosition: 'edge' });
+
+api.getEdgeGroup('right')?.setPinnedTabPosition('edge');
+api.getEdgeGroup('right')?.getPinnedTabPosition(); // 'edge'
+```
+
+A group's own setting is saved with the layout. `fromJSON` restores it onto an edge group you added before the restore too, and a layout saved without one clears it.
 
 ## Peek animation
 
@@ -97,6 +124,7 @@ const api = createDockview(element, {
 ```
 
 - `animate`: slide the peek overlay in. Default `true`; ignored when the OS requests reduced motion.
+- `pinnedTabPosition`: where a pinned group puts its tabs, `'bottom'` (default) or `'edge'`. See [Pinned tab position](#pinned-tab-position).
 
 ## API
 

@@ -52,6 +52,7 @@ import {
     DockviewHeaderPosition,
     SmartGuidesOptions,
     isEdgeGroupEnabled,
+    EdgeGroupPinnedTabPosition,
     TabStripTarget,
 } from './options';
 import {
@@ -622,6 +623,14 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
         value: boolean | undefined
     ): void;
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition;
+    setEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void;
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel>;
     readonly overlayRoot: HTMLElement;
     getEdgeGroupExpandedSize(position: EdgeGroupPosition): number;
     // layout history (undo / redo)
@@ -924,6 +933,11 @@ export class DockviewComponent
         new Emitter<DockviewGroupPanel>();
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel> =
         this._onDidEdgeGroupAutoHideChange.event;
+
+    private readonly _onDidEdgeGroupPinnedTabPositionChange =
+        new Emitter<DockviewGroupPanel>();
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel> =
+        this._onDidEdgeGroupPinnedTabPositionChange.event;
 
     protected readonly _onDidAddGroup = new Emitter<DockviewGroupPanel>();
     readonly onDidAddGroup: Event<DockviewGroupPanel> =
@@ -1967,6 +1981,7 @@ export class DockviewComponent
             this._onDidAddGroup,
             this._onDidRemoveGroup,
             this._onDidEdgeGroupAutoHideChange,
+            this._onDidEdgeGroupPinnedTabPositionChange,
             this._onDidActiveGroupChange,
             this._onUnhandledDragOver,
             this._onDidMaximizedGroupChange,
@@ -3661,6 +3676,9 @@ export class DockviewComponent
             if (options.autoReveal !== undefined) {
                 service.setAutoReveal(group, options.autoReveal);
             }
+            if (options.pinnedTabPosition !== undefined) {
+                service.setPinnedTabPosition(group, options.pinnedTabPosition);
+            }
             this._onDidAddGroup.fire(group);
 
             const host: IEdgeGroupHost = {
@@ -3971,6 +3989,39 @@ export class DockviewComponent
         this._onDidEdgeGroupAutoHideChange.fire(group);
     }
 
+    /**
+     * Where a pinned auto-hide edge group puts its tabs: the per-group
+     * setting, else `edgeGroupPeek.pinnedTabPosition`, else `'bottom'`.
+     */
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition {
+        return (
+            this._edgeGroupService?.getPinnedTabPosition(group) ??
+            this.options.edgeGroupPeek?.pinnedTabPosition ??
+            'bottom'
+        );
+    }
+
+    /**
+     * Set (or clear, via `undefined`) the per-group pinned tab position and
+     * notify the auto-hide module so it can move a pinned group's tabs.
+     */
+    setEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void {
+        const service = this._edgeGroupService;
+        if (!service?.includes(group)) {
+            return;
+        }
+        if (service.getPinnedTabPosition(group) === value) {
+            return;
+        }
+        service.setPinnedTabPosition(group, value);
+        this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
+    }
+
     private updateDragAndDropState(): void {
         // Update draggable state for all tabs and void containers
         for (const group of this.groups) {
@@ -4153,6 +4204,11 @@ export class DockviewComponent
             const autoHide = this._edgeGroupService.isAutoHide(group);
             if (autoHide !== undefined) {
                 entry.autoHide = autoHide;
+            }
+            const pinnedTabPosition =
+                this._edgeGroupService.getPinnedTabPosition(group);
+            if (pinnedTabPosition !== undefined) {
+                entry.pinnedTabPosition = pinnedTabPosition;
             }
         }
 
@@ -4621,9 +4677,9 @@ export class DockviewComponent
             }
             const existingGroup = edgeService.get(_position);
             if (existingGroup) {
-                // It takes its auto-hide flag from the saved layout, where a
-                // missing value clears the override so the edge follows
-                // `autoHideEdgeGroups`. Its `autoReveal` and size limits are
+                // It takes its auto-hide flag and pinned tab position from the
+                // saved layout, where a missing value clears its own setting so
+                // it follows the option. Its `autoReveal` and size limits are
                 // its own and are left alone.
                 if (
                     edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
@@ -4633,6 +4689,10 @@ export class DockviewComponent
                         fixedData.autoHide
                     );
                 }
+                this.setEdgeGroupPinnedTabPosition(
+                    existingGroup,
+                    fixedData.pinnedTabPosition
+                );
             } else {
                 const groupState = fixedData.group as
                     | GroupPanelViewState
@@ -4648,6 +4708,7 @@ export class DockviewComponent
                     id,
                     autoReveal: fixedData.autoReveal,
                     autoHide: fixedData.autoHide,
+                    pinnedTabPosition: fixedData.pinnedTabPosition,
                     // Restore the per-group geometry constraints; without these
                     // the auto-created group reverts to defaults (maximumSize
                     // Infinity, minimumSize collapsedSize+50).

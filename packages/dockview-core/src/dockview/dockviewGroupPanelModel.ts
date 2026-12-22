@@ -332,6 +332,7 @@ export class DockviewGroupPanelModel
     private _locked: DockviewGroupPanelLocked = false;
     private _headerPosition: DockviewHeaderPosition | undefined;
     private _headerDirection: DockviewHeaderDirection | undefined;
+    private _titleBarHeight = 0;
     private _location: DockviewGroupLocation = { type: 'grid' };
     /**
      * The header (`dv-tabs-and-actions-container`) extent along its occupied
@@ -1853,6 +1854,22 @@ export class DockviewGroupPanelModel
         return horizontal ? headerEl.offsetHeight : headerEl.offsetWidth;
     }
 
+    /**
+     * Reserve `height` px across the top of the group for a title bar mounted
+     * outside the header (the pinned auto-hide tool window's), so panels and
+     * `always` overlays are laid out in the content box below it.
+     * @internal
+     */
+    setTitleBarHeight(height: number): void {
+        if (height === this._titleBarHeight) {
+            return;
+        }
+        this._titleBarHeight = height;
+        if (this.panels.length > 0) {
+            this.layoutContent();
+        }
+    }
+
     private invalidateHeaderSize(): void {
         this._cachedHeaderSize = undefined;
     }
@@ -1868,9 +1885,12 @@ export class DockviewGroupPanelModel
             width: horizontal
                 ? this._width
                 : Math.max(0, this._width - headerSize),
-            height: horizontal
-                ? Math.max(0, this._height - headerSize)
-                : this._height,
+            height: Math.max(
+                0,
+                this._height -
+                    (horizontal ? headerSize : 0) -
+                    this._titleBarHeight
+            ),
         };
     }
 
