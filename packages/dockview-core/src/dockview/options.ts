@@ -413,10 +413,11 @@ export interface DockviewOptions {
     /**
      * Stops panels being floated: shift-drag, the tab menu's `'float'` item,
      * `api.addFloatingGroup` (which warns and does nothing), `addPanel` with
-     * `floating` (which warns and adds the panel to the grid) and keyboard
-     * move.
+     * `floating` (which warns and adds the panel as if `floating` were not
+     * given) and keyboard move.
      * Floating groups that already exist, including ones restored by
-     * `fromJSON`, can still be moved and resized.
+     * `fromJSON` and a popped-out group returning to where it floated, can
+     * still be moved and resized.
      */
     disableFloatingGroups?: boolean;
     floatingGroupBounds?:

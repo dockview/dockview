@@ -4943,9 +4943,13 @@ export class DockviewComponent
     addPanel<T extends object = Parameters>(
         options: AddPanelOptions<T>
     ): DockviewPanel {
-        if (options.floating && this.options.disableFloatingGroups) {
+        if (
+            options.floating &&
+            !options.position &&
+            this.options.disableFloatingGroups
+        ) {
             console.warn(
-                'dockview: addPanel puts the panel in the grid while disableFloatingGroups is set'
+                'dockview: addPanel ignores floating while disableFloatingGroups is set'
             );
             options = { ...options, floating: false };
         }

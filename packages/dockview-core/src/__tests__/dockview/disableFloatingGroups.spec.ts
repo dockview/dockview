@@ -14,7 +14,7 @@ class TestPanel implements IContentRenderer {
     }
 }
 
-function createComponent(disableFloatingGroups?: boolean) {
+function makeDock(disableFloatingGroups?: boolean) {
     const dockview = new DockviewComponent(document.createElement('div'), {
         createComponent: () => new TestPanel(),
         disableFloatingGroups,
@@ -35,7 +35,7 @@ describe('disableFloatingGroups', () => {
     });
 
     test('api.addFloatingGroup does nothing and warns', () => {
-        const dockview = createComponent(true);
+        const dockview = makeDock(true);
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
 
         dockview.api.addFloatingGroup(panel);
@@ -49,7 +49,7 @@ describe('disableFloatingGroups', () => {
     });
 
     test('updateOptions applies to the next call', () => {
-        const dockview = createComponent();
+        const dockview = makeDock();
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         const p2 = dockview.addPanel({ id: 'p2', component: 'default' });
 
@@ -65,8 +65,8 @@ describe('disableFloatingGroups', () => {
         dockview.dispose();
     });
 
-    test('addPanel with floating adds the panel to the grid and warns', () => {
-        const dockview = createComponent(true);
+    test('addPanel ignores floating and warns', () => {
+        const dockview = makeDock(true);
         dockview.addPanel({ id: 'p1', component: 'default' });
 
         const panel = dockview.addPanel({
@@ -78,13 +78,29 @@ describe('disableFloatingGroups', () => {
         expect(dockview.floatingGroups).toHaveLength(0);
         expect(panel.api.location.type).toBe('grid');
         expect(warn).toHaveBeenCalledWith(
-            'dockview: addPanel puts the panel in the grid while disableFloatingGroups is set'
+            'dockview: addPanel ignores floating while disableFloatingGroups is set'
+        );
+        dockview.dispose();
+    });
+
+    test('addPanel with both position and floating still throws', () => {
+        const dockview = makeDock(true);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        const options = {
+            id: 'p2',
+            component: 'default',
+            position: { referencePanel: 'p1' },
+            floating: true,
+        } as unknown as Parameters<DockviewComponent['addPanel']>[0];
+
+        expect(() => dockview.addPanel(options)).toThrow(
+            'dockview: you can only provide one of: position, floating'
         );
         dockview.dispose();
     });
 
     test('floatPanel (keyboard move) throws a dockview error', () => {
-        const dockview = createComponent(true);
+        const dockview = makeDock(true);
         const panel = dockview.addPanel({ id: 'p1', component: 'default' });
 
         expect(() => dockview.floatPanel(panel)).toThrow(
@@ -95,14 +111,14 @@ describe('disableFloatingGroups', () => {
     });
 
     test('fromJSON still restores saved floating groups', () => {
-        const source = createComponent();
+        const source = makeDock();
         const panel = source.addPanel({ id: 'p1', component: 'default' });
         source.addPanel({ id: 'p2', component: 'default' });
         source.api.addFloatingGroup(panel);
         const saved = source.toJSON();
         source.dispose();
 
-        const dockview = createComponent(true);
+        const dockview = makeDock(true);
         dockview.fromJSON(saved);
 
         expect(dockview.floatingGroups).toHaveLength(1);
