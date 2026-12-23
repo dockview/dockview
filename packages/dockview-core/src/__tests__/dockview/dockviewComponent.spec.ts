@@ -3120,6 +3120,53 @@ describe('dockviewComponent', () => {
             dockview.dispose();
         });
 
+        test('floating a popped out group lays its grid siblings out once', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            dockview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            const d = dockview.getGroupPanel('d');
+            if (!a || !d) {
+                throw new Error('panels missing');
+            }
+            await dockview.addPopoutGroup(a.group);
+            const e = dockview.getGroupPanel('e');
+            if (!e) {
+                throw new Error('no panel e');
+            }
+            const before = [d.group.width, e.group.width];
+            const widths: number[][] = [[], []];
+            [d, e].forEach((panel, i) =>
+                panel.group.api.onDidDimensionsChange((event) =>
+                    widths[i].push(event.width)
+                )
+            );
+
+            dockview.addFloatingGroup(a.group);
+
+            expect(a.api.location.type).toBe('floating');
+            // each sibling is laid out at its old width or its new one only
+            [d, e].forEach((panel, i) => {
+                expect(
+                    widths[i].filter(
+                        (w) => w !== before[i] && w !== panel.group.width
+                    )
+                ).toEqual([]);
+            });
+            expect(d.group.width).toBe(500);
+            dockview.dispose();
+        });
+
         test('clearing shows none of the hidden panels', () => {
             const dockview = createDock();
             addTabs(dockview, ['a', 'b', 'c']);

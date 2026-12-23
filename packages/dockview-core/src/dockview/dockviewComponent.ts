@@ -3034,13 +3034,22 @@ export class DockviewComponent
 
             if (!skip) {
                 if (popoutReferenceGroup) {
-                    this.returnPanelsToGroup(item, popoutReferenceGroup);
+                    // Taken out of the grid while hidden, so its siblings are
+                    // laid out once, then shown before the panels arrive, so
+                    // the active panel never reads as hidden.
+                    this.doRemoveGroup(popoutReferenceGroup, {
+                        skipDispose: true,
+                    });
+                    popoutReferenceGroup.setVisible(true);
+                    this.movingLock(() =>
+                        moveGroupWithoutDestroying({
+                            from: item,
+                            to: popoutReferenceGroup,
+                        })
+                    );
                     this.doRemoveGroup(item, {
                         skipPopoutReturn: true,
                         skipPopoutAssociated: true,
-                    });
-                    this.doRemoveGroup(popoutReferenceGroup, {
-                        skipDispose: true,
                     });
                     group = popoutReferenceGroup;
 
