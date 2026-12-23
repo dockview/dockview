@@ -2175,6 +2175,7 @@ export class DockviewComponent
                 if (visible && item && this.isHiddenLeaf(panel)) {
                     this.showFloatingWindow(item);
                     this.showHiddenLeaf(panel);
+                    this.fitFloatingWindow(item);
                     break;
                 }
 
@@ -2234,6 +2235,55 @@ export class DockviewComponent
         item.overlay.setVisible(true);
         if (!item.group.api.isVisible && !this.isHiddenLeaf(item.group)) {
             item.group.api._onDidVisibilityChange.fire({ isVisible: true });
+        }
+    }
+
+    /**
+     * The group to anchor a floating window laid out by `gridview` and
+     * holding `members`: `current` while it is one of them and not hidden in
+     * the window's layout, else a shown member when there is one.
+     */
+    private floatingAnchorFor(
+        gridview: Gridview,
+        members: DockviewGroupPanel[],
+        current: DockviewGroupPanel
+    ): DockviewGroupPanel {
+        const inWindow = members.includes(current);
+        if (
+            inWindow &&
+            gridview.isViewVisible(getGridLocation(current.element))
+        ) {
+            return current;
+        }
+        return (
+            members.find((member) => member.api.isVisible) ??
+            (inWindow ? current : members[0])
+        );
+    }
+
+    /**
+     * Fits a floating window to the groups in it: it is anchored by
+     * {@link floatingAnchorFor}, and a window of hidden groups is hidden, as
+     * hiding its anchor hides it. A window whose anchor left shows when a
+     * group in it is shown.
+     */
+    private fitFloatingWindow(item: DockviewFloatingGroupPanel): void {
+        const members = this.groups.filter((group) =>
+            item.gridview.element.contains(group.element)
+        );
+        const anchorLeft = !members.includes(item.group);
+        const anchor = this.floatingAnchorFor(
+            item.gridview,
+            members,
+            item.group
+        );
+        if (anchor !== item.group) {
+            item.setAnchorGroup(anchor);
+        }
+        if (members.every((member) => !member.api.isVisible)) {
+            item.overlay.setVisible(false);
+        } else if (anchorLeft) {
+            item.overlay.setVisible(true);
         }
     }
 
@@ -3389,6 +3439,12 @@ export class DockviewComponent
             return;
         }
 
+        anchorGroup = this.floatingAnchorFor(
+            floatingGridview,
+            members,
+            anchorGroup
+        );
+
         const dragHandleMode =
             options?.dragHandle ??
             this.options.floatingGroupDragHandle ??
@@ -3426,11 +3482,6 @@ export class DockviewComponent
             getSiblingBoxes: () => this._gatherFloatingGroupBoxes(anchorGroup),
         });
 
-        // a window of hidden groups is hidden, as hiding its group hides it
-        if (members.every((member) => !member.api.isVisible)) {
-            overlay.setVisible(false);
-        }
-
         const dragHandle =
             titleBar?.element ??
             anchorGroup.element.querySelector('.dv-void-container');
@@ -3451,6 +3502,7 @@ export class DockviewComponent
             overlay,
             floatingGridview
         );
+        this.fitFloatingWindow(floatingGroupPanel);
 
         // Surface the start + end of a move drag so the Smart Guides module can
         // (re)build then tear down its per-drag guides. Start (re)sets a clean
@@ -6152,10 +6204,7 @@ export class DockviewComponent
                 return false;
             }
             floating.gridview.remove(group, sizing);
-            if (floating.group === group) {
-                // The anchor left; promote a remaining member.
-                floating.setAnchorGroup(members.find((m) => m !== group)!);
-            }
+            this.fitFloatingWindow(floating);
             return true;
         }
 

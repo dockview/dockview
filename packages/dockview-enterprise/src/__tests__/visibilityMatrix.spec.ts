@@ -27,7 +27,8 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  * (d) `isWindowVisible` follows the window the panel's group is in, and
  *     `onDidWindowVisibilityChange` never repeats a value, fires nothing for
  *     a panel whose window didn't change (but see `Step.reopensPopouts` for
- *     panels in a popout window), and ends on `isWindowVisible`.
+ *     panels in a popout window), and ends on `isWindowVisible`;
+ * (e) a floating window on screen holds a group on screen.
  *
  * The popout window has a document of its own, hidden, so a panel tracking
  * the wrong window reports the wrong `isWindowVisible`.
@@ -202,6 +203,8 @@ interface State {
     readonly target: (d: DockviewComponent) => DockviewGroupPanel;
     /** The target is G1, so moves between it and G1 don't apply. */
     readonly targetIsG1?: boolean;
+    /** A panel of the other group in the target's floating or popout window. */
+    readonly windowMate?: string;
 }
 
 const states: State[] = [
@@ -243,6 +246,7 @@ const states: State[] = [
             hideBeside(d, 'f');
         },
         target: (d) => group(d, 'm'),
+        windowMate: 'f',
     },
     {
         name: 'a hidden group in a popout window',
@@ -252,6 +256,7 @@ const states: State[] = [
             hideBeside(d, 'p');
         },
         target: (d) => group(d, 'm'),
+        windowMate: 'p',
     },
     {
         name: 'edge group collapsed',
@@ -459,6 +464,25 @@ const operations: Operation[] = [
                           expect(panel(d, 'a').group).toBe(target);
                       },
                   ],
+    },
+    {
+        name: "move the window's other group into the grid",
+        steps: (s) => {
+            const mate = s.windowMate;
+            return mate
+                ? [
+                      (d) => {
+                          const type = s.target(d).api.location.type;
+                          d.moveGroupOrPanel({
+                              from: { groupId: group(d, mate).id },
+                              to: { group: group(d, 'a'), position: 'bottom' },
+                          });
+                          expect(panel(d, mate).api.location.type).toBe('grid');
+                          expect(s.target(d).api.location.type).toBe(type);
+                      },
+                  ]
+                : 'no other group in the window';
+        },
     },
     {
         name: 'fromJSON',
@@ -746,6 +770,19 @@ function check(
             problems.push(
                 `(d) panel ${p.id} in ${doc === popoutDoc ? 'popout' : 'main'} window, isWindowVisible ${p.api.isWindowVisible}, fired ${format(values)}`
             );
+        }
+    }
+
+    for (const overlay of container.querySelectorAll<HTMLElement>(
+        '.dv-resize-container'
+    )) {
+        if (
+            isShownInTree(overlay) &&
+            !d.groups.some(
+                (g) => overlay.contains(g.element) && isGroupOnScreen(g)
+            )
+        ) {
+            problems.push('(e) a floating window is on screen with no group');
         }
     }
 
