@@ -364,18 +364,19 @@ export class DockviewPanelApiImpl
     }
 
     /**
-     * Listen to the document that holds the panel's group, which changes when
-     * the panel moves into or out of a popout window. `ownerDocument` rather
+     * Listen to the document of the window the panel's group is in: its
+     * popout window's, otherwise the dock's. Read from the group's location
+     * rather than from where its element is attached, which lags the location
+     * while a group moves between windows. `rootElement.ownerDocument` rather
      * than `getWindow()`, which returns the script's window, not the one
-     * holding a dock mounted in another document. A group that is not
-     * attached yet (one `fromJSON` is still building) takes the dock's
-     * document: attaching it fires no location change to bind again.
+     * holding a dock mounted in another document.
      */
     private trackWindowVisibility(): void {
-        const element = this.group.element;
-        const doc = element.isConnected
-            ? element.ownerDocument
-            : this.accessor.rootElement.ownerDocument;
+        const location = this.group.api.location;
+        const doc =
+            (location.type === 'popout'
+                ? location.getWindow()?.document
+                : undefined) ?? this.accessor.rootElement.ownerDocument;
         if (doc !== this._windowDocument) {
             this._windowDocument = doc;
             this.windowVisibilityDisposable.value =

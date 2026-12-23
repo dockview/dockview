@@ -2758,10 +2758,8 @@ export class DockviewComponent
     private redockGroupToMainGrid(group: DockviewGroupPanel): void {
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
-        // Added first, so the location change sees the group in the main
-        // window's document.
-        this.doAddGroup(group, [0]);
         group.model.location = { type: 'grid' };
+        this.doAddGroup(group, [0]);
     }
 
     /**
@@ -2920,12 +2918,12 @@ export class DockviewComponent
                     skipPopoutReturn: true,
                 });
 
+                group.model.location = { type: 'grid' };
+
                 this.movingLock(() => {
                     // suppress group add events since the group already exists
                     this.doAddGroup(group, [0]);
                 });
-
-                group.model.location = { type: 'grid' };
 
                 // relocated intact, so `to` equals `from`
                 for (const panel of group.panels) {

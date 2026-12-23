@@ -13,8 +13,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -67,8 +67,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -111,8 +111,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest
                     .fn()
                     .mockReturnValue({ dispose: jest.fn() }),
@@ -161,8 +161,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -203,8 +203,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -248,8 +248,8 @@ describe('dockviewPanel', () => {
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
-            element: document.createElement('div'),
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
