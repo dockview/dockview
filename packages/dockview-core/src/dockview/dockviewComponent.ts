@@ -1014,12 +1014,11 @@ export class DockviewComponent
     }
 
     /**
-     * Dispose a panel that never reached a group, as when a restore fails,
-     * and drop what modules hold for it.
-     * @internal
+     * Dispose a panel that never reached a group, as when its `init` throws
+     * or a restore fails, and drop what modules hold for it.
      */
     discardPanel(panel: IDockviewPanel): void {
-        this._moduleRegistry.services.contentLifecycleService?.forgetPanel(
+        this._moduleRegistry.services.contentLifecycleService?.forgetPanel?.(
             panel
         );
         panel.dispose();
@@ -3503,8 +3502,6 @@ export class DockviewComponent
     /**
      * Logs a missing-module error for a panel's own `renderer: 'lazy'` when
      * the LazyRendering module isn't registered. The panel renders as `'always'`.
-     *
-     * @internal
      */
     reportLazyRenderer(): void {
         if (!this._moduleRegistry.has('LazyRendering')) {
@@ -7359,15 +7356,10 @@ export class DockviewComponent
             }
         );
 
-        try {
-            panel.init({
-                title: options.title ?? options.id,
-                params: options?.params ?? {},
-            });
-        } catch (err) {
-            this.discardPanel(panel);
-            throw err;
-        }
+        panel.init({
+            title: options.title ?? options.id,
+            params: options?.params ?? {},
+        });
 
         return panel;
     }

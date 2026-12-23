@@ -141,19 +141,28 @@ export class DockviewPanel
         );
     }
 
+    /**
+     * Create the panel's tab and, unless deferred, its content. If either
+     * throws, the panel is discarded before the error is rethrown.
+     */
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
         // set before the deferContent decision, which may read the title
         this.setTitle(params.title);
 
-        this.view.init(
-            {
-                ...params,
-                api: this.api,
-                containerApi: this.containerApi,
-            },
-            { deferContent: this.accessor.shouldDeferContent(this) }
-        );
+        try {
+            this.view.init(
+                {
+                    ...params,
+                    api: this.api,
+                    containerApi: this.containerApi,
+                },
+                { deferContent: this.accessor.shouldDeferContent(this) }
+            );
+        } catch (err) {
+            this.accessor.discardPanel(this);
+            throw err;
+        }
     }
 
     createContent(): void {

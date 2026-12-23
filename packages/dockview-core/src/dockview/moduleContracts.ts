@@ -830,5 +830,5 @@ export interface IContentLifecycleService extends IDisposable {
      * Drop what the service holds for `panel`. Called for a panel disposed
      * without `onDidRemovePanel`, which happens when a restore fails partway.
      */
-    forgetPanel(panel: IDockviewPanel): void;
+    forgetPanel?(panel: IDockviewPanel): void;
 }

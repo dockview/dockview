@@ -70,15 +70,10 @@ export class DefaultDockviewDeserialzier implements IPanelDeserializer {
             panel.setPinned(true);
         }
 
-        try {
-            panel.init({
-                title: title ?? panelId,
-                params: params ?? {},
-            });
-        } catch (err) {
-            this.accessor.discardPanel(panel);
-            throw err;
-        }
+        panel.init({
+            title: title ?? panelId,
+            params: params ?? {},
+        });
 
         return panel;
     }
