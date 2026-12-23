@@ -754,9 +754,9 @@ export class Splitview {
                 // a drag that moves a sash replaces the held sizes with the
                 // sizes shown; a click or a cancelled drag keeps them, unless
                 // a size was asked for meanwhile
-                const heldAtStart = new Map(this._pendingSizes);
+                let heldBeforeDrag: Map<ViewItem, number> | undefined;
                 const restoreHeld = () => {
-                    for (const [item, size] of heldAtStart) {
+                    for (const [item, size] of heldBeforeDrag ?? []) {
                         if (
                             this.viewItems.includes(item) &&
                             !this._pendingSizes.has(item)
@@ -874,6 +874,7 @@ export class Splitview {
                 // release lays out every view, and so does a frame that snaps
                 // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
+                    heldBeforeDrag ??= new Map(this._pendingSizes);
                     this._pendingSizes.clear();
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
