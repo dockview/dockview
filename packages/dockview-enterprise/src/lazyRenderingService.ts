@@ -121,10 +121,11 @@ export class LazyRenderingService implements IContentLifecycleService {
         for (const entry of this.entries.values()) {
             if (this.isHeld(entry.panel)) {
                 this.clearTimer(entry);
-            } else if (
-                !entry.panel.api.isVisible &&
-                entry.timer === undefined
-            ) {
+            } else if (entry.panel.api.isVisible) {
+                if (entry.pending) {
+                    this.create(entry);
+                }
+            } else if (entry.timer === undefined) {
                 this.hidden(entry);
             }
         }
@@ -151,6 +152,10 @@ export class LazyRenderingService implements IContentLifecycleService {
 
     private shown(entry: Entry): void {
         this.clearTimer(entry);
+        if (this.isLeavingMaximise(entry.panel)) {
+            // created by `maximizedChanged` once the maximise has ended
+            return;
+        }
         if (entry.pending || entry.panel.api.renderer === 'lazy') {
             this.create(entry);
         }
@@ -211,10 +216,22 @@ export class LazyRenderingService implements IContentLifecycleService {
     }
 
     /**
+     * A grid panel shows while another grid group is maximised only while
+     * the maximise is ending, or while `toJSON` ends it and maximises again
+     * without firing `onDidMaximizedGroupChange`.
+     */
+    private isLeavingMaximise(panel: IDockviewPanel): boolean {
+        return (
+            this.isHeld(panel) && panel.api.group.api.location.type === 'grid'
+        );
+    }
+
+    /**
      * A tab switch, a restore or a peek reports the panel leaving before the
      * one arriving, so a panel being shown can still read as hidden while
      * the hides are reported. Counting once those reports are done sees
-     * where the panels ended up.
+     * where the panels ended up, and stops the `releaseAfterMs` of a panel
+     * hidden while `toJSON` ended and restored a maximise.
      */
     private scheduleEnforceMaxCached(): void {
         if (this.enforceScheduled) {
@@ -225,6 +242,11 @@ export class LazyRenderingService implements IContentLifecycleService {
             this.enforceScheduled = false;
             if (this.isDisposed) {
                 return;
+            }
+            for (const entry of this.entries.values()) {
+                if (this.isHeld(entry.panel)) {
+                    this.clearTimer(entry);
+                }
             }
             try {
                 this.enforceMaxCached();

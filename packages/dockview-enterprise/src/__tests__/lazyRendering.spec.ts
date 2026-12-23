@@ -710,6 +710,126 @@ describe('LazyRendering: maximised groups', () => {
         });
     });
 
+    describe('toJSON while maximised', () => {
+        test('does not start releaseAfterMs for a panel behind the maximised group', async () => {
+            jest.useFakeTimers();
+            try {
+                const dockview = twoGroups({ releaseAfterMs: 1000 });
+                maximise(dockview, 'd');
+                jest.advanceTimersByTime(2000);
+
+                dockview.toJSON();
+                await settled();
+                expect(dockview.hasMaximizedGroup()).toBe(true);
+                jest.advanceTimersByTime(2000);
+                expect(dockview.getGroupPanel('a')?.api.isContentCreated).toBe(
+                    true
+                );
+
+                dockview.exitMaximizedGroup();
+                jest.advanceTimersByTime(1000);
+                expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(
+                    false
+                );
+                expect(dockview.getGroupPanel('a')?.api.isContentCreated).toBe(
+                    true
+                );
+                dockview.dispose();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        test('does not create a panel active behind the maximised group', async () => {
+            const dockview = twoGroups({});
+            dockview.addPanel({
+                id: 'c',
+                component: 'x',
+                inactive: true,
+                position: { referencePanel: 'a', direction: 'within' },
+            });
+            maximise(dockview, 'd');
+            dockview.removePanel(dockview.getGroupPanel('a')!);
+            dockview.removePanel(dockview.getGroupPanel('b')!);
+            const c = dockview.getGroupPanel('c')!;
+            expect(dockview.hasMaximizedGroup()).toBe(true);
+            expect(c.group.activePanel).toBe(c);
+            expect(c.api.isContentCreated).toBe(false);
+
+            dockview.toJSON();
+            await settled();
+            expect(c.api.isContentCreated).toBe(false);
+
+            dockview.exitMaximizedGroup();
+            expect(c.api.isContentCreated).toBe(true);
+            dockview.dispose();
+        });
+    });
+
+    describe.each([
+        [
+            'exitMaximizedGroup',
+            (dockview: DockviewComponent) => dockview.exitMaximizedGroup(),
+        ],
+        [
+            'removing the maximised group',
+            (dockview: DockviewComponent) => {
+                const group = dockview.getGroupPanel('d')?.group;
+                if (group) {
+                    dockview.removeGroup(group);
+                }
+            },
+        ],
+        [
+            'maximising the group behind',
+            (dockview: DockviewComponent) => maximise(dockview, 'c'),
+        ],
+    ] as const)('a maximise ended by %s', (_, end) => {
+        test('creates the panel left active behind it when it shows', () => {
+            const dockview = twoGroups({});
+            dockview.addPanel({
+                id: 'c',
+                component: 'x',
+                inactive: true,
+                position: { referencePanel: 'a', direction: 'within' },
+            });
+            maximise(dockview, 'd');
+            dockview.removePanel(dockview.getGroupPanel('a')!);
+            dockview.removePanel(dockview.getGroupPanel('b')!);
+            const c = dockview.getGroupPanel('c')!;
+            expect(c.api.isContentCreated).toBe(false);
+
+            end(dockview);
+
+            expect(c.api.isVisible).toBe(true);
+            expect(c.api.isContentCreated).toBe(true);
+            dockview.dispose();
+        });
+    });
+
+    test('a floating panel shown during a maximise is created at once', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'd', component: 'x' });
+        dockview.addPanel({ id: 'a', component: 'x', floating: true });
+        dockview.addPanel({
+            id: 'b',
+            component: 'x',
+            inactive: true,
+            position: { referencePanel: 'a', direction: 'within' },
+        });
+        maximise(dockview, 'd');
+        expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(false);
+
+        dockview
+            .getGroupPanel('b')
+            ?.group.model.openPanel(dockview.getGroupPanel('b')!);
+
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        expect(dockview.getGroupPanel('b')?.api.isVisible).toBe(true);
+        expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(true);
+        dockview.dispose();
+    });
+
     test('a floating panel hidden behind a maximised group is kept', async () => {
         jest.useFakeTimers();
         try {
