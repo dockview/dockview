@@ -117,7 +117,7 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() hideBorders?: boolean;
     @Input() tabHeight?: number;
     @Input() disableFloatingGroups?: boolean;
-    @Input() floatingGroupBounds?: 'boundedWithinViewport';
+    @Input() floatingGroupBounds?: DockviewOptions['floatingGroupBounds'];
     @Input() popoutUrl?: string;
     @Input() nonce?: CspNonceProvider;
     @Input() debug?: boolean;
@@ -165,6 +165,20 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() popoutWindowFactory?: DockviewOptions['popoutWindowFactory'];
     @Input() popoutWindowFeatures?: DockviewOptions['popoutWindowFeatures'];
     @Input() tabCloseGestures?: DockviewOptions['tabCloseGestures'];
+    @Input()
+    transformFloatingGroupDrag?: DockviewOptions['transformFloatingGroupDrag'];
+    @Input()
+    floatingGroupDragHandle?: DockviewOptions['floatingGroupDragHandle'];
+    @Input() dropOverlayModel?: DockviewOptions['dropOverlayModel'];
+    @Input() announcements?: DockviewOptions['announcements'];
+    @Input() getAnnouncement?: DockviewOptions['getAnnouncement'];
+    @Input() announcer?: DockviewOptions['announcer'];
+    @Input() messages?: DockviewOptions['messages'];
+    @Input() keyboardNavigation?: DockviewOptions['keyboardNavigation'];
+    @Input() layoutHistory?: DockviewOptions['layoutHistory'];
+    @Input() autoHideEdgeGroups?: DockviewOptions['autoHideEdgeGroups'];
+    @Input() dockToEdgeGroups?: DockviewOptions['dockToEdgeGroups'];
+    @Input() edgeGroupPeek?: DockviewOptions['edgeGroupPeek'];
 
     @Output() ready = new EventEmitter<DockviewReadyEvent>();
     @Output() didDrop = new EventEmitter<DockviewDidDropEvent>();

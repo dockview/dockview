@@ -66,10 +66,7 @@ class TestModel implements IDockviewPanelModel {
         //
     }
 
-    updateParentGroup(
-        group: DockviewGroupPanel,
-        isPanelVisible: boolean
-    ): void {
+    updateParentGroup(group: DockviewGroupPanel): void {
         //
     }
 

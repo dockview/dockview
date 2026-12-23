@@ -132,11 +132,11 @@ const components = { default: RenderWhenVisible(MyComponent) };
 import { ref, onMounted, onUnmounted } from 'vue';
 import type { IDockviewPanelProps } from 'dockview-vue';
 
-const props = defineProps<IDockviewPanelProps>();
+const { params } = defineProps<{ params: IDockviewPanelProps }>();
 
-const visible = ref(props.api.isVisible);
+const visible = ref(params.api.isVisible);
 
-const disposable = props.api.onDidVisibilityChange((event) => {
+const disposable = params.api.onDidVisibilityChange((event) => {
 visible.value = event.isVisible;
 });
 
@@ -201,7 +201,7 @@ class MyPanel implements IContentRenderer {
         this._element = document.createElement('div');
     }
 
-    init(parameters: GroupviewPanelState): void {
+    init(parameters: GroupPanelPartInitParameters): void {
         parameters.api.onDidVisibilityChange((event) => {
             if (event.isVisible) {
                 // panel is now visible, start expensive work
@@ -270,8 +270,124 @@ Until the content is created, `panel.view.content` is an empty placeholder eleme
 - `onWillReleaseContent`: fires before the component is released, while it still exists, so you can save its state.
 - `onDidContentChange`: fires after the component is created or released.
 
-For example, to create each panel's component the first time it is shown, and keep it after that:
+For example, to create each panel's component the first time it is shown, and keep it after that. Once the component exists the visibility listener is no longer needed, so it is disposed.
 
+<FrameworkSpecific framework='React'>
+```tsx
+import {
+    DockviewReact,
+    type DockviewReadyEvent,
+    type IDockviewPanel,
+} from 'dockview-react';
+
+function createWhenShown(panel: IDockviewPanel) {
+    if (panel.api.isVisible) {
+        panel.api.createContent();
+        return;
+    }
+    const disposable = panel.api.onDidVisibilityChange((event) => {
+        if (event.isVisible) {
+            disposable.dispose();
+            panel.api.createContent();
+        }
+    });
+}
+
+function onReady(event: DockviewReadyEvent) {
+    event.api.onDidAddPanel(createWhenShown);
+}
+
+<DockviewReact
+    defaultRenderer="always"
+    deferContent={() => true}
+    components={components}
+    onReady={onReady}
+/>;
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```vue
+<script setup lang="ts">
+import {
+    DockviewVue,
+    type DockviewReadyEvent,
+    type IDockviewPanel,
+} from 'dockview-vue';
+import MyPanel from './MyPanel.vue';
+
+function createWhenShown(panel: IDockviewPanel) {
+    if (panel.api.isVisible) {
+        panel.api.createContent();
+        return;
+    }
+    const disposable = panel.api.onDidVisibilityChange((event) => {
+        if (event.isVisible) {
+            disposable.dispose();
+            panel.api.createContent();
+        }
+    });
+}
+
+function onReady(event: DockviewReadyEvent) {
+    event.api.onDidAddPanel(createWhenShown);
+}
+
+const deferContent = () => true;
+</script>
+
+<template>
+    <DockviewVue
+        defaultRenderer="always"
+        :deferContent="deferContent"
+        :components="{ default: MyPanel }"
+        @ready="onReady"
+    />
+</template>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```ts
+import { Component } from '@angular/core';
+import type { DockviewReadyEvent, IDockviewPanel } from 'dockview-angular';
+
+@Component({
+    selector: 'app-root',
+    template: `
+        <dv-dockview
+            defaultRenderer="always"
+            [deferContent]="deferContent"
+            [components]="components"
+            (ready)="onReady($event)">
+        </dv-dockview>
+    `,
+})
+export class AppComponent {
+    components = { default: MyPanel };
+    deferContent = () => true;
+
+    onReady(event: DockviewReadyEvent) {
+        event.api.onDidAddPanel((panel) => this.createWhenShown(panel));
+    }
+
+    private createWhenShown(panel: IDockviewPanel) {
+        if (panel.api.isVisible) {
+            panel.api.createContent();
+            return;
+        }
+        const disposable = panel.api.onDidVisibilityChange((event) => {
+            if (event.isVisible) {
+                disposable.dispose();
+                panel.api.createContent();
+            }
+        });
+    }
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
 ```ts
 const api = createDockview(element, {
     defaultRenderer: 'always',
@@ -280,15 +396,19 @@ const api = createDockview(element, {
 });
 
 api.onDidAddPanel((panel) => {
-    const create = () => {
-        if (panel.api.isVisible) {
+    if (panel.api.isVisible) {
+        panel.api.createContent();
+        return;
+    }
+    const disposable = panel.api.onDidVisibilityChange((event) => {
+        if (event.isVisible) {
+            disposable.dispose();
             panel.api.createContent();
         }
-    };
-    create();
-    panel.api.onDidVisibilityChange(create);
+    });
 });
 ```
+</FrameworkSpecific>
 
 A released component's `dispose()` runs while its panel stays open, so a JavaScript renderer should remove the listeners it added to `panel.api` in `dispose()`.
 

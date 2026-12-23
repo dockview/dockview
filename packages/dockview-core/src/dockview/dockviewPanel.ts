@@ -29,10 +29,7 @@ export interface IDockviewPanel extends IDisposable, IPanel {
      */
     readonly isPinned: boolean;
     setPinned(pinned: boolean): void;
-    updateParentGroup(
-        group: DockviewGroupPanel,
-        options?: { skipSetActive?: boolean }
-    ): void;
+    updateParentGroup(group: DockviewGroupPanel): void;
     updateFromStateModel(state: GroupviewPanelState): void;
     init(params: IGroupPanelInitParameters): void;
     toJSON(): GroupviewPanelState;
@@ -155,7 +152,7 @@ export class DockviewPanel
                 api: this.api,
                 containerApi: this.containerApi,
             },
-            { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
+            { deferContent: this.accessor.shouldDeferContent(this) }
         );
     }
 
@@ -327,25 +324,11 @@ export class DockviewPanel
         // state.tabComponent;
     }
 
-    public updateParentGroup(
-        group: DockviewGroupPanel,
-        options?: { skipSetActive?: boolean }
-    ): void {
+    public updateParentGroup(group: DockviewGroupPanel): void {
         this._group = group;
         this.api.group = this._group;
-
-        const isPanelVisible = this._group.model.isPanelActive(this);
-        const isActive = this.group.api.isActive && isPanelVisible;
-
-        if (!options?.skipSetActive) {
-            if (this.api.isActive !== isActive) {
-                this.api._onDidActiveChange.fire({
-                    isActive: this.group.api.isActive && isPanelVisible,
-                });
-            }
-        }
-
-        // visibility is reported by `runEvents`, once the group has the panel
+        // active and visible state are reported by `runEvents`, once the
+        // group has the panel
     }
 
     /**
