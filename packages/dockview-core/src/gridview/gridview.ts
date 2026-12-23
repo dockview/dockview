@@ -11,7 +11,7 @@ import {
     type VisibilityDistribution,
     type SashSettings,
 } from '../splitview/splitview';
-import { tail } from '../array';
+import { sequenceEquals, tail } from '../array';
 import { LeafNode } from './leafNode';
 import { type AdoptedChild, BranchNode } from './branchNode';
 import { Node } from './types';
@@ -403,6 +403,24 @@ export interface MaximizedViewChanged {
     isMaximized: boolean;
 }
 
+/**
+ * The location of the leaf `json` maximises, if it names one: `deserialize`
+ * maximises only a leaf.
+ */
+function maximizedLeafLocation(
+    json: SerializedGridview<unknown>
+): number[] | undefined {
+    const location = json.maximizedNode?.location;
+    if (!location) {
+        return undefined;
+    }
+    let node: ISerializedNode | undefined = json.root;
+    for (const index of location) {
+        node = node?.type === 'branch' ? node.data[index] : undefined;
+    }
+    return node?.type === 'leaf' ? location : undefined;
+}
+
 export class Gridview implements IDisposable {
     readonly element: HTMLElement;
 
@@ -709,7 +727,8 @@ export class Gridview implements IDisposable {
             json.root as ISerializedBranchNode,
             orientation,
             deserializer,
-            height
+            height,
+            maximizedLeafLocation(json)
         );
 
         /**
@@ -731,17 +750,26 @@ export class Gridview implements IDisposable {
         }
     }
 
+    /**
+     * `maximized` is the location of the leaf that is maximised once the tree
+     * is built. Every other leaf's view is created hidden, so it doesn't
+     * report visible before the maximise hides it.
+     */
     private _deserialize(
         root: ISerializedBranchNode,
         orientation: Orientation,
         deserializer: IViewDeserializer,
-        orthogonalSize: number
+        orthogonalSize: number,
+        maximized: number[] | undefined
     ): void {
         this.root = this._deserializeNode(
             root,
             orientation,
             deserializer,
-            orthogonalSize
+            orthogonalSize,
+            root.size,
+            [],
+            maximized
         ) as BranchNode;
     }
 
@@ -750,7 +778,9 @@ export class Gridview implements IDisposable {
         orientation: Orientation,
         deserializer: IViewDeserializer,
         orthogonalSize: number,
-        size: number = node.size
+        size: number,
+        location: number[],
+        maximized: number[] | undefined
     ): Node {
         let result: Node;
         if (node.type === 'branch') {
@@ -763,23 +793,28 @@ export class Gridview implements IDisposable {
                 (child) => child.visible !== false
             ).length;
 
-            const children = serializedChildren.map((serializedChild) => {
-                const hidden = serializedChild.visible === false;
-                return {
-                    node: this._deserializeNode(
-                        serializedChild,
-                        orthogonal(orientation),
-                        deserializer,
-                        size,
-                        fromExtent(
-                            serializedChild.size,
-                            this.margin,
-                            hidden ? visibleCount + 1 : visibleCount
-                        )
-                    ),
-                    visible: (serializedChild as { visible: boolean }).visible,
-                } as INodeDescriptor;
-            });
+            const children = serializedChildren.map(
+                (serializedChild, index) => {
+                    const hidden = serializedChild.visible === false;
+                    return {
+                        node: this._deserializeNode(
+                            serializedChild,
+                            orthogonal(orientation),
+                            deserializer,
+                            size,
+                            fromExtent(
+                                serializedChild.size,
+                                this.margin,
+                                hidden ? visibleCount + 1 : visibleCount
+                            ),
+                            [...location, index],
+                            maximized
+                        ),
+                        visible: (serializedChild as { visible: boolean })
+                            .visible,
+                    } as INodeDescriptor;
+                }
+            );
 
             result = new BranchNode(
                 orientation,
@@ -794,9 +829,14 @@ export class Gridview implements IDisposable {
                 children
             );
         } else {
-            const view = deserializer.fromJSON(node);
-            if (typeof node.visible === 'boolean') {
-                view.setVisible?.(node.visible);
+            const hiddenByMaximize =
+                maximized !== undefined && !sequenceEquals(location, maximized);
+            const view = deserializer.fromJSON(
+                hiddenByMaximize ? { ...node, visible: false } : node
+            );
+            const visible = hiddenByMaximize ? false : node.visible;
+            if (typeof visible === 'boolean') {
+                view.setVisible?.(visible);
             }
 
             result = new LeafNode(view, orientation, orthogonalSize, size);

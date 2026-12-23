@@ -705,38 +705,8 @@ afterEach(() => {
 
 /** Cells that fail on the code as it is, by `state › operation`. */
 const knownFailures: Record<string, string> = {
-    'a grid group maximised › fromJSON with reuseExistingPanels':
-        'maximise restored after its groups open',
-    'a grid group maximised › undo then redo':
-        'maximise restored after its groups open',
-    'maximised with a floating group › fromJSON with reuseExistingPanels':
-        'maximise restored after its groups open',
-    'maximised with a floating group › undo then redo':
-        'maximise restored after its groups open',
-    'maximised with a popout group › fromJSON with reuseExistingPanels':
-        'maximise restored after its groups open',
-    'maximised with a popout group › undo then redo':
-        'maximise restored after its groups open',
-    'maximised with an edge group › fromJSON with reuseExistingPanels':
-        'maximise restored after its groups open',
-    'maximised with an edge group › undo then redo':
-        'maximise restored after its groups open',
-    'a restored layout with G1 maximised › fromJSON with reuseExistingPanels':
-        'maximise restored after its groups open',
-    'a restored layout with G1 maximised › undo then redo':
-        'maximise restored after its groups open',
     'a grid group hidden › move the group into the grid':
         'a moved hidden group is shown but reports hidden',
-    'a grid group maximised › fromJSON':
-        'maximise restored after its groups open',
-    'maximised with a floating group › fromJSON':
-        'maximise restored after its groups open',
-    'maximised with a popout group › fromJSON':
-        'maximise restored after its groups open',
-    'maximised with an edge group › fromJSON':
-        'maximise restored after its groups open',
-    'a restored layout with G1 maximised › fromJSON':
-        'maximise restored after its groups open',
 };
 
 describe.each(
