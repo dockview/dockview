@@ -414,7 +414,7 @@ function maximizedLeafLocation(
     if (!location) {
         return undefined;
     }
-    let node: ISerializedNode | undefined = json.root;
+    let node: ISerializedNode | undefined = json.root as ISerializedNode;
     for (const index of location) {
         node = node?.type === 'branch' ? node.data[index] : undefined;
     }
