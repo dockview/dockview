@@ -54,6 +54,7 @@ import {
     DockviewHeaderPosition,
     SmartGuidesOptions,
     isEdgeGroupEnabled,
+    EdgeGroupPinnedTabPosition,
     TabStripTarget,
 } from './options';
 import {
@@ -112,6 +113,7 @@ import { IEdgeGroupServiceHost } from './edgeGroupService';
 import {
     IKeyboardNavigationHost,
     IAdvancedDnDHost,
+    EdgeGroupTitleBar,
     IAutoHideEdgeGroupHost,
     IContextMenuHost,
     IContextMenuService,
@@ -632,6 +634,14 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
         value: boolean | undefined
     ): void;
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition;
+    setEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void;
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel>;
     readonly overlayRoot: HTMLElement;
     getEdgeGroupExpandedSize(position: EdgeGroupPosition): number;
     // layout history (undo / redo)
@@ -935,6 +945,11 @@ export class DockviewComponent
         new Emitter<DockviewGroupPanel>();
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel> =
         this._onDidEdgeGroupAutoHideChange.event;
+
+    private readonly _onDidEdgeGroupPinnedTabPositionChange =
+        new Emitter<DockviewGroupPanel>();
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel> =
+        this._onDidEdgeGroupPinnedTabPositionChange.event;
 
     protected readonly _onDidAddGroup = new Emitter<DockviewGroupPanel>();
     readonly onDidAddGroup: Event<DockviewGroupPanel> =
@@ -1995,6 +2010,7 @@ export class DockviewComponent
             this._onDidAddGroup,
             this._onDidRemoveGroup,
             this._onDidEdgeGroupAutoHideChange,
+            this._onDidEdgeGroupPinnedTabPositionChange,
             this._onDidActiveGroupChange,
             this._onUnhandledDragOver,
             this._onDidMaximizedGroupChange,
@@ -3697,6 +3713,9 @@ export class DockviewComponent
             if (options.autoReveal !== undefined) {
                 service.setAutoReveal(group, options.autoReveal);
             }
+            if (options.pinnedTabPosition !== undefined) {
+                service.setPinnedTabPosition(group, options.pinnedTabPosition);
+            }
             this._onDidAddGroup.fire(group);
 
             const host: IEdgeGroupHost = {
@@ -3996,6 +4015,20 @@ export class DockviewComponent
         }
     }
 
+    /** Mount or remove a pinned edge group's title bar (called by the
+     *  auto-hide service). Mounts only on an edge group; removal always
+     *  applies, as a removed edge group is torn down after it leaves the
+     *  service. */
+    setEdgeGroupTitleBar(
+        group: DockviewGroupPanel,
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
+    ): void {
+        if (!bar || this._edgeGroupService?.includes(group)) {
+            group.model.setTitleBar(bar, options);
+        }
+    }
+
     /**
      * Resolve whether an edge group should behave as an auto-hide (pinnable)
      * tool window: the per-group flag when set, otherwise the per-edge
@@ -4026,8 +4059,46 @@ export class DockviewComponent
         if (!service?.includes(group)) {
             return;
         }
+        const changed = service.isAutoHide(group) !== value;
         service.setAutoHide(group, value);
         this._onDidEdgeGroupAutoHideChange.fire(group);
+        if (changed) {
+            this.fireLayoutChange('edgeGroupSettings');
+        }
+    }
+
+    /**
+     * Where a pinned auto-hide edge group puts its tabs: the per-group
+     * setting, else `edgeGroupPeek.pinnedTabPosition`, else `'bottom'`.
+     */
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition {
+        return (
+            this._edgeGroupService?.getPinnedTabPosition(group) ??
+            this.options.edgeGroupPeek?.pinnedTabPosition ??
+            'bottom'
+        );
+    }
+
+    /**
+     * Set (or clear, via `undefined`) the per-group pinned tab position and
+     * notify the auto-hide module so it can move a pinned group's tabs.
+     */
+    setEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel,
+        value: EdgeGroupPinnedTabPosition | undefined
+    ): void {
+        const service = this._edgeGroupService;
+        if (!service?.includes(group)) {
+            return;
+        }
+        if (service.getPinnedTabPosition(group) === value) {
+            return;
+        }
+        service.setPinnedTabPosition(group, value);
+        this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     private updateDragAndDropState(): void {
@@ -4212,6 +4283,11 @@ export class DockviewComponent
             const autoHide = this._edgeGroupService.isAutoHide(group);
             if (autoHide !== undefined) {
                 entry.autoHide = autoHide;
+            }
+            const pinnedTabPosition =
+                this._edgeGroupService.getPinnedTabPosition(group);
+            if (pinnedTabPosition !== undefined) {
+                entry.pinnedTabPosition = pinnedTabPosition;
             }
         }
 
@@ -4766,6 +4842,11 @@ export class DockviewComponent
             return;
         }
 
+        // Groups whose pinned tab position the restore changes. Reported once
+        // their collapse state is restored, so a group the restore collapses
+        // doesn't move its tabs first.
+        const movedTabs: DockviewGroupPanel[] = [];
+
         // Auto-create edge groups for positions in the serialized state that
         // don't already have a group registered (e.g. when fromJSON is called
         // before the user has called addEdgeGroup).
@@ -4776,7 +4857,39 @@ export class DockviewComponent
             'right',
         ] as EdgeGroupPosition[]) {
             const fixedData = edgeGroups[_position];
-            if (fixedData && !edgeService.has(_position)) {
+            if (!fixedData) {
+                continue;
+            }
+            const existingGroup = edgeService.get(_position);
+            if (existingGroup) {
+                // It takes its auto-hide flag and pinned tab position from the
+                // saved layout, where a missing value clears its own setting so
+                // it follows the option. Its `autoReveal` and size limits are
+                // its own and are left alone.
+                // The tab position goes first, so a group that starts to
+                // auto-hide here docks with the saved one. Both ping
+                // `edgeGroupSettings`; the tab position's own event waits for
+                // the restored collapse state below.
+                if (
+                    edgeService.getPinnedTabPosition(existingGroup) !==
+                    fixedData.pinnedTabPosition
+                ) {
+                    edgeService.setPinnedTabPosition(
+                        existingGroup,
+                        fixedData.pinnedTabPosition
+                    );
+                    movedTabs.push(existingGroup);
+                    this.fireLayoutChange('edgeGroupSettings');
+                }
+                if (
+                    edgeService.isAutoHide(existingGroup) !== fixedData.autoHide
+                ) {
+                    this.setEdgeGroupAutoHide(
+                        existingGroup,
+                        fixedData.autoHide
+                    );
+                }
+            } else {
                 const groupState = fixedData.group as
                     | GroupPanelViewState
                     | undefined;
@@ -4791,6 +4904,7 @@ export class DockviewComponent
                     id,
                     autoReveal: fixedData.autoReveal,
                     autoHide: fixedData.autoHide,
+                    pinnedTabPosition: fixedData.pinnedTabPosition,
                     // Restore the per-group geometry constraints; without these
                     // the auto-created group reverts to defaults (maximumSize
                     // Infinity, minimumSize collapsedSize+50).
@@ -4804,6 +4918,9 @@ export class DockviewComponent
         // before the panels open, so the active panel of a collapsed group
         // never reports visible
         this.applyEdgeShellState(edgeGroups);
+        for (const group of movedTabs) {
+            this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
+        }
 
         // Restore panel contents of edge groups
         for (const [position, edgeGroup] of edgeService.entries()) {

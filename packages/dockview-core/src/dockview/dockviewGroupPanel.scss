@@ -45,6 +45,56 @@
     }
 }
 
+// A pinned auto-hide edge group (a tool window). The auto-hide module mounts
+// a title bar as a third child; the grid puts it above the content whichever
+// side the tabs are on, and across a side rail.
+.dv-groupview.dv-edge-tool-window {
+    display: grid;
+    // Rows for a side rail and the column for a top or bottom header; each
+    // position below sets the other axis.
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+
+    > .dv-groupview-title-bar {
+        grid-area: bar;
+        // The group's own rounding clips the outer corners. The peek's
+        // rounding would cut notches where the bar sits below a top strip.
+        border-radius: 0;
+    }
+
+    > .dv-tabs-and-actions-container {
+        grid-area: tabs;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    > .dv-content-container {
+        grid-area: content;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    &.dv-groupview-header-top {
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas: 'tabs' 'bar' 'content';
+    }
+
+    &.dv-groupview-header-bottom {
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas: 'bar' 'content' 'tabs';
+    }
+
+    &.dv-groupview-header-left {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: 'bar bar' 'tabs content';
+    }
+
+    &.dv-groupview-header-right {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'bar bar' 'content tabs';
+    }
+}
+
 // A content area rounded on its own, inside the group's corners. Not scoped
 // to `.dv-groupview`: the auto-hide peek reparents the content container.
 .dv-content-container {
