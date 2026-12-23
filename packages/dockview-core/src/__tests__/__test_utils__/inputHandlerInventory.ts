@@ -64,6 +64,12 @@ export const INPUT_HELPERS: readonly string[] = [
     '.createDragSource(',
     '.createDropTarget(',
     '.createDropForwarder(',
+    // dnd/droptarget.ts: a drop target, through its DragAndDropObserver
+    'new Droptarget(',
+    // dockview/components/titlebar/groupDragSource.ts: a group drag source
+    'new GroupDragSource(',
+    // dockviewComponent.ts: an edge drop target, through .createDropTarget(
+    '.createEdgeDropTarget(',
     // dnd/dnd.ts and dnd/dropForwarder.ts
     'new DragAndDropObserver(',
     'new Html5DropForwarder(',
@@ -78,6 +84,9 @@ export const INPUT_HELPERS: readonly string[] = [
     // dom.ts: focus and blur; selectstart during a drag
     'trackFocus(',
     'disableTextSelection(',
+    // enterprise shadowDom.ts: listeners on each document and shadow root
+    'bindDocumentListeners(',
+    'bindShadowRootListeners(',
 ];
 
 /** Why an occurrence of an input event name is not a row. */

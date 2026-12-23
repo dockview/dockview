@@ -39,6 +39,9 @@ export interface OptionVariant {
     readonly expect: 'acts' | 'blocks';
 }
 
+/** A lock a locked cell applies: the layout's, or the group's (`true` or `'no-drop-target'`). */
+export type Lock = 'layout' | 'group' | 'no-drop-target';
+
 export interface Row {
     readonly id: string;
     /** The event the handler listens for. */
@@ -62,6 +65,12 @@ export interface Row {
     readonly editable: Expectation;
     /** (3) The layout or the group is locked. */
     readonly locked: Expectation;
+    /**
+     * (3) The locks the `locked` cells apply, when only some of them govern
+     * the handler (the layout lock disables sashes, a group lock does not);
+     * all of them by default.
+     */
+    readonly locks?: readonly Lock[];
     /** (4) `tabCloseGestures`; `defaults` restores the row's options. */
     readonly options:
         | NotApplicable
@@ -116,24 +125,29 @@ function expectOutcome(scene: Scene, pinned: boolean): void {
     }
 }
 
-const LOCKS: ReadonlyArray<[string, (scene: Scene, on: boolean) => void]> = [
+const LOCKS: ReadonlyArray<
+    [string, (scene: Scene, on: boolean) => void, Lock]
+> = [
     [
         'layout locked',
         (scene, on) => {
             present(scene.dockview).locked = on;
         },
+        'layout',
     ],
     [
         'group locked',
         (scene, on) => {
             present(scene.group).locked = on;
         },
+        'group',
     ],
     [
         "group locked 'no-drop-target'",
         (scene, on) => {
             present(scene.group).locked = on ? 'no-drop-target' : false;
         },
+        'no-drop-target',
     ],
 ];
 
@@ -236,7 +250,15 @@ export function runInputHandlerTable(rows: readonly Row[]): void {
         const { locked } = row;
         if (locked === 'blocks' || isPinned(locked)) {
             const pinned = isPinned(locked);
-            test.each(LOCKS)(
+            const locks = LOCKS.filter(
+                ([, , key]) => !row.locks || row.locks.includes(key)
+            ).map(
+                ([name, lock]): [
+                    string,
+                    (scene: Scene, on: boolean) => void,
+                ] => [name, lock]
+            );
+            test.each(locks)(
                 pinned
                     ? `(3) %s: acts (${reasonOf(locked)})`
                     : '(3) %s: does nothing',

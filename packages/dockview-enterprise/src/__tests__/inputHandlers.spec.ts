@@ -197,6 +197,11 @@ function floatScene() {
     return { dockview, float };
 }
 
+/** The row tab a middle-click closes; a host vetoes on the tab element (tabs.mdx). */
+function closingRowTab(): HTMLElement {
+    return present(document.querySelector<HTMLElement>('.dv-pinned-tab'));
+}
+
 const NOT_KEYBOARD = {
     na: 'a pointer gesture; text field focus applies to keys',
 };
@@ -349,6 +354,31 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'pinned row unpin button click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group, rowTab } = pinnedRowScene();
+            const a = present(dockview.getGroupPanel('a'));
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            rowTab().querySelector<HTMLElement>(
+                                '.dv-pinned-tab-unpin'
+                            )
+                        )
+                    ),
+                acted: () => !a.api.isPinned,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'pinned row middle-click close',
         event: 'auxclick',
         setup(): Scene {
@@ -361,6 +391,7 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        vetoTarget: closingRowTab,
         editable: NOT_KEYBOARD,
         locked: 'blocks',
         options: {
@@ -638,6 +669,9 @@ const ROWS: Row[] = [
         setup(): Scene {
             const { dockview, g1 } = twoGroups({ keyboardNavigation: true });
             fireEvent.keyDown(tab('p1'), { key: 'm', ctrlKey: true });
+            if (!moving()) {
+                throw new Error('expected a keyboard move');
+            }
             return {
                 dockview,
                 group: g1,
@@ -668,6 +702,17 @@ const IN_GESTURE = out('listens only while a drag is in progress');
  */
 const NOT_A_LISTENER = out('not a listener');
 const FOCUS_TRACKING = out('focus tracking; focus events cannot be cancelled');
+/** The keydown listeners `bindDocumentListeners(` adds for the keymap. */
+const KEYMAP = [
+    'keymap shortcut (nextTab)',
+    'keymap F6 (focusNextGroup)',
+    'floating group Escape returns focus',
+    'floating group Tab trap',
+];
+const KEYBOARD_MOVE = [
+    'keyboard move start (dock key)',
+    'keyboard move keys (Escape cancels)',
+];
 
 const INVENTORY: Inventory = {
     'autoHideEdgeGroupService.ts': {
@@ -682,7 +727,9 @@ const INVENTORY: Inventory = {
         ],
     },
     'pinnedTabsService.ts': {
-        click: ['pinned row click activates'],
+        click: [
+            ['pinned row click activates', 'pinned row unpin button click'],
+        ],
         auxclick: ['pinned row middle-click close'],
         mousedown: ['pinned row middle-button mousedown'],
         dragstart: [DND],
@@ -705,14 +752,12 @@ const INVENTORY: Inventory = {
             'floating group Tab trap',
         ],
         focusin: [FOCUS_TRACKING, FOCUS_TRACKING],
+        'bindDocumentListeners(': [KEYMAP],
+        'bindShadowRootListeners(': [FOCUS_TRACKING],
     },
     'keyboardDockingService.ts': {
-        keydown: [
-            [
-                'keyboard move start (dock key)',
-                'keyboard move keys (Escape cancels)',
-            ],
-        ],
+        keydown: [KEYBOARD_MOVE],
+        'bindDocumentListeners(': [KEYBOARD_MOVE],
     },
     'dndCompassService.ts': {
         drop: [IN_GESTURE],
@@ -728,6 +773,7 @@ const INVENTORY: Inventory = {
         pointerup: [IN_GESTURE, IN_GESTURE],
         pointercancel: [IN_GESTURE],
         drag: [NOT_A_LISTENER],
+        '.createEdgeDropTarget(': [DND],
     },
 };
 

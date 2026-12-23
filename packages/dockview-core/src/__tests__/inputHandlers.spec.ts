@@ -234,8 +234,24 @@ function sash(dockview: DockviewComponent): HTMLElement {
     );
 }
 
+/**
+ * Whether a browser would send pointer events to `sash`: a disabled
+ * splitview (a locked layout) sets `pointer-events: none` on its sashes
+ * (splitview.scss), which jsdom does not apply.
+ */
+function hitTestable(sash: HTMLElement): boolean {
+    return (
+        sash.parentElement?.parentElement?.classList.contains(
+            'dv-splitview-disabled'
+        ) !== true
+    );
+}
+
 function sashDrag(el: HTMLElement, beforeRelease?: () => void): void {
     const doc = el.ownerDocument;
+    if (!hitTestable(el)) {
+        return;
+    }
     fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 500 });
     fireEvent.pointerMove(doc, { pointerId: 1, clientX: 400 });
     beforeRelease?.();
@@ -944,9 +960,9 @@ const ROWS: Row[] = [
             open: 'a prevented pointerdown still starts a resize; sashes are not in the documented list',
         },
         editable: NOT_KEYBOARD,
-        locked: {
-            na: 'not a close gesture (a locked layout disables sashes, covered by the splitview specs)',
-        },
+        // the listener does not check: the sash takes no pointer events
+        locked: 'blocks',
+        locks: ['layout'],
         options: NOT_CLOSE_OPTION,
     },
     {
@@ -967,7 +983,45 @@ const ROWS: Row[] = [
             open: 'a prevented dblclick still evens the neighbours; sashes are not in the documented list',
         },
         editable: NOT_KEYBOARD,
-        locked: NOT_CLOSE,
+        locked: 'blocks',
+        locks: ['layout'],
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'sash touch double tap',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups();
+            g1.api.setSize({ width: 300 });
+            const start = g1.api.width;
+            return {
+                dockview,
+                group: g1,
+                fire: () => {
+                    const el = sash(dockview);
+                    for (let i = 0; i < 2; i++) {
+                        fireEvent.pointerDown(el, {
+                            pointerId: 1,
+                            pointerType: 'touch',
+                            button: 0,
+                            clientX: 300,
+                        });
+                        fireEvent.pointerUp(el.ownerDocument, {
+                            pointerId: 1,
+                            pointerType: 'touch',
+                            clientX: 300,
+                        });
+                    }
+                },
+                acted: () => g1.api.width !== start,
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown still evens the neighbours, as a prevented dblclick does',
+        },
+        editable: NOT_KEYBOARD,
+        locked: 'blocks',
+        locks: ['layout'],
         options: NOT_CLOSE_OPTION,
     },
     {
@@ -1049,14 +1103,23 @@ const ROWS: Row[] = [
         id: 'floating group resize handle',
         event: 'pointerdown',
         setup(): Scene {
-            const { cut } = overlay();
+            const dockview = mount();
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            const p2 = dockview.addPanel({
+                id: 'p2',
+                component: 'default',
+                floating: true,
+            });
+            const floating = present(dockview.floatingGroups[0]);
             let changes = 0;
-            cut.onDidChange(() => changes++);
+            floating.overlay.onDidChange(() => changes++);
             return {
+                dockview,
+                group: p2.group,
                 fire: () => {
                     fireEvent.pointerDown(
                         present(
-                            cut.element.querySelector<HTMLElement>(
+                            floating.overlay.element.querySelector<HTMLElement>(
                                 '.dv-resize-handle-right'
                             )
                         ),
@@ -1072,7 +1135,10 @@ const ROWS: Row[] = [
             open: 'a prevented pointerdown still starts a resize, like a sash',
         },
         editable: NOT_KEYBOARD,
-        locked: NOT_CLOSE,
+        locked: {
+            open: "a locked layout still resizes a float from its edges: locked.mdx names 'the handles that resize ... floating groups', which reads as covering them, but the overlay's handles do not check the lock (the float's inner sashes do)",
+        },
+        locks: ['layout'],
         options: NOT_CLOSE_OPTION,
     },
     {
@@ -1130,19 +1196,23 @@ const ROWS: Row[] = [
                 scrollbar.dispose();
                 scrollbar.element.remove();
             });
+            let dragging = false;
             return {
-                fire: () =>
+                fire: () => {
                     fireEvent.pointerDown(
                         present(
                             scrollbar.element.querySelector<HTMLElement>(
                                 '.dv-scrollbar'
                             )
                         )
-                    ),
-                acted: () =>
-                    scrollbar.element.classList.contains(
+                    );
+                    dragging = scrollbar.element.classList.contains(
                         'dv-scrollable-scrolling'
-                    ),
+                    );
+                    // ends the drag, so it leaves no document listeners
+                    fireEvent.pointerUp(document);
+                },
+                acted: () => dragging,
             };
         },
         veto: {
@@ -1218,6 +1288,9 @@ const ROWS: Row[] = [
             cleanups.push(() => now.mockRestore());
             const { dockview, group } = twoTabs(TAB_MENU);
             fireEvent.contextMenu(tab(dockview, 'p1'));
+            if (!menuOpen()) {
+                throw new Error('expected the menu to open');
+            }
             // past the grace period after opening
             now.mockReturnValue(1000);
             return {
@@ -1388,7 +1461,12 @@ const FOCUS_OUT = out(
     'focus-out dismissal; the createDismissableLayer( call sites that turn it on carry its rows'
 );
 const FORWARDS = out('forwards the event to the app');
-const SASHES = ['sash drag', 'sash double-click', 'sash drag Escape cancels'];
+const SASHES = [
+    'sash drag',
+    'sash double-click',
+    'sash touch double tap',
+    'sash drag Escape cancels',
+];
 const SAME_DRAG_SOURCE = out(
     "the backend drag source the 'tab HTML5 dragstart' and 'tab pointer drag' rows cover; drags are vetoed through onWillDragPanel and onWillDragGroup (events.mdx)"
 );
@@ -1441,6 +1519,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/components/titlebar/voidContainer.ts': {
         pointerdown: ['header space pointerdown activates', SHIFT_MARKER],
+        'new GroupDragSource(': [SAME_DRAG_SOURCE],
         '.createDropTarget(': [DND, DND],
     },
     'dockview/components/titlebar/tabsContainer.ts': {
@@ -1454,6 +1533,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/components/titlebar/floatingTitleBar.ts': {
         pointerdown: ['floating title bar pointerdown activates', SHIFT_MARKER],
+        'new GroupDragSource(': [SAME_DRAG_SOURCE],
     },
     'dockview/dockviewGroupPanelModel.ts': {
         pointerdown: ['watermark pointerdown activates'],
@@ -1486,6 +1566,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/components/panel/content.ts': {
         '.createDropTarget(': [DND],
+        'new Droptarget(': [DND],
         'trackFocus(': [FOCUS_TRACKING],
     },
     'gridview/basePanelView.ts': {
@@ -1518,7 +1599,7 @@ const INVENTORY: Inventory = {
         click: ['paneview header click'],
     },
     'splitview/splitview.ts': {
-        pointerdown: ['sash drag'],
+        pointerdown: [['sash drag', 'sash touch double tap']],
         dblclick: ['sash double-click'],
         keydown: ['sash drag Escape cancels'],
         pointermove: [IN_GESTURE],
@@ -1565,6 +1646,7 @@ const INVENTORY: Inventory = {
         'new PointerDragSource(': ['tab pointer drag'],
         'new Html5DropForwarder(': [DND],
         'new PointerDropForwarder(': [DND],
+        'new Droptarget(': [DND],
     },
     'dnd/pointer/pointerDragSource.ts': {
         pointerdown: ['tab pointer drag'],
