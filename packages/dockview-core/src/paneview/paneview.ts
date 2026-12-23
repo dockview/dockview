@@ -75,16 +75,15 @@ export class Paneview extends CompositeDisposable implements IDisposable {
 
         container.appendChild(this.element);
 
-        const settings = sashSettings ?? { disableSashDoubleClick: false };
-        settings.skipFixedSashNeighbours = true;
         this.splitview = new Splitview(
             this.element,
             {
                 orientation: this._orientation,
                 proportionalLayout: false,
                 descriptor: options.descriptor,
+                skipFixedSashNeighbours: true,
             },
-            settings
+            sashSettings
         );
 
         // if we've added views from the descriptor we need to

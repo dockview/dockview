@@ -1,5 +1,6 @@
 import {
     Classnames,
+    DoubleTapTracker,
     addStyles,
     disableIframePointEvents,
     disableTextSelection,
@@ -1161,5 +1162,79 @@ describe('isTabKeyTarget', () => {
 
         expect(targetIsTab(input)).toBe(false);
         expect(targetIsTab(other)).toBe(false);
+    });
+});
+
+describe('DoubleTapTracker', () => {
+    function down(pointerType: string, clientX = 0, clientY = 0): PointerEvent {
+        const event = new MouseEvent('pointerdown', { clientX, clientY });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        return event as PointerEvent;
+    }
+
+    let now = 0;
+    beforeEach(() => {
+        now = 1000;
+        jest.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('two close touch or pen taps on one target are a double tap', () => {
+        const target = document.createElement('div');
+        for (const pointerType of ['touch', 'pen']) {
+            const taps = new DoubleTapTracker();
+            expect(taps.tap(target, down(pointerType))).toBe(false);
+            now += DoubleTapTracker.TIME;
+            expect(taps.tap(target, down(pointerType, 6, 8))).toBe(true);
+            // the double tap is used up: a third tap starts afresh
+            expect(taps.tap(target, down(pointerType, 6, 8))).toBe(false);
+        }
+    });
+
+    test('mouse presses are ignored', () => {
+        const target = document.createElement('div');
+        const taps = new DoubleTapTracker();
+        expect(taps.tap(target, down('touch'))).toBe(false);
+        expect(taps.tap(target, down('mouse'))).toBe(false);
+        expect(taps.tap(target, down('touch'))).toBe(true);
+    });
+
+    test('taps too far apart in time, space or target are not', () => {
+        const a = document.createElement('div');
+        const b = document.createElement('div');
+
+        const late = new DoubleTapTracker();
+        late.tap(a, down('touch'));
+        now += DoubleTapTracker.TIME + 1;
+        expect(late.tap(a, down('touch'))).toBe(false);
+
+        const far = new DoubleTapTracker();
+        far.tap(a, down('touch'));
+        expect(far.tap(a, down('touch', DoubleTapTracker.DISTANCE + 1))).toBe(
+            false
+        );
+
+        const other = new DoubleTapTracker();
+        other.tap(a, down('touch'));
+        expect(other.tap(b, down('touch'))).toBe(false);
+    });
+
+    test('reset forgets the last tap, or only a tap on the given target', () => {
+        const a = document.createElement('div');
+        const b = document.createElement('div');
+        const taps = new DoubleTapTracker();
+
+        taps.tap(a, down('touch'));
+        taps.reset(b);
+        expect(taps.tap(a, down('touch'))).toBe(true);
+
+        taps.tap(a, down('touch'));
+        taps.reset(a);
+        expect(taps.tap(a, down('touch'))).toBe(false);
+
+        taps.reset();
+        expect(taps.tap(a, down('touch'))).toBe(false);
     });
 });

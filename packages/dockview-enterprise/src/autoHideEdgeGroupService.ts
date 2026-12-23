@@ -14,7 +14,9 @@ import {
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
     IAutoHideEdgeGroupService,
+    type Box,
     type DockviewModule,
+    type Size,
 } from 'dockview';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
@@ -161,7 +163,9 @@ class EdgeGroupController extends CompositeDisposable {
             // (a window resize closes the peek instead). This fires before the
             // group lays out its content, which then uses the new peek size.
             this.group.api.onDidDimensionsChange(() => {
-                if (this._peek) {
+                // an expanding group is docked: the collapse change that
+                // follows closes the peek
+                if (this._peek && this.group.api.isCollapsed()) {
                     this._positionOverlay();
                     this._syncOverlay();
                 }
@@ -581,10 +585,7 @@ class EdgeGroupController extends CompositeDisposable {
             return;
         }
         const bar = Math.min(TITLEBAR_HEIGHT, box.height);
-        const set = (
-            el: HTMLElement,
-            b: { left: number; top: number; width: number; height: number }
-        ): void => {
+        const set = (el: HTMLElement, b: Box): void => {
             el.style.left = `${b.left}px`;
             el.style.top = `${b.top}px`;
             el.style.width = `${b.width}px`;
@@ -603,9 +604,7 @@ class EdgeGroupController extends CompositeDisposable {
 
     /** The peek's box in overlay-root coordinates: the expanded size, out
      *  from the strip's inner edge and along its length. */
-    private _peekBox():
-        | { left: number; top: number; width: number; height: number }
-        | undefined {
+    private _peekBox(): Box | undefined {
         const position = this._position;
         if (!position) {
             return undefined;
@@ -652,7 +651,7 @@ class EdgeGroupController extends CompositeDisposable {
      *  peek switches to, draws at the size it is shown at. Core keeps it
      *  until `_closePeek` clears it. A peek with no room leaves the strip
      *  size in place. */
-    private _applyPeekSize(box: { width: number; height: number }): void {
+    private _applyPeekSize(box: Size): void {
         const width = box.width;
         const height = box.height - Math.min(TITLEBAR_HEIGHT, box.height);
         this.host.setEdgeGroupPeekSize(
@@ -772,10 +771,11 @@ class EdgeGroupController extends CompositeDisposable {
         this._closePeek();
     }
 
-    /** Re-dock: restore content, then expand (pin) the group via the host. */
+    /** Re-dock: expand (pin) the group via the host. The collapse change
+     *  closes any peek once the group is docked, so the panel stays visible
+     *  and is not laid out at the strip size in between. */
     pin(): void {
         const title = this._peek?.panel.title ?? this.group.activePanel?.title;
-        this._closePeek();
         this.host.setEdgeGroupCollapsed(this.group, false);
         if (title) {
             this.host.announce(`${title} pinned`);
