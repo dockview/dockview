@@ -13,6 +13,7 @@ import {
     removeClasses,
     toggleClass,
     watchElementResize,
+    isNestedControl,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -1125,6 +1126,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     return;
                 }
                 if (this.group.api.location.type !== 'edge') {
+                    return;
+                }
+                // A control inside the tab handles its own click.
+                if (isNestedControl(event.target, tab.element)) {
                     return;
                 }
                 if (this.group.activePanel === panel) {

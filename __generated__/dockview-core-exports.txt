@@ -361,6 +361,7 @@ isEditableEvent
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
+isNestedControl
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
 isTabKeyTarget

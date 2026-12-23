@@ -267,6 +267,7 @@ export {
     findRelativeZIndexParent,
     getActiveElement,
     isEditableEvent,
+    isNestedControl,
     isTabKeyTarget,
     prefersReducedMotion,
     resolveOpaqueBackground,

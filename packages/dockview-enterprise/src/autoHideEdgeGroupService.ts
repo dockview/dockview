@@ -9,6 +9,7 @@ import {
     createDismissableLayer,
     createPinButton,
     getActiveElement,
+    isNestedControl,
     isTabKeyTarget,
     prefersReducedMotion,
     resolveOpaqueBackground,
@@ -95,7 +96,9 @@ class EdgeGroupController extends CompositeDisposable {
             // A control inside the tab (the close button, a <button> in a
             // custom renderer) handles its own click. Peeking would
             // preventDefault it, and the close would never run.
-            if (this._isTabControl(target)) {
+            const tab =
+                target instanceof Element ? target.closest('.dv-tab') : null;
+            if (tab && isNestedControl(target, tab)) {
                 return;
             }
             e.preventDefault();
@@ -265,32 +268,6 @@ class EdgeGroupController extends CompositeDisposable {
         return this.group.model.getPanelForTab(target);
     }
 
-    /** Whether `target` is an interactive control nested inside a strip tab's
-     *  content. A control that wraps the whole content (a tab renderer whose
-     *  root is a `<button>`) is the tab itself, so a click on it still peeks. */
-    private _isTabControl(target: EventTarget | null): boolean {
-        if (!(target instanceof Element)) {
-            return false;
-        }
-        const control = target.closest(
-            'button, a[href], input, select, textarea, [role="button"]'
-        );
-        const tab = target.closest('.dv-tab');
-        if (!control || !tab || control === tab || !tab.contains(control)) {
-            return false;
-        }
-        // Climb to the renderer root (the tab's child). Any wrapper on the way
-        // that holds something besides the control means it is nested.
-        let node: Element = control;
-        while (node.parentElement && node.parentElement !== tab) {
-            if (node.parentElement.childElementCount > 1) {
-                return true;
-            }
-            node = node.parentElement;
-        }
-        return false;
-    }
-
     /** Click/activate a tab: hide if it's the peeked one, switch if a different
      *  one is peeked, else open it. */
     private _toggle(panel: IDockviewPanel): void {
@@ -329,26 +306,19 @@ class EdgeGroupController extends CompositeDisposable {
         titleEl.textContent = opts.title;
         bar.appendChild(titleEl);
 
-        const mk = (
-            cls: string,
-            icon: SVGElement,
-            label: string,
-            onClick: () => void
-        ): void => {
-            const btn = doc.createElement('button');
-            btn.className = cls;
-            btn.type = 'button';
-            btn.title = label;
-            btn.setAttribute('aria-label', label);
-            // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
-            // tab close button. Cosmetics (incl. the hover background) are owned
-            // by the stylesheet; inline styles here would beat its `:hover`.
-            icon.setAttribute('aria-hidden', 'true');
-            btn.appendChild(icon);
-            btn.addEventListener('click', onClick);
-            bar.appendChild(btn);
-        };
-        mk('dv-edge-peek-pin', createPinButton(), opts.pinLabel, opts.onPin);
+        const pin = doc.createElement('button');
+        pin.className = 'dv-edge-peek-pin';
+        pin.type = 'button';
+        pin.title = opts.pinLabel;
+        pin.setAttribute('aria-label', opts.pinLabel);
+        // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
+        // tab close button. Cosmetics (incl. the hover background) are owned
+        // by the stylesheet; inline styles here would beat its `:hover`.
+        const icon = createPinButton();
+        icon.setAttribute('aria-hidden', 'true');
+        pin.appendChild(icon);
+        pin.addEventListener('click', opts.onPin);
+        bar.appendChild(pin);
         return { element: bar, title: titleEl };
     }
 
