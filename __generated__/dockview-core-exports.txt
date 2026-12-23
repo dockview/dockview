@@ -179,6 +179,7 @@ IKeyboardNavigationHost
 IKeyboardNavigationService
 ILayoutHistoryHost
 ILayoutHistoryService
+ILazyRenderingHost
 IMultiRowTabsHost
 IMultiRowTabsService
 INodeDescriptor
@@ -218,6 +219,7 @@ LayoutHistoryChangeEvent
 LayoutHistoryKind
 LayoutHistoryOptions
 LayoutPriority
+LazyRenderingOptions
 LiveRegionEvent
 LiveRegionModule
 LocalSelectionTransfer
