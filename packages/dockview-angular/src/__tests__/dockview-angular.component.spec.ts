@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ApplicationRef, Component, DebugElement } from '@angular/core';
+import {
+    ApplicationRef,
+    Component,
+    DebugElement,
+    ViewChild,
+} from '@angular/core';
 import { By } from '@angular/platform-browser';
 
 import { DockviewAngularComponent } from '../lib/dockview/dockview-angular.component';
-import { DockviewApi } from 'dockview';
+import { DockviewApi, type DockviewOptions } from 'dockview';
 import { setupTestBed, getTestComponents } from './__test_utils__/test-helpers';
 
 describe('DockviewAngularComponent', () => {
@@ -171,6 +176,83 @@ describe('DockviewAngularComponent', () => {
             api.addPanel({ id: 'p-added', component: 'added-later' })
         ).not.toThrow();
         expect(api.getPanel('p-added')).toBeDefined();
+    });
+});
+
+@Component({
+    standalone: true,
+    imports: [DockviewAngularComponent],
+    template: `
+        <dv-dockview
+            [components]="components"
+            [autoHideEdgeGroups]="autoHideEdgeGroups"
+            [dockToEdgeGroups]="dockToEdgeGroups"
+            [edgeGroupPeek]="edgeGroupPeek"
+            [layoutHistory]="layoutHistory"
+            [keyboardNavigation]="keyboardNavigation"
+            [announcements]="announcements"
+            [messages]="messages"
+            [floatingGroupDragHandle]="floatingGroupDragHandle"
+            [floatingGroupBounds]="floatingGroupBounds"
+        ></dv-dockview>
+    `,
+})
+class DockviewHostComponent {
+    @ViewChild(DockviewAngularComponent, { static: true })
+    dockview!: DockviewAngularComponent;
+    components = getTestComponents();
+    autoHideEdgeGroups: DockviewOptions['autoHideEdgeGroups'] = { left: true };
+    dockToEdgeGroups: DockviewOptions['dockToEdgeGroups'] = true;
+    edgeGroupPeek: DockviewOptions['edgeGroupPeek'] = { animate: false };
+    layoutHistory: DockviewOptions['layoutHistory'] = { enabled: true };
+    keyboardNavigation: DockviewOptions['keyboardNavigation'] = false;
+    announcements: DockviewOptions['announcements'] = false;
+    messages: DockviewOptions['messages'] = {};
+    floatingGroupDragHandle: DockviewOptions['floatingGroupDragHandle'] =
+        'tabbar';
+    floatingGroupBounds: DockviewOptions['floatingGroupBounds'] = {
+        minimumHeightWithinViewport: 50,
+    };
+}
+
+describe('DockviewAngularComponent template bindings', () => {
+    beforeEach(async () => {
+        setupTestBed();
+        TestBed.configureTestingModule({ imports: [DockviewHostComponent] });
+        await TestBed.compileComponents();
+    });
+
+    test('bound options reach core at init and on change', () => {
+        const fixture = TestBed.createComponent(DockviewHostComponent);
+        fixture.detectChanges();
+        const host = fixture.componentInstance;
+        const api = host.dockview.getDockviewApi();
+        expect(api).toBeDefined();
+        const options = (
+            api as unknown as { component: { options: DockviewOptions } }
+        ).component.options;
+
+        expect(options.autoHideEdgeGroups).toBe(host.autoHideEdgeGroups);
+        expect(options.dockToEdgeGroups).toBe(true);
+        expect(options.edgeGroupPeek).toBe(host.edgeGroupPeek);
+        expect(options.layoutHistory).toBe(host.layoutHistory);
+        expect(options.keyboardNavigation).toBe(false);
+        expect(options.announcements).toBe(false);
+        expect(options.messages).toBe(host.messages);
+        expect(options.floatingGroupDragHandle).toBe('tabbar');
+        expect(options.floatingGroupBounds).toBe(host.floatingGroupBounds);
+
+        const updateOptionsSpy = jest.spyOn(
+            api as DockviewApi,
+            'updateOptions'
+        );
+        host.edgeGroupPeek = { animate: true };
+        fixture.detectChanges();
+        expect(updateOptionsSpy).toHaveBeenCalledWith({
+            edgeGroupPeek: { animate: true },
+        });
+
+        fixture.destroy();
     });
 });
 

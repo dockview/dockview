@@ -17,6 +17,7 @@ import { Emitter, Event } from '../events';
 import { INodeDescriptor } from './gridview';
 import { Node } from './types';
 import { CompositeDisposable, IDisposable, Disposable } from '../lifecycle';
+import { range } from '../math';
 
 /** A node to adopt into a branch: see {@link BranchNode.replaceChildWith}. */
 export interface AdoptedChild {
@@ -515,6 +516,22 @@ export class BranchNode extends CompositeDisposable implements IView {
             index,
             skipLayout
         );
+    }
+
+    /**
+     * Lays out the children adopted with `skipLayout`, holding
+     * `pendingSizes` (one per child, in order) until the branch has room for
+     * them. Does nothing when none is held.
+     */
+    layoutWithPendingSizes(pendingSizes: (number | undefined)[]): void {
+        if (pendingSizes.every((size) => size === undefined)) {
+            return;
+        }
+        this.splitview.layoutAdoptedViews(
+            range(this.children.length),
+            pendingSizes
+        );
+        this.invalidateCachedSizes();
     }
 
     /**

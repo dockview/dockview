@@ -148,6 +148,7 @@ export {
     type DragModifiers,
     type LayoutChangeEvent,
     type LayoutChangeReason,
+    type Size,
 } from './types';
 
 export { type DockviewPanelRenderer } from './overlay/overlayRenderContainer';

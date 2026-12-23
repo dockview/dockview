@@ -10,6 +10,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
@@ -63,6 +64,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
@@ -106,6 +108,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
@@ -155,6 +158,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
@@ -196,6 +200,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),
@@ -240,6 +245,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             element: document.createElement('div'),

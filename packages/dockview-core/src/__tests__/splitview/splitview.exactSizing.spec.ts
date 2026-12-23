@@ -1,4 +1,6 @@
+import { fireEvent } from '@testing-library/dom';
 import { Emitter } from '../../events';
+import { mockAnimationFrames } from '../__test_utils__/animationFrames';
 import {
     type IView,
     LayoutPriority,
@@ -244,6 +246,211 @@ describe('sizes held while the splitview has no usable size', () => {
         splitview.moveView(2, 0);
         splitview.layout(1000, 100);
         expect(sizes(splitview)).toEqual([300, 350, 350]);
+    });
+
+    /** Three views at 120 with a 400 held for the first, then the third hidden so the rest fit. */
+    function heldThenFitting(): Splitview {
+        const splitview = create();
+        splitview.addView(new View(), Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(120, 100);
+        splitview.resizeView(0, 400);
+        splitview.setViewVisible(2, false);
+        return splitview;
+    }
+
+    test('a size applied directly replaces the size held for the view', () => {
+        const splitview = heldThenFitting();
+        splitview.resizeView(0, 60);
+        expect(sizes(splitview)).toEqual([60, 60, 0]);
+
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([500, 500, 0]);
+    });
+
+    test('a size a view asks for directly replaces its held size', () => {
+        const splitview = create();
+        const first = new View();
+        splitview.addView(first, Sizing.Distribute, 0);
+        splitview.addView(new View(), Sizing.Distribute, 1);
+        splitview.addView(new View(), Sizing.Distribute, 2);
+        splitview.layout(120, 100);
+        first.requestSize(400);
+        splitview.setViewVisible(2, false);
+        first.requestSize(60);
+
+        splitview.layout(1000, 100);
+        expect(sizes(splitview)).toEqual([500, 500, 0]);
+    });
+
+    describe('sash presses', () => {
+        let container: HTMLElement;
+        let splitview: Splitview;
+        let sash: Element;
+
+        /** As `heldThenFitting`, in the document so its sash can be pressed. */
+        beforeEach(() => {
+            container = document.createElement('div');
+            document.body.appendChild(container);
+            splitview = new Splitview(container, {
+                orientation: Orientation.HORIZONTAL,
+                proportionalLayout: true,
+            });
+            splitview.addView(new View(), Sizing.Distribute, 0);
+            splitview.addView(new View(), Sizing.Distribute, 1);
+            splitview.addView(new View(), Sizing.Distribute, 2);
+            splitview.layout(120, 100);
+            splitview.resizeView(0, 400);
+            splitview.setViewVisible(2, false);
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+            const found = container.querySelector('.dv-sash');
+            if (!found) {
+                throw new Error('no sash');
+            }
+            sash = found;
+        });
+
+        afterEach(() => {
+            splitview.dispose();
+            container.remove();
+            jest.restoreAllMocks();
+        });
+
+        test('a drag drops the held sizes', () => {
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 6 }));
+            expect(sizes(splitview)).toEqual([56, 64, 0]);
+
+            splitview.layout(1200, 100);
+            expect(sizes(splitview)).toEqual([560, 640, 0]);
+        });
+
+        test('a click keeps the held sizes', () => {
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 0 }));
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([400, 600, 0]);
+        });
+
+        describe('a size asked for during a drag is kept', () => {
+            test('when the drag is cancelled', () => {
+                const frames = mockAnimationFrames();
+                splitview.layout(80, 100);
+                fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 6 })
+                );
+                frames.flush();
+                splitview.resizeView(0, 300);
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 8 })
+                );
+                frames.flush();
+                fireEvent.keyDown(document, { key: 'Escape' });
+
+                splitview.layout(1000, 100);
+                expect(sizes(splitview)).toEqual([300, 700, 0]);
+            });
+
+            test('when the drag is released elsewhere', () => {
+                const frames = mockAnimationFrames();
+                fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 6 })
+                );
+                frames.flush();
+                // too small again, so the size asked for is held
+                splitview.layout(80, 100);
+                splitview.resizeView(0, 300);
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 8 })
+                );
+                frames.flush();
+                fireEvent(
+                    document,
+                    new MouseEvent('pointerup', { clientX: 8 })
+                );
+                expect(sizes(splitview)).not.toEqual([50, 70, 0]);
+                expect(splitview.getViewPendingSize(0)).toBe(300);
+            });
+        });
+
+        test('a size applied during a drag replaces the held size', () => {
+            const frames = mockAnimationFrames();
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            frames.flush();
+            splitview.resizeView(0, 60);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(splitview.getViewPendingSize(0)).toBeUndefined();
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)[0]).not.toBe(400);
+        });
+
+        test('an even share during a drag replaces the held sizes', () => {
+            const frames = mockAnimationFrames();
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            frames.flush();
+            splitview.distributeViewSizes();
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(splitview.getViewPendingSize(0)).toBeUndefined();
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([500, 500, 0]);
+        });
+
+        test('a size dropped during a click stays dropped', () => {
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            splitview.setViewVisible(0, false);
+            splitview.setViewVisible(0, true);
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 0 }));
+            splitview.layout(1000, 100);
+
+            // the same without the press
+            const control = heldThenFitting();
+            control.setViewVisible(0, false);
+            control.setViewVisible(0, true);
+            control.layout(1000, 100);
+            expect(sizes(splitview)).toEqual(sizes(control));
+            expect(sizes(splitview)[0]).not.toBe(400);
+        });
+
+        test('a size dropped during a drag back to the start stays dropped', () => {
+            const frames = mockAnimationFrames();
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            frames.flush();
+            splitview.setViewVisible(0, false);
+            splitview.setViewVisible(0, true);
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 0 }));
+            frames.flush();
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 0 }));
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
+            expect(splitview.getViewPendingSize(0)).toBeUndefined();
+        });
+
+        test('a cancelled drag keeps the held sizes', () => {
+            const frames = mockAnimationFrames();
+            fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+            fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
+            frames.flush();
+            expect(sizes(splitview)).toEqual([56, 64, 0]);
+            fireEvent.keyDown(document, { key: 'Escape' });
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+            splitview.layout(1000, 100);
+            expect(sizes(splitview)).toEqual([400, 600, 0]);
+        });
     });
 
     test('held sizes larger than the space still respect minimums', () => {
