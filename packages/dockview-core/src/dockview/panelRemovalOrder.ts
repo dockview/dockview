@@ -6,9 +6,10 @@ import { IDockviewPanel } from './dockviewPanel';
  * would show a panel only to remove it.
  */
 export function activeLast(
-    panels: readonly IDockviewPanel[],
-    isActive = (panel: IDockviewPanel) => panel.group.activePanel === panel
+    panels: readonly IDockviewPanel[]
 ): IDockviewPanel[] {
+    const isActive = (panel: IDockviewPanel) =>
+        panel.group.activePanel === panel;
     return [
         ...panels.filter((panel) => !isActive(panel)),
         ...panels.filter(isActive),

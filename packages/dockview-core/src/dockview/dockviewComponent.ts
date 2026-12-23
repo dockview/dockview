@@ -4342,8 +4342,6 @@ export class DockviewComponent
                 });
                 this._onDidAddGroup.fire(group);
 
-                const createdPanels: IDockviewPanel[] = [];
-
                 /**
                  * Skip any view whose panel state is missing from the panels
                  * map rather than passing `undefined` to the deserializer
@@ -4355,40 +4353,13 @@ export class DockviewComponent
                     (child: string) => panels[child]
                 );
 
-                /**
-                 * Run the deserializer step separately since this may fail due
-                 * to corrupted external state. Running it first avoids firing
-                 * lots of 'add' events when the input data is corrupt.
-                 */
-                const builtPanels: IDockviewPanel[] = [];
-                try {
-                    for (const child of presentViews) {
-                        const existingPanel = existingPanels.get(child);
-                        const temporaryGroup = temporaryGroups.get(child);
-
-                        if (temporaryGroup && existingPanel) {
-                            this.movingLock(() => {
-                                temporaryGroup.model.removePanel(existingPanel);
-                            });
-
-                            createdPanels.push(existingPanel);
-                            existingPanel.updateFromStateModel(panels[child]);
-                        } else {
-                            const panel = this._deserializer.fromJSON(
-                                panels[child],
-                                group
-                            );
-                            builtPanels.push(panel);
-                            createdPanels.push(panel);
-                        }
-                    }
-                } catch (err) {
-                    // never opened, so the revert below cannot reach them
-                    for (const panel of builtPanels) {
-                        this.discardPanel(panel);
-                    }
-                    throw err;
-                }
+                // Built before any 'add' event, since corrupt input fails here.
+                const createdPanels = this.buildGroupPanels(
+                    presentViews,
+                    panels,
+                    group,
+                    { existingPanels, temporaryGroups }
+                );
 
                 // Iterate the panels that were actually created (a view whose
                 // panel state was missing is skipped above), keeping this loop
@@ -4535,6 +4506,60 @@ export class DockviewComponent
         this.debouncedUpdateAllPositions();
 
         this._onDidLayoutFromJSON.fire();
+    }
+
+    /**
+     * The panels for `views` of a group `fromJSON` restores: a panel staged
+     * for reuse is reclaimed, the rest are built. Building comes first, so a
+     * failure leaves the staged panels as they were and discards the built
+     * ones, which were never opened.
+     */
+    private buildGroupPanels(
+        views: string[],
+        panels: Record<string, GroupviewPanelState>,
+        group: DockviewGroupPanel,
+        staging: {
+            existingPanels: Map<string, IDockviewPanel>;
+            temporaryGroups: Map<string, DockviewGroupPanel>;
+        }
+    ): IDockviewPanel[] {
+        const built: IDockviewPanel[] = [];
+        const reclaimed: {
+            id: string;
+            panel: IDockviewPanel;
+            from: DockviewGroupPanel;
+        }[] = [];
+        let result: IDockviewPanel[];
+        try {
+            result = views.map((id) => {
+                const existingPanel = staging.existingPanels.get(id);
+                const temporaryGroup = staging.temporaryGroups.get(id);
+                if (existingPanel && temporaryGroup) {
+                    reclaimed.push({
+                        id,
+                        panel: existingPanel,
+                        from: temporaryGroup,
+                    });
+                    return existingPanel;
+                }
+                const panel = this._deserializer.fromJSON(panels[id], group);
+                built.push(panel);
+                return panel;
+            });
+        } catch (err) {
+            for (const panel of built) {
+                this.discardPanel(panel);
+            }
+            throw err;
+        }
+
+        for (const { id, panel, from } of reclaimed) {
+            this.movingLock(() => {
+                from.model.removePanel(panel);
+            });
+            panel.updateFromStateModel(panels[id]);
+        }
+        return result;
     }
 
     /**
@@ -4755,51 +4780,12 @@ export class DockviewComponent
                 // group state is the authority, as on the grid path.
                 edgeGroup.locked = locked ?? false;
                 edgeGroup.header.hidden = !!hideHeader;
-                const createdPanels: IDockviewPanel[] = [];
-
-                const builtPanels: IDockviewPanel[] = [];
-                try {
-                    for (const panelId of views) {
-                        if (!panels[panelId]) {
-                            continue;
-                        }
-
-                        /**
-                         * Reclaim a staged panel rather than rebuilding it, the
-                         * same way the grid path does. Deserializing here instead
-                         * would honour `reuseExistingPanels` everywhere except edge
-                         * groups: the live panel keeps sitting in its staging group
-                         * while a second panel is built under the same id, so the
-                         * consumer's renderer for the original is orphaned — never
-                         * disposed, and its element left inside the id-keyed
-                         * overlay entry the replacement now shares.
-                         */
-                        const existingPanel = existingPanels.get(panelId);
-                        const temporaryGroup = temporaryGroups.get(panelId);
-
-                        if (temporaryGroup && existingPanel) {
-                            this.movingLock(() => {
-                                temporaryGroup.model.removePanel(existingPanel);
-                            });
-
-                            createdPanels.push(existingPanel);
-                            existingPanel.updateFromStateModel(panels[panelId]);
-                        } else {
-                            const panel = this._deserializer.fromJSON(
-                                panels[panelId],
-                                edgeGroup
-                            );
-                            builtPanels.push(panel);
-                            createdPanels.push(panel);
-                        }
-                    }
-                } catch (err) {
-                    // never opened, so the revert cannot reach them
-                    for (const panel of builtPanels) {
-                        this.discardPanel(panel);
-                    }
-                    throw err;
-                }
+                const createdPanels = this.buildGroupPanels(
+                    views.filter((panelId) => panels[panelId]),
+                    panels,
+                    edgeGroup,
+                    { existingPanels, temporaryGroups }
+                );
 
                 for (const panel of createdPanels) {
                     const isActive = activeView === panel.id;
@@ -7331,10 +7317,15 @@ export class DockviewComponent
             }
         );
 
-        panel.init({
-            title: options.title ?? options.id,
-            params: options?.params ?? {},
-        });
+        try {
+            panel.init({
+                title: options.title ?? options.id,
+                params: options?.params ?? {},
+            });
+        } catch (err) {
+            this.discardPanel(panel);
+            throw err;
+        }
 
         return panel;
     }

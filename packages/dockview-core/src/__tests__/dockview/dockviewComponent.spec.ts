@@ -2831,40 +2831,7 @@ describe('dockviewComponent', () => {
         expect(viewQuery).toHaveLength(1);
     });
 
-    describe('serialization', () => {
-        test.each([
-            'onlyWhenVisible',
-            'always',
-        ] as const)('reuseExistingPanels never shows a hidden %s panel', (renderer) => {
-            const dockview = new DockviewComponent(container, {
-                createComponent: (options) =>
-                    new PanelContentPartTest(options.id, options.name),
-                defaultRenderer: renderer,
-            });
-            dockview.layout(1000, 1000);
-            for (const id of ['a', 'b', 'c']) {
-                dockview.addPanel({
-                    id,
-                    component: 'default',
-                    inactive: id !== 'a',
-                });
-            }
-            const shown: string[] = [];
-            for (const id of ['b', 'c']) {
-                dockview
-                    .getGroupPanel(id)
-                    ?.api.onDidVisibilityChange(
-                        (e) => e.isVisible && shown.push(id)
-                    );
-            }
-
-            dockview.fromJSON(dockview.toJSON(), { reuseExistingPanels: true });
-
-            expect(shown).toEqual([]);
-            expect(dockview.getGroupPanel('a')?.api.isVisible).toBe(true);
-            dockview.dispose();
-        });
-
+    describe('panels leaving a group', () => {
         /** Ids of the given panels each time one reports it is shown. */
         const recordShown = (
             dockview: DockviewComponent,
@@ -3015,6 +2982,25 @@ describe('dockviewComponent', () => {
             dockview.dispose();
         });
 
+        test('an addPanel that fails discards the panel it built', () => {
+            const dockview = createDock();
+            const discard = jest.spyOn(dockview, 'discardPanel');
+
+            expect(() =>
+                dockview.addPanel({
+                    id: 'x',
+                    component: 'broken',
+                    renderer: 'always',
+                })
+            ).toThrow('broken');
+
+            expect(discard.mock.calls.map(([panel]) => panel.id)).toEqual([
+                'x',
+            ]);
+            expect(dockview.panels).toEqual([]);
+            dockview.dispose();
+        });
+
         test('a fromJSON that fails discards the edge panels it built', () => {
             const dockview = createDock();
             dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
@@ -3134,36 +3120,12 @@ describe('dockviewComponent', () => {
             dockview.dispose();
         });
 
-        test('removing a group or clearing shows none of its hidden panels', () => {
-            const dockview = new DockviewComponent(container, {
-                createComponent: (options) =>
-                    new PanelContentPartTest(options.id, options.name),
-            });
-            dockview.layout(1000, 1000);
-            for (const id of ['a', 'b', 'c']) {
-                dockview.addPanel({
-                    id,
-                    component: 'default',
-                    inactive: id !== 'a',
-                });
-            }
+        test('clearing shows none of the hidden panels', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
             dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
-            for (const id of ['x', 'y', 'z']) {
-                dockview.addPanel({
-                    id,
-                    component: 'default',
-                    inactive: id !== 'x',
-                    position: { referenceGroup: 'edge' },
-                });
-            }
-            const shown: string[] = [];
-            for (const id of ['b', 'c', 'y', 'z']) {
-                dockview
-                    .getGroupPanel(id)
-                    ?.api.onDidVisibilityChange(
-                        (e) => e.isVisible && shown.push(id)
-                    );
-            }
+            addTabs(dockview, ['x', 'y', 'z'], { referenceGroup: 'edge' });
+            const shown = recordShown(dockview, ['b', 'c', 'y', 'z']);
 
             dockview.clear();
 
@@ -3173,18 +3135,8 @@ describe('dockviewComponent', () => {
 
         test('popping a group out and back shows no hidden panel and hides no shown one', async () => {
             window.open = () => setupMockWindow();
-            const dockview = new DockviewComponent(container, {
-                createComponent: (options) =>
-                    new PanelContentPartTest(options.id, options.name),
-            });
-            dockview.layout(1000, 1000);
-            for (const id of ['a', 'b', 'c']) {
-                dockview.addPanel({
-                    id,
-                    component: 'default',
-                    inactive: id !== 'a',
-                });
-            }
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
             dockview.addPanel({
                 id: 'other',
                 component: 'default',
@@ -3209,6 +3161,41 @@ describe('dockviewComponent', () => {
             dockview.getPopouts()[0].window.close();
             expect(a.api.location.type).toBe('grid');
             expect(events).toEqual([]);
+            dockview.dispose();
+        });
+    });
+
+    describe('serialization', () => {
+        test.each([
+            'onlyWhenVisible',
+            'always',
+        ] as const)('reuseExistingPanels never shows a hidden %s panel', (renderer) => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+                defaultRenderer: renderer,
+            });
+            dockview.layout(1000, 1000);
+            for (const id of ['a', 'b', 'c']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+            const shown: string[] = [];
+            for (const id of ['b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange(
+                        (e) => e.isVisible && shown.push(id)
+                    );
+            }
+
+            dockview.fromJSON(dockview.toJSON(), { reuseExistingPanels: true });
+
+            expect(shown).toEqual([]);
+            expect(dockview.getGroupPanel('a')?.api.isVisible).toBe(true);
             dockview.dispose();
         });
 

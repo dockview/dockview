@@ -77,7 +77,11 @@ function makeRichPanel(
 }
 
 function makeGroup(panels: IDockviewPanel[] = []) {
-    return fromPartial<DockviewGroupPanel>({ panels });
+    const group = fromPartial<DockviewGroupPanel>({ panels });
+    for (const panel of panels) {
+        Object.assign(panel, { group });
+    }
+    return group;
 }
 
 describe('ContextMenuController', () => {
@@ -592,6 +596,28 @@ describe('ContextMenuController', () => {
     });
 
     describe("built-in 'closeAll' item", () => {
+        test('closes the active panel last', () => {
+            const closed: string[] = [];
+            const [panel1, panel2, panel3] = ['p1', 'p2', 'p3'].map((id) =>
+                makePanel(jest.fn(() => closed.push(id)))
+            );
+            const group = makeGroup([panel1, panel2, panel3]);
+            Object.assign(group, { activePanel: panel1 });
+
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest.fn().mockReturnValue(['closeAll']),
+            });
+            new ContextMenuController(accessor).show(
+                panel1,
+                group,
+                new MouseEvent('contextmenu')
+            );
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            fireEvent.click(menuEl.querySelector('.dv-context-menu-item')!);
+
+            expect(closed).toEqual(['p2', 'p3', 'p1']);
+        });
+
         test('closes all panels in the group', () => {
             const close1 = jest.fn();
             const close2 = jest.fn();

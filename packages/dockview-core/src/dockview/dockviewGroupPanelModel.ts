@@ -1735,10 +1735,7 @@ export class DockviewGroupPanelModel
 
     public closeAllPanels(): void {
         if (this.panels.length > 0) {
-            for (const panel of activeLast(
-                this.panels,
-                (panel) => panel === this.activePanel
-            )) {
+            for (const panel of activeLast(this.panels)) {
                 this.doClose(panel);
             }
         } else {

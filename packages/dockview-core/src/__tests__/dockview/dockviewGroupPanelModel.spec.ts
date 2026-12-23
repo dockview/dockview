@@ -214,7 +214,7 @@ export class TestPanel implements IDockviewPanel {
     }
 
     updateParentGroup(group: DockviewGroupPanel): void {
-        //
+        this._group = group;
     }
 
     runEvents(): void {

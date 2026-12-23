@@ -83,18 +83,9 @@ function buildSeparator(): HTMLElement {
     return el;
 }
 
-/**
- * Close `panels` of `group`, its active one last so no other is shown on the
- * way.
- */
-function closeEach(
-    group: DockviewGroupPanel,
-    panels: readonly IDockviewPanel[]
-): void {
-    for (const panel of activeLast(
-        panels,
-        (panel) => panel === group.activePanel
-    )) {
+/** Close `panels`, the active one last so no other is shown on the way. */
+function closeEach(panels: readonly IDockviewPanel[]): void {
+    for (const panel of activeLast(panels)) {
         panel.api.close();
     }
 }
@@ -321,25 +312,18 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem('Close', close, () => panel.api.close());
             case 'closeOthers':
                 return buildItem('Close Others', close, () => {
-                    closeEach(
-                        group,
-                        group.panels.filter((p) => p !== panel)
-                    );
+                    closeEach(group.panels.filter((p) => p !== panel));
                 });
             case 'closeAll':
                 return buildItem('Close All', close, () => {
-                    closeEach(group, group.panels);
+                    closeEach(group.panels);
                 });
             case 'closeLeft': {
                 const index = group.panels.indexOf(panel);
                 return buildItem(
                     'Close to the Left',
                     close,
-                    () =>
-                        closeEach(
-                            group,
-                            group.panels.filter((_, i) => i < index)
-                        ),
+                    () => closeEach(group.panels.filter((_, i) => i < index)),
                     index <= 0
                 );
             }
@@ -348,11 +332,7 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem(
                     'Close to the Right',
                     close,
-                    () =>
-                        closeEach(
-                            group,
-                            group.panels.filter((_, i) => i > index)
-                        ),
+                    () => closeEach(group.panels.filter((_, i) => i > index)),
                     index === -1 || index >= group.panels.length - 1
                 );
             }
@@ -537,7 +517,6 @@ export class ContextMenuController implements IContextMenuService {
                     menuEl.appendChild(
                         buildItem('Close All', close, () =>
                             closeEach(
-                                group,
                                 group.panels.filter((p) =>
                                     tabGroup.containsPanel(p.id)
                                 )
