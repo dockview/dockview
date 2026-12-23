@@ -26,8 +26,8 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     events fired inside `toJSON` (DV-159, see `Track.inToJSON`);
  * (d) `isWindowVisible` follows the window the panel's group is in, and
  *     `onDidWindowVisibilityChange` never repeats a value, fires nothing for
- *     a panel whose window didn't change (but see `Step.reopensPopouts`),
- *     and ends on `isWindowVisible`.
+ *     a panel whose window didn't change (but see `Step.reopensPopouts` for
+ *     panels in a popout window), and ends on `isWindowVisible`.
  *
  * The popout window has a document of its own, hidden, so a panel tracking
  * the wrong window reports the wrong `isWindowVisible`.
@@ -184,6 +184,14 @@ function edgeGroup(d: DockviewComponent, autoHide: boolean): void {
 
 const maximiseG2 = (d: DockviewComponent) => group(d, 'm').api.maximize();
 
+/** Hides G2 and moves it beside the group of panel `id`, into its window. */
+function hideBeside(d: DockviewComponent, id: string): void {
+    const g2 = group(d, 'm');
+    g2.api.setVisible(false);
+    g2.api.moveTo({ group: group(d, id), position: 'right' });
+    expect(g2.api.location.type).toBe(group(d, id).api.location.type);
+}
+
 type Kind = 'grid' | 'maximised' | 'floating' | 'popout' | 'edge';
 
 interface State {
@@ -226,6 +234,24 @@ const states: State[] = [
         kinds: ['popout'],
         setup: popout,
         target: (d) => group(d, 'p'),
+    },
+    {
+        name: 'a hidden group in a floating window',
+        kinds: ['floating'],
+        setup: (d) => {
+            floating(d);
+            hideBeside(d, 'f');
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
+        name: 'a hidden group in a popout window',
+        kinds: ['popout'],
+        setup: async (d) => {
+            await popout(d);
+            hideBeside(d, 'p');
+        },
+        target: (d) => group(d, 'm'),
     },
     {
         name: 'edge group collapsed',
@@ -495,6 +521,13 @@ const operations: Operation[] = [
         ],
     },
     {
+        name: 'show then hide the group',
+        steps: (s) => [
+            (d) => s.target(d).api.setVisible(true),
+            (d) => s.target(d).api.setVisible(false),
+        ],
+    },
+    {
         name: 'clear',
         steps: () => [
             (d) => {
@@ -704,7 +737,11 @@ function check(
             values[values.length - 1][1] !== p.api.isWindowVisible ||
             (stayed &&
                 during.length > 0 &&
-                !(run?.reopensPopouts && during.length === 2))
+                !(
+                    run?.reopensPopouts &&
+                    doc === popoutDoc &&
+                    during.length === 2
+                ))
         ) {
             problems.push(
                 `(d) panel ${p.id} in ${doc === popoutDoc ? 'popout' : 'main'} window, isWindowVisible ${p.api.isWindowVisible}, fired ${format(values)}`
