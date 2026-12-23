@@ -4424,13 +4424,14 @@ export class DockviewComponent
                     hideHeader: !!hideHeader,
                     headerPosition,
                 });
-                this._onDidAddGroup.fire(group);
 
-                // Hide the group before its panels open so the active panel
-                // starts hidden instead of reporting visible, then hidden.
+                // Hide the group before it is announced and before its panels
+                // open, so neither it nor its active panel reports visible,
+                // then hidden.
                 if (visible === false) {
                     group.setVisible(false);
                 }
+                this._onDidAddGroup.fire(group);
 
                 /**
                  * Skip any view whose panel state is missing from the panels

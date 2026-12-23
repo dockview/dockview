@@ -707,23 +707,11 @@ afterEach(() => {
 const knownFailures: Record<string, string> = {
     'a grid group hidden › move the group into the grid':
         'a moved hidden group is shown but reports hidden',
-    'a grid group hidden › fromJSON':
-        'onDidAddGroup fires before a restored hidden group is hidden',
-    'a grid group hidden › fromJSON with reuseExistingPanels':
-        'onDidAddGroup fires before a restored hidden group is hidden',
-    'a grid group hidden › undo then redo':
-        'onDidAddGroup fires before a restored hidden group is hidden',
     'a grid group maximised › fromJSON':
         'maximise restored after its groups open',
     'a grid group maximised › fromJSON with reuseExistingPanels':
         'staging exits the maximise',
     'a grid group maximised › undo then redo': 'staging exits the maximise',
-    'popout › fromJSON':
-        'onDidAddGroup fires before a restored hidden group is hidden',
-    'popout › fromJSON with reuseExistingPanels':
-        'onDidAddGroup fires before a restored hidden group is hidden',
-    'popout › undo then redo':
-        'onDidAddGroup fires before a restored hidden group is hidden',
     'edge group peeking › fromJSON with reuseExistingPanels':
         'staging shows a panel whose peek closed',
     'edge group peeking › undo then redo':

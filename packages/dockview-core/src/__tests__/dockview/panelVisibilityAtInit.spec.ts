@@ -121,11 +121,13 @@ describe('panel isVisible at init (DV-122)', () => {
 
         seen = {};
         const restored = create();
-        const groupEvents: boolean[] = [];
+        // the value when the group is added, then each event
+        const groupValues: boolean[] = [];
         restored.onDidAddGroup((group) => {
             if (group.id === hiddenGroup.id) {
+                groupValues.push(group.api.isVisible);
                 group.api.onDidVisibilityChange((event) => {
-                    groupEvents.push(event.isVisible);
+                    groupValues.push(event.isVisible);
                 });
             }
         });
@@ -134,7 +136,7 @@ describe('panel isVisible at init (DV-122)', () => {
         expect(restored.getGroupPanel('p2')?.api.isVisible).toBe(false);
         expect(seen.p2).toEqual([false]);
         expect(seen.p1).toEqual([false, true]);
-        expect(groupEvents).toEqual([false]);
+        expect(groupValues).toEqual([false]);
         restored.dispose();
     });
 
