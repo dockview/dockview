@@ -256,6 +256,40 @@ describe('pinned tab position of auto-hide edge groups', () => {
         dockview.dispose();
     });
 
+    test.each(
+        EDGES
+    )('a pinned %s group restored where it is not auto-hide has its tabs on its edge', (position) => {
+        const source = make();
+        addEdge(source, position);
+        source.pinEdgeGroup(position);
+        const json = source.toJSON();
+        expect(json.edgeGroups?.[position]?.autoHide).toBeUndefined();
+        expect(
+            (
+                json.edgeGroups?.[position]?.group as
+                    | { headerPosition?: string }
+                    | undefined
+            )?.headerPosition
+        ).toBe(position === 'top' ? undefined : position);
+        source.dispose();
+        container.remove();
+
+        for (const existing of [false, true]) {
+            const dockview = make({ autoHideEdgeGroups: false });
+            if (existing) {
+                addEdge(dockview, position);
+            }
+
+            dockview.fromJSON(json);
+
+            const group = dockview.getEdgeGroupPanel(position);
+            expect(group?.api.isAutoHide()).toBe(false);
+            expect(group?.api.getHeaderPosition()).toBe(position);
+            dockview.dispose();
+            container.remove();
+        }
+    });
+
     test('other option changes leave a header position the app set', () => {
         const dockview = make();
         const group = addEdge(dockview, 'left');

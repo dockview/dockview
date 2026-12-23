@@ -27,6 +27,7 @@ import { TabGroupColorPalette } from './tabGroupAccent';
 import { PopupService } from './components/popupService';
 import {
     DockviewComponentOptions,
+    DockviewHeaderPosition,
     EdgeGroupPinnedTabPosition,
     FloatingGroupDragContext,
     SmartGuidesOptions,
@@ -541,6 +542,12 @@ export interface IAutoHideEdgeGroupService extends IDisposable {
     pin(position: EdgeGroupPosition): void;
     /** Auto-hide (collapse to strip) the edge group at `position`. */
     autoHide(position: EdgeGroupPosition): void;
+    /** The header position a layout saves for `group`: its strip's edge
+     *  while pinned, where its tabs sit at the pinned tab position, else
+     *  `undefined`. */
+    savedHeaderPosition(
+        group: DockviewGroupPanel
+    ): DockviewHeaderPosition | undefined;
 }
 
 // --- AutoEdgeGroup (drag-revealed two-band affordance) ---

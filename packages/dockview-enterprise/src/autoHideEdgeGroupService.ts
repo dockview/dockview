@@ -368,6 +368,12 @@ class EdgeGroupController extends CompositeDisposable {
         return this._position ?? 'top';
     }
 
+    /** While pinned, the strip's header position, which unpinning gives
+     *  back: the pinned tab position is the controller's, not the group's. */
+    get savedHeaderPosition(): DockviewHeaderPosition | undefined {
+        return this._docked ? this._stripHeaderPosition : undefined;
+    }
+
     /** Where a pinned group's tabs go: the bottom, or its own edge. */
     private _dockedHeaderPosition(
         tabPosition: EdgeGroupPinnedTabPosition
@@ -887,6 +893,12 @@ export class AutoHideEdgeGroupService
         if (group) {
             this.host.setEdgeGroupCollapsed(group, true);
         }
+    }
+
+    savedHeaderPosition(
+        group: DockviewGroupPanel
+    ): DockviewHeaderPosition | undefined {
+        return this._controllers.get(group)?.savedHeaderPosition;
     }
 
     peek(position: EdgeGroupPosition, peek: boolean): void {
