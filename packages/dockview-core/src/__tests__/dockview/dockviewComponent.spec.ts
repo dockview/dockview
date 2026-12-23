@@ -13287,6 +13287,11 @@ describe('dockviewComponent', () => {
             });
 
             describe('showing it fires onDidLayoutChange', () => {
+                // an earlier test in this file leaves fake timers on
+                beforeEach(() => {
+                    jest.useRealTimers();
+                });
+
                 const flush = () =>
                     new Promise((resolve) => setTimeout(resolve, 0));
 
