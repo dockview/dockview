@@ -301,6 +301,11 @@ getTabContextMenuItems: (params) =>
 Omitting the builder entirely disables the menu everywhere and lets the native
 browser context menu through.
 
+Separators at the start or end of a menu, or next to another separator, are
+dropped, so an item left out (such as `'float'` while floating groups are
+disabled) leaves no stray divider. A menu left with no items after that lets the
+browser's own menu through, as an empty array does.
+
 :::info Pinning adds an item even without a builder
 When `pinnedTabs` is enabled (and `pinnedTabs.contextMenuItem` is left at its
 default), a built-in `'pin'` item is prepended to the tab menu automatically, so

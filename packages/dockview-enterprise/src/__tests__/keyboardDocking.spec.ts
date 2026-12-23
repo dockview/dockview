@@ -343,7 +343,7 @@ describe('accessibility: keyboard docking', () => {
         // the move stays coherent: committing docks into that live group and
         // tears down cleanly (attribute cleared, no dangling overlay).
         fireEvent.keyDown(dockview.element, { key: 'Enter' });
-        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
         expect(container.querySelector('.dv-drop-target')).toBeNull();
     });
 
@@ -382,8 +382,14 @@ describe('accessibility: keyboard docking', () => {
         });
 
         expect(region().textContent).toBe('That move is not allowed.');
+        expect(
+            container.querySelector('.dv-keyboard-docking-hint')?.textContent
+        ).toBe('That move is not allowed.');
         expect(dockview.floatingGroups).toHaveLength(0);
-        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
+        // the move goes on, so another target can be picked
+        expect(container.querySelector('[data-dv-kbd-moving]')).not.toBeNull();
+        fireEvent.keyDown(dockview.element, { key: 'Escape' });
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
     });
 
     test('float is rebindable', () => {
