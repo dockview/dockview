@@ -519,6 +519,46 @@ export class BranchNode extends CompositeDisposable implements IView {
     }
 
     /**
+     * Adds `node` at `index` hidden, keeping for when it is shown the room
+     * that `size` would give it if it were added shown.
+     */
+    addHiddenChild(node: Node, size: number | Sizing, index: number): void {
+        this.addChild(node, keptSizing(this.shownSizeFor(size)), index);
+    }
+
+    private shownSizeFor(size: number | Sizing): number {
+        if (typeof size === 'number') {
+            return size;
+        }
+        switch (size.type) {
+            case 'invisible':
+                return size.cachedVisibleSize;
+            case 'exact':
+                return size.size;
+            case 'split':
+                if (size.index < this.children.length) {
+                    return (
+                        Math.max(
+                            0,
+                            this.getChildShownSize(size.index) - this.margin
+                        ) / 2
+                    );
+                }
+                break;
+        }
+        let shown = 0;
+        for (let index = 0; index < this.splitview.length; index++) {
+            if (this.splitview.isViewVisible(index)) {
+                shown++;
+            }
+        }
+        return Math.max(
+            0,
+            (this.splitview.size - this.margin * shown) / (shown + 1)
+        );
+    }
+
+    /**
      * Lays out the children adopted with `skipLayout`, holding
      * `pendingSizes` (one per child, in order) until the branch has room for
      * them. Does nothing when none is held.

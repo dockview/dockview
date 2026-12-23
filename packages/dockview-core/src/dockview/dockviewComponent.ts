@@ -2135,6 +2135,11 @@ export class DockviewComponent
                     (floatingGroup) => floatingGroup.group === panel
                 );
 
+                if (visible && this.showHiddenLeaf(panel)) {
+                    item?.overlay.setVisible(true);
+                    break;
+                }
+
                 if (item) {
                     item.overlay.setVisible(visible);
                     panel.api._onDidVisibilityChange.fire({
@@ -2144,6 +2149,9 @@ export class DockviewComponent
                 break;
             }
             case 'popout':
+                if (visible && this.showHiddenLeaf(panel)) {
+                    break;
+                }
                 console.warn(
                     'dockview: You cannot hide a group that is in a popout window'
                 );
@@ -2152,6 +2160,20 @@ export class DockviewComponent
                 // Edge group visibility is managed via setEdgeGroupVisible
                 break;
         }
+    }
+
+    /**
+     * Shows `group` in the layout of its floating or popout window when it
+     * arrived there hidden. Returns whether it was hidden there.
+     */
+    private showHiddenLeaf(group: DockviewGroupPanel): boolean {
+        const gridview = this.getGridviewForGroup(group);
+        const location = getGridLocation(group.element);
+        if (gridview.isViewVisible(location)) {
+            return false;
+        }
+        gridview.setViewVisible(location, true);
+        return true;
     }
 
     /**
@@ -3305,6 +3327,11 @@ export class DockviewComponent
             ),
             getSiblingBoxes: () => this._gatherFloatingGroupBoxes(anchorGroup),
         });
+
+        // a window of hidden groups is hidden, as hiding its group hides it
+        if (members.every((member) => !member.api.isVisible)) {
+            overlay.setVisible(false);
+        }
 
         const dragHandle =
             titleBar?.element ??

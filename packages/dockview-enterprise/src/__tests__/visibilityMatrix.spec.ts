@@ -768,21 +768,6 @@ afterEach(() => {
     container.remove();
 });
 
-/**
- * Cells that fail on the code as it is, by `state › operation`.
- *
- * A group hidden with `setVisible(false)` and moved to the grid or a floating
- * window is laid out on screen but keeps reporting hidden. Whether it should
- * stay hidden or report shown is open: core's 'setVisible on floating group'
- * test pins that a hidden group moved into the grid reports hidden.
- */
-const knownFailures: Record<string, string> = {
-    'a grid group hidden › float the group':
-        'a moved hidden group is shown but reports hidden',
-    'a grid group hidden › move the group into the grid':
-        'a moved hidden group is shown but reports hidden',
-};
-
 describe.each(
     states.map((s) => [s.name, s] as const)
 )('visibility with %s', (_, state) => {
@@ -799,9 +784,7 @@ describe.each(
             test.skip(`${op.name} (${steps})`, () => undefined);
             continue;
         }
-        const known = knownFailures[`${state.name} › ${op.name}`];
-        const cell = known ? test.failing : test;
-        cell(known ? `${op.name} (fails: ${known})` : op.name, async () => {
+        test(op.name, async () => {
             const d = await build(state, op.history);
             d.groups.forEach(trackGroup);
 

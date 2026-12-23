@@ -1140,13 +1140,21 @@ export class Gridview implements IDisposable {
 
         const [pathToParent, parent] = this.getNode(rest);
 
+        // A view that reports itself hidden, such as a hidden group moved to
+        // a new place, is added hidden with no room.
+        const hidden = view.isVisible === false;
+
         if (parent instanceof BranchNode) {
             const node = new LeafNode(
                 view,
                 orthogonal(parent.orientation),
                 parent.orthogonalSize
             );
-            parent.addChild(node, size, index);
+            if (hidden) {
+                parent.addHiddenChild(node, size, index);
+            } else {
+                parent.addChild(node, size, index);
+            }
         } else {
             const [grandParent, ..._] = [...pathToParent].reverse();
             const [parentIndex, ...__] = [...rest].reverse();
@@ -1183,8 +1191,7 @@ export class Gridview implements IDisposable {
 
             // Replace the leaf with the new branch at the room the leaf has,
             // or keeps for when it is shown, so the siblings never change
-            // size. The branch holds the new, shown view, so it is shown
-            // whether or not the leaf was.
+            // size. The branch is shown when either view in it is.
             const newParent = new BranchNode(
                 parent.orientation,
                 this.proportionalLayout,
@@ -1201,7 +1208,7 @@ export class Gridview implements IDisposable {
                     {
                         node: newParent,
                         shownSize: grandParent.getChildShownSize(parentIndex),
-                        visible: true,
+                        visible: !hidden || cachedVisibleSize === undefined,
                     },
                 ])
                 .dispose();
@@ -1223,7 +1230,11 @@ export class Gridview implements IDisposable {
                 grandParent.orientation,
                 parent.size
             );
-            newParent.addChild(node, size, index);
+            if (hidden) {
+                newParent.addHiddenChild(node, size, index);
+            } else {
+                newParent.addChild(node, size, index);
+            }
         }
     }
 
