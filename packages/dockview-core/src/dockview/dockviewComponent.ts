@@ -4677,7 +4677,9 @@ export class DockviewComponent
      * the visible panels move: a group opens another panel when its active
      * one leaves, and this order leaves it none to open. So no panel reads
      * as hidden or shown when it is not (a lazy panel would release or create
-     * its content).
+     * its content). The moves leave the active group as it is, since
+     * activating a staging group would end a maximise and show the groups
+     * behind it.
      */
     private stageReusedPanels(
         panelIds: string[],
@@ -4766,6 +4768,7 @@ export class DockviewComponent
                         },
                         to: { group, position: 'center' },
                         keepEmptyGroups: true,
+                        skipSetActive: true,
                     });
                 }
             });

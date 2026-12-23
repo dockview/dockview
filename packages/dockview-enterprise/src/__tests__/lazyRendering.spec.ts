@@ -1,6 +1,7 @@
 import { fireEvent } from '@testing-library/dom';
 import {
     DockviewComponent,
+    type DockviewGroupPanel,
     type DockviewPanelRenderer,
     type GroupPanelPartInitParameters,
     type IContentRenderer,
@@ -1154,6 +1155,76 @@ describe('LazyRendering: saved layouts', () => {
         expect(dockview.getGroupPanel('b')?.api.isVisible).toBe(true);
         expect(created('b')).toBe(1);
         dockview.dispose();
+    });
+
+    describe('reuse while a group is maximised', () => {
+        /** G1 [a, c] with c never shown, behind G2 [d] maximised. */
+        function maximisedOverUnshown(): DockviewComponent {
+            const dockview = create();
+            tabs(dockview, ['a', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'x',
+                position: { direction: 'right' },
+            });
+            dockview.getGroupPanel('d')?.group.api.maximize();
+            return dockview;
+        }
+
+        test('creates none of the hidden panels and keeps the maximise', () => {
+            const dockview = maximisedOverUnshown();
+
+            dockview.fromJSON(dockview.toJSON(), {
+                reuseExistingPanels: true,
+            });
+
+            expect(created('c')).toBe(0);
+            expect(dockview.getGroupPanel('c')?.api.isVisible).toBe(false);
+            expect(
+                dockview.isMaximizedGroup(
+                    dockview.getGroupPanel('d')?.group as DockviewGroupPanel
+                )
+            ).toBe(true);
+            expect(dockview.activePanel?.id).toBe('d');
+            dockview.dispose();
+        });
+
+        test('creates none of the hidden panels when it drops a panel', () => {
+            const dockview = maximisedOverUnshown();
+            const json = dockview.toJSON();
+            dockview.addPanel({
+                id: 'e',
+                component: 'x',
+                position: { referencePanel: 'd', direction: 'within' },
+            });
+
+            dockview.fromJSON(json, { reuseExistingPanels: true });
+
+            expect(created('c')).toBe(0);
+            expect(dockview.getGroupPanel('e')).toBeUndefined();
+            expect(dockview.hasMaximizedGroup()).toBe(true);
+            dockview.dispose();
+        });
+
+        test('restores an unmaximised layout with its active group', () => {
+            const dockview = create();
+            tabs(dockview, ['a', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'x',
+                position: { direction: 'right' },
+            });
+            show(dockview, 'a');
+            const json = dockview.toJSON();
+            dockview.getGroupPanel('d')?.group.api.maximize();
+
+            dockview.fromJSON(json, { reuseExistingPanels: true });
+
+            expect(dockview.hasMaximizedGroup()).toBe(false);
+            expect(dockview.activePanel?.id).toBe('a');
+            expect(created('c')).toBe(0);
+            dockview.dispose();
+        });
     });
 
     test('reuse creates no panel the restored layout drops', () => {
