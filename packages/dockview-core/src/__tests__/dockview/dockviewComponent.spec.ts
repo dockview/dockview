@@ -13342,6 +13342,44 @@ describe('dockviewComponent', () => {
             });
         });
 
+        test('setVisible with the value a floating group reports fires nothing', () => {
+            const dockview = new DockviewComponent(
+                document.createElement('div'),
+                {
+                    createComponent(options) {
+                        return new PanelContentPartTest(
+                            options.id,
+                            options.name
+                        );
+                    },
+                }
+            );
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'panel1', component: 'x' });
+            const panel2 = dockview.addPanel({
+                id: 'panel2',
+                component: 'x',
+                position: { referencePanel: 'panel1', direction: 'right' },
+            });
+            dockview.addFloatingGroup(panel2.group);
+            const group = panel2.group;
+            const events: boolean[] = [];
+            group.api.onDidVisibilityChange((e) => events.push(e.isVisible));
+
+            group.api.setVisible(true);
+            expect(events).toEqual([]);
+
+            group.api.setVisible(false);
+            group.api.setVisible(false);
+            expect(events).toEqual([false]);
+            expect(
+                group.element
+                    .closest('.dv-resize-container')!
+                    .classList.contains('dv-hidden')
+            ).toBe(true);
+            dockview.dispose();
+        });
+
         test('setVisible on popout group should have no effect', async () => {
             window.open = () => setupMockWindow();
 

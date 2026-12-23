@@ -2182,9 +2182,11 @@ export class DockviewComponent
                 // member shown in the window's layout stays shown.
                 if (item?.group === panel) {
                     item.overlay.setVisible(visible);
-                    panel.api._onDidVisibilityChange.fire({
-                        isVisible: visible,
-                    });
+                    if (panel.api.isVisible !== visible) {
+                        panel.api._onDidVisibilityChange.fire({
+                            isVisible: visible,
+                        });
+                    }
                 }
                 break;
             }
