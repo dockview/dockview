@@ -95,6 +95,7 @@ export interface IView extends IBaseView {
      * Captures the layout of the views inside this one and returns a
      * function that puts it back, for a cancelled sash drag that resized
      * this view.
+     * @internal
      */
     captureLayout?(): () => void;
 }
@@ -576,6 +577,7 @@ export class Splitview {
      * them back without a layout. The function does nothing once views were
      * added, removed, moved, shown or hidden: the views are then laid out
      * from the sizes that change gave them.
+     * @internal
      */
     captureLayout(): () => void {
         const items = [...this.viewItems];
