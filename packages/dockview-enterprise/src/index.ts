@@ -9,6 +9,7 @@ import { MultiRowTabsModule } from './multiRowTabsService';
 import { PinnedTabsModule } from './pinnedTabsService';
 import { AdvancedOverflowModule } from './advancedOverflowService';
 import { KeyboardDockingModule } from './keyboardDockingService';
+import { LazyRenderingModule } from './lazyRenderingService';
 import { LicenseModule } from './licenseService';
 
 // Re-export the full dockview (free) API so `dockview-enterprise` is a drop-in
@@ -53,6 +54,10 @@ export {
     KeyboardDockingService,
     KeyboardDockingModule,
 } from './keyboardDockingService';
+export {
+    LazyRenderingService,
+    LazyRenderingModule,
+} from './lazyRenderingService';
 export { LicenseService, LicenseModule } from './licenseService';
 export { LicenseManager } from './licenseRegistry';
 export type {
@@ -79,6 +84,7 @@ export const Modules: DockviewModule<any>[] = [
     PinnedTabsModule,
     AdvancedOverflowModule,
     KeyboardDockingModule,
+    LazyRenderingModule,
     LicenseModule,
 ];
 

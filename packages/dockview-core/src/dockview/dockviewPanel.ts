@@ -109,6 +109,9 @@ export class DockviewPanel
     ) {
         super();
         this._renderer = options.renderer;
+        if (options.renderer === 'lazy') {
+            accessor.reportLazyRenderer();
+        }
         this._group = group;
         this._minimumWidth = options.minimumWidth;
         this._minimumHeight = options.minimumHeight;
@@ -138,19 +141,28 @@ export class DockviewPanel
         );
     }
 
+    /**
+     * Create the panel's tab and, unless deferred, its content. If either
+     * throws, the panel is discarded before the error is rethrown.
+     */
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
         // set before the deferContent decision, which may read the title
         this.setTitle(params.title);
 
-        this.view.init(
-            {
-                ...params,
-                api: this.api,
-                containerApi: this.containerApi,
-            },
-            { deferContent: this.accessor.shouldDeferContent(this) }
-        );
+        try {
+            this.view.init(
+                {
+                    ...params,
+                    api: this.api,
+                    containerApi: this.containerApi,
+                },
+                { deferContent: this.accessor.shouldDeferContent(this) }
+            );
+        } catch (err) {
+            this.accessor.discardPanel(this);
+            throw err;
+        }
     }
 
     createContent(): void {
@@ -268,6 +280,9 @@ export class DockviewPanel
         const didChange = renderer !== this.renderer;
 
         if (didChange) {
+            if (renderer === 'lazy') {
+                this.accessor.reportLazyRenderer();
+            }
             this._renderer = renderer;
             this.api._onDidRendererChange.fire({
                 renderer: renderer,

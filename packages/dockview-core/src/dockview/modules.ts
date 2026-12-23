@@ -141,6 +141,7 @@ export const ENTERPRISE_MODULE_NAMES: ReadonlySet<string> = new Set([
     'KeyboardDocking',
     'KeyboardNavigation',
     'LayoutHistory',
+    'LazyRendering',
     'License',
     'MultiRowTabs',
     'PinnedTabs',
