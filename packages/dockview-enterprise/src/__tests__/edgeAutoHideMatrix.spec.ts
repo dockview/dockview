@@ -24,10 +24,10 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     which is the group's expanded size across (less the title bar), and
  *     each panel in the edge group before or after a step is laid out during
  *     it only at one size: its `api.width` and `api.height` when it is
- *     shown. Layouts inside `toJSON` (DV-159: it exits a maximise and enters
- *     it again) and at 0x0 (a restored panel before it has room) are left
- *     out, and so is the one known double layout `knownDoubleLayout`
- *     describes;
+ *     shown, and exactly once if it is shown after the step. Layouts inside
+ *     `toJSON` (DV-159: it exits a maximise and enters it again) and at 0x0
+ *     (a restored panel before it has room) are left out, and so are the
+ *     known extra layouts `knownLayouts` describes;
  * (c) an auto-hide group keeps its strip on its own edge, and while pinned
  *     its tabs at the bottom or, with `pinnedTabPosition: 'edge'`, on its
  *     edge (DV-119). It has one title bar while pinned or peeking and none
@@ -393,14 +393,14 @@ const edgePanelIds = (ctx: Context) => edge(ctx).panels.map((p) => p.id);
 
 /**
  * (b): the peek's size, and each panel of the edge group, at the start or
- * end of the step, laid out only at its final size. A 0x0 layout, before a
- * restored panel has room, is left out.
+ * end of the step, laid out only at its final size, and once if it is
+ * shown. A 0x0 layout, before a restored panel has room, is left out.
  */
 function checkLayouts(
     ctx: Context,
     current: number,
     edgePanelsBefore: string[],
-    known?: KnownDoubleLayout
+    known?: KnownLayouts
 ): string[] {
     const problems: string[] = [];
     const g = edge(ctx);
@@ -439,18 +439,28 @@ function checkLayouts(
             ? { width: p.api.width, height: p.api.height }
             : layouts[layouts.length - 1];
         if (known && p === g.activePanel) {
-            const stale = {
-                width: final.width,
-                height:
-                    final.height + (known === 'pin' ? TITLE_BAR : -TITLE_BAR),
-            };
-            const [first, ...rest] = layouts;
+            const expected = [
+                ...(known.stale
+                    ? [
+                          {
+                              width: final.width,
+                              height:
+                                  final.height +
+                                  (known.stale === 'pin'
+                                      ? TITLE_BAR
+                                      : -TITLE_BAR),
+                          },
+                      ]
+                    : []),
+                final,
+                ...(known.repeated ? [final] : []),
+            ];
             if (
-                first.width === stale.width &&
-                first.height === stale.height &&
-                rest.length > 0 &&
-                rest.every(
-                    (l) => l.width === final.width && l.height === final.height
+                layouts.length === expected.length &&
+                layouts.every(
+                    (l, i) =>
+                        l.width === expected[i].width &&
+                        l.height === expected[i].height
                 )
             ) {
                 excused = true;
@@ -458,6 +468,7 @@ function checkLayouts(
             }
         }
         if (
+            (p.api.isVisible && layouts.length !== 1) ||
             layouts.some(
                 (l) => l.width !== final.width || l.height !== final.height
             )
@@ -469,7 +480,7 @@ function checkLayouts(
     }
     if (known && !excused) {
         problems.push(
-            `(b) ${known} no longer lays ${g.activePanel?.id} out with the old title bar first: remove knownDoubleLayout`
+            `(b) ${g.activePanel?.id} is no longer laid out as knownLayouts describes (${JSON.stringify(known)}): update knownLayouts`
         );
     }
     return problems;
@@ -592,7 +603,7 @@ async function check(
     ctx: Context,
     current: number,
     edgePanelsBefore?: string[],
-    known?: KnownDoubleLayout
+    known?: KnownLayouts
 ): Promise<string[]> {
     return [
         ...(edgePanelsBefore
@@ -639,6 +650,12 @@ const setAutoHide =
         edge(ctx).api.setAutoHide(on);
         expect(edge(ctx).api.isAutoHide()).toBe(on);
     };
+
+const autoHideOn = setAutoHide(true);
+const autoHideOff = setAutoHide(false);
+
+/** The steps that resize the dock. */
+const dockResizes = new Set<Step>();
 
 /** A layout saved by one step and restored by a later one. */
 function saveAndRestore(
@@ -688,7 +705,8 @@ const operations: Operation[] = [
     },
     {
         name: 'turn auto-hide on and off',
-        steps: (s) => [setAutoHide(!s.autoHide), setAutoHide(s.autoHide)],
+        steps: (s) =>
+            s.autoHide ? [autoHideOff, autoHideOn] : [autoHideOn, autoHideOff],
     },
     {
         name: 'fromJSON',
@@ -810,9 +828,8 @@ const operations: Operation[] = [
     {
         name: 'resize the dock',
         steps: () => {
-            const resize =
-                (width: number, height: number): Step =>
-                (ctx) => {
+            const resize = (width: number, height: number): Step => {
+                const step: Step = (ctx) => {
                     ctx.width = width;
                     ctx.height = height;
                     ctx.d.layout(width, height);
@@ -821,6 +838,9 @@ const operations: Operation[] = [
                         isHorizontal(ctx.state.position) ? g.height : g.width
                     ).toBe(isHorizontal(ctx.state.position) ? height : width);
                 };
+                dockResizes.add(step);
+                return step;
+            };
             return [resize(900, 700), resize(WIDTH, HEIGHT)];
         },
     },
@@ -946,32 +966,59 @@ afterEach(() => {
     container.remove();
 });
 
-type KnownDoubleLayout = 'pin' | 'unpin';
+/** Extra layouts of the edge group's active panel in one step. */
+interface KnownLayouts {
+    /** It is laid out first at its new size with the old title bar. */
+    readonly stale?: 'pin' | 'unpin';
+    /** It is laid out a second time at its final size. */
+    readonly repeated?: true;
+}
 
 /**
- * The one exception to (b) on the code as it is, for `run` in `state`.
+ * The exceptions to (b) on the code as it is, for `run` in `state`. (b)
+ * excuses exactly these layouts of the active panel and requires them, so
+ * an exception fails once its cause is fixed; every other check still
+ * applies.
  *
- * Pinning and unpinning an auto-hide group lay its active panel out twice:
- * the shell resizes the group before the collapse change mounts or removes
- * the title bar and moves the tabs, so the panel is first laid out with
- * the old chrome at the new size (200x800 then 200x772 on pinning a left
- * group; 35x772 then 35x800 on unpinning it). Not fixed here: it needs
- * the chrome to change before the shell lays the group out. On these steps
- * (b) excuses exactly that first layout of the active panel, and requires
- * it, so the exception fails once the bug is fixed; every other check
- * still applies.
+ * - Pinning and unpinning an auto-hide group: the shell resizes the group
+ *   before the collapse change mounts or removes the title bar and moves
+ *   the tabs, so the panel is first laid out with the old chrome at the new
+ *   size (200x800 then 200x772 on pinning a left group; 35x772 then 35x800
+ *   on unpinning it). Removing the chrome needs to happen before the shell
+ *   lays the group out.
+ * - Unpinning, or turning auto-hide off, when the pinned tabs already sit
+ *   on the strip's edge (`pinnedTabPosition: 'edge'`, or a bottom group):
+ *   `_teardownDocked` lays the panel out when it removes the title bar, as
+ *   the tabs don't move, then `setHeaderPosition` with the unchanged edge
+ *   lays it out again at the same size.
+ * - Resizing the dock while peeking: the group's `onDidDimensionsChange`
+ *   fires before it lays its content out, and the peek's new size override
+ *   lays the panel out; the group's layout then lays it out again at the
+ *   same size.
  */
-function knownDoubleLayout(
-    state: State,
-    run: Step
-): KnownDoubleLayout | undefined {
-    if (!state.autoHide) {
-        return undefined;
+function knownLayouts(state: State, run: Step): KnownLayouts | undefined {
+    const tabsOnStrip =
+        ownTabPosition(state.position) === 'edge' ||
+        state.position === 'bottom';
+    if (state.autoHide && run === pin) {
+        return { stale: 'pin' };
     }
-    if (run === pin) {
-        return 'pin';
+    if (state.autoHide && run === unpin) {
+        return tabsOnStrip
+            ? { stale: 'unpin', repeated: true }
+            : { stale: 'unpin' };
     }
-    return run === unpin ? 'unpin' : undefined;
+    if (
+        run === autoHideOff &&
+        (state.mode === 'pinned' || state.mode === 'expanded') &&
+        tabsOnStrip
+    ) {
+        return { repeated: true };
+    }
+    if (state.mode === 'peeking' && dockResizes.has(run)) {
+        return { repeated: true };
+    }
+    return undefined;
 }
 
 describe.each(
@@ -997,12 +1044,7 @@ describe.each(
                 await settle(ctx.d);
                 problems.push(
                     ...(
-                        await check(
-                            ctx,
-                            step,
-                            before,
-                            knownDoubleLayout(state, run)
-                        )
+                        await check(ctx, step, before, knownLayouts(state, run))
                     ).map((p) => `step ${step}: ${p}`)
                 );
             }
