@@ -2744,17 +2744,8 @@ export class DockviewComponent
         } else {
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
-            // doesn't linger as an orphan. The reference group is shown first,
-            // so the active panel never reads as hidden on the way back.
-            if (!referenceGroup.api.isVisible) {
-                referenceGroup.api.setVisible(true);
-            }
-            this.movingLock(() =>
-                moveGroupWithoutDestroying({
-                    from: group,
-                    to: referenceGroup,
-                })
-            );
+            // doesn't linger as an orphan.
+            this.returnPanelsToGroup(group, referenceGroup);
 
             if (group.model.size === 0 && this._groups.has(group.id)) {
                 group.dispose();
@@ -2775,6 +2766,21 @@ export class DockviewComponent
      * gridview; the detach strategy differs between the window-teardown path
      * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
      */
+    /**
+     * Moves every panel of a popout group back into the group it came from.
+     * That group is shown first, so its active panel never reads as hidden on
+     * the way back.
+     */
+    private returnPanelsToGroup(
+        from: DockviewGroupPanel,
+        to: DockviewGroupPanel
+    ): void {
+        if (!to.api.isVisible) {
+            to.api.setVisible(true);
+        }
+        this.movingLock(() => moveGroupWithoutDestroying({ from, to }));
+    }
+
     private redockGroupToMainGrid(group: DockviewGroupPanel): void {
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
@@ -2894,18 +2900,7 @@ export class DockviewComponent
             // the popout group is rebuilt on the way out and discarded here,
             // so its panels genuinely change group
             const rehomed = [...group.panels];
-
-            // Shown first, so the active panel never reads as hidden on the
-            // way back.
-            if (!referenceGroup.api.isVisible) {
-                referenceGroup.api.setVisible(true);
-            }
-            this.movingLock(() =>
-                moveGroupWithoutDestroying({
-                    from: group,
-                    to: referenceGroup,
-                })
-            );
+            this.returnPanelsToGroup(group, referenceGroup);
 
             for (const panel of rehomed) {
                 movedPanels.push({ panel, from: group });
@@ -3040,16 +3035,7 @@ export class DockviewComponent
 
             if (!skip) {
                 if (popoutReferenceGroup) {
-                    // Shown first, so the active panel never reads as hidden.
-                    if (!popoutReferenceGroup.api.isVisible) {
-                        popoutReferenceGroup.api.setVisible(true);
-                    }
-                    this.movingLock(() =>
-                        moveGroupWithoutDestroying({
-                            from: item,
-                            to: popoutReferenceGroup,
-                        })
-                    );
+                    this.returnPanelsToGroup(item, popoutReferenceGroup);
                     this.doRemoveGroup(item, {
                         skipPopoutReturn: true,
                         skipPopoutAssociated: true,
