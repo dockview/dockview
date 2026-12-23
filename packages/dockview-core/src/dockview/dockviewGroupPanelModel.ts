@@ -1857,9 +1857,14 @@ export class DockviewGroupPanelModel
      * auto-hide tool window's), or remove it with `undefined`. The group is
      * laid out as a grid with the bar above the content, spanning a side rail
      * of tabs, and panels and `always` overlays get the content box below it.
+     * `skipLayout` leaves the content unsized, for a caller that lays the
+     * group out next.
      * @internal
      */
-    setTitleBar(bar: EdgeGroupTitleBar | undefined): void {
+    setTitleBar(
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
+    ): void {
         if (bar?.element === this._titleBar?.element) {
             return;
         }
@@ -1874,7 +1879,7 @@ export class DockviewGroupPanelModel
             bar.element.style.height = `${bar.height}px`;
             this.container.appendChild(bar.element);
         }
-        if (this.panels.length > 0) {
+        if (this.panels.length > 0 && !options?.skipLayout) {
             this.layoutContent();
         }
     }

@@ -508,10 +508,12 @@ export interface IAutoHideEdgeGroupHost {
         size: Size | undefined
     ): void;
     /** Mount a title bar above a pinned group's content; `undefined`
-     *  removes it. */
+     *  removes it. `skipLayout` leaves the content unsized, for a caller
+     *  that lays the group out next. */
     setEdgeGroupTitleBar(
         group: DockviewGroupPanel,
-        bar: EdgeGroupTitleBar | undefined
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
     ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a

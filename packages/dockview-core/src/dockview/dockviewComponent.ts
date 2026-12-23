@@ -3974,13 +3974,16 @@ export class DockviewComponent
     }
 
     /** Mount or remove a pinned edge group's title bar (called by the
-     *  auto-hide service); does nothing for any other group. */
+     *  auto-hide service). Mounts only on an edge group; removal always
+     *  applies, as a removed edge group is torn down after it leaves the
+     *  service. */
     setEdgeGroupTitleBar(
         group: DockviewGroupPanel,
-        bar: EdgeGroupTitleBar | undefined
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
     ): void {
-        if (this._edgeGroupService?.includes(group)) {
-            group.model.setTitleBar(bar);
+        if (!bar || this._edgeGroupService?.includes(group)) {
+            group.model.setTitleBar(bar, options);
         }
     }
 

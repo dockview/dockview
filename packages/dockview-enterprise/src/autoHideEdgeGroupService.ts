@@ -376,10 +376,21 @@ class EdgeGroupController extends CompositeDisposable {
         }
     }
 
+    /** The header position of the strip: the group's own edge. */
+    private get _stripHeaderPosition(): DockviewHeaderPosition {
+        return this._position ?? 'top';
+    }
+
+    /** Where a pinned group's tabs go: the bottom, or its own edge. */
+    private _dockedHeaderPosition(
+        tabPosition: EdgeGroupPinnedTabPosition
+    ): DockviewHeaderPosition {
+        return tabPosition === 'edge' ? this._stripHeaderPosition : 'bottom';
+    }
+
     /** Put the pinned group's tabs at the bottom, or on its own edge. */
     private _moveDockedTabs(tabPosition: EdgeGroupPinnedTabPosition): void {
-        const position: DockviewHeaderPosition =
-            tabPosition === 'edge' ? (this._position ?? 'top') : 'bottom';
+        const position = this._dockedHeaderPosition(tabPosition);
         if (this.group.api.getHeaderPosition() !== position) {
             this.group.api.setHeaderPosition(position);
         }
@@ -404,10 +415,6 @@ class EdgeGroupController extends CompositeDisposable {
     }
 
     private _setupDocked(): void {
-        // The strip's edge orientation is restored on teardown.
-        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
-        this._moveDockedTabs(tabPosition);
-
         const title = this.group.activePanel?.title ?? '';
         const { element, title: titleEl } = this._buildTitleBar({
             title,
@@ -418,10 +425,19 @@ class EdgeGroupController extends CompositeDisposable {
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
             background: this._titleBarBackground(),
         });
-        this.host.setEdgeGroupTitleBar(this.group, {
-            element,
-            height: TITLEBAR_HEIGHT,
-        });
+        // When the tabs move, the move lays the panel out, so the bar skips
+        // its layout and the panel is sized once, at the docked size. The
+        // strip's edge orientation is restored on teardown.
+        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
+        const tabsMove =
+            this.group.api.getHeaderPosition() !==
+            this._dockedHeaderPosition(tabPosition);
+        this.host.setEdgeGroupTitleBar(
+            this.group,
+            { element, height: TITLEBAR_HEIGHT },
+            { skipLayout: tabsMove }
+        );
+        this._moveDockedTabs(tabPosition);
         this._docked = { bar: element, title: titleEl, tabPosition };
     }
 
@@ -432,7 +448,7 @@ class EdgeGroupController extends CompositeDisposable {
         this._docked = undefined;
         this.host.setEdgeGroupTitleBar(this.group, undefined);
         // Restore the strip's edge orientation (left/right/top/bottom).
-        this.group.api.setHeaderPosition(this._position ?? 'top');
+        this.group.api.setHeaderPosition(this._stripHeaderPosition);
     }
 
     // --- peek ---

@@ -402,4 +402,45 @@ describe('pinned tab position of auto-hide edge groups', () => {
         expect(group?.api.getHeaderPosition()).toBe('bottom');
         dockview.dispose();
     });
+    test('removing a pinned empty group removes its title bar', async () => {
+        const dockview = make();
+        dockview.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        const group = dockview.getEdgeGroupPanel('left');
+        await flush();
+        const bar = group?.element.querySelector('.dv-edge-peek-header');
+        expect(bar).toBeTruthy();
+
+        dockview.removeEdgeGroup('left');
+
+        expect(bar?.parentElement).toBeNull();
+        expect(group?.element.classList).not.toContain('dv-edge-tool-window');
+        dockview.dispose();
+    });
+
+    test('pinning lays the panel out only at the docked size', () => {
+        const dockview = make();
+        const group = addEdge(dockview, 'left');
+        // jsdom measures 0px, so give the header an extent: the tabs move
+        // from a 30px rail on the left to a 30px row at the bottom
+        const header = group?.element.querySelector(
+            '.dv-tabs-and-actions-container'
+        );
+        if (!header) {
+            throw new Error('no header');
+        }
+        Object.defineProperty(header, 'offsetWidth', { value: 30 });
+        Object.defineProperty(header, 'offsetHeight', { value: 30 });
+        const renderer = renderers.get('p-left');
+        renderer?.sizes.splice(0);
+
+        dockview.pinEdgeGroup('left');
+
+        // the first layout is the shell's, before the group docks
+        const sizes = renderer?.sizes.slice(1);
+        expect(sizes?.length).toBeGreaterThan(0);
+        for (const size of sizes ?? []) {
+            expect(size).toEqual({ width: 200, height: 1000 - 30 - 28 });
+        }
+        dockview.dispose();
+    });
 });
