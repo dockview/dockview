@@ -45,7 +45,9 @@ interface Track {
      * Indexes in `values` of events fired inside `toJSON`, which exits a
      * maximise and enters it again while it serialises (DV-159), so the
      * groups behind it and their active panels report `true` then `false`.
-     * (c) leaves these out; (a) and (b) still hold.
+     * (c) leaves these out; (a) and (b) still hold. This lets through the
+     * maximised states' fromJSON and reuseExistingPanels cells (their save
+     * step) and undo then redo (history serialises on each change).
      */
     readonly inToJSON: Set<number>;
 }
@@ -321,26 +323,38 @@ const has = (state: State, kind: Kind) => state.kinds.includes(kind);
 const inGrid = (state: State) =>
     !has(state, 'floating') && !has(state, 'popout') && !has(state, 'edge');
 
+/** The id of a panel's active panel, to find it again after a move. */
+function activeId(g: DockviewGroupPanel): string {
+    const active = g.activePanel;
+    if (!active) {
+        throw new Error(`no active panel in group ${g.id}`);
+    }
+    return active.id;
+}
+
 const operations: Operation[] = [
     {
         name: 'addPanel',
         steps: (s) => [
-            (d) =>
-                void d.addPanel({
+            (d) => {
+                const target = s.target(d);
+                d.addPanel({
                     id: 'new',
                     component: 'x',
-                    position: { referenceGroup: s.target(d) },
-                }),
+                    position: { referenceGroup: target },
+                });
+                expect(panel(d, 'new').group).toBe(target);
+            },
         ],
     },
     {
         name: 'move a panel into the group',
         steps: (s) => [
-            (d) =>
-                panel(d, 'c').api.moveTo({
-                    group: s.target(d),
-                    position: 'center',
-                }),
+            (d) => {
+                const target = s.target(d);
+                panel(d, 'c').api.moveTo({ group: target, position: 'center' });
+                expect(panel(d, 'c').group).toBe(target);
+            },
         ],
     },
     {
@@ -350,14 +364,13 @@ const operations: Operation[] = [
                 ? 'the target is G1'
                 : [
                       (d) => {
-                          const active = s.target(d).activePanel;
-                          if (!active) {
-                              throw new Error('no active panel');
-                          }
-                          active.api.moveTo({
-                              group: group(d, 'a'),
+                          const id = activeId(s.target(d));
+                          const g1 = group(d, 'a');
+                          panel(d, id).api.moveTo({
+                              group: g1,
                               position: 'center',
                           });
+                          expect(panel(d, id).group).toBe(g1);
                       },
                   ],
     },
@@ -367,25 +380,42 @@ const operations: Operation[] = [
             s.targetIsG1
                 ? 'the target is G1'
                 : [
-                      (d) =>
+                      (d) => {
+                          const id = activeId(s.target(d));
                           d.moveGroupOrPanel({
                               from: { groupId: s.target(d).id },
                               to: { group: group(d, 'a'), position: 'bottom' },
-                          }),
+                          });
+                          expect(panel(d, id).api.location.type).toBe('grid');
+                      },
                   ],
     },
     {
         name: 'float the group',
         steps: (s) =>
             inGrid(s)
-                ? [(d) => d.addFloatingGroup(s.target(d))]
+                ? [
+                      (d) => {
+                          const id = activeId(s.target(d));
+                          d.addFloatingGroup(s.target(d));
+                          expect(panel(d, id).api.location.type).toBe(
+                              'floating'
+                          );
+                      },
+                  ]
                 : 'the group is not in the grid',
     },
     {
         name: 'pop out the group',
         steps: (s) =>
             inGrid(s)
-                ? [(d) => d.addPopoutGroup(s.target(d)).then(() => undefined)]
+                ? [
+                      async (d) => {
+                          const id = activeId(s.target(d));
+                          await d.addPopoutGroup(s.target(d));
+                          expect(panel(d, id).api.location.type).toBe('popout');
+                      },
+                  ]
                 : 'the group is not in the grid',
     },
     {
@@ -394,11 +424,14 @@ const operations: Operation[] = [
             s.targetIsG1
                 ? 'the target is G1'
                 : [
-                      (d) =>
+                      (d) => {
+                          const target = s.target(d);
                           d.moveGroupOrPanel({
                               from: { groupId: group(d, 'a').id },
-                              to: { group: s.target(d), position: 'center' },
-                          }),
+                              to: { group: target, position: 'center' },
+                          });
+                          expect(panel(d, 'a').group).toBe(target);
+                      },
                   ],
     },
     {
@@ -409,7 +442,13 @@ const operations: Operation[] = [
                 (d) => {
                     saved = d.toJSON();
                 },
-                (d) => d.fromJSON(saved),
+                (d) => {
+                    const before = d.panels;
+                    d.fromJSON(saved);
+                    expect(d.panels.some((p) => before.includes(p))).toBe(
+                        false
+                    );
+                },
             ];
         },
     },
@@ -421,9 +460,13 @@ const operations: Operation[] = [
                 (d) => {
                     saved = d.toJSON();
                 },
-                reopensPopouts((d) =>
-                    d.fromJSON(saved, { reuseExistingPanels: true })
-                ),
+                reopensPopouts((d) => {
+                    const before = d.panels;
+                    d.fromJSON(saved, { reuseExistingPanels: true });
+                    expect(d.panels.every((p) => before.includes(p))).toBe(
+                        true
+                    );
+                }),
             ];
         },
     },
@@ -453,7 +496,12 @@ const operations: Operation[] = [
     },
     {
         name: 'clear',
-        steps: () => [(d) => d.clear()],
+        steps: () => [
+            (d) => {
+                d.clear();
+                expect(d.panels).toEqual([]);
+            },
+        ],
     },
     {
         name: 'maximise G1 then exit',
@@ -720,7 +768,14 @@ afterEach(() => {
     container.remove();
 });
 
-/** Cells that fail on the code as it is, by `state › operation`. */
+/**
+ * Cells that fail on the code as it is, by `state › operation`.
+ *
+ * A group hidden with `setVisible(false)` and moved to the grid or a floating
+ * window is laid out on screen but keeps reporting hidden. Whether it should
+ * stay hidden or report shown is open: core's 'setVisible on floating group'
+ * test pins that a hidden group moved into the grid reports hidden.
+ */
 const knownFailures: Record<string, string> = {
     'a grid group hidden › float the group':
         'a moved hidden group is shown but reports hidden',
