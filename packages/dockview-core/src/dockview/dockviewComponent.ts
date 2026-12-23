@@ -4455,9 +4455,7 @@ export class DockviewComponent
                 // panel state was missing is skipped above), keeping this loop
                 // aligned with `createdPanels` rather than the raw `views`.
                 for (const panel of createdPanels) {
-                    const isActive =
-                        typeof activeView === 'string' &&
-                        activeView === panel.id;
+                    const isActive = activeView === panel.id;
 
                     const hasExisting = existingPanels.has(panel.api.id);
 
