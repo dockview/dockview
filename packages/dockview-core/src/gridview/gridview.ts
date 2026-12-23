@@ -68,6 +68,11 @@ function cloneNode<T extends Node>(
             );
         }
 
+        // sizes held for the children carry over, in pixels
+        result.layoutWithPendingSizes(
+            node.children.map((_, i) => node.getChildPendingSize(i))
+        );
+
         return result as T;
     } else {
         return new LeafNode(node.view, node.orientation, orthogonalSize) as T;
@@ -125,6 +130,11 @@ function flipNode<T extends Node>(
                 true
             );
         }
+
+        // sizes held for the children carry over, in pixels
+        result.layoutWithPendingSizes(
+            node.children.map((_, i) => node.getChildPendingSize(i))
+        );
 
         return result as T;
     } else {
