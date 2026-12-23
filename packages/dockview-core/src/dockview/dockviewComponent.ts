@@ -4724,7 +4724,9 @@ export class DockviewComponent
                 // it follows the option. Its `autoReveal` and size limits are
                 // its own and are left alone.
                 // The tab position goes first, so a group that starts to
-                // auto-hide here docks with the saved one.
+                // auto-hide here docks with the saved one. Both ping
+                // `edgeGroupSettings`; the tab position's own event waits for
+                // the restored collapse state below.
                 if (
                     edgeService.getPinnedTabPosition(existingGroup) !==
                     fixedData.pinnedTabPosition
@@ -4734,6 +4736,7 @@ export class DockviewComponent
                         fixedData.pinnedTabPosition
                     );
                     movedTabs.push(existingGroup);
+                    this.fireLayoutChange('edgeGroupSettings');
                 }
                 if (
                     edgeService.isAutoHide(existingGroup) !== fixedData.autoHide

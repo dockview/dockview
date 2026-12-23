@@ -127,6 +127,29 @@ describe('edge group pinned tab position', () => {
         dockview.dispose();
     });
 
+    test.each([
+        ['pinned tab position', { pinnedTabPosition: 'edge' as const }],
+        ['auto-hide flag', { autoHide: true }],
+    ])('a restore that changes only the %s pings edgeGroupSettings', async (_, saved) => {
+        const json = savedLayout(undefined);
+        const left = json.edgeGroups?.left;
+        if (!left) {
+            throw new Error('no saved left edge group');
+        }
+        Object.assign(left, saved);
+        const dockview = createComponent();
+        dockview.addEdgeGroup('left', { id: 'left-group' });
+        await Promise.resolve();
+        const reasons: string[] = [];
+        dockview.onDidLayoutChange((e) => reasons.push(...e.reasons));
+
+        dockview.fromJSON(json);
+        await Promise.resolve();
+
+        expect(reasons).toContain('edgeGroupSettings');
+        dockview.dispose();
+    });
+
     test('the change is reported after the restored collapse state', () => {
         const source = createComponent();
         source
@@ -180,7 +203,7 @@ describe('edge group pinned tab position', () => {
         dockview.dispose();
     });
 
-    test('setEdgeGroupTitleBar applies only to edge groups', () => {
+    test('setEdgeGroupTitleBar mounts a title bar only on an edge group', () => {
         const dockview = createComponent();
         const gridPanel = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
@@ -197,7 +220,7 @@ describe('edge group pinned tab position', () => {
         dockview.setEdgeGroupTitleBar(edgePanel.group, bar);
 
         expect(gridSpy).not.toHaveBeenCalled();
-        expect(edgeSpy).toHaveBeenCalledWith(bar);
+        expect(edgeSpy).toHaveBeenCalledWith(bar, undefined);
         dockview.dispose();
     });
 });
