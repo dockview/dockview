@@ -222,6 +222,12 @@ export class Splitview {
     private readonly _pendingSizes = new Map<ViewItem, number>();
     /** A pending size detached by a `skipLayout` removal, for the re-add. */
     private _detachedPendingSize: number | undefined = undefined;
+    /**
+     * The held sizes a sash drag dropped when it first moved, put back if
+     * it ends where it started or is cancelled. Sizes dropped on purpose
+     * meanwhile are dropped from here too.
+     */
+    private _heldBeforeDrag: Map<ViewItem, number> | undefined = undefined;
     private _proportionalLayout: boolean;
     private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
@@ -550,7 +556,7 @@ export class Splitview {
         const viewItem = this.viewItems[index];
 
         if (!visible) {
-            this._pendingSizes.delete(viewItem);
+            this.dropHeld(viewItem);
         }
 
         viewItem.setVisible(visible, viewItem.size);
@@ -592,12 +598,7 @@ export class Splitview {
         // restored layout off the numbers it was saved with.
         const item = this.viewItems[index];
 
-        if (this.isUndersized && item.visible) {
-            this._pendingSizes.set(
-                item,
-                clamp(size, item.minimumSize, item.maximumSize)
-            );
-        }
+        this.holdSize(item, size);
 
         size = clamp(
             size,
@@ -626,10 +627,8 @@ export class Splitview {
         const requested = typeof size === 'number';
         size = clamp(size ?? item.size, item.minimumSize, item.maximumSize);
 
-        // a size asked for while there is no usable size waits for the
-        // first layout that fits, as in `resizeView`
-        if (requested && this.isUndersized && item.visible) {
-            this._pendingSizes.set(item, size);
+        if (requested) {
+            this.holdSize(item, size);
         }
 
         item.size = size;
@@ -758,6 +757,22 @@ export class Splitview {
                     return;
                 }
 
+                // a drag that moves a sash replaces the held sizes with the
+                // sizes shown; a click or a cancelled drag keeps them, unless
+                // a size was asked for meanwhile
+                const restoreHeld = () => {
+                    const held = this._heldBeforeDrag ?? new Map();
+                    this._heldBeforeDrag = undefined;
+                    for (const [item, size] of held) {
+                        if (
+                            this.viewItems.includes(item) &&
+                            !this._pendingSizes.has(item)
+                        ) {
+                            this._pendingSizes.set(item, size);
+                        }
+                    }
+                };
+
                 for (const item of this.viewItems) {
                     item.enabled = false;
                 }
@@ -866,6 +881,11 @@ export class Splitview {
                 // release lays out every view, and so does a frame that snaps
                 // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
+                    // once: a size asked for later in the drag stays held
+                    if (!this._heldBeforeDrag) {
+                        this._heldBeforeDrag = new Map(this._pendingSizes);
+                        this._pendingSizes.clear();
+                    }
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
                     );
@@ -952,8 +972,10 @@ export class Splitview {
                             (item, i) => item.size !== sizes[i]
                         );
                     if (!moved) {
+                        restoreHeld();
                         return;
                     }
+                    this._heldBeforeDrag = undefined;
                     // a drag that resized something is not the first tap of
                     // a double tap
                     this._lastSashTap = undefined;
@@ -968,6 +990,7 @@ export class Splitview {
                 const cancel = () => {
                     pendingDelta = undefined;
                     stop();
+                    restoreHeld();
 
                     if (this.viewItems.length !== sizes.length) {
                         // views were added or removed mid-drag
@@ -1214,6 +1237,7 @@ export class Splitview {
     distributeViewSizes(): void {
         // an even share replaces any size asked for earlier
         this._pendingSizes.clear();
+        this._heldBeforeDrag?.clear();
 
         const flexibleViewItems: ViewItem[] = [];
         let flexibleSize = 0;
@@ -1619,6 +1643,28 @@ export class Splitview {
     }
 
     /**
+     * Holds `size` for `item` until the first layout that fits while the
+     * splitview is too small, or drops any size held for it when the size
+     * applies now, so a stale one cannot override it later.
+     */
+    private holdSize(item: ViewItem, size: number): void {
+        if (this.isUndersized && item.visible) {
+            this._pendingSizes.set(
+                item,
+                clamp(size, item.minimumSize, item.maximumSize)
+            );
+        } else {
+            this.dropHeld(item);
+        }
+    }
+
+    /** Drops the size held for `item`, during a sash drag too. */
+    private dropHeld(item: ViewItem): void {
+        this._pendingSizes.delete(item);
+        this._heldBeforeDrag?.delete(item);
+    }
+
+    /**
      * Drops a removed view's held size, or keeps it for the view a
      * `skipLayout` removal is followed by.
      */
@@ -1773,10 +1819,10 @@ export class Splitview {
         for (const item of this.viewItems) {
             contentSize += item.size;
         }
-        let emptyDelta = this.layoutSize - contentSize;
+        const emptyDelta = this.layoutSize - contentSize;
 
         // nothing to redistribute — bail before allocating any index bookkeeping
-        // (the loop below would no-op anyway). Common on frames where the
+        // (`distributeDelta` would no-op anyway). Common on frames where the
         // content already fills the container exactly; fractional sizes
         // (a whole extent less its gap share) leave a float residue that is
         // not worth moving.
@@ -1822,18 +1868,7 @@ export class Splitview {
             pushToEnd(indexes, lowPriorityIndex);
         }
 
-        for (let i = 0; emptyDelta !== 0 && i < indexes.length; i++) {
-            const item = this.viewItems[indexes[i]];
-            const size = clamp(
-                item.size + emptyDelta,
-                item.minimumSize,
-                item.maximumSize
-            );
-            const viewDelta = size - item.size;
-
-            emptyDelta -= viewDelta;
-            item.size = size;
-        }
+        this.distributeDelta(indexes);
     }
 
     private rescaleViews(size: number): void {
