@@ -297,6 +297,7 @@ SerializedSplitviewPanel
 SerializedSplitviewPanelData
 SerializedTabGroup
 ServiceCollection
+Size
 SizeEvent
 Sizing
 SmartGuidesOptions

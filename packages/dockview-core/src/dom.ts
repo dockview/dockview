@@ -871,6 +871,64 @@ export function isNestedControl(
     return false;
 }
 
+/**
+ * Detects a touch or pen double tap from `pointerdown`s, where `dblclick` is
+ * not reliable (mobile Safari). A mouse double-click comes through
+ * `dblclick`, so mouse presses are ignored.
+ */
+export class DoubleTapTracker {
+    /** Two taps at most this many ms apart make a double tap. */
+    static readonly TIME = 300;
+    /** Two taps at most this many px apart make a double tap. */
+    static readonly DISTANCE = 10;
+
+    private last:
+        | { target: EventTarget; time: number; x: number; y: number }
+        | undefined;
+
+    /**
+     * Records a `pointerdown` on `target`.
+     *
+     * @returns whether it is the second tap of a double tap on `target`
+     */
+    tap(target: EventTarget, event: PointerEvent): boolean {
+        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
+            return false;
+        }
+
+        const tap = {
+            target,
+            time: performance.now(),
+            x: event.clientX,
+            y: event.clientY,
+        };
+        const last = this.last;
+
+        if (
+            last?.target === target &&
+            tap.time - last.time <= DoubleTapTracker.TIME &&
+            Math.hypot(tap.x - last.x, tap.y - last.y) <=
+                DoubleTapTracker.DISTANCE
+        ) {
+            this.last = undefined;
+            return true;
+        }
+
+        this.last = tap;
+        return false;
+    }
+
+    /**
+     * Forgets the last tap, so the next one starts afresh; given a
+     * `target`, only a tap on it.
+     */
+    reset(target?: EventTarget): void {
+        if (target === undefined || this.last?.target === target) {
+            this.last = undefined;
+        }
+    }
+}
+
 /** Whether the user has requested reduced motion: the JS counterpart to the
  *  `prefers-reduced-motion` media query, for animations driven in script. */
 export function prefersReducedMotion(doc: Document = document): boolean {

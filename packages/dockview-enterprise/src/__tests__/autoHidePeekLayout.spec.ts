@@ -208,18 +208,43 @@ describe('auto-hide peek layout (DV-139)', () => {
         expect(lastLayout.p2).toEqual(stripSize);
     });
 
-    test('pinning a peek lays the panel out at the docked size', () => {
-        fireEvent.click(tabs()[1]);
-        const peekSize = peekContentSize();
+    /** The layouts `p2` receives when the left edge group expands without a
+     *  peek: each at the docked size. */
+    function plainExpandLayouts(): Size[] {
+        layouts = { p1: [], p2: [] };
+        dockview.pinEdgeGroup('left');
+        const plain = layouts.p2.slice();
+        dockview.autoHideEdgeGroup('left');
+        return plain;
+    }
 
-        (
-            container.ownerDocument.querySelector(
+    test('pinning a peek lays the panel out only at the docked size', () => {
+        const plain = plainExpandLayouts();
+        expect(plain.length).toBeGreaterThan(0);
+        expect(plain[0].width).toBe(EXPANDED);
+        fireEvent.click(tabs()[1]);
+        layouts.p2 = [];
+
+        const pin =
+            container.ownerDocument.querySelector<HTMLElement>(
                 '.dv-edge-peek-pin'
-            ) as HTMLElement
-        ).click();
+            );
+        if (!pin) {
+            throw new Error('no pin button');
+        }
+        pin.click();
 
         expect(dockview.getEdgeGroup('left')?.isCollapsed()).toBe(false);
-        expect(lastLayout.p2).not.toEqual(peekSize);
-        expect(lastLayout.p2.width).toBeGreaterThan(0);
+        expect(layouts.p2).toEqual(plain);
+    });
+
+    test('expanding from a peek lays the panel out only at the docked size', () => {
+        const plain = plainExpandLayouts();
+        fireEvent.click(tabs()[1]);
+        layouts.p2 = [];
+
+        dockview.getEdgeGroup('left')?.expand();
+
+        expect(layouts.p2).toEqual(plain);
     });
 });
