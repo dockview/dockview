@@ -2581,6 +2581,12 @@ export class DockviewComponent
                     popoutUrl: resolvedPopoutUrl,
                 };
 
+                const members = options?.overridePopoutGridview
+                    ? this.groups.filter((candidate) =>
+                          popoutGridview.element.contains(candidate.element)
+                      )
+                    : [group];
+
                 if (options?.overridePopoutGridview) {
                     // Restored multi-group window. Wire every member (including
                     // the anchor) to this window's containers and popout
@@ -2588,9 +2594,6 @@ export class DockviewComponent
                     // Re-setting renderContainer forces a re-render at the right
                     // time so 'always'-rendered content positions in this
                     // window rather than where it was first created.
-                    const members = this.groups.filter((candidate) =>
-                        popoutGridview.element.contains(candidate.element)
-                    );
                     for (const member of members) {
                         member.model.renderContainer = overlayRenderContainer;
                         member.model.dropTargetContainer = dropTargetContainer;
@@ -2607,6 +2610,17 @@ export class DockviewComponent
                     itemToPopout.api.location.type === 'grid'
                 ) {
                     itemToPopout.api.setVisible(false);
+                }
+
+                for (const member of members) {
+                    // A member saved hidden stays hidden.
+                    if (
+                        popoutGridview.isViewVisible(
+                            getGridLocation(member.element)
+                        )
+                    ) {
+                        this.showRestoredGroup(member);
+                    }
                 }
 
                 this.doSetGroupAndPanelActive(group);
@@ -2785,6 +2799,7 @@ export class DockviewComponent
                     blockedGridview.remove(member);
                     this.redockGroupToMainGrid(member);
                 });
+                this.showRestoredGroup(member);
             }
             blockedGridview.dispose();
 
@@ -2802,6 +2817,7 @@ export class DockviewComponent
                 this.movingLock(() => this.doAddGroup(group, [0]));
                 group.model.location = { type: 'grid' };
             }
+            this.showRestoredGroup(group);
         } else {
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
@@ -2817,6 +2833,14 @@ export class DockviewComponent
 
         if (!referenceGroup.api.isVisible) {
             referenceGroup.api.setVisible(true);
+        }
+    }
+
+    /** Show a group that `fromJSON` left hidden for its popout window; a
+     *  visible group is left alone. */
+    private showRestoredGroup(group: DockviewGroupPanel): void {
+        if (!group.api.isVisible) {
+            group.api._onDidVisibilityChange.fire({ isVisible: true });
         }
     }
 
@@ -4437,7 +4461,9 @@ export class DockviewComponent
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState,
-                visible?: boolean
+                visible?: boolean,
+                /** Runs on the new group before its panels open. */
+                onCreate?: (group: DockviewGroupPanel) => void
             ) => {
                 const {
                     id,
@@ -4463,6 +4489,7 @@ export class DockviewComponent
                     hideHeader: !!hideHeader,
                     headerPosition,
                 });
+                onCreate?.(group);
                 this._onDidAddGroup.fire(group);
 
                 // Hide the group before its panels open so the active panel
@@ -4568,7 +4595,14 @@ export class DockviewComponent
 
             const popoutPromises = this.deserializePopoutWindows(
                 data.popoutGroups ?? [],
-                createGroupFromSerializedState
+                // Start hidden, before the panels open, so none reports visible
+                // until the window attaches the group.
+                (state) =>
+                    createGroupFromSerializedState(state, undefined, (group) =>
+                        group.api._onDidVisibilityChange.fire({
+                            isVisible: false,
+                        })
+                    )
             );
             this._popoutWindowService?.finishRestoration(popoutPromises);
 
