@@ -249,6 +249,15 @@ const states: State[] = [
         windowMate: 'f',
     },
     {
+        name: 'a floating window of hidden groups',
+        kinds: ['floating'],
+        setup: (d) => {
+            group(d, 'm').api.setVisible(false);
+            d.addFloatingGroup(group(d, 'm'));
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
         name: 'a hidden group in a popout window',
         kinds: ['popout'],
         setup: async (d) => {
@@ -462,6 +471,52 @@ const operations: Operation[] = [
                               to: { group: target, position: 'center' },
                           });
                           expect(panel(d, 'a').group).toBe(target);
+                      },
+                  ],
+    },
+    {
+        name: 'move a grid group beside the group',
+        steps: (s) => {
+            if (s.targetIsG1) {
+                return 'the target is G1';
+            }
+            if (has(s, 'edge')) {
+                return 'an edge group cannot be split';
+            }
+            return [
+                (d) => {
+                    const target = s.target(d);
+                    group(d, 'a').api.moveTo({
+                        group: target,
+                        position: 'right',
+                    });
+                    expect(panel(d, 'a').api.location.type).toBe(
+                        target.api.location.type
+                    );
+                },
+            ];
+        },
+    },
+    {
+        name: 'add a panel beside the group',
+        steps: (s) =>
+            has(s, 'edge')
+                ? 'an edge group cannot be split'
+                : [
+                      (d) => {
+                          const target = s.target(d);
+                          d.addPanel({
+                              id: 'new',
+                              component: 'x',
+                              position: {
+                                  referenceGroup: target,
+                                  direction: 'right',
+                              },
+                          });
+                          expect(panel(d, 'new').group).not.toBe(target);
+                          expect(panel(d, 'new').api.location.type).toBe(
+                              target.api.location.type
+                          );
                       },
                   ],
     },

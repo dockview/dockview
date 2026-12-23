@@ -2264,16 +2264,26 @@ export class DockviewComponent
     }
 
     /**
-     * Fits a floating window to the groups in it: it is anchored by
-     * {@link floatingAnchorFor}, and a window of hidden groups is hidden, as
-     * hiding its anchor hides it. A window whose anchor left shows when a
-     * group in it is shown.
+     * Fits a floating window to the groups in it: a window of hidden groups
+     * is hidden, as hiding its anchor hides it, and a hidden window holding
+     * a shown group shows, with each hidden group hidden in its layout. The
+     * window is anchored by {@link floatingAnchorFor}.
      */
     private fitFloatingWindow(item: DockviewFloatingGroupPanel): void {
         const members = this.groups.filter((group) =>
             item.gridview.element.contains(group.element)
         );
-        const anchorLeft = !members.includes(item.group);
+        const anyShown = members.some((member) => member.api.isVisible);
+        if (anyShown && !item.overlay.isVisible) {
+            for (const member of members) {
+                if (!member.api.isVisible && !this.isHiddenLeaf(member)) {
+                    item.gridview.setViewVisible(
+                        getGridLocation(member.element),
+                        false
+                    );
+                }
+            }
+        }
         const anchor = this.floatingAnchorFor(
             item.gridview,
             members,
@@ -2282,11 +2292,7 @@ export class DockviewComponent
         if (anchor !== item.group) {
             item.setAnchorGroup(anchor);
         }
-        if (members.every((member) => !member.api.isVisible)) {
-            item.overlay.setVisible(false);
-        } else if (anchorLeft) {
-            item.overlay.setVisible(true);
-        }
+        item.overlay.setVisible(anyShown);
     }
 
     /**
@@ -7828,10 +7834,17 @@ export class DockviewComponent
             group.model.renderContainer = this.overlayRenderContainer;
         }
         group.model.dropTargetContainer = this.rootDropTargetContainer;
-        group.model.location =
-            gridview === this.gridview
-                ? { type: 'grid' }
-                : { type: 'floating' };
+        if (gridview === this.gridview) {
+            group.model.location = { type: 'grid' };
+            return;
+        }
+        group.model.location = { type: 'floating' };
+        const floating = this.floatingGroups.find(
+            (item) => item.gridview === gridview
+        );
+        if (floating) {
+            this.fitFloatingWindow(floating);
+        }
     }
 
     /**
