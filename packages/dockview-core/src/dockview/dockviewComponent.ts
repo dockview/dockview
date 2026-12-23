@@ -4276,7 +4276,13 @@ export class DockviewComponent
                 delete shellSerialized[position];
                 continue;
             }
-            entry.group = group.toJSON();
+            // A group's state leaves out a header at the top, and an edge
+            // group restored without one puts it on its edge.
+            const groupState = group.toJSON();
+            if (position !== 'top') {
+                groupState.headerPosition = group.model.headerPosition;
+            }
+            entry.group = groupState;
             if (this._edgeGroupService.isAutoReveal(group)) {
                 entry.autoReveal = true;
             }
@@ -4934,6 +4940,10 @@ export class DockviewComponent
                 // group state is the authority, as on the grid path.
                 edgeGroup.locked = locked ?? false;
                 edgeGroup.header.hidden = !!hideHeader;
+                const headerPosition = groupState.headerPosition ?? position;
+                if (edgeGroup.model.headerPosition !== headerPosition) {
+                    edgeGroup.model.headerPosition = headerPosition;
+                }
                 const createdPanels = this.buildGroupPanels(
                     views.filter((panelId) => panels[panelId]),
                     panels,

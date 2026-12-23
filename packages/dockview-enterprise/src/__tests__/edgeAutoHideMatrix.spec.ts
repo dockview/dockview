@@ -920,9 +920,6 @@ afterEach(() => {
 
 /** Why a cell fails on the code as it is, or `undefined`. */
 function knownFailure(state: State, op: Operation): string | undefined {
-    if (op.name === 'change the header position' && !state.autoHide) {
-        return "fromJSON drops an edge group's header position";
-    }
     if (op.name === 'resize the edge group' && state.mode === 'peeking') {
         return 'the peek keeps the old size';
     }
