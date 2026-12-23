@@ -1157,6 +1157,57 @@ describe('LazyRendering: saved layouts', () => {
         dockview.dispose();
     });
 
+    describe('a maximised layout', () => {
+        /** G1 [a], G2 [b] below it, G3 [d] maximised beside them. */
+        function maximisedLayout(): SerializedDockview {
+            const source = create({ defaultRenderer: 'always' });
+            source.addPanel({ id: 'a', component: 'x' });
+            source.addPanel({
+                id: 'b',
+                component: 'x',
+                position: { referencePanel: 'a', direction: 'below' },
+            });
+            source.addPanel({
+                id: 'd',
+                component: 'x',
+                position: { referencePanel: 'b', direction: 'right' },
+            });
+            source.getGroupPanel('d')?.group.api.maximize();
+            const json = source.toJSON();
+            source.dispose();
+            parts = [];
+            return json;
+        }
+
+        test('fromJSON creates only the maximised group', () => {
+            const dockview = create();
+
+            dockview.fromJSON(maximisedLayout());
+
+            expect(dockview.hasMaximizedGroup()).toBe(true);
+            expect(mounted()).toEqual(['d']);
+
+            dockview.exitMaximizedGroup();
+            expect(mounted()).toEqual(['a', 'b', 'd']);
+            for (const id of ['a', 'b', 'd']) {
+                expect(dockview.getGroupPanel(id)?.api.isVisible).toBe(true);
+            }
+            dockview.dispose();
+        });
+
+        test('fromJSON with reuse creates only the maximised group', () => {
+            const json = maximisedLayout();
+            const dockview = create();
+            dockview.addPanel({ id: 'd', component: 'x' });
+
+            dockview.fromJSON(json, { reuseExistingPanels: true });
+
+            expect(dockview.hasMaximizedGroup()).toBe(true);
+            expect(mounted()).toEqual(['d']);
+            dockview.dispose();
+        });
+    });
+
     describe('reuse while a group is maximised', () => {
         /** G1 [a, c] with c never shown, behind G2 [d] maximised. */
         function maximisedOverUnshown(): DockviewComponent {

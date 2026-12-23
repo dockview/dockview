@@ -341,6 +341,44 @@ describe('panel isVisible at init (DV-122)', () => {
         expect(seen.p2).toEqual([false, true]);
     });
 
+    test('fromJSON of a maximized layout: the groups behind it never report visible', () => {
+        dockview.fromJSON({
+            activeGroup: 'g2',
+            grid: {
+                ...rowOf([
+                    { id: 'g1', views: ['a1', 'a2'], activeView: 'a1' },
+                    { id: 'g2', views: ['b1'], activeView: 'b1' },
+                ]),
+                maximizedNode: { location: [1] },
+            },
+            panels: panelsState(['a1', 'a2', 'b1']),
+        });
+
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        expect(seen).toEqual({ a1: [false], a2: [false], b1: [false, true] });
+
+        dockview.exitMaximizedGroup();
+        expect(seen.a1).toEqual([false, true]);
+        expect(dockview.getGroupPanel('a1')?.group.api.isVisible).toBe(true);
+    });
+
+    test('fromJSON with a maximizedNode that names no group shows every group', () => {
+        dockview.fromJSON({
+            activeGroup: 'g2',
+            grid: {
+                ...rowOf([
+                    { id: 'g1', views: ['a1'], activeView: 'a1' },
+                    { id: 'g2', views: ['b1'], activeView: 'b1' },
+                ]),
+                maximizedNode: { location: [] },
+            },
+            panels: panelsState(['a1', 'b1']),
+        });
+
+        expect(dockview.hasMaximizedGroup()).toBe(false);
+        expect(seen).toEqual({ a1: [false, true], b1: [false, true] });
+    });
+
     test('a panel made active in a hidden group stays hidden', () => {
         dockview.addPanel({ id: 'p1', component: 'x' });
         dockview.addPanel({

@@ -5,6 +5,7 @@ import {
     SerializedGridObject,
     getGridLocation,
     ISerializedLeafNode,
+    ISerializedNode,
     orthogonal,
     Gridview,
     GridNode,
@@ -184,6 +185,21 @@ import {
     DockviewTabGroupColorEntry,
     TabGroupColorPalette,
 } from './tabGroupAccent';
+
+/** The leaf a saved grid maximises, if its location names one. */
+function maximizedLeafOf<T>(
+    grid: SerializedGridview<T>
+): ISerializedLeafNode | undefined {
+    const location = grid.maximizedNode?.location;
+    if (!location) {
+        return undefined;
+    }
+    let node = grid.root as ISerializedNode | undefined;
+    for (const index of location) {
+        node = node?.type === 'branch' ? node.data[index] : undefined;
+    }
+    return node?.type === 'leaf' ? node : undefined;
+}
 
 /**
  * An error says the most about why, so it wins; a blocked window has none, and
@@ -4492,11 +4508,15 @@ export class DockviewComponent
                 return group;
             };
 
+            // groups behind a maximised group start hidden, as they end up
+            const maximizedLeaf = maximizedLeafOf(grid);
             this.gridview.deserialize(grid, {
                 fromJSON: (node: ISerializedLeafNode<GroupPanelViewState>) => {
                     return createGroupFromSerializedState(
                         node.data,
-                        node.visible
+                        maximizedLeaf && node !== maximizedLeaf
+                            ? false
+                            : node.visible
                     );
                 },
             });
