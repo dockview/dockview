@@ -167,7 +167,9 @@ describe('fromJSON of a maximised layout with a floating or popout group', () =>
             dockview = await maximisedWith(place, split);
             const saved = dockview.toJSON();
             const groupVisibility = recordGroupVisibility(dockview);
-            seen = { a1: [], b1: [], b2: [], c1: [] };
+            for (const id of Object.keys(seen)) {
+                seen[id] = [];
+            }
 
             dockview.fromJSON(saved, { reuseExistingPanels: true });
             await restorePopouts(dockview);
