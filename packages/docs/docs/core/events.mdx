@@ -111,7 +111,8 @@ These events fire when the overall layout structure changes.
 // and `event.reasons` is the set of what changed since the last fire:
 // 'geometry' (a sash drag, setSize, maximize, a floating / popout group moved
 // or resized), 'structure' (panels or groups added, removed or moved),
-// 'activePanel', 'panelTitle' or 'panelParameters'.
+// 'activePanel', 'panelTitle', 'panelParameters' or 'edgeGroupSettings' (an
+// edge group's auto-hide or pinned tab position).
 // Consider debouncing if using for persistence.
 api.onDidLayoutChange((event: LayoutChangeEvent) => {});
 

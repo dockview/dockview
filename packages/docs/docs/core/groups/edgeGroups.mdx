@@ -271,7 +271,7 @@ const state = api.toJSON();
 api.fromJSON(state); // auto-creates and restores edge groups
 ```
 
-An edge group you added with `addEdgeGroup` before the restore takes its auto-hide setting from the saved layout. A layout saved without one clears the group's own setting, so the edge follows `autoHideEdgeGroups`. Its `autoReveal` and size limits stay as you set them. Undo and redo leave the auto-hide setting alone.
+An edge group you added with `addEdgeGroup` before the restore takes its auto-hide setting and pinned tab position from the saved layout. A layout saved without one clears the group's own setting, so the group follows the option (`autoHideEdgeGroups` or `edgeGroupPeek.pinnedTabPosition`). Its `autoReveal` and size limits stay as you set them. Undo and redo leave both settings alone.
 
 ## See also
 

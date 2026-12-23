@@ -53,7 +53,7 @@ describe('LayoutHistory undo/redo', () => {
         container.remove();
     });
 
-    test('undo and redo leave a runtime edge group auto-hide toggle alone', () => {
+    test('undo and redo leave runtime edge group settings alone', () => {
         const d = make({ enabled: true });
         d.addEdgeGroup('left', { id: 'edge-left' });
         d.addPanel({
@@ -64,14 +64,17 @@ describe('LayoutHistory undo/redo', () => {
         d.addPanel({ id: 'p2', component: 'default' });
         const edge = d.getEdgeGroup('left');
         edge?.setAutoHide(true);
+        edge?.setPinnedTabPosition('edge');
 
-        d.undo(); // removes p2, from a snapshot taken before the toggle
+        d.undo(); // removes p2, from a snapshot taken before the changes
         expect(ids(d)).toEqual(['p1']);
         expect(edge?.isAutoHide()).toBe(true);
+        expect(edge?.getPinnedTabPosition()).toBe('edge');
 
         d.redo();
         expect(ids(d)).toEqual(['p1', 'p2']);
         expect(edge?.isAutoHide()).toBe(true);
+        expect(edge?.getPinnedTabPosition()).toBe('edge');
         d.dispose();
     });
 

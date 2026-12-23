@@ -751,7 +751,7 @@ export interface DockviewOptions {
      */
     dockToEdgeGroups?: EdgeGroupSet;
     /**
-     * Peek interaction tuning for `autoHideEdgeGroups` (global, not per-edge).
+     * Peek and pinned settings for `autoHideEdgeGroups` (global, not per-edge).
      */
     edgeGroupPeek?: EdgeGroupPeekOptions;
     /**
@@ -837,10 +837,24 @@ export interface LayoutHistoryOptions {
     coalesceMs?: number;
 }
 
+/**
+ * Where a pinned auto-hide edge group puts its tabs.
+ * - `'bottom'`: below the content.
+ * - `'edge'`: on the group's own edge, where the collapsed strip was. Left and
+ *   right groups keep a vertical rail, a top group keeps its tabs above the
+ *   title bar, and a bottom group is the same as `'bottom'`.
+ */
+export type EdgeGroupPinnedTabPosition = 'bottom' | 'edge';
+
 export interface EdgeGroupPeekOptions {
     /** Slide the peek overlay in. Default true; ignored when the OS requests
      *  reduced motion. */
     animate?: boolean;
+    /**
+     * Where a pinned auto-hide edge group puts its tabs. Default `'bottom'`.
+     * A group's own `pinnedTabPosition` overrides it.
+     */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
 }
 
 /**

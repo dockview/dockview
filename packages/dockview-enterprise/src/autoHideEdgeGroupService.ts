@@ -1,6 +1,8 @@
 import {
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewGroupPanel,
+    DockviewHeaderPosition,
+    EdgeGroupPinnedTabPosition,
     IDockviewPanel,
     EdgeGroupPosition,
     EdgeGroupPeekOptions,
@@ -62,10 +64,17 @@ class EdgeGroupController extends CompositeDisposable {
           }
         | undefined;
     private _closeListeners: CompositeDisposable | undefined;
-    /** The docked (pinned) tool-window chrome: a title bar at the top of the
-     *  expanded group, with the tab strip moved to the bottom. Present only
-     *  while the group is expanded (pinned); torn down when it auto-hides. */
-    private _docked: { bar: HTMLElement; title: HTMLElement } | undefined;
+    /** The docked (pinned) tool-window chrome: a title bar above the content,
+     *  with the tab strip at the bottom or on the group's edge
+     *  (`pinnedTabPosition`). Present only while the group is expanded
+     *  (pinned); torn down when it auto-hides. */
+    private _docked:
+        | {
+              bar: HTMLElement;
+              title: HTMLElement;
+              tabPosition: EdgeGroupPinnedTabPosition;
+          }
+        | undefined;
 
     constructor(
         private readonly group: DockviewGroupPanel,
@@ -124,8 +133,8 @@ class EdgeGroupController extends CompositeDisposable {
 
         this.addDisposables(
             // Collapse change: tear the peek down, then reconcile the docked
-            // tool-window chrome (expanded ⇒ title bar + tabs-bottom; collapsed
-            // ⇒ only the strip).
+            // tool-window chrome (expanded ⇒ title bar and tabs; collapsed ⇒
+            // only the strip).
             this.group.api.onDidCollapsedChange(() => {
                 this._closePeek();
                 this._updateDocked();
@@ -174,9 +183,18 @@ class EdgeGroupController extends CompositeDisposable {
                 }
                 this._updateDocked();
             }),
+            this.host.onDidEdgeGroupPinnedTabPositionChange((group) => {
+                if (group === this.group) {
+                    this._updateDockedTabPosition();
+                }
+            }),
             // Chrome backgrounds are resolved colours set inline, so a theme
-            // switch must re-resolve them.
-            this.host.onDidOptionsChange(() => this._refreshChrome()),
+            // switch must re-resolve them. `edgeGroupPeek.pinnedTabPosition`
+            // may have changed too.
+            this.host.onDidOptionsChange(() => {
+                this._refreshChrome();
+                this._updateDockedTabPosition();
+            }),
             {
                 dispose: () => {
                     strip.removeEventListener('click', onClick, true);
@@ -347,8 +365,8 @@ class EdgeGroupController extends CompositeDisposable {
     // --- docked (pinned) tool-window chrome ---
 
     /** Reconcile the docked chrome with the collapse state: an expanded
-     *  (pinned) edge group renders as a tool window (title bar top + tabs
-     *  bottom); a collapsed one is only the strip. */
+     *  (pinned) edge group renders as a tool window (title bar above the
+     *  content); a collapsed one is only the strip. */
     private _updateDocked(): void {
         const shouldDock = this._enabled() && !this.group.api.isCollapsed();
         if (shouldDock && !this._docked) {
@@ -358,11 +376,45 @@ class EdgeGroupController extends CompositeDisposable {
         }
     }
 
-    private _setupDocked(): void {
-        // Tabs to the bottom (existing per-group capability); the strip's edge
-        // orientation is restored on teardown.
-        this.group.api.setHeaderPosition('bottom');
+    /** The header position of the strip: the group's own edge. */
+    private get _stripHeaderPosition(): DockviewHeaderPosition {
+        return this._position ?? 'top';
+    }
 
+    /** Where a pinned group's tabs go: the bottom, or its own edge. */
+    private _dockedHeaderPosition(
+        tabPosition: EdgeGroupPinnedTabPosition
+    ): DockviewHeaderPosition {
+        return tabPosition === 'edge' ? this._stripHeaderPosition : 'bottom';
+    }
+
+    /** Put the pinned group's tabs at the bottom, or on its own edge. */
+    private _moveDockedTabs(tabPosition: EdgeGroupPinnedTabPosition): void {
+        const position = this._dockedHeaderPosition(tabPosition);
+        if (this.group.api.getHeaderPosition() !== position) {
+            this.group.api.setHeaderPosition(position);
+        }
+    }
+
+    /** Move a pinned group's tabs when its resolved `pinnedTabPosition`
+     *  changes. Other option changes leave a header position the app set. */
+    private _updateDockedTabPosition(): void {
+        if (!this._docked) {
+            return;
+        }
+        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
+        if (tabPosition !== this._docked.tabPosition) {
+            this._docked.tabPosition = tabPosition;
+            this._moveDockedTabs(tabPosition);
+            // A top group's content moves without changing size, which
+            // re-anchors no `always` overlay on its own.
+            for (const panel of this.group.panels) {
+                this.host.repositionPanelOverlay(panel, false);
+            }
+        }
+    }
+
+    private _setupDocked(): void {
         const title = this.group.activePanel?.title ?? '';
         const { element, title: titleEl } = this._buildTitleBar({
             title,
@@ -373,30 +425,36 @@ class EdgeGroupController extends CompositeDisposable {
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
             background: this._titleBarBackground(),
         });
-        element.style.flexShrink = '0';
-        element.style.height = `${TITLEBAR_HEIGHT}px`;
-        // Mark the group as a docked tool window so the spaced themes can
-        // reshape its rounding (title bar caps the top; tab strip caps the
-        // bottom; the content-container's default bottom rounding — which would
-        // otherwise carve notches mid-card now the header is at the bottom — is
-        // dropped). Removed on teardown.
-        this.group.element.classList.add('dv-edge-tool-window');
-        // Appended last → under the group's `column-reverse` (header-bottom)
-        // flow it lands at the visual top, above the content, with the tab
-        // strip at the bottom.
-        this.group.element.appendChild(element);
-        this._docked = { bar: element, title: titleEl };
+        // When the tabs move, the move lays the panel out, so the bar skips
+        // its layout and the panel is sized once, at the docked size. The
+        // strip's edge orientation is restored on teardown.
+        const tabPosition = this.host.getEdgeGroupPinnedTabPosition(this.group);
+        const tabsMove =
+            this.group.api.getHeaderPosition() !==
+            this._dockedHeaderPosition(tabPosition);
+        this.host.setEdgeGroupTitleBar(
+            this.group,
+            { element, height: TITLEBAR_HEIGHT },
+            { skipLayout: tabsMove }
+        );
+        this._moveDockedTabs(tabPosition);
+        this._docked = { bar: element, title: titleEl, tabPosition };
     }
 
     private _teardownDocked(): void {
         if (!this._docked) {
             return;
         }
-        this._docked.bar.remove();
         this._docked = undefined;
-        this.group.element.classList.remove('dv-edge-tool-window');
-        // Restore the strip's edge orientation (left/right/top/bottom).
-        this.group.api.setHeaderPosition(this._position ?? 'top');
+        // Restore the strip's edge orientation (left/right/top/bottom). As on
+        // setup, when the tabs move the move lays the panel out, so removing
+        // the bar skips its layout.
+        const tabsMove =
+            this.group.api.getHeaderPosition() !== this._stripHeaderPosition;
+        this.host.setEdgeGroupTitleBar(this.group, undefined, {
+            skipLayout: tabsMove,
+        });
+        this.group.api.setHeaderPosition(this._stripHeaderPosition);
     }
 
     // --- peek ---
