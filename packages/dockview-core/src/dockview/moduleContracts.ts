@@ -667,6 +667,10 @@ export interface IPinnedTabsHost {
     /** Fires after a `fromJSON` restore completes; the service renders its
      *  pinned second rows. */
     readonly onDidLayoutFromJSON: Event<void>;
+    /** Whether a middle-click closes a tab in `group`, so the pinned second
+     *  row follows `tabCloseGestures.middleClick` and locking as the main
+     *  strip does. */
+    middleClickClosesTab(group: DockviewGroupPanel): boolean;
 }
 
 /**

@@ -1,6 +1,7 @@
 // Random operation sequences for `gridview.fuzz.<n>.spec.ts`, and fixtures
 // shared with `gridview.invariants.spec.ts`.
 import { Emitter, Event } from '../../events';
+import { BranchNode } from '../../gridview/branchNode';
 import {
     Gridview,
     IGridView,
@@ -16,6 +17,7 @@ import {
 import {
     checkGridviewInvariants,
     checkGridviewRoundTrip,
+    rootOf,
 } from './gridviewInvariants';
 
 export class MockGridview implements IGridView {
@@ -23,9 +25,9 @@ export class MockGridview implements IGridView {
     maximumWidth: number = Number.MAX_VALUE;
     minimumHeight: number;
     maximumHeight: number = Number.MAX_VALUE;
-    onDidChange: Event<IViewSize | undefined> = new Emitter<
-        IViewSize | undefined
-    >().event;
+    private readonly _onDidChange = new Emitter<IViewSize | undefined>();
+    readonly onDidChange: Event<IViewSize | undefined> =
+        this._onDidChange.event;
     element: HTMLElement = document.createElement('div');
     width = 0;
     height = 0;
@@ -41,6 +43,11 @@ export class MockGridview implements IGridView {
     layout(width: number, height: number): void {
         this.width = width;
         this.height = height;
+    }
+
+    /** Asks the gridview for `size`, as a panel's `api.setSize` does. */
+    requestSize(size: IViewSize): void {
+        this._onDidChange.fire(size);
     }
 
     toJSON(): object {
@@ -95,6 +102,22 @@ interface Leaf {
     shown: boolean;
 }
 
+/** The branch that holds the view at `location`, and its index there. */
+function parentOf(
+    gridview: Gridview,
+    location: number[]
+): { parent: BranchNode; index: number } {
+    let parent = rootOf(gridview);
+    for (const i of location.slice(0, -1)) {
+        const child = parent.children[i];
+        if (!(child instanceof BranchNode)) {
+            throw new Error(`no branch at [${location}]`);
+        }
+        parent = child;
+    }
+    return { parent, index: location[location.length - 1] };
+}
+
 function leaves(gridview: Gridview, views: MockGridview[]): Leaf[] {
     return views.map((view) => {
         const location = getGridLocation(view.element);
@@ -122,8 +145,18 @@ export function runGridviewFuzz(seed: number): void {
     // undersized layouts draw from their own stream so they don't change
     // the other operations a seed produces
     const undersizedRandom = mulberry32(seed ^ 0x5eed);
-    const undersizedSize = (): number =>
-        undersizedRandom() < 0.5 ? 0 : 1 + Math.floor(undersizedRandom() * 200);
+    // 0, about a pixel per view (which hiding or removing a view can make
+    // fit again without a layout), or up to 200px
+    const undersizedSize = (): number => {
+        const kind = undersizedRandom();
+        if (kind < 1 / 3) {
+            return 0;
+        }
+        const most = kind < 2 / 3 ? views.length : 200;
+        return 1 + Math.floor(undersizedRandom() * most);
+    };
+    // as do the sizes views ask for
+    const requestRandom = mulberry32(seed ^ 0x5123);
 
     const margin = pick([0, 0, 4, 10]);
     const proportionalLayout = pick([false, true]);
@@ -147,7 +180,7 @@ export function runGridviewFuzz(seed: number): void {
     };
 
     const check = (when: string): void => {
-        const violations = [
+        report(when, [
             ...checkGridviewInvariants(gridview),
             ...checkGridviewRoundTrip(
                 gridview,
@@ -159,7 +192,10 @@ export function runGridviewFuzz(seed: number): void {
                     ),
                 restoreView
             ),
-        ];
+        ]);
+    };
+
+    const report = (when: string, violations: string[]): void => {
         if (violations.length > 0) {
             throw new Error(
                 `seed ${seed}, margin ${margin}, proportional ${proportionalLayout}, visibility ${visibilityDistribution}, ${when}:\n  ${violations.join(
@@ -177,6 +213,117 @@ export function runGridviewFuzz(seed: number): void {
     // laid out too small for the views' minimums: the tree cannot fit, so
     // it is checked once a real size comes back
     let undersized = false;
+    // the last size each view asked for since the last real layout, add or
+    // remove (which hold sizes of their own)
+    const requested = new Map<MockGridview, number>();
+
+    /**
+     * The sizes held for views in `requested`, each with the size last asked
+     * for and what its branch holds in all, to check once a real size comes
+     * back.
+     */
+    const heldRequests = () =>
+        leaves(gridview, views).flatMap((leaf) => {
+            const asked = requested.get(leaf.view);
+            const { parent, index } = parentOf(gridview, leaf.location);
+            const held = parent.getChildPendingSize(index);
+            if (asked === undefined || held === undefined) {
+                return [];
+            }
+            let heldCount = 0;
+            let heldTotal = 0;
+            let freeCount = 0;
+            for (let i = 0; i < parent.children.length; i++) {
+                const size = parent.getChildPendingSize(i);
+                if (size !== undefined) {
+                    heldCount++;
+                    heldTotal += size;
+                } else if (parent.isChildVisible(i)) {
+                    freeCount++;
+                }
+            }
+            return [
+                {
+                    view: leaf.view,
+                    parent,
+                    asked,
+                    held,
+                    heldCount,
+                    heldTotal,
+                    freeCount,
+                },
+            ];
+        });
+
+    /** A visible view asks for a size along its branch's axis. */
+    const requestSize = (step: number): void => {
+        const candidates = leaves(gridview, views).filter(
+            (leaf) => leaf.visible
+        );
+        if (candidates.length === 0) {
+            return;
+        }
+        const target =
+            candidates[Math.floor(requestRandom() * candidates.length)];
+        const size = 50 + Math.floor(requestRandom() * 251);
+        const { parent, index } = parentOf(gridview, target.location);
+        const along =
+            parent.orientation === Orientation.HORIZONTAL ? 'width' : 'height';
+        log.push(`request ${along} ${size} for [${target.location}]`);
+        target.view.requestSize({ [along]: size });
+        requested.set(target.view, size);
+
+        // a size held for the view is the one just asked for
+        const held = parent.getChildPendingSize(index);
+        report(
+            `after the request at step ${step}`,
+            held === undefined || held === size
+                ? []
+                : [`[${target.location}] holds ${held}, asked for ${size}`]
+        );
+    };
+
+    /**
+     * A held size is the one last asked for. After a real layout it is the
+     * view's size when the branch has room for it and a view without a held
+     * size to take up the rest.
+     */
+    const checkHeldApplied = (held: ReturnType<typeof heldRequests>) => {
+        const shown = new Set(
+            leaves(gridview, views)
+                .filter((leaf) => leaf.shown)
+                .map((leaf) => leaf.view)
+        );
+        const violations: string[] = [];
+        for (const entry of held) {
+            const { view, parent } = entry;
+            const location = getGridLocation(view.element);
+            if (entry.held !== entry.asked) {
+                violations.push(
+                    `${view.id} at [${location}] held ${entry.held}, last asked for ${entry.asked}`
+                );
+                continue;
+            }
+            const room =
+                parent.size -
+                parent.minimumOrthogonalSize +
+                entry.heldCount * MINIMUM_SIZE;
+            if (
+                !shown.has(view) ||
+                entry.freeCount === 0 ||
+                entry.heldTotal > room
+            ) {
+                continue;
+            }
+            const size = parent.getChildSize(location[location.length - 1]);
+            if (Math.abs(size - entry.held) > 1) {
+                violations.push(
+                    `${view.id} at [${location}]: ${size}, asked for ${entry.held}`
+                );
+            }
+        }
+        report('after a real size came back', violations);
+    };
     try {
         for (let step = 0; step < OPERATIONS; step++) {
             before = JSON.stringify(gridview.serialize().root);
@@ -198,6 +345,9 @@ export function runGridviewFuzz(seed: number): void {
                           'resize',
                           'maximize',
                       ]);
+            if (operation === 'add' || operation === 'remove') {
+                requested.clear();
+            }
 
             switch (operation) {
                 case 'add': {
@@ -268,7 +418,12 @@ export function runGridviewFuzz(seed: number): void {
                     const width = undersized ? undersizedSize() : fullWidth;
                     const height = undersized ? undersizedSize() : fullHeight;
                     log.push(`resize ${width}x${height}`);
+                    const held = undersized ? [] : heldRequests();
                     gridview.layout(width, height);
+                    if (!undersized) {
+                        checkHeldApplied(held);
+                        requested.clear();
+                    }
                     break;
                 }
                 case 'maximize': {
@@ -282,6 +437,11 @@ export function runGridviewFuzz(seed: number): void {
                 }
             }
 
+            // more often while undersized, where the sizes asked for are held
+            if (requestRandom() < (undersized ? 0.6 : 0.2)) {
+                requestSize(step);
+            }
+
             if (undersized) {
                 continue;
             }
@@ -291,7 +451,9 @@ export function runGridviewFuzz(seed: number): void {
 
         if (undersized) {
             log.push('resize 1000x1000');
+            const held = heldRequests();
             gridview.layout(1000, 1000);
+            checkHeldApplied(held);
             check('after the last step');
         }
     } finally {

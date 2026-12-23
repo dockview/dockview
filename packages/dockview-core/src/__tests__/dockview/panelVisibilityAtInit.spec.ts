@@ -105,6 +105,39 @@ describe('panel isVisible at init (DV-122)', () => {
         });
     });
 
+    test('fromJSON: the active panel of a hidden group inits hidden and fires nothing', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const hiddenGroup = dockview.getGroupPanel('p2')?.group;
+        if (!hiddenGroup) {
+            throw new Error('no group for p2');
+        }
+        hiddenGroup.api.setVisible(false);
+        const json = dockview.toJSON();
+
+        seen = {};
+        const restored = create();
+        const groupEvents: boolean[] = [];
+        restored.onDidAddGroup((group) => {
+            if (group.id === hiddenGroup.id) {
+                group.api.onDidVisibilityChange((event) => {
+                    groupEvents.push(event.isVisible);
+                });
+            }
+        });
+        restored.fromJSON(json);
+
+        expect(restored.getGroupPanel('p2')?.api.isVisible).toBe(false);
+        expect(seen.p2).toEqual([false]);
+        expect(seen.p1).toEqual([false, true]);
+        expect(groupEvents).toEqual([false]);
+        restored.dispose();
+    });
+
     test('addPanel: each panel is shown once, then hidden by the next', () => {
         dockview.addPanel({ id: 'p1', component: 'x' });
         for (const id of ['p2', 'p3']) {
@@ -155,6 +188,120 @@ describe('panel isVisible at init (DV-122)', () => {
 
         expect(p1?.api.isVisible).toBe(true);
         expect(seen.p1).toEqual([]);
+    });
+
+    test('moving the active panel to another group keeps it active without events', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const p1 = dockview.getGroupPanel('p1');
+        const p2 = dockview.getGroupPanel('p2');
+        if (!p1 || !p2) {
+            throw new Error('panels missing');
+        }
+        p1.api.setActive();
+        const active: boolean[] = [];
+        p1.api.onDidActiveChange((event) => active.push(event.isActive));
+
+        p1.api.moveTo({ group: p2.group });
+
+        expect(p1.api.isActive).toBe(true);
+        expect(active).toEqual([]);
+    });
+
+    test('moving the active panel beside another group keeps it active without events', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p3',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'within' },
+        });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const p1 = dockview.getGroupPanel('p1');
+        const p2 = dockview.getGroupPanel('p2');
+        if (!p1 || !p2) {
+            throw new Error('panels missing');
+        }
+        p1.api.setActive();
+        const active: boolean[] = [];
+        p1.api.onDidActiveChange((event) => active.push(event.isActive));
+        const activeGroups: unknown[] = [];
+        dockview.onDidActiveGroupChange((group) => activeGroups.push(group));
+
+        p1.api.moveTo({ group: p2.group, position: 'right' });
+
+        expect(p1.api.isActive).toBe(true);
+        expect(active).toEqual([]);
+        expect(activeGroups).toEqual([p1.group]);
+    });
+
+    test('moving the active panel into a group where it is not active reports it inactive', () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const p1 = dockview.getGroupPanel('p1');
+        const p2 = dockview.getGroupPanel('p2');
+        if (!p1 || !p2) {
+            throw new Error('panels missing');
+        }
+        p1.api.setActive();
+        const active: boolean[] = [];
+        p1.api.onDidActiveChange((event) => active.push(event.isActive));
+
+        p1.api.moveTo({ group: p2.group, skipSetActive: true });
+
+        expect(p1.api.isActive).toBe(false);
+        expect(active).toEqual([false]);
+    });
+
+    test("reopening a group's still-active panel corrects its active state", () => {
+        dockview.addPanel({ id: 'p1', component: 'x' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'x',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        dockview.addPanel({
+            id: 'p3',
+            component: 'x',
+            inactive: true,
+            position: { referencePanel: 'p1', direction: 'within' },
+        });
+        const p1 = dockview.getGroupPanel('p1');
+        const p2 = dockview.getGroupPanel('p2');
+        if (!p1 || !p2) {
+            throw new Error('panels missing');
+        }
+        const group = p1.group;
+        p1.api.setActive();
+
+        // removed under skipSetActive from a group that keeps other panels,
+        // p1 stays the group's active panel; deactivating the group then
+        // leaves p1.api.isActive stale
+        group.model.removePanel(p1, {
+            skipSetActive: true,
+            skipSetActiveGroup: true,
+        });
+        p2.api.setActive();
+        expect(p1.api.isActive).toBe(true);
+
+        const active: boolean[] = [];
+        p1.api.onDidActiveChange((event) => active.push(event.isActive));
+        group.model.openPanel(p1, { skipSetGroupActive: true });
+
+        expect(group.activePanel).toBe(p1);
+        expect(p1.api.isActive).toBe(false);
+        expect(active).toEqual([false]);
     });
 
     test('hiding and showing a group still hides and shows its active panel', () => {

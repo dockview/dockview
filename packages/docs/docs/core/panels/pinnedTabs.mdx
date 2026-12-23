@@ -62,6 +62,8 @@ const api = createDockview(element, {
 
 A click on a tab in the pinned row that your own code has already default-prevented does not activate it. Call `preventDefault()` from a capture-phase listener on an ancestor of the dock.
 
+A middle-click closes a tab in the pinned row, as it does in the main strip. It follows the same rules: `tabCloseGestures.middleClick: false` or a [locked](/docs/core/locked) layout or group turns it off, and a `preventDefault()` on the `auxclick` event stops it. See [Closing tabs with keys and middle-click](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+
 ## Pinning by dragging
 
 In `'separate-row'` mode the pinned row is a live drop target, so pinning is a direct

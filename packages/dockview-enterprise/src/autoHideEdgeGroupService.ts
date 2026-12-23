@@ -9,12 +9,16 @@ import {
     createDismissableLayer,
     createPinButton,
     getActiveElement,
+    isNestedControl,
     prefersReducedMotion,
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
     IAutoHideEdgeGroupService,
+    type Box,
     type DockviewModule,
+    type Size,
 } from 'dockview';
+import { isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
  *  so nothing paints under the bar. The title bar's own height is set inline to
@@ -92,31 +96,36 @@ class EdgeGroupController extends CompositeDisposable {
             // A control inside the tab (the close button, a <button> in a
             // custom renderer) handles its own click. Peeking would
             // preventDefault it, and the close would never run.
-            if (this._isTabControl(target)) {
+            const tab =
+                target instanceof Element ? target.closest('.dv-tab') : null;
+            if (tab && isNestedControl(target, tab)) {
                 return;
             }
             e.preventDefault();
             this._toggle(panel);
         };
         // Enter/Space on a focused tab is the keyboard equivalent of a click.
-        // Capture phase like the click, so it runs before core's tab keydown,
-        // which claims Enter/Space to activate the tab. Like core, it acts
-        // only on a key pressed on the tab itself: anything focused inside
-        // the tab (an input, the close button) handles its own keys.
+        // Capture phase like the click, so it peeks before core's tab keydown
+        // activates the tab. Like core, it acts only on a key pressed on the
+        // tab itself: anything focused inside the tab (an input, the close
+        // button) handles its own keys.
         const onKeyDown = (e: Event): void => {
             const ke = e as KeyboardEvent;
             if (ke.defaultPrevented || (ke.key !== 'Enter' && ke.key !== ' ')) {
                 return;
             }
-            const target = ke.target;
-            if (!(target instanceof Element) || !target.matches('.dv-tab')) {
+            if (!isTabKeyTarget(ke)) {
                 return;
             }
-            const panel = this._resolveTabPanel(target);
+            const panel = this._resolveTabPanel(ke.target);
             if (!panel || !this._gate()) {
                 return;
             }
-            ke.preventDefault();
+            // Only Space is default-prevented, as in core: Enter has no
+            // default on a tab, and an open popover closes on it.
+            if (ke.key === ' ') {
+                ke.preventDefault();
+            }
             this._toggle(panel);
         };
         strip.addEventListener('click', onClick, true);
@@ -157,7 +166,9 @@ class EdgeGroupController extends CompositeDisposable {
             // (a window resize closes the peek instead). This fires before the
             // group lays out its content, which then uses the new peek size.
             this.group.api.onDidDimensionsChange(() => {
-                if (this._peek) {
+                // an expanding group is docked: the collapse change that
+                // follows closes the peek
+                if (this._peek && this.group.api.isCollapsed()) {
                     this._positionOverlay();
                     this._syncOverlay();
                 }
@@ -257,32 +268,6 @@ class EdgeGroupController extends CompositeDisposable {
         return this.group.model.getPanelForTab(target);
     }
 
-    /** Whether `target` is an interactive control nested inside a strip tab's
-     *  content. A control that wraps the whole content (a tab renderer whose
-     *  root is a `<button>`) is the tab itself, so a click on it still peeks. */
-    private _isTabControl(target: EventTarget | null): boolean {
-        if (!(target instanceof Element)) {
-            return false;
-        }
-        const control = target.closest(
-            'button, a[href], input, select, textarea, [role="button"]'
-        );
-        const tab = target.closest('.dv-tab');
-        if (!control || !tab || control === tab || !tab.contains(control)) {
-            return false;
-        }
-        // Climb to the renderer root (the tab's child). Any wrapper on the way
-        // that holds something besides the control means it is nested.
-        let node: Element = control;
-        while (node.parentElement && node.parentElement !== tab) {
-            if (node.parentElement.childElementCount > 1) {
-                return true;
-            }
-            node = node.parentElement;
-        }
-        return false;
-    }
-
     /** Click/activate a tab: hide if it's the peeked one, switch if a different
      *  one is peeked, else open it. */
     private _toggle(panel: IDockviewPanel): void {
@@ -321,26 +306,19 @@ class EdgeGroupController extends CompositeDisposable {
         titleEl.textContent = opts.title;
         bar.appendChild(titleEl);
 
-        const mk = (
-            cls: string,
-            icon: SVGElement,
-            label: string,
-            onClick: () => void
-        ): void => {
-            const btn = doc.createElement('button');
-            btn.className = cls;
-            btn.type = 'button';
-            btn.title = label;
-            btn.setAttribute('aria-label', label);
-            // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
-            // tab close button. Cosmetics (incl. the hover background) are owned
-            // by the stylesheet; inline styles here would beat its `:hover`.
-            icon.setAttribute('aria-hidden', 'true');
-            btn.appendChild(icon);
-            btn.addEventListener('click', onClick);
-            bar.appendChild(btn);
-        };
-        mk('dv-edge-peek-pin', createPinButton(), opts.pinLabel, opts.onPin);
+        const pin = doc.createElement('button');
+        pin.className = 'dv-edge-peek-pin';
+        pin.type = 'button';
+        pin.title = opts.pinLabel;
+        pin.setAttribute('aria-label', opts.pinLabel);
+        // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
+        // tab close button. Cosmetics (incl. the hover background) are owned
+        // by the stylesheet; inline styles here would beat its `:hover`.
+        const icon = createPinButton();
+        icon.setAttribute('aria-hidden', 'true');
+        pin.appendChild(icon);
+        pin.addEventListener('click', opts.onPin);
+        bar.appendChild(pin);
         return { element: bar, title: titleEl };
     }
 
@@ -577,10 +555,7 @@ class EdgeGroupController extends CompositeDisposable {
             return;
         }
         const bar = Math.min(TITLEBAR_HEIGHT, box.height);
-        const set = (
-            el: HTMLElement,
-            b: { left: number; top: number; width: number; height: number }
-        ): void => {
+        const set = (el: HTMLElement, b: Box): void => {
             el.style.left = `${b.left}px`;
             el.style.top = `${b.top}px`;
             el.style.width = `${b.width}px`;
@@ -599,9 +574,7 @@ class EdgeGroupController extends CompositeDisposable {
 
     /** The peek's box in overlay-root coordinates: the expanded size, out
      *  from the strip's inner edge and along its length. */
-    private _peekBox():
-        | { left: number; top: number; width: number; height: number }
-        | undefined {
+    private _peekBox(): Box | undefined {
         const position = this._position;
         if (!position) {
             return undefined;
@@ -648,7 +621,7 @@ class EdgeGroupController extends CompositeDisposable {
      *  peek switches to, draws at the size it is shown at. Core keeps it
      *  until `_closePeek` clears it. A peek with no room leaves the strip
      *  size in place. */
-    private _applyPeekSize(box: { width: number; height: number }): void {
+    private _applyPeekSize(box: Size): void {
         const width = box.width;
         const height = box.height - Math.min(TITLEBAR_HEIGHT, box.height);
         this.host.setEdgeGroupPeekSize(
@@ -768,10 +741,11 @@ class EdgeGroupController extends CompositeDisposable {
         this._closePeek();
     }
 
-    /** Re-dock: restore content, then expand (pin) the group via the host. */
+    /** Re-dock: expand (pin) the group via the host. The collapse change
+     *  closes any peek once the group is docked, so the panel stays visible
+     *  and is not laid out at the strip size in between. */
     pin(): void {
         const title = this._peek?.panel.title ?? this.group.activePanel?.title;
-        this._closePeek();
         this.host.setEdgeGroupCollapsed(this.group, false);
         if (title) {
             this.host.announce(`${title} pinned`);

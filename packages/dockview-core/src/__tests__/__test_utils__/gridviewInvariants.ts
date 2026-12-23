@@ -61,7 +61,7 @@ export function findOverConstrainedBranches(gridview: Gridview): string[] {
     return found;
 }
 
-function rootOf(gridview: Gridview): BranchNode {
+export function rootOf(gridview: Gridview): BranchNode {
     return (gridview as unknown as { root: BranchNode }).root;
 }
 
