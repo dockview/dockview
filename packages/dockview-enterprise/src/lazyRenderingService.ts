@@ -41,7 +41,8 @@ export class LazyRenderingService implements IContentLifecycleService {
         this.maxCached = host.options.lazyRendering?.maxCached;
         this.disposable = new CompositeDisposable(
             host.onDidRemovePanel((panel) => this.forgetPanel(panel)),
-            host.onDidOptionsChange(() => this.optionsChanged())
+            host.onDidOptionsChange(() => this.optionsChanged()),
+            host.onDidMaximizedGroupChange(() => this.maximizedChanged())
         );
     }
 
@@ -112,6 +113,23 @@ export class LazyRenderingService implements IContentLifecycleService {
         }
     }
 
+    /**
+     * Panels outside a maximised group are kept until the maximise ends;
+     * their `releaseAfterMs` then counts from that moment.
+     */
+    private maximizedChanged(): void {
+        for (const entry of this.entries.values()) {
+            if (this.isHeld(entry.panel)) {
+                this.clearTimer(entry);
+            } else if (
+                !entry.panel.api.isVisible &&
+                entry.timer === undefined
+            ) {
+                this.hidden(entry);
+            }
+        }
+    }
+
     private rendererChanged(entry: Entry): void {
         const lazy = entry.panel.api.renderer === 'lazy';
         if (lazy === entry.lazy) {
@@ -143,7 +161,11 @@ export class LazyRenderingService implements IContentLifecycleService {
             return;
         }
         const ms = this.host.options.lazyRendering?.releaseAfterMs;
-        if (ms !== undefined && ms <= MAX_TIMEOUT_MS) {
+        if (
+            ms !== undefined &&
+            ms <= MAX_TIMEOUT_MS &&
+            !this.isHeld(entry.panel)
+        ) {
             this.clearTimer(entry);
             entry.timer = setTimeout(() => {
                 entry.timer = undefined;
@@ -178,6 +200,14 @@ export class LazyRenderingService implements IContentLifecycleService {
 
     private isReleasable(panel: IDockviewPanel): boolean {
         return panel.api.renderer === 'lazy' && panel.api.isContentCreated;
+    }
+
+    /** Hidden behind another group that is maximised. */
+    private isHeld(panel: IDockviewPanel): boolean {
+        return (
+            this.host.hasMaximizedGroup() &&
+            !this.host.isMaximizedGroup(panel.api.group)
+        );
     }
 
     /**
@@ -215,7 +245,9 @@ export class LazyRenderingService implements IContentLifecycleService {
         const hidden = [...this.entries.values()]
             .filter(
                 (entry) =>
-                    !entry.panel.api.isVisible && this.isReleasable(entry.panel)
+                    !entry.panel.api.isVisible &&
+                    this.isReleasable(entry.panel) &&
+                    !this.isHeld(entry.panel)
             )
             .sort((a, b) => a.lastHidden - b.lastHidden);
         for (const entry of hidden.slice(0, Math.max(0, hidden.length - max))) {

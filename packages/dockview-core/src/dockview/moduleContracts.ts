@@ -813,6 +813,9 @@ export interface ILazyRenderingHost {
     readonly options: DockviewComponentOptions;
     readonly onDidRemovePanel: Event<IDockviewPanel>;
     readonly onDidOptionsChange: Event<void>;
+    readonly onDidMaximizedGroupChange: Event<unknown>;
+    hasMaximizedGroup(): boolean;
+    isMaximizedGroup(group: DockviewGroupPanel): boolean;
 }
 
 /**

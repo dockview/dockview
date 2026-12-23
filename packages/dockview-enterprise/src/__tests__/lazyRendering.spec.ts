@@ -599,6 +599,160 @@ describe('LazyRendering: release', () => {
     });
 });
 
+describe('LazyRendering: maximised groups', () => {
+    /** Group of [a, b] with b hidden after being shown, and d to its right. */
+    function twoGroups(lazyRendering: LazyRenderingOptions): DockviewComponent {
+        const dockview = create({ lazyRendering });
+        tabs(dockview, ['a', 'b']);
+        show(dockview, 'b');
+        show(dockview, 'a');
+        dockview.addPanel({
+            id: 'd',
+            component: 'x',
+            position: { direction: 'right' },
+        });
+        return dockview;
+    }
+
+    const maximise = (dockview: DockviewComponent, id: string) =>
+        dockview.getGroupPanel(id)?.group.api.maximize();
+
+    test('maxCached keeps panels outside the maximised group until it ends', async () => {
+        const dockview = twoGroups({ maxCached: 1 });
+        dockview.addPanel({
+            id: 'e',
+            component: 'x',
+            inactive: true,
+            position: { referencePanel: 'd', direction: 'within' },
+        });
+        await settled();
+        expect(mounted()).toEqual(['a', 'b', 'd']);
+
+        maximise(dockview, 'd');
+        show(dockview, 'e');
+        await settled();
+        show(dockview, 'd');
+        await settled();
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        expect(mounted()).toEqual(['a', 'b', 'd', 'e']);
+
+        dockview.exitMaximizedGroup();
+        await settled();
+        expect(mounted()).toEqual(['a', 'd', 'e']);
+        dockview.dispose();
+    });
+
+    test('panels inside the maximised group follow maxCached', async () => {
+        const dockview = twoGroups({ maxCached: 0 });
+        dockview.addPanel({
+            id: 'e',
+            component: 'x',
+            position: { referencePanel: 'd', direction: 'within' },
+        });
+        await settled();
+        expect(mounted()).toEqual(['a', 'e']);
+        maximise(dockview, 'e');
+
+        show(dockview, 'd');
+        await settled();
+
+        expect(created('e')).toBe(1);
+        expect(mounted()).toEqual(['a', 'd']);
+        dockview.dispose();
+    });
+
+    describe.each([
+        [
+            'exitMaximizedGroup',
+            (dockview: DockviewComponent) => dockview.exitMaximizedGroup(),
+        ],
+        [
+            'removing the maximised group',
+            (dockview: DockviewComponent) => {
+                const group = dockview.getGroupPanel('d')?.group;
+                if (group) {
+                    dockview.removeGroup(group);
+                }
+            },
+        ],
+        [
+            'fromJSON',
+            (dockview: DockviewComponent, json: SerializedDockview) =>
+                dockview.fromJSON(json, { reuseExistingPanels: true }),
+        ],
+    ] as const)('a maximise ended by %s', (_, end) => {
+        test('releaseAfterMs counts from the end of the maximise', async () => {
+            jest.useFakeTimers();
+            try {
+                const dockview = twoGroups({ releaseAfterMs: 1000 });
+                const json = dockview.toJSON();
+                jest.advanceTimersByTime(500);
+
+                maximise(dockview, 'd');
+                jest.advanceTimersByTime(2000);
+                await settled();
+                expect(mounted()).toEqual(['a', 'b', 'd']);
+
+                end(dockview, json);
+                expect(dockview.hasMaximizedGroup()).toBe(false);
+                jest.advanceTimersByTime(999);
+                expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(
+                    true
+                );
+                jest.advanceTimersByTime(1);
+                expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(
+                    false
+                );
+                dockview.dispose();
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+    });
+
+    test('a floating panel hidden behind a maximised group is kept', async () => {
+        jest.useFakeTimers();
+        try {
+            const dockview = create({
+                lazyRendering: { releaseAfterMs: 1000 },
+            });
+            dockview.addPanel({ id: 'd', component: 'x' });
+            dockview.addPanel({
+                id: 'g',
+                component: 'x',
+                position: { direction: 'right' },
+            });
+            const a = dockview.addPanel({
+                id: 'a',
+                component: 'x',
+                floating: true,
+            });
+            dockview.addPanel({
+                id: 'b',
+                component: 'x',
+                position: { referencePanel: 'a', direction: 'within' },
+            });
+            a.api.setActive();
+
+            maximise(dockview, 'd');
+            jest.advanceTimersByTime(2000);
+            await settled();
+            expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(
+                true
+            );
+
+            dockview.exitMaximizedGroup();
+            jest.advanceTimersByTime(1000);
+            expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(
+                false
+            );
+            dockview.dispose();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});
+
 describe('LazyRendering: leaving lazy', () => {
     test('changing defaultRenderer creates the panels lazy left uncreated', () => {
         const dockview = create();
