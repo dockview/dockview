@@ -480,11 +480,24 @@ export function runGridviewFuzz(
         const frameCount = 1 + Math.floor(sizingRandom() * 3);
         // the last frame's moves may still wait for their frame at the end
         const flushLast = sizingRandom() < 0.5;
+        // a drag may go as far as the views' limits allow and then put the
+        // sash back where it started, so that only the views inside the
+        // views it resized were changed
+        const returns = frameCount > 1 && flushLast && sizingRandom() < 0.3;
         for (let frame = 0; frame < frameCount; frame++) {
             const shown = snapshotTree(gridview);
             const moveCount = 1 + Math.floor(sizingRandom() * 3);
+            const lastFrame = frame === frameCount - 1;
             for (let move = 0; move < moveCount; move++) {
-                position = Math.floor(sizingRandom() * 801) - 400;
+                // now and then past where the views meet their limits
+                const kind = sizingRandom();
+                if (returns) {
+                    position = lastFrame ? 0 : kind < 0.5 ? -2000 : 2000;
+                } else if (kind < 0.1) {
+                    position = kind < 0.05 ? -2000 : 2000;
+                } else {
+                    position = Math.floor(sizingRandom() * 801) - 400;
+                }
                 moves.push(position);
                 fireEvent(document, pointer('pointermove', position));
             }

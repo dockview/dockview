@@ -139,3 +139,25 @@ describe.each([
         reference.dispose();
     });
 });
+
+describe.each([
+    true,
+    false,
+])('a drag whose last frame puts the sash back where it started (proportional layout %s)', (proportionalLayout) => {
+    test.each([
+        ['back to the start', [400, 0]],
+        ['clamped at the start', [400, -2000, 0]],
+    ])('Escape puts back the nested row: %s', (_, deltas) => {
+        const gridview = nestedRow(0, proportionalLayout, 10);
+        const before = JSON.stringify(gridview.serialize());
+        const drag = startDrag(gridview);
+
+        for (const delta of deltas) {
+            drag.move(delta);
+        }
+        drag.escape();
+
+        expect(JSON.stringify(gridview.serialize())).toBe(before);
+        gridview.dispose();
+    });
+});

@@ -938,6 +938,9 @@ export class Splitview {
                 const win = doc.defaultView ?? window;
                 let pendingDelta: number | undefined;
                 let frame: number | undefined;
+                // a frame resized a view, which also lays out the views
+                // inside it, even if a later frame put its size back
+                let resizedMidDrag = false;
 
                 // A frame lays out only the views it resized or moved. The
                 // release lays out every view, and so does a frame that snaps
@@ -951,9 +954,7 @@ export class Splitview {
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
                     );
-                    const sizesBefore = onlyChanged
-                        ? this.viewItems.map(shownSize)
-                        : undefined;
+                    const shownBefore = this.viewItems.map(shownSize);
                     this.resize(
                         sashIndex,
                         delta,
@@ -969,7 +970,14 @@ export class Splitview {
                     const snapped = this.viewItems.some(
                         (item, i) => item.visible !== visibleBefore[i]
                     );
-                    this.layoutViews(snapped ? undefined : sizesBefore);
+                    resizedMidDrag ||=
+                        snapped ||
+                        this.viewItems.some(
+                            (item, i) => shownSize(item) !== shownBefore[i]
+                        );
+                    this.layoutViews(
+                        snapped || !onlyChanged ? undefined : shownBefore
+                    );
                 };
 
                 const flush = (onlyChanged: boolean) => {
@@ -1067,10 +1075,12 @@ export class Splitview {
                             item.size !== sizes[i] ||
                             item.cachedVisibleSize !== cachedSizesAtStart[i]
                     );
-                    if (!moved) {
+                    if (!moved && !resizedMidDrag) {
                         return;
                     }
-                    this._sashTaps.reset();
+                    if (moved) {
+                        this._sashTaps.reset();
+                    }
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
