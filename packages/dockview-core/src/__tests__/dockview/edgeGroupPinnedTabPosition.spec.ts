@@ -163,6 +163,7 @@ describe('edge group pinned tab position', () => {
         group.model.setTitleBar({ element: bar, height: 28 });
         expect(bar.parentElement).toBe(group.element);
         expect(bar.style.height).toBe('28px');
+        expect(bar.classList).toContain('dv-groupview-title-bar');
         expect(group.element.classList).toContain('dv-edge-tool-window');
         group.layout(400, 300);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 272 });
@@ -174,6 +175,7 @@ describe('edge group pinned tab position', () => {
         group.model.setTitleBar(undefined);
         expect(renderer.sizes.at(-1)).toEqual({ width: 400, height: 300 });
         expect(bar.parentElement).toBeNull();
+        expect(bar.classList).not.toContain('dv-groupview-title-bar');
         expect(group.element.classList).not.toContain('dv-edge-tool-window');
         dockview.dispose();
     });

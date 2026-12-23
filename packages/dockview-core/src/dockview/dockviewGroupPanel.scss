@@ -52,7 +52,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
 
-    > .dv-edge-peek-header {
+    > .dv-groupview-title-bar {
         grid-area: bar;
         // The group's own rounding clips the outer corners. The peek's
         // rounding would cut notches where the bar sits below a top strip.

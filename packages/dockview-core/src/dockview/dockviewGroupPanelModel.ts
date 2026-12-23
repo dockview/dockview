@@ -1863,10 +1863,14 @@ export class DockviewGroupPanelModel
         if (bar?.element === this._titleBar?.element) {
             return;
         }
-        this._titleBar?.element.remove();
+        if (this._titleBar) {
+            this._titleBar.element.classList.remove('dv-groupview-title-bar');
+            this._titleBar.element.remove();
+        }
         this._titleBar = bar;
         this.container.classList.toggle('dv-edge-tool-window', !!bar);
         if (bar) {
+            bar.element.classList.add('dv-groupview-title-bar');
             bar.element.style.height = `${bar.height}px`;
             this.container.appendChild(bar.element);
         }
