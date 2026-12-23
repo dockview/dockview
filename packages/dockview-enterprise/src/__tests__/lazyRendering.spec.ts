@@ -1179,6 +1179,17 @@ describe('LazyRendering: saved layouts', () => {
             return json;
         }
 
+        function groupIdAt(
+            json: SerializedDockview,
+            location: number[]
+        ): string {
+            let node: unknown = json.grid.root;
+            for (const index of location) {
+                node = (node as { data: unknown[] }).data[index];
+            }
+            return (node as { data: { id: string } }).data.id;
+        }
+
         test('fromJSON creates only the maximised group', () => {
             const dockview = create();
 
@@ -1192,6 +1203,29 @@ describe('LazyRendering: saved layouts', () => {
             for (const id of ['a', 'b', 'd']) {
                 expect(dockview.getGroupPanel(id)?.api.isVisible).toBe(true);
             }
+            dockview.dispose();
+        });
+
+        test.each([
+            ['clear', (dockview: DockviewComponent) => dockview.clear()],
+            [
+                'fromJSON',
+                (dockview: DockviewComponent) =>
+                    dockview.fromJSON(withCollapsedEdge()),
+            ],
+        ] as const)('%s creates none of the panels behind the maximised group', (_, replace) => {
+            const json = maximisedLayout();
+            // maximise the first group, so it is removed before the others
+            json.grid.maximizedNode = { location: [0, 0] };
+            json.activeGroup = groupIdAt(json, [0, 0]);
+            const dockview = create();
+            dockview.fromJSON(json);
+            expect(mounted()).toEqual(['a']);
+
+            replace(dockview);
+
+            expect(created('b')).toBe(0);
+            expect(created('d')).toBe(0);
             dockview.dispose();
         });
 

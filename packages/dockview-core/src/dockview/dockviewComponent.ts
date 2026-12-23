@@ -5133,6 +5133,21 @@ export class DockviewComponent
 
         const hasActiveGroup = !!this.activeGroup;
 
+        /**
+         * Removing a grid group ends a maximise, which shows the groups
+         * behind it with their active panels, so those are emptied first.
+         */
+        if (this.hasMaximizedGroup()) {
+            for (const group of groups) {
+                if (this.isMaximizedGroup(group)) {
+                    continue;
+                }
+                for (const panel of activeLast(group.panels)) {
+                    this.removePanel(panel, { removeEmptyGroup: false });
+                }
+            }
+        }
+
         for (const group of groups) {
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself

@@ -379,6 +379,28 @@ describe('panel isVisible at init (DV-122)', () => {
         expect(seen).toEqual({ a1: [false, true], b1: [false, true] });
     });
 
+    test('clear while maximized: the panels behind the maximized group never report visible', () => {
+        dockview.fromJSON({
+            activeGroup: 'g1',
+            grid: {
+                ...rowOf([
+                    { id: 'g1', views: ['a1'], activeView: 'a1' },
+                    { id: 'g2', views: ['b1', 'b2'], activeView: 'b1' },
+                ]),
+                maximizedNode: { location: [0] },
+            },
+            panels: panelsState(['a1', 'b1', 'b2']),
+        });
+        const removed: string[] = [];
+        dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+
+        dockview.clear();
+
+        expect(seen).toEqual({ a1: [false, true], b1: [false], b2: [false] });
+        expect(removed.sort()).toEqual(['a1', 'b1', 'b2']);
+        expect(dockview.groups).toEqual([]);
+    });
+
     test('a panel made active in a hidden group stays hidden', () => {
         dockview.addPanel({ id: 'p1', component: 'x' });
         dockview.addPanel({
