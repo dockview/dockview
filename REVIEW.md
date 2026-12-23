@@ -1,112 +1,111 @@
 # REVIEW.md
 
-Instructions for reviewing a change to dockview. Project rules (code style,
-comments, docs, theming, error messages) live in `AGENTS.md` and each
-package's `AGENTS.md`; a break of one of those is a finding too.
+How to review a change to dockview. Project rules (code style, comments, docs,
+theming) live in `AGENTS.md` and each package's `AGENTS.md`; a break of one of
+those is a finding too.
 
-Most bugs that reach review in this codebase are not in the changed lines. They
-are in code the change reorders, in listeners elsewhere that react to what it
-changed, and in the group locations and lifecycle paths its tests don't run.
-Review for those first.
+## What dockview is
 
-## What Important means here
+Dockview is a layout manager that applications build their whole interface on.
+Panels live in groups, and groups live in one of several places: the main grid,
+floating windows, popout browser windows, edge groups, or a maximised view. The
+layout can be saved and restored, and apps drive it through an API and react to
+it through events, from React, Vue, Angular or plain JavaScript. Apps run for
+hours and open and close panels constantly.
 
-Report as **Important** only with evidence: a file and line, and either a test
-that fails on the change or an exact trace of calls and values from a concrete
-scenario. A suspicion you can't back that way is a Nit that says what would
-confirm it.
+## What a review protects
 
-Important covers:
+1. **A consistent layout.** After every operation, in every place a group can
+   be, the model, the DOM and the events agree. Nothing is left half moved,
+   shown when it should be hidden, or attached to the wrong window.
+2. **The contract with apps.** The API, options, events (which fire, how
+   often, in what order and with what state visible), CSS classes and
+   variables, and the saved layout format are what apps build on. A change to
+   any of them is deliberate, documented and tested, never a side effect.
+3. **Clean lifecycles.** Every listener, timer, observer and renderer a change
+   creates is disposed, and an operation that fails part way leaves nothing
+   behind.
+4. **Saved layouts.** A layout saved before the change still loads, and saving
+   then restoring gives back the same layout, including through undo and redo.
+5. **Every host.** The change works in every framework binding and in popout
+   windows, which have their own `window` and `document`.
+6. **Work the app pays for.** Renderers do real work when laid out, so a
+   change doesn't add layout passes or lay content out at a wrong size on the
+   way to the right one.
+7. **Tests that mean something.** Each test fails without the code it covers.
 
-- A behaviour bug the change adds or re-exposes, including on a path the
-  change's own tests don't exercise.
-- A test gap: a test that can't fail for what its name claims, a test that
-  runs a different branch from the code it is meant to cover, or a behaviour
-  the change adds that no test would catch being removed.
-- A public API change the PR description doesn't list (a new export, or a new
-  public member of an exported class or interface, including one marked
-  `@internal`, since the build doesn't strip them), or a behaviour change with
-  no migration note.
+## Where bugs hide in this codebase
 
-A bug that exists before the change is **Pre-existing**, unless the change
-makes it reachable in a new way.
+Most bugs that reach review are not in the changed lines. Look for them here.
 
-## Always check
+### Code the change moves or removes
 
-### Removed and moved code
+For every line deleted, moved or reordered (a guard, an early return, a call,
+a listener, a disposal, the order of two statements), name what it enforced
+and find where the new code still enforces it, on every path. Typical traps:
 
-For every line the change deletes, moves or reorders (a guard, an early
-return, a call, a listener, a disposal, the order of two statements), name the
-behaviour it enforced and find where the new code still enforces it, on every
-path the old code covered. Look hardest at:
-
-- A call that moved below an early return such as `if (event.defaultPrevented)
+- A call moved below an early return such as `if (event.defaultPrevented)
   return;`, so it no longer runs when the early return is taken.
-- A call that moved into a callback, a listener or a guarded helper that may
-  not run on every path the old code did.
-- A statement that moved past a call that fires an event, so listeners see a
-  different state. In `DockviewComponent`, `doAddGroup` and `doRemoveGroup`
-  fire the grid's `onDidAdd` and `onDidRemove` even inside `movingLock`, which
-  only suppresses the public `onDidAddGroup`, `onDidRemoveGroup` and
-  `onDidActiveGroupChange`. The empty-grid watermark and other services listen
-  to the grid events and read the group's `location` at that moment.
+- A call moved into a callback or a guarded helper that doesn't run on every
+  path the old code did.
+- A statement moved past a call that fires an event, so listeners see a
+  different state.
 
-### Every case the change can reach
+### Listeners outside the change
 
-List which of these you checked, and say why any don't apply:
+Find every subscriber to an event the change fires, stops firing or fires in a
+new order, and every guard that reads state the change moved. In
+`DockviewComponent`, adding or removing a grid group fires the grid's
+`onDidAdd` and `onDidRemove` even inside `movingLock`, which only suppresses
+the public group events; services such as the empty-grid watermark listen to
+those and read the group's `location` at that moment.
 
-- **Group locations:** grid, floating, popout, edge (collapsed, peeking,
-  pinned), maximised. A popout has its own `window` and `document`, so
-  `instanceof` checks fail for its nodes and document-level listeners must
-  follow the panel's document. A peeking edge group shows its active panel
-  while `group.api.isVisible` is false.
-- **Lifecycle:** add, move between groups and between locations, remove,
-  dispose, and a failure part way through (a renderer or `init` that throws).
-  Moves run under `movingLock`; panel location events are deferred until an
-  enclosing mutation ends, which for a popout is when its window has loaded.
-- **Save and restore:** `toJSON` / `fromJSON`, `fromJSON` with
-  `reuseExistingPanels` (undo and redo use it, and it stages reused panels in
-  temporary groups), and a restore that throws part way.
-- **Code outside the change:** every subscriber to an event the change fires,
-  stops firing, or fires in a new order (the watermark, layout history, the
-  edge group, floating group and popout services, the enterprise services,
-  framework renderers), and every guard that reads state the change moved.
+### Paths the tests don't run
 
-### Tests
+Check the change against each of these it can reach, and list what you
+checked:
 
-- Each new test fails without the code it covers. Trace that it runs the
-  branch the fix is on, not a neighbouring one.
-- A fix is tested for its class of bug across the cases above, not only for
-  the scenario that was reported.
-- A test that pins behaviour another feature relies on isn't weakened to make
-  the change pass.
+- **Where the group is:** grid, floating, popout, edge (collapsed, peeking,
+  pinned), maximised. `instanceof` fails for a popout's nodes. A peeking edge
+  group shows its active panel while `group.api.isVisible` is false.
+- **What is happening to it:** add, move between groups and places, remove,
+  dispose, and failure part way (a renderer or `init` that throws). Panel
+  location events are deferred until an enclosing operation ends, which for a
+  popout is when its window has loaded.
+- **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
+  `reuseExistingPanels`, which undo and redo use and which stages reused
+  panels in temporary groups.
 
-### PR description
+A fix should hold for its whole class of bug across these, not only for the
+case that was reported.
 
-Read the code before the description, then check the description against the
-code:
+## Findings
 
-- **Public API** lists every exported or public change in the diff and
-  nothing that isn't in it.
-- **Migration (v9)** has a note for every behaviour change, described against
-  `master`.
+- **Important:** a bug the change adds or makes reachable, a test that can't
+  fail for what it claims or runs a different branch from the code it covers,
+  or a change to the contract with apps that isn't documented. Give a file and
+  line, and either a failing test or an exact trace from a concrete scenario.
+  Without that, report it as a Nit and say what would confirm it.
+- **Pre-existing:** a bug the change didn't introduce or make reachable.
+- **Nit:** everything else. Report at most five, the most useful first.
 
-## Cap the nits
+Put refactor and simplification ideas in a short "after merge" list, not in
+findings: applying them while a change is under review can drop behaviour that
+no test pins.
 
-Report at most five Nits, the most useful first. Put refactor and
-simplification ideas in a short "after merge" list rather than as findings:
-applying them while a PR is under review can drop behaviour that no test pins.
+Read the code before the PR description, then check that the description
+matches it: every change to the contract with apps is described, and nothing
+is described that isn't in the code.
 
 ## Do not report
 
 - Formatting and lint: Biome runs in CI.
 - Files under `__generated__/`: the `gen` check verifies them.
 - `packages/docs/src/generated/api.output.json`, which is generated.
-- New SonarCloud smells, unless they hide a bug: the `sonar` check reports
-  them.
+- SonarCloud smells, unless they hide a bug: the `sonar` check reports them.
 
 ## When review is done
 
-A reviewer who hasn't seen earlier rounds reads the whole change, not only
-the commits since the last round. Review is done when that round finds no
-Important issue.
+A reviewer who hasn't seen earlier rounds reads the whole change, not only the
+commits since the last round. Review is done when that round finds nothing
+Important.
