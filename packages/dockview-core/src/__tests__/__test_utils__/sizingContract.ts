@@ -120,20 +120,37 @@ export function sameAxisBranches(branch: BranchNode): Set<BranchNode> {
 }
 
 /**
+ * Records the branches laid out since the last `start()`. Restore with
+ * `jest.restoreAllMocks()`.
+ */
+export function trackBranchLayouts(): {
+    start: () => void;
+    laidOut: () => ReadonlySet<BranchNode>;
+} {
+    const layout = jest.spyOn(BranchNode.prototype, 'layout');
+    return {
+        start: () => layout.mockClear(),
+        laidOut: () => new Set(layout.mock.contexts as BranchNode[]),
+    };
+}
+
+/**
  * Branches outside `allowed` keep their children's sizes, visibility and
- * kept sizes, except those off their proportions (and the branches inside
- * them on the same axis), which any layout puts back on. A branch whose child count changed is reported; one whose
- * child at an index was replaced (a leaf wrapped in a new branch) is
- * compared by index.
+ * kept sizes, except those off their proportions that the operation laid
+ * out (`laidOut`), and the branches inside them on the same axis: a layout
+ * puts them back on their proportions. A branch whose child count changed
+ * is reported; one whose child at an index was replaced (a leaf wrapped in
+ * a new branch) is compared by index.
  */
 export function checkUnchangedOutside(
     before: TreeSnapshot,
     after: TreeSnapshot,
-    allowed: ReadonlySet<BranchNode>
+    allowed: ReadonlySet<BranchNode>,
+    laidOut: ReadonlySet<BranchNode>
 ): string[] {
     const skipped = new Set(allowed);
     for (const [branch, was] of before) {
-        if (was.drifted) {
+        if (was.drifted && laidOut.has(branch)) {
             for (const b of sameAxisBranches(branch)) {
                 skipped.add(b);
             }
@@ -347,7 +364,8 @@ export function checkExactAdd(
     element: HTMLElement,
     size: number,
     reference: number,
-    referenceSize: { width: number; height: number }
+    referenceSize: { width: number; height: number },
+    laidOut: ReadonlySet<BranchNode>
 ): string[] {
     const after = snapshotTree(gridview);
     const { branch, index } = branchOf(gridview, element);
@@ -388,7 +406,12 @@ export function checkExactAdd(
                 first: reference >= index ? reference + 1 : reference,
                 wanted: size,
             }),
-            ...checkUnchangedOutside(before, after, sameAxisBranches(branch)),
+            ...checkUnchangedOutside(
+                before,
+                after,
+                sameAxisBranches(branch),
+                laidOut
+            ),
         ];
     }
     // a hidden reference stays hidden in the new branch, which shows it;
@@ -410,6 +433,11 @@ export function checkExactAdd(
             first: other,
             wanted: size,
         }),
-        ...checkUnchangedOutside(before, after, sameAxisBranches(branch)),
+        ...checkUnchangedOutside(
+            before,
+            after,
+            sameAxisBranches(branch),
+            laidOut
+        ),
     ];
 }

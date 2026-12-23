@@ -20,6 +20,7 @@ import {
     mustGet,
     sameAxisBranches,
     snapshotTree,
+    trackBranchLayouts,
 } from './sizingContract';
 
 export const DOCKVIEW_SIZING_FUZZ_SEEDS = 200;
@@ -246,7 +247,8 @@ function checkSetSize(
     gridview: Gridview,
     before: TreeSnapshot,
     group: DockviewGroupPanel,
-    size: Size
+    size: Size,
+    laidOut: ReadonlySet<BranchNode>
 ): string[] {
     const after = snapshotTree(gridview);
     const violations: string[] = [];
@@ -276,7 +278,7 @@ function checkSetSize(
             })
         );
     }
-    violations.push(...checkUnchangedOutside(before, after, allowed));
+    violations.push(...checkUnchangedOutside(before, after, allowed, laidOut));
     return violations;
 }
 
@@ -520,6 +522,8 @@ export function runDockviewSizingFuzz(seed: number): void {
         }
     };
 
+    const layouts = trackBranchLayouts();
+
     /** Applies `operation` to both docks and checks the contract it has. */
     const step = (operation: Operation, when: string): void => {
         log.push(describe(operation));
@@ -545,6 +549,7 @@ export function runDockviewSizingFuzz(seed: number): void {
             height = operation.height;
             hidden = false;
         }
+        layouts.start();
         apply(dockview, operation);
         if (control) {
             apply(control, operation);
@@ -558,7 +563,8 @@ export function runDockviewSizingFuzz(seed: number): void {
                     gridview,
                     before,
                     groupOf(subject, operation.group),
-                    operation.size
+                    operation.size,
+                    layouts.laidOut()
                 )
             );
         }
@@ -569,7 +575,13 @@ export function runDockviewSizingFuzz(seed: number): void {
             reference
         ) {
             violations.push(
-                ...checkSetSize(gridview, before, reference, operation.size)
+                ...checkSetSize(
+                    gridview,
+                    before,
+                    reference,
+                    operation.size,
+                    layouts.laidOut()
+                )
             );
         }
         if (
@@ -609,7 +621,8 @@ export function runDockviewSizingFuzz(seed: number): void {
                         added.element,
                         along,
                         index,
-                        referenceSize
+                        referenceSize,
+                        layouts.laidOut()
                     )
                 );
             }
@@ -763,6 +776,7 @@ export function runDockviewSizingFuzz(seed: number): void {
     } finally {
         dockview.dispose();
         control?.dispose();
+        jest.restoreAllMocks();
     }
 }
 

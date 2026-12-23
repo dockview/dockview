@@ -33,6 +33,7 @@ import {
     mustGet,
     sameAxisBranches,
     snapshotTree,
+    trackBranchLayouts,
 } from './sizingContract';
 
 export class MockGridview implements IGridView {
@@ -189,6 +190,7 @@ export function runGridviewFuzz(
     // and the sizing operations and minimums
     const sizingRandom = mulberry32(seed ^ 0x51e3);
     const frames = options.sizing ? mockAnimationFrames() : undefined;
+    const layouts = trackBranchLayouts();
 
     const margin = pick([0, 0, 4, 10]);
     const proportionalLayout = pick([false, true]);
@@ -318,6 +320,7 @@ export function runGridviewFuzz(
         log.push(`request ${along} ${size} for [${target.location}]`);
         const wasSettled = settled();
         const sizesBefore = snapshotTree(gridview);
+        layouts.start();
         target.view.requestSize({ [along]: size });
         // within the view's minimum
         const kept = Math.max(size, target.view.minimumWidth);
@@ -349,7 +352,8 @@ export function runGridviewFuzz(
                 ...checkUnchangedOutside(
                     sizesBefore,
                     sizesAfter,
-                    sameAxisBranches(parent)
+                    sameAxisBranches(parent),
+                    layouts.laidOut()
                 ),
             ]);
         }
@@ -439,6 +443,7 @@ export function runGridviewFuzz(
                 `double-click sash ${sashIndex} of ${where}${shiftKey ? ' with shift' : ''}`
             );
             const sizesBefore = snapshotTree(gridview);
+            layouts.start();
             fireEvent.dblClick(sashes[sashIndex], { shiftKey });
             const sizesAfter = snapshotTree(gridview);
             const now = mustGet(sizesAfter, branch);
@@ -449,7 +454,8 @@ export function runGridviewFuzz(
                 ...checkUnchangedOutside(
                     sizesBefore,
                     sizesAfter,
-                    sameAxisBranches(branch)
+                    sameAxisBranches(branch),
+                    layouts.laidOut()
                 ),
             ]);
             return;
@@ -476,6 +482,7 @@ export function runGridviewFuzz(
         const moves: number[] = [];
         let position = 0;
 
+        layouts.start();
         fireEvent(sash, pointer('pointerdown', 0));
         const frameCount = 1 + Math.floor(sizingRandom() * 3);
         // the last frame's moves may still wait for their frame at the end
@@ -504,7 +511,12 @@ export function runGridviewFuzz(
             // DV-132: a move waits for its frame
             report(
                 `moving sash ${sashIndex} of ${where} before the frame at step ${step}`,
-                checkUnchangedOutside(shown, snapshotTree(gridview), new Set())
+                checkUnchangedOutside(
+                    shown,
+                    snapshotTree(gridview),
+                    new Set(),
+                    new Set()
+                )
             );
             if (frame === frameCount - 1 && !flushLast) {
                 break;
@@ -525,7 +537,8 @@ export function runGridviewFuzz(
                     ...checkUnchangedOutside(
                         sizesBefore,
                         snapshotTree(gridview),
-                        sameAxisBranches(branch)
+                        sameAxisBranches(branch),
+                        layouts.laidOut()
                     ),
                 ]
             );
@@ -585,7 +598,8 @@ export function runGridviewFuzz(
             ...checkUnchangedOutside(
                 sizesBefore,
                 sizesAfter,
-                sameAxisBranches(branch)
+                sameAxisBranches(branch),
+                layouts.laidOut()
             ),
         ]);
     };
@@ -644,6 +658,7 @@ export function runGridviewFuzz(
                         width: target.view.width,
                         height: target.view.height,
                     };
+                    layouts.start();
                     const added = addView(sizing, location);
                     if (
                         typeof sizing !== 'number' &&
@@ -659,7 +674,8 @@ export function runGridviewFuzz(
                                 added.element,
                                 sizing.size,
                                 last,
-                                referenceSize
+                                referenceSize,
+                                layouts.laidOut()
                             )
                         );
                     }
@@ -752,9 +768,7 @@ export function runGridviewFuzz(
         }
     } finally {
         gridview.dispose();
-        if (frames) {
-            jest.restoreAllMocks();
-        }
+        jest.restoreAllMocks();
     }
 }
 
