@@ -470,7 +470,7 @@ The `lazyRendering` option sets when hidden lazy panels release their component:
 - `maxCached`: the most hidden lazy panels that keep their component. When there are more, the components of the panels hidden longest ago are released. Changing it with `updateOptions` applies straight away.
 - `releaseAfterMs`: how long, in milliseconds, a lazy panel can stay hidden before its component is released. A change applies to panels hidden after it. A value over 2147483647 (about 24.8 days) never releases.
 
-A panel in a collapsed edge group counts as hidden, so these limits can release it. A panel in a minimised window or a background browser tab does not: only the panel's own `isVisible` counts. Panels hidden behind a maximised group are kept until the maximise ends, and `releaseAfterMs` counts from then.
+A panel in a collapsed edge group counts as hidden, so these limits can release it. A panel in a minimised window or a background browser tab does not: only the panel's own `isVisible` counts. While a group is maximised, the panels outside it (including those in floating, popout and edge groups) are kept until the maximise ends, and `releaseAfterMs` counts from then.
 
 Both limits can change at runtime:
 
