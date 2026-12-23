@@ -574,10 +574,12 @@ export class Splitview {
      * Captures the sizes the views have and keep for being shown, and the
      * layout of the views inside them, and returns a function that puts
      * them back without a layout. The function does nothing once views were
-     * added, removed or moved.
+     * added, removed, moved, shown or hidden: the views are then laid out
+     * from the sizes that change gave them.
      */
     captureLayout(): () => void {
         const items = [...this.viewItems];
+        const visible = items.map((item) => item.visible);
         const sizes = items.map((item) => item.size);
         const cachedSizes = items.map((item) => item.cachedVisibleSize);
         const size = this._size;
@@ -590,7 +592,11 @@ export class Splitview {
         return () => {
             if (
                 items.length !== this.viewItems.length ||
-                items.some((item, i) => item !== this.viewItems[i])
+                items.some(
+                    (item, i) =>
+                        item !== this.viewItems[i] ||
+                        item.visible !== visible[i]
+                )
             ) {
                 return;
             }
