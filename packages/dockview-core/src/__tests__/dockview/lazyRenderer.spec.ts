@@ -79,6 +79,35 @@ describe("renderer: 'lazy' without the LazyRendering module", () => {
         dockview.dispose();
     });
 
+    test('setRenderer logs it for a panel created with another renderer', () => {
+        const dockview = create();
+        const a = dockview.addPanel({ id: 'a', component: 'x' });
+        _resetMissingModuleWarnings();
+
+        a.api.setRenderer('lazy');
+
+        expect(messages()).toEqual([
+            expect.stringMatching(/renderer: 'lazy'.*LazyRendering/),
+        ]);
+        dockview.dispose();
+    });
+
+    test('a reused panel the restored layout makes lazy logs it', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'a', component: 'x' });
+        const json = dockview.toJSON();
+        json.panels.a = { ...json.panels.a, renderer: 'lazy' };
+        _resetMissingModuleWarnings();
+
+        dockview.fromJSON(json, { reuseExistingPanels: true });
+
+        expect(dockview.getGroupPanel('a')?.api.renderer).toBe('lazy');
+        expect(messages()).toEqual([
+            expect.stringMatching(/renderer: 'lazy'.*LazyRendering/),
+        ]);
+        dockview.dispose();
+    });
+
     test('an inactive lazy panel added to a group is rendered like always', () => {
         const dockview = create('lazy');
         dockview.addPanel({ id: 'a', component: 'x' });
