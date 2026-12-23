@@ -2196,9 +2196,11 @@ export class DockviewComponent
                     this.showHiddenLeaf(panel);
                     break;
                 }
-                console.warn(
-                    'dockview: You cannot hide a group that is in a popout window'
-                );
+                if (!visible) {
+                    console.warn(
+                        'dockview: You cannot hide a group that is in a popout window'
+                    );
+                }
                 break;
             case 'edge':
                 // Edge group visibility is managed via setEdgeGroupVisible

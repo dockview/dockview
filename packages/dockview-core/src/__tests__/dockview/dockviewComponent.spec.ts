@@ -13699,6 +13699,47 @@ describe('dockviewComponent', () => {
             expect(panel2.api.group.api.isVisible).toBeTruthy();
         });
 
+        test('setVisible(true) on a shown popout group warns of nothing', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = new DockviewComponent(
+                document.createElement('div'),
+                {
+                    createComponent(options) {
+                        return new PanelContentPartTest(
+                            options.id,
+                            options.name
+                        );
+                    },
+                }
+            );
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'panel1', component: 'x' });
+            const panel2 = dockview.addPanel({
+                id: 'panel2',
+                component: 'x',
+                position: { referencePanel: 'panel1', direction: 'right' },
+            });
+            await dockview.addPopoutGroup(panel2.group);
+            const group = dockview.getGroupPanel('panel2')!.group;
+            const warn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+
+            try {
+                group.api.setVisible(true);
+                expect(warn).not.toHaveBeenCalled();
+
+                group.api.setVisible(false);
+                expect(warn).toHaveBeenCalledWith(
+                    'dockview: You cannot hide a group that is in a popout window'
+                );
+                expect(group.api.isVisible).toBeTruthy();
+            } finally {
+                warn.mockRestore();
+                dockview.dispose();
+            }
+        });
+
         test('opening a popout group from a group that is non visible should automatically make it visible', async () => {
             window.open = () => setupMockWindow();
 
