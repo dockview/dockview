@@ -1,7 +1,5 @@
 import {
     getActiveElement,
-    isEditableEvent,
-    matchesBinding,
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewGroupPanel,
     DockviewKeybindings,
@@ -13,6 +11,8 @@ import {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
+    matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
 import {

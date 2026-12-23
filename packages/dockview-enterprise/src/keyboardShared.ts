@@ -8,6 +8,9 @@ import { DockviewComponentOptions, KeyboardNavigationOptions } from 'dockview';
  */
 export const KEYBOARD_MOVE_ATTRIBUTE = 'data-dv-kbd-moving';
 
+// The binding matcher lives in core (shared with `tabCloseGestures.keys`).
+export { matchesBinding } from 'dockview';
+
 /**
  * Resolve the `keyboardNavigation` opt-in to its options object, or `undefined`
  * when keyboard support is off. Both keyboard modules read the same opt-in.
@@ -20,4 +23,58 @@ export function readKeyboardNavigation(
         return undefined;
     }
     return opt === true ? {} : opt;
+}
+
+/** Input types that take no typed text, so their keys stay free for the dock. */
+const NON_TEXT_INPUT_TYPES = new Set([
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'hidden',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+]);
+
+/**
+ * Whether a key event comes from a field that takes typed text: a text-like
+ * `input`, a `textarea`, a `select` or a contenteditable region. Reads the
+ * innermost node of the composed path, so a field inside a shadow root in
+ * panel content counts too. Must be called during dispatch.
+ */
+export function isEditableEvent(e: Event): boolean {
+    const origin = (e.composedPath?.()[0] ?? e.target) as Element | null;
+    if (!origin || typeof origin.closest !== 'function') {
+        return false;
+    }
+    // Tag names rather than `instanceof`: a popout's nodes come from another
+    // window's constructors.
+    switch (origin.tagName) {
+        case 'INPUT':
+            return !NON_TEXT_INPUT_TYPES.has((origin as HTMLInputElement).type);
+        case 'TEXTAREA':
+        case 'SELECT':
+            return true;
+    }
+    const host = origin.closest('[contenteditable]');
+    return !!host && host.getAttribute('contenteditable') !== 'false';
+}
+
+/**
+ * Whether a key event was pressed on a tab element (`.dv-tab`) itself. A
+ * control focused inside a custom tab renderer handles its own keys, so tab
+ * key handlers act only when this holds. Duck-typed, not `instanceof`, so it
+ * holds for a tab in a popout window too. Reads `event.target`, so call it from
+ * a listener in the tab's own tree (the target is retargeted outside it).
+ */
+export function isTabKeyTarget(event: Event): boolean {
+    const target = event.target as Element | null;
+    return (
+        !!target &&
+        typeof target.matches === 'function' &&
+        target.matches('.dv-tab')
+    );
 }

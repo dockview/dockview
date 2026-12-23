@@ -10,7 +10,6 @@ import {
     createPinButton,
     getActiveElement,
     isNestedControl,
-    isTabKeyTarget,
     prefersReducedMotion,
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
@@ -19,6 +18,7 @@ import {
     type DockviewModule,
     type Size,
 } from 'dockview';
+import { isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
  *  so nothing paints under the bar. The title bar's own height is set inline to

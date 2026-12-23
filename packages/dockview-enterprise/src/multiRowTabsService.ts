@@ -7,11 +7,11 @@ import {
     OVERFLOW_MAX_TAB_ROWS_VARIABLE as MAX_ROWS_VAR,
     OVERFLOW_WRAP_TABS_VERTICAL_TAB_HEIGHT_VARIABLE as VERTICAL_TAB_HEIGHT_VAR,
     defineModule,
-    isTabKeyTarget,
     IMultiRowTabsHost,
     IMultiRowTabsService,
     type DockviewModule,
 } from 'dockview';
+import { isTabKeyTarget } from './keyboardShared';
 
 function isWrapMode(overflow: DockviewOverflowOptions | undefined): boolean {
     return typeof overflow === 'object' && overflow?.mode === 'wrap';
