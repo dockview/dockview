@@ -2170,16 +2170,17 @@ export class DockviewComponent
                 super.setVisible(panel, visible);
                 break;
             case 'floating': {
-                const item = this.floatingGroups.find(
-                    (floatingGroup) => floatingGroup.group === panel
-                );
+                const item = this.getFloatingWindowForGroup(panel);
 
-                if (visible && this.showHiddenLeaf(panel)) {
-                    item?.overlay.setVisible(true);
+                if (visible && item && this.isHiddenLeaf(panel)) {
+                    this.showFloatingWindow(item);
+                    this.showHiddenLeaf(panel);
                     break;
                 }
 
-                if (item) {
+                // Only the anchor hides and shows its window; any other
+                // member shown in the window's layout stays shown.
+                if (item?.group === panel) {
                     item.overlay.setVisible(visible);
                     panel.api._onDidVisibilityChange.fire({
                         isVisible: visible,
@@ -2188,7 +2189,8 @@ export class DockviewComponent
                 break;
             }
             case 'popout':
-                if (visible && this.showHiddenLeaf(panel)) {
+                if (visible && this.isHiddenLeaf(panel)) {
+                    this.showHiddenLeaf(panel);
                     break;
                 }
                 console.warn(
@@ -2201,18 +2203,34 @@ export class DockviewComponent
         }
     }
 
+    /** Whether `group` is hidden in the layout of its floating or popout window. */
+    private isHiddenLeaf(group: DockviewGroupPanel): boolean {
+        return !this.getGridviewForGroup(group).isViewVisible(
+            getGridLocation(group.element)
+        );
+    }
+
+    /** Shows `group` in the layout of its floating or popout window. */
+    private showHiddenLeaf(group: DockviewGroupPanel): void {
+        this.getGridviewForGroup(group).setViewVisible(
+            getGridLocation(group.element),
+            true
+        );
+    }
+
     /**
-     * Shows `group` in the layout of its floating or popout window when it
-     * arrived there hidden. Returns whether it was hidden there.
+     * Shows a floating window hidden by its anchor or by holding only hidden
+     * groups. The anchor reports visible again when it is shown in the
+     * window's layout.
      */
-    private showHiddenLeaf(group: DockviewGroupPanel): boolean {
-        const gridview = this.getGridviewForGroup(group);
-        const location = getGridLocation(group.element);
-        if (gridview.isViewVisible(location)) {
-            return false;
+    private showFloatingWindow(item: DockviewFloatingGroupPanel): void {
+        if (item.overlay.isVisible) {
+            return;
         }
-        gridview.setViewVisible(location, true);
-        return true;
+        item.overlay.setVisible(true);
+        if (!item.group.api.isVisible && !this.isHiddenLeaf(item.group)) {
+            item.group.api._onDidVisibilityChange.fire({ isVisible: true });
+        }
     }
 
     /**

@@ -1,4 +1,7 @@
-import { DockviewComponent } from '../../dockview/dockviewComponent';
+import {
+    DockviewComponent,
+    SerializedDockview,
+} from '../../dockview/dockviewComponent';
 import { AllModules } from '../../dockview/allModules';
 import { EdgeGroupModule } from '../../dockview/edgeGroupService';
 import {
@@ -13140,6 +13143,112 @@ describe('dockviewComponent', () => {
                 expect(group.api.isVisible).toBeTruthy();
                 expect(isViewShown(group)).toBeTruthy();
                 expect(events).toEqual([false, true]);
+            });
+
+            describe("in a floating window's layout, beside its anchor", () => {
+                function floatingSetup() {
+                    const s = setup();
+                    s.api.addFloatingGroup(s.panel3.group);
+                    s.panel2.group.api.moveTo({
+                        group: s.panel3.group,
+                        position: 'right',
+                    });
+                    return {
+                        ...s,
+                        member: s.panel2.group,
+                        anchor: s.panel3.group,
+                    };
+                }
+
+                /** `saved` with every group of its floating window hidden. */
+                function allMembersHidden(saved: SerializedDockview) {
+                    const hide = (node: { type: string; data: unknown }) => {
+                        (node as { visible?: boolean }).visible = false;
+                        if (node.type === 'branch') {
+                            (
+                                node.data as { type: string; data: unknown }[]
+                            ).forEach(hide);
+                        }
+                    };
+                    const root = saved.floatingGroups![0].grid!.root as {
+                        data: { type: string; data: unknown }[];
+                    };
+                    root.data.forEach(hide);
+                    return saved;
+                }
+
+                test('showing it while its anchor hides the window shows the window before reporting', () => {
+                    const { dockview, member, anchor, panel2, events } =
+                        floatingSetup();
+                    anchor.api.setVisible(false);
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(true);
+
+                    const windowShownWhenReported: boolean[] = [];
+                    member.api.onDidVisibilityChange(() =>
+                        windowShownWhenReported.push(
+                            !overlayOf(member).classList.contains('dv-hidden')
+                        )
+                    );
+
+                    member.api.setVisible(true);
+
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(isViewShown(member)).toBeTruthy();
+                    expect(member.api.isVisible).toBeTruthy();
+                    expect(panel2.api.isVisible).toBeTruthy();
+                    expect(windowShownWhenReported).toEqual([true]);
+                    expect(events).toEqual([false, true]);
+                    // the anchor is on screen again with its window
+                    expect(anchor.api.isVisible).toBeTruthy();
+                    dockview.dispose();
+                });
+
+                test('hiding it while shown leaves it shown', () => {
+                    const { dockview, member, anchor, events } =
+                        floatingSetup();
+                    member.api.setVisible(true);
+
+                    member.api.setVisible(false);
+
+                    expect(member.api.isVisible).toBeTruthy();
+                    expect(isViewShown(member)).toBeTruthy();
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(anchor.api.isVisible).toBeTruthy();
+                    expect(events).toEqual([false, true]);
+                    dockview.dispose();
+                });
+
+                test('showing it in a restored window whose groups were all saved hidden shows the window', () => {
+                    const { dockview, member } = floatingSetup();
+                    const saved = allMembersHidden(dockview.toJSON());
+
+                    dockview.fromJSON(saved);
+                    const restored = dockview.getGroupPanel('panel2')!.group;
+                    const restoredAnchor =
+                        dockview.getGroupPanel('panel3')!.group;
+                    expect(restored).not.toBe(member);
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(true);
+                    expect(restored.api.isVisible).toBeFalsy();
+
+                    restored.api.setVisible(true);
+
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(isViewShown(restored)).toBeTruthy();
+                    expect(restored.api.isVisible).toBeTruthy();
+                    expect(isViewShown(restoredAnchor)).toBeFalsy();
+                    expect(restoredAnchor.api.isVisible).toBeFalsy();
+                    dockview.dispose();
+                });
             });
         });
 
