@@ -6206,8 +6206,10 @@ export class DockviewComponent
 
     /**
      * Detach a single group from the nested gridview of its floating / popout
-     * window, keeping the window and its remaining members alive, and reassign
-     * the window's anchor if the detached group was it.
+     * window, keeping the window and its remaining members alive. A floating
+     * window is then fitted to the groups left in it by
+     * {@link fitFloatingWindow}, which picks its anchor and hides or shows
+     * it; a popout window whose anchor left is anchored by another member.
      *
      * @returns `true` if the group was detached from a multi-member window;
      * `false` if `group` is not in a nested window, or is the window's only
