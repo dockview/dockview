@@ -190,6 +190,13 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   **Fix the class of bug, not only the reported case.** Test the fix in every
     group location (grid, floating, popout, edge collapsed, peeking and pinned,
     maximised), lifecycle step and save/restore path the changed code can reach.
+-   **Test combinations, not only cases.** A feature that interacts with
+    group locations, maximise, edge groups or save and restore gets a
+    table-driven test: each state against each operation, checking the same
+    invariants in every cell.
+-   **Run every package's tests.** `dockview-vue` runs on Vitest
+    (`npx vitest run` in `packages/dockview-vue`), so
+    `npx jest --selectProjects ...` doesn't run its specs.
 -   **When you move or reorder code** (a guard, an early return, a call, a
     listener), name what it enforced and check the new code still does on
     every path. Watch for calls that move below an early return or past a call

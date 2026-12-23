@@ -60,6 +60,23 @@ new order, and every guard that reads state the change moved. In
 the public group events; services such as the empty-grid watermark listen to
 those and read the group's `location` at that moment.
 
+### What the code it calls also does
+
+Existing code the change calls can do more than its name says, and those side
+effects reach the change. Activating a group in another location ends a
+maximise (`doSetGroupAndPanelActive`). `toJSON` exits the maximise and enters
+it again while it serialises, so the groups behind it are shown and hidden
+again. Moving a panel out of a group opens the group's next panel. Follow the
+calls the change makes, or makes newly reachable, far enough to see these.
+
+### Work that runs later
+
+When the change defers work (a microtask, a timer, an event deferred until an
+operation ends, a popout window loading), check what else can run before it:
+another operation, a dispose, the same work requested again. Check that it
+still applies when it runs, and that the tests wait for it instead of passing
+before it happens.
+
 ### Paths the tests don't run
 
 Check the change against each of these it can reach, and list what you
@@ -75,6 +92,13 @@ checked:
 - **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
   `reuseExistingPanels`, which undo and redo use and which stages reused
   panels in temporary groups.
+
+Check these together, not only one at a time: the change in each state its
+code can be in (maximised, peeking, popped out) through each operation that
+can reach it (undo and redo, `fromJSON`, moving a group). Most bugs that
+survive review here sit where two of these meet. Where a feature has many
+such combinations, ask for one table-driven test that checks the same
+invariants in every cell rather than one test per case.
 
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
@@ -110,6 +134,8 @@ screenshots are a description finding.
 
 ## When review is done
 
-A reviewer who hasn't seen earlier rounds reads the whole change, not only the
-commits since the last round. Review is done when that round finds nothing
+Code added during review, whether a fix or a behaviour the maintainer asked
+for, gets the same checks as the rest of the change: its own interactions,
+not only the finding it answers. A reviewer who hasn't seen earlier rounds
+reads the whole change, not only the commits since the last round. Review is done when that round finds nothing
 Important.
