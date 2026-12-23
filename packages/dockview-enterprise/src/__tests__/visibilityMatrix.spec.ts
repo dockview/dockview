@@ -318,6 +318,9 @@ interface Operation {
 
 const has = (state: State, kind: Kind) => state.kinds.includes(kind);
 
+const inGrid = (state: State) =>
+    !has(state, 'floating') && !has(state, 'popout') && !has(state, 'edge');
+
 const operations: Operation[] = [
     {
         name: 'addPanel',
@@ -370,6 +373,20 @@ const operations: Operation[] = [
                               to: { group: group(d, 'a'), position: 'bottom' },
                           }),
                   ],
+    },
+    {
+        name: 'float the group',
+        steps: (s) =>
+            inGrid(s)
+                ? [(d) => d.addFloatingGroup(s.target(d))]
+                : 'the group is not in the grid',
+    },
+    {
+        name: 'pop out the group',
+        steps: (s) =>
+            inGrid(s)
+                ? [(d) => d.addPopoutGroup(s.target(d)).then(() => undefined)]
+                : 'the group is not in the grid',
     },
     {
         name: 'move a grid group into the group',
@@ -705,6 +722,8 @@ afterEach(() => {
 
 /** Cells that fail on the code as it is, by `state › operation`. */
 const knownFailures: Record<string, string> = {
+    'a grid group hidden › float the group':
+        'a moved hidden group is shown but reports hidden',
     'a grid group hidden › move the group into the grid':
         'a moved hidden group is shown but reports hidden',
 };
