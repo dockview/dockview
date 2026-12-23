@@ -2542,9 +2542,67 @@ describe('tab context menu and Enter on the focused tab', () => {
             fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
             fireEvent.click(closeButton);
             expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
+            // let the one-shot contextmenu guard expire before the next test
+            jest.advanceTimersByTime(500);
 
             dockview.dispose();
             container.remove();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('in a dock inside a shadow root, a custom tab vetoes the long-press menu from its content', () => {
+        jest.useFakeTimers();
+        try {
+            const shadowHost = document.createElement('div');
+            document.body.appendChild(shadowHost);
+            const shadow = shadowHost.attachShadow({ mode: 'open' });
+            const container = document.createElement('div');
+            shadow.appendChild(container);
+            const dockview = new DockviewComponent(container, {
+                createComponent: () => new TestPanel(),
+                getTabContextMenuItems: () => ['close'],
+                createTabComponent: () => {
+                    const element = document.createElement('span');
+                    element.addEventListener('contextmenu', (e) =>
+                        e.preventDefault()
+                    );
+                    return {
+                        element,
+                        init: () => {
+                            // noop
+                        },
+                    };
+                },
+            });
+            dockview.layout(1000, 600);
+            dockview.addPanel({
+                id: 'p1',
+                component: 'default',
+                tabComponent: 'custom',
+            });
+            const show = jest.spyOn(
+                present(dockview.contextMenuService),
+                'show'
+            );
+            const inner = present(
+                dockview.element.querySelector<HTMLElement>('.dv-tab span')
+            );
+
+            fireEvent.pointerDown(inner, {
+                pointerId: 1,
+                pointerType: 'touch',
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+            });
+            jest.advanceTimersByTime(500);
+            expect(show).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(500);
+
+            dockview.dispose();
+            shadowHost.remove();
         } finally {
             jest.useRealTimers();
         }

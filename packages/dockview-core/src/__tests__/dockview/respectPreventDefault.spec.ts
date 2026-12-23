@@ -98,6 +98,8 @@ describe('core handlers respect preventDefault', () => {
                 });
                 jest.advanceTimersByTime(500);
                 expect(show).not.toHaveBeenCalled();
+                // let the one-shot contextmenu guard expire
+                jest.advanceTimersByTime(500);
             } finally {
                 jest.useRealTimers();
             }
@@ -147,6 +149,41 @@ describe('core handlers respect preventDefault', () => {
             const { menu, label } = setup();
             vetoOn(label, 'contextmenu');
             fireEvent.contextMenu(label);
+            expect(menu).not.toHaveBeenCalled();
+        });
+
+        /** Holds a touch press on `el` past the long-press delay. */
+        function longPress(el: Element): void {
+            jest.useFakeTimers();
+            try {
+                fireEvent.pointerDown(el, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                jest.advanceTimersByTime(500);
+                fireEvent.pointerUp(window, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                });
+                // let the one-shot guards expire
+                jest.advanceTimersByTime(500);
+            } finally {
+                jest.useRealTimers();
+            }
+        }
+
+        test('a touch long-press opens the chip menu', () => {
+            const { menu, label } = setup();
+            longPress(label);
+            expect(menu).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault on contextmenu stops the long-press chip menu', () => {
+            const { menu, label } = setup();
+            vetoOn(label, 'contextmenu');
+            longPress(label);
             expect(menu).not.toHaveBeenCalled();
         });
     });

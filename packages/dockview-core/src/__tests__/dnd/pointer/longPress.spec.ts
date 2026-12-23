@@ -329,4 +329,52 @@ describe('LongPressDetector', () => {
         cut.dispose();
         document.body.removeChild(element);
     });
+
+    test('a browser contextmenu before the delay cancels the timer and still guards the release click', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        document.body.appendChild(element);
+        const onContextMenu = jest.fn();
+        element.addEventListener('contextmenu', onContextMenu);
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(element, pointerInit());
+        jest.advanceTimersByTime(400);
+        element.dispatchEvent(
+            new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        );
+        jest.advanceTimersByTime(100);
+        expect(onContextMenu).toHaveBeenCalledTimes(1);
+
+        const click = new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+        });
+        element.dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+
+        cut.dispose();
+        document.body.removeChild(element);
+    });
+
+    test('the dispatched contextmenu carries the pointer type and id', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        document.body.appendChild(element);
+        let seen: Event | undefined;
+        element.addEventListener('contextmenu', (e) => {
+            seen = e;
+        });
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(element, pointerInit({ pointerId: 7 }));
+        jest.advanceTimersByTime(500);
+
+        expect(seen).toBeInstanceOf(PointerEvent);
+        expect((seen as PointerEvent).pointerType).toBe('touch');
+        expect((seen as PointerEvent).pointerId).toBe(7);
+
+        cut.dispose();
+        document.body.removeChild(element);
+    });
 });
