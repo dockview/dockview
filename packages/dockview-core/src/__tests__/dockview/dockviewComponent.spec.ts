@@ -3659,6 +3659,32 @@ describe('dockviewComponent', () => {
             }
         });
 
+        test('reuseExistingPanels removes and disposes the panels a failed restore leaves staged', () => {
+            dockview.layout(1000, 1000);
+            addTwoAlwaysRenderedPanels();
+            const contents = dockview.panels.map(
+                (panel) => panel.view.content as PanelContentPartTest
+            );
+
+            const state = dockview.toJSON();
+            (state.grid.root as any).data[0].data.id = 42;
+            const removed: string[] = [];
+            dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+            const consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => {
+                    /* silence the expected deserialization warning */
+                });
+
+            expect(() =>
+                dockview.fromJSON(state, { reuseExistingPanels: true })
+            ).toThrow('dockview: group id must be of type string');
+            consoleError.mockRestore();
+
+            expect(removed.sort()).toEqual(['panel1', 'panel2']);
+            expect(contents.map((c) => c.isDisposed)).toEqual([true, true]);
+        });
+
         test('reuseExistingPanels tears each staging group down exactly once', () => {
             // The teardown drains its disposable list, so no staging group is
             // reclaimed twice and none is left behind on the success path.

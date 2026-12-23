@@ -743,6 +743,37 @@ describe('LazyRendering: bookkeeping', () => {
         forget.mockRestore();
         dockview.dispose();
     });
+    test('reused panels from a layout restore that fails are forgotten', () => {
+        const dockview = create();
+        dockview.addPanel({ id: 'a', component: 'x' });
+        const json = dockview.toJSON();
+        json.panels.x = {
+            id: 'x',
+            contentComponent: 'broken',
+            renderer: 'always',
+        };
+        const root = json.grid.root.data[0];
+        if (!('data' in root)) {
+            throw new Error('no group in layout');
+        }
+        root.data.views = ['a', 'x'];
+        const removed: string[] = [];
+        dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+        const forget = jest.spyOn(
+            LazyRenderingService.prototype,
+            'forgetPanel'
+        );
+
+        expect(() =>
+            dockview.fromJSON(json, { reuseExistingPanels: true })
+        ).toThrow('no such component');
+
+        expect(forget.mock.calls.map(([panel]) => panel.id)).toContain('a');
+        expect(removed).toContain('a');
+        expect(mounted()).toEqual([]);
+        forget.mockRestore();
+        dockview.dispose();
+    });
 });
 
 describe('LazyRendering: app calls', () => {

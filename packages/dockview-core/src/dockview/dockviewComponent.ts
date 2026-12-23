@@ -4294,6 +4294,7 @@ export class DockviewComponent
                 });
                 this.clear();
             } catch (err) {
+                this.removeStagedPanels(new Set(temporaryGroups.values()));
                 disposeTemporaryGroups();
                 throw err;
             }
@@ -4464,6 +4465,7 @@ export class DockviewComponent
                     });
                 }
             }
+            this.removeStagedPanels(new Set(temporaryGroups.values()));
 
             /**
              * To remove a group we cannot call this.removeGroup(...) since this makes assumptions about
@@ -4507,6 +4509,20 @@ export class DockviewComponent
         this.debouncedUpdateAllPositions();
 
         this._onDidLayoutFromJSON.fire();
+    }
+
+    /**
+     * Remove and dispose the reused panels a failed `fromJSON` left in its
+     * staging groups, as the failure does to the panels it had restored.
+     */
+    private removeStagedPanels(groups: Set<DockviewGroupPanel>): void {
+        for (const group of groups) {
+            for (const panel of activeLast(group.panels)) {
+                group.model.removePanel(panel);
+                group.model.renderContainer.detatch(panel);
+                panel.dispose();
+            }
+        }
     }
 
     /**
