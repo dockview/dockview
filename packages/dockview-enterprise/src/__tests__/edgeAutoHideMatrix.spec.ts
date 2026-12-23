@@ -26,7 +26,8 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     it only at one size: its `api.width` and `api.height` when it is
  *     shown. Layouts inside `toJSON` (DV-159: it exits a maximise and enters
  *     it again) and at 0x0 (a restored panel before it has room) are left
- *     out;
+ *     out, and so is the one known double layout `knownDoubleLayout`
+ *     describes;
  * (c) an auto-hide group keeps its strip on its own edge, and while pinned
  *     its tabs at the bottom or, with `pinnedTabPosition: 'edge'`, on its
  *     edge (DV-119). It has one title bar while pinned or peeking and none
@@ -398,7 +399,8 @@ const edgePanelIds = (ctx: Context) => edge(ctx).panels.map((p) => p.id);
 function checkLayouts(
     ctx: Context,
     current: number,
-    edgePanelsBefore: string[]
+    edgePanelsBefore: string[],
+    known?: KnownDoubleLayout
 ): string[] {
     const problems: string[] = [];
     const g = edge(ctx);
@@ -421,6 +423,7 @@ function checkLayouts(
             );
         }
     }
+    let excused = false;
     const ids = new Set([...edgePanelsBefore, ...edgePanelIds(ctx)]);
     for (const p of ctx.d.panels.filter((p) => ids.has(p.id))) {
         const layouts = (parts.get(p.api)?.layouts ?? []).filter(
@@ -435,6 +438,25 @@ function checkLayouts(
         const final = p.api.isVisible
             ? { width: p.api.width, height: p.api.height }
             : layouts[layouts.length - 1];
+        if (known && p === g.activePanel) {
+            const stale = {
+                width: final.width,
+                height:
+                    final.height + (known === 'pin' ? TITLE_BAR : -TITLE_BAR),
+            };
+            const [first, ...rest] = layouts;
+            if (
+                first.width === stale.width &&
+                first.height === stale.height &&
+                rest.length > 0 &&
+                rest.every(
+                    (l) => l.width === final.width && l.height === final.height
+                )
+            ) {
+                excused = true;
+                continue;
+            }
+        }
         if (
             layouts.some(
                 (l) => l.width !== final.width || l.height !== final.height
@@ -444,6 +466,11 @@ function checkLayouts(
                 `(b) panel ${p.id} laid out at ${layouts.map(sizeText).join(', ')}, final size ${sizeText(final)}`
             );
         }
+    }
+    if (known && !excused) {
+        problems.push(
+            `(b) ${known} no longer lays ${g.activePanel?.id} out with the old title bar first: remove knownDoubleLayout`
+        );
     }
     return problems;
 }
@@ -564,11 +591,12 @@ function checkVisibility(ctx: Context): string[] {
 async function check(
     ctx: Context,
     current: number,
-    edgePanelsBefore?: string[]
+    edgePanelsBefore?: string[],
+    known?: KnownDoubleLayout
 ): Promise<string[]> {
     return [
         ...(edgePanelsBefore
-            ? checkLayouts(ctx, current, edgePanelsBefore)
+            ? checkLayouts(ctx, current, edgePanelsBefore, known)
             : []),
         ...checkChrome(ctx),
         ...checkVisibility(ctx),
@@ -918,25 +946,32 @@ afterEach(() => {
     container.remove();
 });
 
+type KnownDoubleLayout = 'pin' | 'unpin';
+
 /**
- * Why a cell fails on the code as it is, or `undefined`.
+ * The one exception to (b) on the code as it is, for `run` in `state`.
  *
  * Pinning and unpinning an auto-hide group lay its active panel out twice:
  * the shell resizes the group before the collapse change mounts or removes
  * the title bar and moves the tabs, so the panel is first laid out with
  * the old chrome at the new size (200x800 then 200x772 on pinning a left
  * group; 35x772 then 35x800 on unpinning it). Not fixed here: it needs
- * the chrome to change before the shell lays the group out.
+ * the chrome to change before the shell lays the group out. On these steps
+ * (b) excuses exactly that first layout of the active panel, and requires
+ * it, so the exception fails once the bug is fixed; every other check
+ * still applies.
  */
-function knownFailure(state: State, op: Operation): string | undefined {
-    if (
-        state.autoHide &&
-        (op.name === 'pin then unpin' ||
-            (op.name === 'peek then close the peek' && state.mode === 'pinned'))
-    ) {
-        return 'pinning and unpinning lay the panel out before the title bar changes';
+function knownDoubleLayout(
+    state: State,
+    run: Step
+): KnownDoubleLayout | undefined {
+    if (!state.autoHide) {
+        return undefined;
     }
-    return undefined;
+    if (run === pin) {
+        return 'pin';
+    }
+    return run === unpin ? 'unpin' : undefined;
 }
 
 describe.each(
@@ -952,9 +987,7 @@ describe.each(
             test.skip(`${op.name} (${steps})`, () => undefined);
             continue;
         }
-        const known = knownFailure(state, op);
-        const cell = known ? test.failing : test;
-        cell(known ? `${op.name} (fails: ${known})` : op.name, async () => {
+        test(op.name, async () => {
             const ctx = await build(state, op.history);
             const problems: string[] = [];
             for (const run of steps) {
@@ -963,9 +996,14 @@ describe.each(
                 await run(ctx);
                 await settle(ctx.d);
                 problems.push(
-                    ...(await check(ctx, step, before)).map(
-                        (p) => `step ${step}: ${p}`
-                    )
+                    ...(
+                        await check(
+                            ctx,
+                            step,
+                            before,
+                            knownDoubleLayout(state, run)
+                        )
+                    ).map((p) => `step ${step}: ${p}`)
                 );
             }
             expect(problems).toEqual([]);
