@@ -3,6 +3,8 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 
 describe('LongPressDetector', () => {
     afterEach(() => {
+        // expire the one-shot window guards so they cannot reach the next test
+        jest.runOnlyPendingTimers();
         jest.useRealTimers();
     });
 
@@ -373,6 +375,76 @@ describe('LongPressDetector', () => {
         expect(seen).toBeInstanceOf(PointerEvent);
         expect((seen as PointerEvent).pointerType).toBe('touch');
         expect((seen as PointerEvent).pointerId).toBe(7);
+
+        cut.dispose();
+        document.body.removeChild(element);
+    });
+
+    test('a browser contextmenu that content stops before the delay still cancels the timer', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        const child = document.createElement('span');
+        element.appendChild(child);
+        document.body.appendChild(element);
+        const onChild = jest.fn((e: Event) => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        child.addEventListener('contextmenu', onChild);
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(child, pointerInit());
+        jest.advanceTimersByTime(400);
+        child.dispatchEvent(
+            new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
+        );
+        jest.advanceTimersByTime(100);
+        expect(onChild).toHaveBeenCalledTimes(1);
+
+        cut.dispose();
+        document.body.removeChild(element);
+    });
+
+    test('falls back to the source when the pressed node leaves it during the hold', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        const child = document.createElement('span');
+        element.appendChild(child);
+        document.body.appendChild(element);
+        let target: EventTarget | null = null;
+        element.addEventListener('contextmenu', (e) => {
+            target = e.target;
+        });
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(child, pointerInit());
+        child.remove(); // a re-render replaced the content
+        jest.advanceTimersByTime(500);
+        expect(target).toBe(element);
+
+        cut.dispose();
+        document.body.removeChild(element);
+    });
+
+    test('dispatches into a shadow root below the source, so a veto there holds', () => {
+        jest.useFakeTimers();
+        const element = document.createElement('div');
+        const host = document.createElement('span');
+        element.appendChild(host);
+        const shadow = host.attachShadow({ mode: 'open' });
+        const inner = document.createElement('b');
+        shadow.appendChild(inner);
+        inner.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.body.appendChild(element);
+        let prevented: boolean | undefined;
+        element.addEventListener('contextmenu', (e) => {
+            prevented = e.defaultPrevented;
+        });
+        const cut = new LongPressDetector(element, { delay: 500 });
+
+        fireEvent.pointerDown(inner, pointerInit({ composed: true }));
+        jest.advanceTimersByTime(500);
+        expect(prevented).toBe(true);
 
         cut.dispose();
         document.body.removeChild(element);

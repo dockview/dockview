@@ -118,13 +118,16 @@ export class LongPressDetector extends CompositeDisposable {
         // A browser that fires its own `contextmenu` before this timer has
         // already opened the menu through the consumer's listener: drop the
         // timer, but still keep the release click off the source.
+        // Capture phase, so content that stops the event's propagation can't
+        // hide it.
         this._contextMenuListener = addDisposableListener(
             this.element,
             'contextmenu',
             () => {
                 this._cancelPending();
                 this._installClickGuard(targetWindow);
-            }
+            },
+            { capture: true }
         );
 
         this._cancelListener = addDisposableListener(
