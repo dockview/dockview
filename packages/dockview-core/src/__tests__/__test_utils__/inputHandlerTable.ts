@@ -20,6 +20,11 @@ export interface Scene {
     fire(init?: Record<string, unknown>): void;
     /** Whether the handler's action has happened. */
     acted(): boolean;
+    /**
+     * What a pinned cell asserts in place of `acted()`, when the pin
+     * describes a different outcome from the control's.
+     */
+    pinnedOutcome?(): boolean;
     /** Performs the gesture with its origin in a text field. */
     fireFromEditable?(): void;
     /** The dock and group the gesture acts in, for the locked cells. */
@@ -43,6 +48,16 @@ export interface Row {
     setup(): Scene;
     /** (1) The event is already default-prevented. */
     readonly veto: Expectation;
+    /** (1) Other events a host could veto, and what the handler does then. */
+    readonly otherVetoes?: ReadonlyArray<{
+        readonly event: string;
+        readonly expect: Expectation;
+    }>;
+    /**
+     * (1) An element the docs say a host can veto from with a capture
+     * listener of its own; the cell expects the same as `veto`.
+     */
+    vetoTarget?(scene: Scene): HTMLElement;
     /** (2) The key comes from a text field. */
     readonly editable: Expectation;
     /** (3) The layout or the group is locked. */
@@ -64,8 +79,11 @@ function isPinned(e: Expectation): e is ByDesign | OpenDecision {
     return typeof e === 'object' && !('na' in e);
 }
 
-/** A window capture listener, added before the scene, that vetoes `type`. */
-function hostVeto(type: string): {
+/** A capture listener on `target` that vetoes `type` while it is on. */
+function hostVeto(
+    type: string,
+    target: EventTarget = window
+): {
     during(fn: () => void): void;
     dispose(): void;
 } {
@@ -75,7 +93,7 @@ function hostVeto(type: string): {
             e.preventDefault();
         }
     };
-    window.addEventListener(type, veto, true);
+    target.addEventListener(type, veto, true);
     return {
         during(fn) {
             on = true;
@@ -85,8 +103,17 @@ function hostVeto(type: string): {
                 on = false;
             }
         },
-        dispose: () => window.removeEventListener(type, veto, true),
+        dispose: () => target.removeEventListener(type, veto, true),
     };
+}
+
+/** Asserts the outcome of a cell fired under its condition. */
+function expectOutcome(scene: Scene, pinned: boolean): void {
+    if (pinned && scene.pinnedOutcome) {
+        expect(scene.pinnedOutcome()).toBe(true);
+    } else {
+        expect(scene.acted()).toBe(pinned);
+    }
 }
 
 const LOCKS: ReadonlyArray<[string, (scene: Scene, on: boolean) => void]> = [
@@ -132,26 +159,61 @@ export function runInputHandlerTable(rows: readonly Row[]): void {
             expect(scene.acted()).toBe(true);
         });
 
-        const { veto } = row;
-        if (veto === 'blocks' || isPinned(veto)) {
-            const pinned = isPinned(veto);
-            const name = pinned
-                ? `(1) prevented: acts (${reasonOf(veto)})`
-                : '(1) prevented: does nothing';
-            test(name, () => {
-                const host = hostVeto(row.vetoEvent ?? row.event);
-                try {
-                    const scene = row.setup();
-                    host.during(() => scene.fire());
-                    expect(scene.acted()).toBe(pinned);
-                    if (!pinned) {
-                        scene.fire();
-                        expect(scene.acted()).toBe(true);
+        const vetoes = [
+            { event: row.vetoEvent ?? row.event, expect: row.veto },
+            ...(row.otherVetoes ?? []),
+        ];
+        for (const { event, expect: veto } of vetoes) {
+            if (veto === 'blocks' || isPinned(veto)) {
+                const pinned = isPinned(veto);
+                const name = pinned
+                    ? `(1) ${event} prevented: acts (${reasonOf(veto)})`
+                    : `(1) ${event} prevented: does nothing`;
+                test(name, () => {
+                    // added before the scene, so it runs before any window
+                    // capture listener the scene adds
+                    const host = hostVeto(event);
+                    try {
+                        const scene = row.setup();
+                        host.during(() => scene.fire());
+                        expectOutcome(scene, pinned);
+                        if (!pinned) {
+                            scene.fire();
+                            expect(scene.acted()).toBe(true);
+                        }
+                    } finally {
+                        host.dispose();
                     }
-                } finally {
-                    host.dispose();
+                });
+            }
+        }
+
+        const { veto } = row;
+        if (row.vetoTarget && (veto === 'blocks' || isPinned(veto))) {
+            const pinned = isPinned(veto);
+            const event = row.vetoEvent ?? row.event;
+            test(
+                pinned
+                    ? `(1) ${event} prevented on the element: acts (${reasonOf(veto)})`
+                    : `(1) ${event} prevented on the element: does nothing`,
+                () => {
+                    const scene = row.setup();
+                    const host = hostVeto(
+                        event,
+                        present(row.vetoTarget).call(row, scene)
+                    );
+                    try {
+                        host.during(() => scene.fire());
+                        expectOutcome(scene, pinned);
+                        if (!pinned) {
+                            scene.fire();
+                            expect(scene.acted()).toBe(true);
+                        }
+                    } finally {
+                        host.dispose();
+                    }
                 }
-            });
+            );
         }
 
         const { editable } = row;
@@ -163,7 +225,7 @@ export function runInputHandlerTable(rows: readonly Row[]): void {
             test(name, () => {
                 const scene = row.setup();
                 present(scene.fireFromEditable).call(scene);
-                expect(scene.acted()).toBe(pinned);
+                expectOutcome(scene, pinned);
                 if (!pinned) {
                     scene.fire();
                     expect(scene.acted()).toBe(true);
@@ -182,7 +244,7 @@ export function runInputHandlerTable(rows: readonly Row[]): void {
                     const scene = row.setup();
                     lock(scene, true);
                     scene.fire();
-                    expect(scene.acted()).toBe(pinned);
+                    expectOutcome(scene, pinned);
                     if (!pinned) {
                         lock(scene, false);
                         scene.fire();

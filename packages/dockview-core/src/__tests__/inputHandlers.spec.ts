@@ -242,6 +242,11 @@ function sashDrag(el: HTMLElement, beforeRelease?: () => void): void {
     fireEvent.pointerUp(doc, { pointerId: 1, clientX: 400 });
 }
 
+/** The tab a close gesture closes, which tabs.mdx says a host can veto on. */
+function closingTab(scene: Scene): HTMLElement {
+    return tab(present(scene.dockview), 'p2');
+}
+
 const NOT_KEYBOARD = {
     na: 'a pointer gesture; text field focus applies to keys',
 };
@@ -295,6 +300,7 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        vetoTarget: closingTab,
         editable: 'blocks',
         locked: 'blocks',
         options: {
@@ -332,6 +338,7 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        vetoTarget: closingTab,
         editable: NOT_KEYBOARD,
         locked: 'blocks',
         options: {
@@ -413,6 +420,15 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        otherVetoes: [
+            {
+                event: 'pointerdown',
+                expect: {
+                    byDesign:
+                        "a cancelled pointerdown is not a veto: the tab's close button prevents it only to keep focus (longPress.ts); contextmenu is the documented veto (tabs.mdx)",
+                },
+            },
+        ],
         editable: NOT_KEYBOARD,
         locked: {
             byDesign:
@@ -683,11 +699,13 @@ const ROWS: Row[] = [
                         )
                     );
                 },
-                acted: () => group.activePanel?.id === 'p2' || !overflowOpen(),
+                acted: () => group.activePanel?.id === 'p2',
+                pinnedOutcome: () =>
+                    !overflowOpen() && group.activePanel?.id !== 'p2',
             };
         },
         veto: {
-            open: 'a prevented row click still closes the menu (it does not activate the panel); rows are not in the documented list',
+            open: 'a prevented row click still closes the menu and does not activate the panel; rows are not in the documented list',
         },
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
@@ -713,6 +731,7 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        vetoTarget: closingTab,
         editable: NOT_KEYBOARD,
         locked: {
             byDesign: 'the close button is an explicit control (tabs.mdx)',
@@ -885,16 +904,21 @@ const ROWS: Row[] = [
         id: 'sash drag Escape cancels',
         event: 'keydown',
         setup(): Scene {
+            useFakeTimers();
             const { dockview, g1 } = twoGroups();
             const start = g1.api.width;
+            let moved = false;
             return {
                 dockview,
                 group: g1,
                 fire: () =>
-                    sashDrag(sash(dockview), () =>
-                        fireEvent.keyDown(document, { key: 'Escape' })
-                    ),
-                acted: () => g1.api.width === start,
+                    sashDrag(sash(dockview), () => {
+                        // the drag applies its moves on the next frame
+                        jest.advanceTimersByTime(16);
+                        moved = g1.api.width !== start;
+                        fireEvent.keyDown(document, { key: 'Escape' });
+                    }),
+                acted: () => moved && g1.api.width === start,
             };
         },
         veto: {

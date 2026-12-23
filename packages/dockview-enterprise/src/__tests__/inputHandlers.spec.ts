@@ -495,17 +495,18 @@ const ROWS: Row[] = [
             );
             const buttons = Array.from(content.querySelectorAll('button'));
             const last = buttons[buttons.length - 1];
+            // the float's active tab, the first tabbable before its content
+            const first = tab('float');
             return {
                 dockview,
                 fire: () => {
                     last.focus();
                     fireEvent.keyDown(last, { key: 'Tab' });
                 },
+                // the field is appended last, so its Tab wraps too
                 fireFromEditable: () =>
                     fireEvent.keyDown(textField(content), { key: 'Tab' }),
-                acted: () =>
-                    document.activeElement !== last &&
-                    float.contains(document.activeElement),
+                acted: () => document.activeElement === first,
             };
         },
         veto: 'blocks',
