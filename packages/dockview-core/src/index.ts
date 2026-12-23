@@ -266,6 +266,7 @@ export { matchesBinding, type DockviewKeyBinding } from './keybinding';
 export {
     findRelativeZIndexParent,
     getActiveElement,
+    isNestedControl,
     prefersReducedMotion,
     resolveOpaqueBackground,
 } from './dom';

@@ -93,6 +93,7 @@ describe('ContextMenuController', () => {
             controller.show(makePanel(), makeGroup(), event);
 
             expect(spy).toHaveBeenCalled();
+            expect(event.defaultPrevented).toBe(true);
         });
 
         test('does not call event.preventDefault() when no callback provided', () => {
@@ -440,6 +441,7 @@ describe('ContextMenuController', () => {
                 const event = dispatchContextMenu(chip);
                 controller.showForChip(fromPartial({}), peekingGroup(), event);
 
+                expect(event.defaultPrevented).toBe(true);
                 expect(openPopover).toHaveBeenCalledWith(
                     expect.any(HTMLElement),
                     expect.objectContaining({
@@ -479,7 +481,11 @@ describe('ContextMenuController', () => {
             const { accessor, openPopover } = makeAccessor({
                 getTabContextMenuItems: jest
                     .fn()
-                    .mockReturnValue(['separator']),
+                    .mockReturnValue([
+                        { label: 'A' },
+                        'separator',
+                        { label: 'B' },
+                    ]),
             });
             const controller = new ContextMenuController(accessor);
 
@@ -876,6 +882,62 @@ describe('ContextMenuController', () => {
         });
     });
 
+    describe('items left out', () => {
+        const labelsOf = (menuEl: HTMLElement) =>
+            Array.from(menuEl.children).map((el) =>
+                el.classList.contains('dv-context-menu-separator')
+                    ? '---'
+                    : el.textContent
+            );
+
+        test('a menu left with no item keeps the browser menu', () => {
+            const panel = makeRichPanel({ location: 'grid' });
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest
+                    .fn()
+                    .mockReturnValue(['float', 'separator']),
+                disableFloatingGroups: true,
+            });
+            const event = new MouseEvent('contextmenu', { cancelable: true });
+
+            new ContextMenuController(accessor).show(
+                panel,
+                makeGroup([panel]),
+                event
+            );
+
+            expect(openPopover).not.toHaveBeenCalled();
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        test('separators beside a left-out item are dropped', () => {
+            const panel = makeRichPanel({ location: 'grid' });
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest
+                    .fn()
+                    .mockReturnValue([
+                        'separator',
+                        'close',
+                        'separator',
+                        'float',
+                        'separator',
+                        'closeAll',
+                        'separator',
+                    ]),
+                disableFloatingGroups: true,
+            });
+
+            new ContextMenuController(accessor).show(
+                panel,
+                makeGroup([panel]),
+                new MouseEvent('contextmenu', { cancelable: true })
+            );
+
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            expect(labelsOf(menuEl)).toEqual(['Close', '---', 'Close All']);
+        });
+    });
+
     describe("built-in 'popout' item", () => {
         test('calls api.addPopoutGroup() with the panel', () => {
             const addPopoutGroup = jest.fn().mockResolvedValue(true);
@@ -929,7 +991,11 @@ describe('ContextMenuController', () => {
             const { accessor, openPopover } = makeAccessor({
                 getTabContextMenuItems: jest
                     .fn()
-                    .mockReturnValue(['separator']),
+                    .mockReturnValue([
+                        { label: 'A' },
+                        'separator',
+                        { label: 'B' },
+                    ]),
             });
             const controller = new ContextMenuController(accessor);
 
@@ -945,7 +1011,7 @@ describe('ContextMenuController', () => {
             ).toHaveLength(1);
             expect(
                 menuEl.querySelectorAll('.dv-context-menu-item')
-            ).toHaveLength(0);
+            ).toHaveLength(2);
         });
     });
 
@@ -1118,8 +1184,7 @@ describe('ContextMenuController', () => {
                 new MouseEvent('contextmenu')
             );
 
-            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
-            expect(menuEl.children).toHaveLength(0);
+            expect(openPopover).not.toHaveBeenCalled();
         });
     });
 
@@ -1883,8 +1948,7 @@ describe('ContextMenuController', () => {
                 new MouseEvent('contextmenu', { cancelable: true })
             );
 
-            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
-            expect(menuEl.children).toHaveLength(0);
+            expect(openPopover).not.toHaveBeenCalled();
         });
 
         test('showForChip() renders nothing for a config with no element/label', () => {
@@ -1911,8 +1975,7 @@ describe('ContextMenuController', () => {
                 new MouseEvent('contextmenu', { cancelable: true })
             );
 
-            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
-            expect(menuEl.children).toHaveLength(0);
+            expect(openPopover).not.toHaveBeenCalled();
         });
     });
 
@@ -1986,7 +2049,11 @@ describe('ContextMenuController', () => {
         }
 
         test('renders a separator', () => {
-            const { accessor, openPopover } = makeChipAccessor(['separator']);
+            const { accessor, openPopover } = makeChipAccessor([
+                { label: 'A' },
+                'separator',
+                { label: 'B' },
+            ]);
             const controller = new ContextMenuController(accessor);
 
             controller.showForChip(
@@ -2095,8 +2162,8 @@ describe('ContextMenuController', () => {
                 group,
                 new MouseEvent('contextmenu', { cancelable: true })
             );
-            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
-            return { menuEl, close, tabGroup, group };
+            const menuEl = openPopover.mock.calls[0]?.[0] as HTMLElement;
+            return { menuEl, openPopover, close, tabGroup, group };
         }
 
         test('calls createContextMenuItemComponent and inits with the chip params', () => {
@@ -2151,15 +2218,18 @@ describe('ContextMenuController', () => {
         test('skips the item if createContextMenuItemComponent returns undefined', () => {
             const factory = jest.fn().mockReturnValue(undefined);
 
-            const { menuEl } = showChipComponent({ component: {} }, factory);
+            const { openPopover } = showChipComponent(
+                { component: {} },
+                factory
+            );
 
-            expect(menuEl.children).toHaveLength(0);
+            expect(openPopover).not.toHaveBeenCalled();
         });
 
         test('skips a component item when no createContextMenuItemComponent factory is configured', () => {
-            const { menuEl } = showChipComponent({ component: {} });
+            const { openPopover } = showChipComponent({ component: {} });
 
-            expect(menuEl.children).toHaveLength(0);
+            expect(openPopover).not.toHaveBeenCalled();
         });
     });
 

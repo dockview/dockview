@@ -307,6 +307,7 @@ describe('auto-hide edge groups', () => {
 
             expect(onClick).toHaveBeenCalledTimes(1);
             expect(peek()).toBeNull();
+            expect(d.getEdgeGroupPanel('left')?.api.isCollapsed()).toBe(true);
 
             d.dispose();
         });

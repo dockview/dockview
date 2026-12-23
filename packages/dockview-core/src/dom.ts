@@ -831,6 +831,47 @@ export function findRelativeZIndexParent(el: HTMLElement): HTMLElement | null {
 }
 
 /**
+ * Whether `target` is inside an interactive control (a button, link or form
+ * field) nested in `container`'s content, rather than on `container` itself.
+ * A control that wraps all of `container`'s content stands for `container`,
+ * so a click on it is not a nested control's.
+ */
+export function isNestedControl(
+    target: EventTarget | null,
+    container: Element
+): boolean {
+    if (!(target instanceof Element) || !container.contains(target)) {
+        return false;
+    }
+    const control = target.closest(
+        'button, a[href], input, select, textarea, [role="button"]'
+    );
+    if (!control || control === container || !container.contains(control)) {
+        return false;
+    }
+    // Climb to the content root (`container`'s child): any wrapper on the way
+    // that holds another element or non-blank text makes it nested. Comments
+    // don't count: frameworks leave them as anchors (Vue `v-if`, Angular `@if`).
+    let node = control;
+    while (node.parentElement && node.parentElement !== container) {
+        const parent: Element = node.parentElement;
+        const child = node;
+        const hasSibling = Array.from(parent.childNodes).some(
+            (sibling) =>
+                sibling !== child &&
+                (sibling.nodeType === Node.ELEMENT_NODE ||
+                    (sibling.nodeType === Node.TEXT_NODE &&
+                        !!sibling.textContent?.trim()))
+        );
+        if (hasSibling) {
+            return true;
+        }
+        node = parent;
+    }
+    return false;
+}
+
+/**
  * Detects a touch or pen double tap from `pointerdown`s, where `dblclick` is
  * not reliable (mobile Safari). A mouse double-click comes through
  * `dblclick`, so mouse presses are ignored.

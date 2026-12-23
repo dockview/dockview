@@ -253,6 +253,33 @@ describe('tabs', () => {
             expect(openPanelMock).not.toHaveBeenCalled();
         });
 
+        test('a click on a control inside a tab leaves the group as it is', () => {
+            const panel1 = makePanel('panel1');
+            const expandMock = jest.fn();
+            const openPanelMock = jest.fn();
+            const group = makeGroup(
+                panel1,
+                () => true,
+                expandMock,
+                jest.fn(),
+                openPanelMock
+            );
+            const cut = new Tabs(group, makeAccessor(), {
+                showTabsOverflowControl: false,
+            });
+            cut.openPanel(panel1);
+            const content = document.createElement('div');
+            content.append(document.createElement('span'));
+            const button = document.createElement('button');
+            content.append(button);
+            cut.tabs[0].element.append(content);
+
+            fireEvent.click(button);
+
+            expect(expandMock).not.toHaveBeenCalled();
+            expect(openPanelMock).not.toHaveBeenCalled();
+        });
+
         test('clicking active tab in expanded fixed group collapses it', () => {
             const panel1 = makePanel('panel1');
             const panel2 = makePanel('panel2');
