@@ -13038,14 +13038,31 @@ describe('dockviewComponent', () => {
             const overlayOf = (group: DockviewGroupPanel) =>
                 group.element.closest('.dv-resize-container')!;
 
+            /** The size kept for a hidden group for when it is shown. */
+            function keptSize(
+                dockview: DockviewComponent,
+                group: DockviewGroupPanel
+            ): number | undefined {
+                const location = getGridLocation(group.element);
+                const parent = dockview
+                    .getGridviewForGroup(group)
+                    .getView(location.slice(0, -1));
+                if (!('children' in parent)) {
+                    throw new Error('expected a branch');
+                }
+                return parent.children[location[location.length - 1]]
+                    .cachedVisibleSize;
+            }
+
             test.each([
                 ['left', 'width'],
                 ['bottom', 'height'],
             ] as const)('moved into the grid, %s of a group', (position, extent) => {
-                const { panel1, panel2, events } = setup();
+                const { dockview, panel1, panel2, events } = setup();
                 const group = panel2.group;
 
                 group.api.moveTo({ group: panel1.group, position });
+                const kept = keptSize(dockview, group);
 
                 expect(group.api.location.type).toBe('grid');
                 expect(group.api.isVisible).toBeFalsy();
@@ -13057,9 +13074,59 @@ describe('dockviewComponent', () => {
                 group.api.setVisible(true);
 
                 expect(isViewShown(group)).toBeTruthy();
-                expect(group.api[extent]).toBeGreaterThan(0);
+                // left of panel1 is a reorder within the row, which keeps
+                // the third of it the group had; below splits panel1
+                expect(kept).toBe(position === 'left' ? 333 : 500);
+                expect(group.api[extent]).toBe(kept);
                 expect(panel1.group.api[extent]).toBeGreaterThan(0);
                 expect(events).toEqual([false, true]);
+            });
+
+            test.each([
+                ['left of the first group', 'panel1', 'left'],
+                ['right of the last group', 'panel3', 'right'],
+            ] as const)('reordered within its row, %s, comes back at the size it had', (_, target, position) => {
+                const { dockview, panel2 } = setup();
+                const group = panel2.group;
+                const kept = keptSize(dockview, group);
+                expect(kept).toBe(333);
+
+                group.api.moveTo({
+                    group: dockview.getGroupPanel(target)!.group,
+                    position,
+                });
+
+                expect(group.api.isVisible).toBeFalsy();
+                expect(group.api.width).toBe(0);
+                expect(keptSize(dockview, group)).toBe(kept);
+
+                group.api.setVisible(true);
+
+                expect(group.api.width).toBe(kept);
+                dockview.dispose();
+            });
+
+            test('reordered within a column comes back at the size it had', () => {
+                const { dockview, api, panel1, panel2 } = setup();
+                const group = panel2.group;
+                group.api.moveTo({ group: panel1.group, position: 'bottom' });
+                const below = api.addPanel({
+                    id: 'panel4',
+                    component: 'x',
+                    position: { referenceGroup: group, direction: 'below' },
+                });
+                const kept = keptSize(dockview, group);
+                expect(kept).toBeGreaterThan(0);
+
+                group.api.moveTo({ group: below.group, position: 'bottom' });
+
+                expect(group.api.isVisible).toBeFalsy();
+                expect(keptSize(dockview, group)).toBe(kept);
+
+                group.api.setVisible(true);
+
+                expect(group.api.height).toBe(kept);
+                dockview.dispose();
             });
 
             test('floated', () => {
@@ -13204,6 +13271,24 @@ describe('dockviewComponent', () => {
                     expect(events).toEqual([false, true]);
                     // the anchor is on screen again with its window
                     expect(anchor.api.isVisible).toBeTruthy();
+                    dockview.dispose();
+                });
+
+                test('reordered beside its anchor, it comes back at the size it had', () => {
+                    const { dockview, member, anchor } = floatingSetup();
+                    dockview.getGridviewForGroup(member).layout(400, 300);
+                    const kept = keptSize(dockview, member);
+                    expect(kept).toBeGreaterThan(0);
+
+                    member.api.moveTo({ group: anchor, position: 'left' });
+
+                    expect(member.api.location.type).toBe('floating');
+                    expect(member.api.isVisible).toBeFalsy();
+                    expect(keptSize(dockview, member)).toBe(kept);
+
+                    member.api.setVisible(true);
+
+                    expect(member.api.width).toBe(kept);
                     dockview.dispose();
                 });
 

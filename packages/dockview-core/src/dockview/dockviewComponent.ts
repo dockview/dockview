@@ -7264,6 +7264,26 @@ export class DockviewComponent
                 );
             })();
 
+            // The room the moved group takes along the branch when shown: a
+            // hidden group has none, so it carries the size kept for it.
+            const reorderSize = ((): number | undefined => {
+                if (!isReorderWithinBranch) {
+                    return undefined;
+                }
+                const [parentLocation, index] = tail(
+                    getGridLocation(from.element)
+                );
+                const parent =
+                    this.getGridviewForGroup(from).getView(parentLocation);
+                const rendered =
+                    getDirectionOrientation(target) === Orientation.HORIZONTAL
+                        ? from.api.width
+                        : from.api.height;
+                return isGridBranchNode(parent)
+                    ? (parent.children[index].cachedVisibleSize ?? rendered)
+                    : rendered;
+            })();
+
             if (from.api.location.type === 'edge') {
                 /**
                  * Edge groups are permanent structural elements and must
@@ -7421,14 +7441,10 @@ export class DockviewComponent
                 let size: number | Sizing;
 
                 if (
-                    isReorderWithinBranch &&
+                    reorderSize !== undefined &&
                     this.options.dropSizing !== 'distribute'
                 ) {
-                    size =
-                        getDirectionOrientation(target) ===
-                        Orientation.HORIZONTAL
-                            ? from.api.width
-                            : from.api.height;
+                    size = reorderSize;
                 } else {
                     size = this.sizingForDrop(referenceLocation);
                 }
