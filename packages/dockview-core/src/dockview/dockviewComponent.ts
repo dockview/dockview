@@ -4339,21 +4339,16 @@ export class DockviewComponent
                 delete shellSerialized[position];
                 continue;
             }
-            // A group's state leaves out a header at the top, and an edge
-            // group restored without one puts it on its edge. A pinned
-            // auto-hide group saves its strip's edge, not the pinned tab
-            // position, which a restore where it isn't auto-hide would keep.
-            const groupState = group.toJSON();
+            entry.group = group.toJSON();
+            // A pinned auto-hide group saves its strip's edge, not the pinned
+            // tab position, which a restore where it isn't auto-hide would keep.
             const headerPosition =
                 this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition(
                     group
                 ) ?? group.model.headerPosition;
-            if (position === 'top' && headerPosition === 'top') {
-                delete groupState.headerPosition;
-            } else {
-                groupState.headerPosition = headerPosition;
+            if (headerPosition !== position) {
+                entry.headerPosition = headerPosition;
             }
-            entry.group = groupState;
             if (this._edgeGroupService.isAutoReveal(group)) {
                 entry.autoReveal = true;
             }
@@ -5035,13 +5030,15 @@ export class DockviewComponent
                 // group state is the authority, as on the grid path.
                 edgeGroup.locked = locked ?? false;
                 edgeGroup.header.hidden = !!hideHeader;
-                // A pinned auto-hide group's tabs sit at its pinned tab
-                // position, restored above; it saves its strip's edge.
+                // The header comes from the edge entry: the group state's
+                // holds a pinned auto-hide group's docked tabs. A group pinned
+                // here keeps its tabs at the pinned tab position, restored
+                // above.
                 const pinned =
                     this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition(
                         edgeGroup
                     ) !== undefined;
-                const headerPosition = groupState.headerPosition ?? position;
+                const headerPosition = edgeData?.headerPosition ?? position;
                 if (
                     !pinned &&
                     edgeGroup.model.headerPosition !== headerPosition

@@ -84,16 +84,28 @@ describe("an edge group's header position in a saved layout", () => {
     });
 
     test.each(
-        EDGES
-    )('a %s edge group saved without a header position restores with its header on its edge', (position) => {
+        cases
+    )('a %s edge group with its header at %s saves it on the edge entry', (position, header) => {
+        const entry = saved(position, header).edgeGroups?.[position];
+
+        expect(entry?.headerPosition).toBe(
+            header === position ? undefined : header
+        );
+    });
+
+    test.each(
+        cases
+    )('a %s edge group saved without a header position on its entry restores with its header on its edge, whatever its group state holds (%s)', (position, header) => {
         const json = saved(position, position);
-        const group = json.edgeGroups?.[position]?.group as
+        const entry = json.edgeGroups?.[position];
+        const group = entry?.group as
             | { headerPosition?: DockviewHeaderPosition }
             | undefined;
-        if (!group) {
+        if (!entry || !group) {
             throw new Error('no saved edge group');
         }
-        delete group.headerPosition;
+        delete entry.headerPosition;
+        group.headerPosition = header;
 
         for (const existing of [false, true]) {
             const dockview = createComponent();
