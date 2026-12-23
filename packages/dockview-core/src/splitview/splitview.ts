@@ -91,6 +91,12 @@ export interface IView extends IBaseView {
     readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }>;
     layout(size: number, orthogonalSize: number): void;
     setVisible(visible: boolean): void;
+    /**
+     * Captures the layout of the views inside this one and returns a
+     * function that puts it back, for a cancelled sash drag that resized
+     * this view.
+     */
+    captureLayout?(): () => void;
 }
 
 interface ISashItem {
@@ -564,6 +570,48 @@ export class Splitview {
         this.saveProportions();
     }
 
+    /**
+     * Captures the sizes the views have and keep for being shown, and the
+     * layout of the views inside them, and returns a function that puts
+     * them back without a layout. The function does nothing once views were
+     * added, removed or moved.
+     */
+    captureLayout(): () => void {
+        const items = [...this.viewItems];
+        const sizes = items.map((item) => item.size);
+        const cachedSizes = items.map((item) => item.cachedVisibleSize);
+        const size = this._size;
+        const orthogonalSize = this._orthogonalSize;
+        const contentSize = this._contentSize;
+        const proportions = this._proportions;
+        const hiddenProportions = this._hiddenProportions;
+        const inner = items.map((item) => item.view.captureLayout?.());
+
+        return () => {
+            if (
+                items.length !== this.viewItems.length ||
+                items.some((item, i) => item !== this.viewItems[i])
+            ) {
+                return;
+            }
+            items.forEach((item, i) => {
+                item.size = sizes[i];
+                const cachedSize = cachedSizes[i];
+                if (cachedSize !== undefined) {
+                    item.setCachedVisibleSize(cachedSize);
+                }
+            });
+            this._size = size;
+            this._orthogonalSize = orthogonalSize;
+            this._contentSize = contentSize;
+            this._proportions = proportions;
+            this._hiddenProportions = hiddenProportions;
+            for (const restore of inner) {
+                restore?.();
+            }
+        };
+    }
+
     getViewSize(index: number): number {
         if (index < 0 || index >= this.viewItems.length) {
             return -1;
@@ -802,6 +850,10 @@ export class Splitview {
                 // call) may save the mid-drag sizes as the proportions
                 const proportionsAtStart = this._proportions;
                 const hiddenProportionsAtStart = this._hiddenProportions;
+                // the views inside the views the drag resizes
+                const innerLayoutsAtStart = this.viewItems.map((item) =>
+                    item.view.captureLayout?.()
+                );
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -1043,6 +1095,9 @@ export class Splitview {
                         }
                     }
                     this.distributeEmptySpace();
+                    for (const restore of innerLayoutsAtStart) {
+                        restore?.();
+                    }
                     this.layoutViews();
                 };
 
