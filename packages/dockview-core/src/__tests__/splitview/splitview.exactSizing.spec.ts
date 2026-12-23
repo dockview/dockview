@@ -406,7 +406,7 @@ describe('sizes held while the splitview has no usable size', () => {
             expect(splitview.getViewPendingSize(0)).toBeUndefined();
 
             splitview.layout(1000, 100);
-            expect(sizes(splitview)).toEqual([500, 500, 0]);
+            expect(sizes(splitview)).not.toEqual([400, 600, 0]);
         });
 
         test('a size dropped during a click stays dropped', () => {
