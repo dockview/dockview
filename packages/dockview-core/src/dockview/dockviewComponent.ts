@@ -4681,7 +4681,7 @@ export class DockviewComponent
 
         for (const { id, panel, from } of reclaimed) {
             this.movingLock(() => {
-                from.model.removePanel(panel);
+                from.model.removePanel(panel, { skipSetActiveGroup: true });
             });
             panel.updateFromStateModel(panels[id]);
         }
@@ -4738,12 +4738,13 @@ export class DockviewComponent
                      * the new layout.
                      */
                     this.movingLock(() => {
-                        // `panels` is the group's live array and
-                        // `removePanel` splices it, so iterate a copy —
-                        // walking the live array skips every other entry
-                        // and strands panels for `dispose()` to destroy.
-                        for (const panel of temporaryGroup.panels.slice()) {
-                            temporaryGroup.model.removePanel(panel);
+                        // `activeLast` iterates a copy of the live array
+                        // `removePanel` splices, and removes the active
+                        // panel last so the group opens no other panel.
+                        for (const panel of activeLast(temporaryGroup.panels)) {
+                            temporaryGroup.model.removePanel(panel, {
+                                skipSetActiveGroup: true,
+                            });
                         }
                     });
                     record?.disposable.dispose();
