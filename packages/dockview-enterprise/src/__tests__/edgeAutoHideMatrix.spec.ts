@@ -918,7 +918,16 @@ afterEach(() => {
     container.remove();
 });
 
-/** Why a cell fails on the code as it is, or `undefined`. */
+/**
+ * Why a cell fails on the code as it is, or `undefined`.
+ *
+ * Pinning and unpinning an auto-hide group lay its active panel out twice:
+ * the shell resizes the group before the collapse change mounts or removes
+ * the title bar and moves the tabs, so the panel is first laid out with
+ * the old chrome at the new size (200x800 then 200x772 on pinning a left
+ * group; 35x772 then 35x800 on unpinning it). Not fixed here: it needs
+ * the chrome to change before the shell lays the group out.
+ */
 function knownFailure(state: State, op: Operation): string | undefined {
     if (
         state.autoHide &&
