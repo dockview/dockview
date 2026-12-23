@@ -13,7 +13,7 @@ Hosting an **iframe** in a panel needs `renderer: 'always'`. See [iframes](#ifra
 :::
 
 When a panel is selected all other panels in that group are not visible. The API does expose methods to determine whether your panel is visible or not
-and the panel instance only ever destroyed when removed however the question still remains, what to do with the partial DOM tree that makes up your panel and there are two options Dockview can take:
+and the panel instance only ever destroyed when removed however the question still remains, what to do with the partial DOM tree that makes up your panel. Dockview has two ways to handle it, and a third, `'lazy'`, described in [Lazy rendering](#lazy-rendering):
 
 1. (_onlyWhenVisible_) Remove the element from the DOM tree to make space for the new panel.
 
@@ -40,7 +40,7 @@ api.addPanel({
 });
 ```
 
-Both are valid use-cases therefore Dockview allows you to choose your rendering mode, the default however is the first option since this is the most memory efficient solution.
+Each mode suits different panels, so Dockview lets you choose. The default is the first option since this is the most memory efficient solution.
 
 > You can change the `defaultRenderer` in the Dockview [Options](/docs/api/dockview/options).
 
@@ -433,12 +433,12 @@ With `renderer: 'lazy'` a panel's component is created the first time the panel 
 
 <FrameworkSpecific framework='Vue'>
 ```html
-<dockview-vue
+<DockviewVue
     defaultRenderer="lazy"
     :lazyRendering="{ maxCached: 5 }"
     :components="components"
-    @ready="onReady">
-</dockview-vue>
+    @ready="onReady"
+/>
 ```
 </FrameworkSpecific>
 
