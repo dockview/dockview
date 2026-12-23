@@ -4656,8 +4656,8 @@ export class DockviewComponent
                 data.popoutGroups ?? [],
                 // Start hidden, before the panels open, so none reports visible
                 // until the window attaches the group.
-                (state) =>
-                    createGroupFromSerializedState(state, undefined, (group) =>
+                (state, visible) =>
+                    createGroupFromSerializedState(state, visible, (group) =>
                         group.api._onDidVisibilityChange.fire({
                             isVisible: false,
                         })
@@ -4935,13 +4935,18 @@ export class DockviewComponent
      */
     private deserializeNestedGridview(
         grid: SerializedGridview<GroupPanelViewState>,
-        createGroup: (state: GroupPanelViewState) => DockviewGroupPanel
+        createGroup: (
+            state: GroupPanelViewState,
+            visible?: boolean
+        ) => DockviewGroupPanel
     ): { gridview: Gridview; members: DockviewGroupPanel[] } {
         const gridview = this.createNestedGridview(grid.orientation);
         const members: DockviewGroupPanel[] = [];
         gridview.deserialize(grid, {
             fromJSON: (node: ISerializedLeafNode<GroupPanelViewState>) => {
-                const group = createGroup(node.data);
+                // created hidden when saved hidden, so it never reports
+                // visible first
+                const group = createGroup(node.data, node.visible);
                 members.push(group);
                 return group;
             },
@@ -5126,7 +5131,10 @@ export class DockviewComponent
 
     private deserializeFloatingWindows(
         serialized: SerializedFloatingGroup[],
-        createGroup: (state: GroupPanelViewState) => DockviewGroupPanel
+        createGroup: (
+            state: GroupPanelViewState,
+            visible?: boolean
+        ) => DockviewGroupPanel
     ): void {
         for (const serializedFloatingGroup of serialized) {
             const { data, grid, position } = serializedFloatingGroup;
@@ -5164,7 +5172,10 @@ export class DockviewComponent
 
     private deserializePopoutWindows(
         serialized: SerializedPopoutGroup[],
-        createGroup: (state: GroupPanelViewState) => DockviewGroupPanel
+        createGroup: (
+            state: GroupPanelViewState,
+            visible?: boolean
+        ) => DockviewGroupPanel
     ): Promise<void>[] {
         const popoutService =
             serialized.length > 0

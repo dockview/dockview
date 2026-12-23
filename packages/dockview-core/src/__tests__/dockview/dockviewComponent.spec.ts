@@ -13249,6 +13249,41 @@ describe('dockviewComponent', () => {
                     expect(restoredAnchor.api.isVisible).toBeFalsy();
                     dockview.dispose();
                 });
+
+                test.each([
+                    ['fromJSON', false],
+                    ['fromJSON with reuseExistingPanels', true],
+                ] as const)('%s restores it hidden without reporting visible first', (_, reuseExistingPanels) => {
+                    const { dockview, member } = floatingSetup();
+                    const saved = dockview.toJSON();
+
+                    const values: boolean[] = [];
+                    const panelValues: boolean[] = [];
+                    dockview.onDidAddGroup((group) => {
+                        if (group.id === member.id) {
+                            values.push(group.api.isVisible);
+                            group.api.onDidVisibilityChange((e) =>
+                                values.push(e.isVisible)
+                            );
+                        }
+                    });
+                    const panel = dockview.getGroupPanel('panel2')!;
+                    if (reuseExistingPanels) {
+                        panel.api.onDidVisibilityChange((e) =>
+                            panelValues.push(e.isVisible)
+                        );
+                    }
+
+                    dockview.fromJSON(saved, { reuseExistingPanels });
+
+                    const restored = dockview.getGroupPanel('panel2')!;
+                    expect(restored.group.api.isVisible).toBeFalsy();
+                    expect(restored.api.isVisible).toBeFalsy();
+                    expect(isViewShown(restored.group)).toBeFalsy();
+                    expect(values).toEqual([false]);
+                    expect(panelValues).toEqual([]);
+                    dockview.dispose();
+                });
             });
         });
 
