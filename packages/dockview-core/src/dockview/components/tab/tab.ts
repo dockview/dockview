@@ -285,14 +285,14 @@ export class Tab extends CompositeDisposable {
                 this._onTabClick.fire(event);
             }),
             addDisposableListener(this._element, 'contextmenu', (event) => {
+                // After a touch long-press, don't let a later finger move arm
+                // a drag under the menu, whether ours or a host's.
+                this.pointerDragSource.cancelPending();
                 // A host listener that already called `preventDefault()`
                 // (e.g. to show its own menu) vetoes the built-in one.
                 if (event.defaultPrevented) {
                     return;
                 }
-                // After a touch long-press, don't let a subsequent finger move
-                // arm a drag on top of the menu.
-                this.pointerDragSource.cancelPending();
                 this.accessor.contextMenuService?.show(
                     this.panel,
                     this.group,

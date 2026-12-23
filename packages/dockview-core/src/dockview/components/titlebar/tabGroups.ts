@@ -666,15 +666,19 @@ export class TabGroupManager {
             if (event.defaultPrevented) {
                 return;
             }
-            // A long-press on a chip should preempt the in-flight pointer
-            // drag and open the menu instead. Resolve the source from the
-            // entry so a post-move re-armed source is cancelled, not the
-            // stale one captured at build time. (#1410)
-            this._chipRenderers
-                .get(tabGroup.id)
-                ?.pointerDragSource?.cancelPending();
             this._callbacks.onChipContextMenu(tabGroup, event);
         };
+        // A long-press on a chip preempts the in-flight pointer drag, also
+        // when a host shows its own menu instead. Resolve the source from the
+        // entry so a post-move re-armed source is cancelled, not the stale one
+        // captured at build time. (#1410)
+        disposables.push(
+            addDisposableListener(chip.element, 'contextmenu', () => {
+                this._chipRenderers
+                    .get(tabGroup.id)
+                    ?.pointerDragSource?.cancelPending();
+            })
+        );
         if (chip instanceof TabGroupChip) {
             disposables.push(chip.onContextMenu(onContextMenu));
         } else {

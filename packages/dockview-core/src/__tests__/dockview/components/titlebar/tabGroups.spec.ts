@@ -26,6 +26,7 @@ import {
     PanelTransfer,
 } from '../../../../dnd/dataTransfer';
 import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
+import { PointerDragSource } from '../../../../dnd/pointer/pointerDragSource';
 
 function createTab(id: string): IValueDisposable<Tab> {
     const element = document.createElement('div');
@@ -461,6 +462,23 @@ describe('TabGroupManager', () => {
             inner.addEventListener('contextmenu', (e) => e.preventDefault());
             longPress(inner);
             expect(callbacks.onChipContextMenu).not.toHaveBeenCalled();
+        });
+
+        test('a vetoed long-press still cancels the pending chip drag', () => {
+            const cancel = jest.spyOn(
+                PointerDragSource.prototype,
+                'cancelPending'
+            );
+            try {
+                const { inner } = setup();
+                inner.addEventListener('contextmenu', (e) =>
+                    e.preventDefault()
+                );
+                longPress(inner);
+                expect(cancel).toHaveBeenCalledTimes(1);
+            } finally {
+                cancel.mockRestore();
+            }
         });
     });
 
