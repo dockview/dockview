@@ -85,7 +85,10 @@ export class LazyRenderingService implements IContentLifecycleService {
                         this.hidden(entry);
                     }
                 }),
-                panel.api.onDidRendererChange(() => this.rendererChanged(entry))
+                panel.api.onDidRendererChange(() =>
+                    this.rendererChanged(entry)
+                ),
+                panel.api.onDidLocationChange(() => this.locationChanged(entry))
             ),
         };
         this.entries.set(panel, entry);
@@ -147,6 +150,21 @@ export class LazyRenderingService implements IContentLifecycleService {
             this.create(entry);
         } else {
             this.hidden(entry);
+        }
+    }
+
+    /**
+     * A group `fromJSON` restores into a floating or popout window opens its
+     * panels before it is placed there, so behind a restored maximise its
+     * active panel reads as leaving the maximise until its location settles.
+     */
+    private locationChanged(entry: Entry): void {
+        if (
+            entry.pending &&
+            entry.panel.api.isVisible &&
+            !this.isLeavingMaximise(entry.panel)
+        ) {
+            this.create(entry);
         }
     }
 

@@ -305,6 +305,8 @@ interface DockviewPopoutGroupOptionsInternal
      * rather than creating one around a single group.
      */
     overridePopoutGridview?: Gridview;
+    /** Leave the active group as it is once the window opens. */
+    skipActiveGroup?: boolean;
 }
 
 export interface PanelReference {
@@ -2609,7 +2611,9 @@ export class DockviewComponent
                     itemToPopout.api.setVisible(false);
                 }
 
-                this.doSetGroupAndPanelActive(group);
+                if (!options?.skipActiveGroup) {
+                    this.doSetGroupAndPanelActive(group);
+                }
 
                 const resizeObserverDisposable = service.observeGridviewSize(
                     _window,
@@ -5051,7 +5055,7 @@ export class DockviewComponent
                     members[0],
                     members,
                     position,
-                    { inDragMode: false }
+                    { inDragMode: false, skipActiveGroup: true }
                 );
             } else if (data) {
                 const group = createGroup(data);
@@ -5062,6 +5066,7 @@ export class DockviewComponent
                     height: position.height,
                     skipRemoveGroup: true,
                     inDragMode: false,
+                    skipActiveGroup: true,
                 });
             }
         }
@@ -5125,6 +5130,7 @@ export class DockviewComponent
                             ? this.getPanel(gridReferenceGroup)
                             : undefined,
                         popoutUrl: url,
+                        skipActiveGroup: true,
                     }),
                 () => {
                     // The group was registered in _groups synchronously but the
