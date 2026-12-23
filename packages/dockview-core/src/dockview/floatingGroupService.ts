@@ -151,7 +151,7 @@ export class FloatingGroupService implements IFloatingGroupService {
                 dispose: () => {
                     disposable.dispose();
                     remove(this._floatingGroups, floatingGroupPanel);
-                    group.model.location = { type: 'grid' };
+                    floatingGroupPanel.group.model.location = { type: 'grid' };
                 },
             }
         );

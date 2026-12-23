@@ -2,6 +2,7 @@ import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewApi } from '../../api/component.api';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { DockviewComponentOptions } from '../../dockview/options';
+import { setupMockWindow } from '../__mocks__/mockWindow';
 
 function pointer(
     type: string,
@@ -124,6 +125,36 @@ describe('a floating window whose anchor is reassigned', () => {
 
         drag(panel3.group.element.querySelector('.dv-void-container')!);
         expect(started).toEqual([panel3.group]);
+        cleanup();
+    });
+});
+
+describe('a floating window whose first anchor has left it', () => {
+    test.each([
+        [
+            'floated in a window of its own',
+            ({ api, panel2 }: Setup) => api.addFloatingGroup(panel2.group),
+        ],
+        [
+            'popped out',
+            async ({ api, panel2 }: Setup) => {
+                window.open = () => setupMockWindow();
+                await api.addPopoutGroup(panel2.group);
+            },
+        ],
+    ])('%s, closing the window leaves that group where it is', async (_, leave) => {
+        const s = setup();
+        const { api, panel2, panel3, cleanup } = s;
+        api.addFloatingGroup(panel2.group);
+        const g2 = panel2.group;
+        panel3.group.api.moveTo({ group: g2, position: 'right' });
+        await leave(s);
+        const type = g2.api.location.type;
+        expect(type).not.toBe('grid');
+
+        api.removeGroup(panel3.group);
+
+        expect(g2.api.location.type).toBe(type);
         cleanup();
     });
 });
