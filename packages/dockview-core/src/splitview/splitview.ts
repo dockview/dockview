@@ -1233,6 +1233,10 @@ export class Splitview {
     }
 
     distributeViewSizes(): void {
+        // a drag in progress finishes first, so cancelling it can't undo
+        // the even share
+        this._sashDrag?.end();
+
         // an even share replaces any size asked for earlier
         this._pendingSizes.clear();
         this._heldBeforeDrag?.clear();
