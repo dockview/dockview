@@ -9,10 +9,12 @@ describe('dockviewPanel', () => {
     test('update title', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -61,10 +63,12 @@ describe('dockviewPanel', () => {
     test('that .setTitle updates the title', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -103,10 +107,12 @@ describe('dockviewPanel', () => {
     test('dispose cleanup', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest
                     .fn()
                     .mockReturnValue({ dispose: jest.fn() }),
@@ -151,10 +157,12 @@ describe('dockviewPanel', () => {
     test('get params', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -191,10 +199,12 @@ describe('dockviewPanel', () => {
     test('setSize propagates to underlying group', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -234,10 +244,12 @@ describe('dockviewPanel', () => {
     test('updateParameter', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),

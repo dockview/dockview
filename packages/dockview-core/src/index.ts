@@ -182,6 +182,7 @@ export {
     type RendererChangedEvent,
     type ContentChangeEvent,
     type WillReleaseContentEvent,
+    type WindowVisibilityEvent,
     type DockviewPanelApi,
     type DockviewPanelMoveParams,
 } from './api/dockviewPanelApi';

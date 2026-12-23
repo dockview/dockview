@@ -288,6 +288,10 @@ panel.api.onDidTitleChange(({ title }) => {});
 // Fires when the panel becomes visible or hidden
 panel.api.onDidVisibilityChange(({ isVisible }) => {});
 
+// Fires when the window the panel is in is minimised, moved to a background
+// tab, or shown again
+panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {});
+
 // Fires when the panel moves to a different group
 panel.api.onDidGroupChange(() => {});
 
