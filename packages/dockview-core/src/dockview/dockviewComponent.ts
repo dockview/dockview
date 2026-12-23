@@ -2759,13 +2759,6 @@ export class DockviewComponent
     }
 
     /**
-     * Wire a group that has been displaced from a floating / popout window back
-     * to the main grid's render & drop-target containers and dock it at the
-     * root. The caller is responsible for first detaching it from its old
-     * gridview; the detach strategy differs between the window-teardown path
-     * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
-     */
-    /**
      * Moves every panel of a popout group back into the group it came from.
      * That group is shown first, so its active panel never reads as hidden on
      * the way back.
@@ -2780,6 +2773,13 @@ export class DockviewComponent
         this.movingLock(() => moveGroupWithoutDestroying({ from, to }));
     }
 
+    /**
+     * Wire a group that has been displaced from a floating / popout window back
+     * to the main grid's render & drop-target containers and dock it at the
+     * root. The caller is responsible for first detaching it from its old
+     * gridview; the detach strategy differs between the window-teardown path
+     * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
+     */
     private redockGroupToMainGrid(group: DockviewGroupPanel): void {
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
@@ -6713,17 +6713,16 @@ export class DockviewComponent
 
         // Remove panels from the source group, the active one last so no
         // other member is shown on the way out.
-        const members = panelIds
+        const removedPanels = panelIds
             .map((pid) => sourceGroup.panels.find((p) => p.id === pid))
             .filter((p): p is IDockviewPanel => p !== undefined);
-        const removedPanels = this.movingLock(() => {
-            for (const panel of activeLast(members)) {
+        this.movingLock(() => {
+            for (const panel of activeLast(removedPanels)) {
                 sourceGroup.model.removePanel(panel, {
                     skipSetActive: false,
                     skipSetActiveGroup: true,
                 });
             }
-            return members;
         });
 
         if (removedPanels.length === 0) {
