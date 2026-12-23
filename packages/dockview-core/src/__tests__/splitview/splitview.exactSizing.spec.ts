@@ -390,10 +390,11 @@ describe('sizes held while the splitview has no usable size', () => {
             frames.flush();
             splitview.resizeView(0, 60);
             fireEvent.keyDown(document, { key: 'Escape' });
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
             expect(splitview.getViewPendingSize(0)).toBeUndefined();
 
             splitview.layout(1000, 100);
-            expect(sizes(splitview)[0]).not.toBe(400);
+            expect(sizes(splitview)).toEqual([417, 583, 0]);
         });
 
         test('an even share during a drag replaces the held sizes', () => {
@@ -403,10 +404,11 @@ describe('sizes held while the splitview has no usable size', () => {
             frames.flush();
             splitview.distributeViewSizes();
             fireEvent.keyDown(document, { key: 'Escape' });
+            expect(sizes(splitview)).toEqual([50, 70, 0]);
             expect(splitview.getViewPendingSize(0)).toBeUndefined();
 
             splitview.layout(1000, 100);
-            expect(sizes(splitview)).not.toEqual([400, 600, 0]);
+            expect(sizes(splitview)).toEqual([417, 583, 0]);
         });
 
         test('a size dropped during a click stays dropped', () => {
