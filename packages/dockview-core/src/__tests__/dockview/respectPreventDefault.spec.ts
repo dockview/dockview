@@ -6,6 +6,7 @@ import type { IContentRenderer } from '../../dockview/types';
 import { FloatingTitleBar } from '../../dockview/components/titlebar/floatingTitleBar';
 import { VoidContainer } from '../../dockview/components/titlebar/voidContainer';
 import { TabGroupChip } from '../../dockview/components/titlebar/tabGroupChip';
+import { PointerDragSource } from '../../dnd/pointer/pointerDragSource';
 import { DefaultHeader } from '../../paneview/defaultPaneviewHeader';
 import type { ITabGroup } from '../../dockview/tabGroup';
 
@@ -84,6 +85,50 @@ describe('core handlers respect preventDefault', () => {
             fireEvent.contextMenu(inner);
             expect(show).not.toHaveBeenCalled();
         });
+
+        test('a host preventDefault on contextmenu stops the touch long-press menu', () => {
+            jest.useFakeTimers();
+            try {
+                const { inner, show } = setup();
+                vetoOn(inner, 'contextmenu');
+                fireEvent.pointerDown(inner, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                jest.advanceTimersByTime(500);
+                expect(show).not.toHaveBeenCalled();
+                // let the one-shot contextmenu guard expire
+                jest.advanceTimersByTime(500);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        test('a vetoed touch long-press still cancels the pending drag', () => {
+            jest.useFakeTimers();
+            const cancel = jest.spyOn(
+                PointerDragSource.prototype,
+                'cancelPending'
+            );
+            try {
+                const { inner } = setup();
+                vetoOn(inner, 'contextmenu');
+                fireEvent.pointerDown(inner, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                jest.advanceTimersByTime(500);
+                expect(cancel).toHaveBeenCalledTimes(1);
+                jest.advanceTimersByTime(500);
+            } finally {
+                cancel.mockRestore();
+                jest.useRealTimers();
+            }
+        });
     });
 
     describe('tab group chip (tabGroupChip.ts)', () => {
@@ -129,6 +174,41 @@ describe('core handlers respect preventDefault', () => {
             const { menu, label } = setup();
             vetoOn(label, 'contextmenu');
             fireEvent.contextMenu(label);
+            expect(menu).not.toHaveBeenCalled();
+        });
+
+        /** Holds a touch press on `el` past the long-press delay. */
+        function longPress(el: Element): void {
+            jest.useFakeTimers();
+            try {
+                fireEvent.pointerDown(el, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                    bubbles: true,
+                    cancelable: true,
+                });
+                jest.advanceTimersByTime(500);
+                fireEvent.pointerUp(window, {
+                    pointerId: 1,
+                    pointerType: 'touch',
+                });
+                // let the one-shot guards expire
+                jest.advanceTimersByTime(500);
+            } finally {
+                jest.useRealTimers();
+            }
+        }
+
+        test('a touch long-press opens the chip menu', () => {
+            const { menu, label } = setup();
+            longPress(label);
+            expect(menu).toHaveBeenCalledTimes(1);
+        });
+
+        test('a host preventDefault on contextmenu stops the long-press chip menu', () => {
+            const { menu, label } = setup();
+            vetoOn(label, 'contextmenu');
+            longPress(label);
             expect(menu).not.toHaveBeenCalled();
         });
     });

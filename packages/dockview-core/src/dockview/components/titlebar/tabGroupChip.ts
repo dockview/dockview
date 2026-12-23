@@ -51,11 +51,8 @@ export class TabGroupChip
         this.addDisposables(
             this._onClick,
             this._onContextMenu,
-            new LongPressDetector(this._element, {
-                onLongPress: (event) => {
-                    this._onContextMenu.fire(event);
-                },
-            }),
+            // A touch long-press arrives as `contextmenu`.
+            new LongPressDetector(this._element),
             addDisposableListener(this._element, 'click', (event) => {
                 if (event.defaultPrevented) {
                     return;
