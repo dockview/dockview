@@ -76,6 +76,8 @@ Auto-hide is entirely **click-driven**; there is no hover interaction. Once an e
 
 The title bar has no close button. On an overlay an X reads as "dismiss", but it would close the panel.
 
+A tab click that your own code has already default-prevented does not peek. The strip listens in the capture phase, so call `preventDefault()` from a capture-phase listener on an ancestor of the dock; a listener inside a tab component runs too late. Enter and Space on a focused tab work the same way.
+
 Peeking is a transient interaction and is never serialized: a layout saved during a peek restores as a collapsed (auto-hidden) group.
 
 ## Peek animation

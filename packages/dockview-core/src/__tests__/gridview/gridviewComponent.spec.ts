@@ -334,6 +334,67 @@ describe('gridview', () => {
             gridview.dispose();
         });
 
+        // Records add and remove events, and whether the panel was in the grid
+        // when each one fired.
+        function recordEvents(gridview: GridviewComponent): string[] {
+            const events: string[] = [];
+            const attached = (panel: GridviewPanel) =>
+                gridview.element.contains(panel.element) ? 'in' : 'out';
+            gridview.onDidAddGroup((panel) =>
+                events.push(`add:${panel.id}:${attached(panel)}`)
+            );
+            gridview.onDidRemoveGroup((panel) =>
+                events.push(`remove:${panel.id}:${attached(panel)}`)
+            );
+            return events;
+        }
+
+        test.each([
+            'left',
+            'right',
+            'above',
+            'below',
+        ] as const)('a move %s of a panel fires one remove, then one add', (direction) => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+            const panel = panelOf(gridview, 'a');
+
+            gridview.movePanel(panel, { reference: 'c', direction });
+
+            expect(events).toEqual(['remove:a:out', 'add:a:in']);
+            expect(gridview.getPanel('a')).toBe(panel);
+            expect(gridview.size).toBe(4);
+
+            gridview.dispose();
+        });
+
+        test('an invalid move fires no events', () => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+
+            expect(() =>
+                gridview.movePanel(panelOf(gridview, 'a'), {
+                    reference: 'missing',
+                    direction: 'right',
+                })
+            ).toThrow();
+            expect(events).toEqual([]);
+
+            gridview.dispose();
+        });
+
+        test('moveGroup to another row or column fires one remove, then one add', () => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+
+            gridview.moveGroup(panelOf(gridview, 'c'), 'a', 'top');
+
+            expect(events).toEqual(['remove:a:out', 'add:a:in']);
+            expect(gridview.size).toBe(4);
+
+            gridview.dispose();
+        });
+
         test('a move before the first layout does not throw', () => {
             const gridview = new GridviewComponent(container, {
                 proportionalLayout: false,

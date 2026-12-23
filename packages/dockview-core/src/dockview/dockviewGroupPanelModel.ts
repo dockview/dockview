@@ -21,6 +21,7 @@ import {
     DockviewWillShowOverlayLocationEvent,
 } from './events';
 import { IViewSize } from '../gridview/gridview';
+import type { Size } from '../types';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import {
     IPanel,
@@ -349,6 +350,8 @@ export class DockviewGroupPanelModel
      * display:none transitions). `undefined` means "dirty; measure on read".
      */
     private _cachedHeaderSize: number | undefined;
+    /** Replaces the content box while set, see `setContentSizeOverride`. */
+    private _contentSizeOverride: Size | undefined;
 
     private mostRecentlyUsed: IDockviewPanel[] = [];
     private _overwriteRenderContainer: OverlayRenderContainer | null = null;
@@ -1616,7 +1619,7 @@ export class DockviewGroupPanelModel
         const skipSetActive = !!options.skipSetActive || !!tabGroup?.collapsed;
 
         // ensure the group is updated before we fire any events
-        panel.updateParentGroup(this.groupPanel, { skipSetActive });
+        panel.updateParentGroup(this.groupPanel);
 
         this.doAddPanel(panel, index, {
             skipSetActive: skipSetActive,
@@ -1639,6 +1642,7 @@ export class DockviewGroupPanelModel
         if (this._activePanel === panel) {
             // already on display: a re-render would remount the content
             this.contentContainer.openPanel(panel);
+            panel.runEvents();
             return this._panels.indexOf(panel);
         }
 
@@ -1802,16 +1806,18 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Apply the current content box (group box minus header extent) to the
-     * content container and the active panel. Every path that can change that
-     * box goes through here so the container's recorded dimensions, which size
-     * overlay-rendered panels, never lag the active panel's. Callers other
+     * Apply the current content box (group box minus header extent, or the
+     * content size override while one is set) to the content container and
+     * the active panel. Every path that can change that box goes through here
+     * so the container's recorded dimensions, which size overlay-rendered
+     * panels, never lag the active panel's. Callers other
      * than `layout()` skip it for a group with no panels: there is nothing to
      * size, and measuring the header of a group that is not in the document
      * yet (the constructor sets `headerPosition`) would cache a zero extent.
      */
     private layoutContent(): void {
-        const { width, height } = this.contentDimensions();
+        const { width, height } =
+            this._contentSizeOverride ?? this.contentDimensions();
 
         this.contentContainer.layout(width, height);
 
@@ -1851,6 +1857,30 @@ export class DockviewGroupPanelModel
         const horizontal =
             this.headerPosition === 'top' || this.headerPosition === 'bottom';
         return horizontal ? headerEl.offsetHeight : headerEl.offsetWidth;
+    }
+
+    /**
+     * Lay the content and active panel out at `size` instead of the group's
+     * own content box until cleared with `undefined`. An auto-hide edge group
+     * uses it while peeking, so its panel is sized to the peek overlay rather
+     * than the collapsed strip. `skipLayout` is for a caller about to lay
+     * the group out anyway, so the content is not laid out twice.
+     */
+    setContentSizeOverride(
+        size: Size | undefined,
+        options?: { skipLayout?: boolean }
+    ): void {
+        const current = this._contentSizeOverride;
+        if (
+            current?.width === size?.width &&
+            current?.height === size?.height
+        ) {
+            return;
+        }
+        this._contentSizeOverride = size;
+        if (!options?.skipLayout && this.panels.length > 0) {
+            this.layoutContent();
+        }
     }
 
     private invalidateHeaderSize(): void {
