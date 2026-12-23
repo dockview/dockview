@@ -362,6 +362,29 @@ describe('panel isVisible at init (DV-122)', () => {
         expect(dockview.getGroupPanel('a1')?.group.api.isVisible).toBe(true);
     });
 
+    test('fromJSON of a maximized layout: a leaf saved visible behind it never reports visible', () => {
+        const grid = rowOf([
+            { id: 'g1', views: ['a1'], activeView: 'a1' },
+            { id: 'g2', views: ['b1'], activeView: 'b1' },
+            { id: 'g3', views: ['c1'], activeView: 'c1' },
+        ]);
+        grid.root.data[0] = { ...grid.root.data[0], visible: true };
+        grid.root.data[1] = { ...grid.root.data[1], visible: true };
+
+        dockview.fromJSON({
+            activeGroup: 'g2',
+            grid: { ...grid, maximizedNode: { location: [1] } },
+            panels: panelsState(['a1', 'b1', 'c1']),
+        });
+
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        expect(seen).toEqual({ a1: [false], b1: [false, true], c1: [false] });
+
+        dockview.exitMaximizedGroup();
+        expect(seen.a1).toEqual([false, true]);
+        expect(seen.c1).toEqual([false, true]);
+    });
+
     test('fromJSON with a maximizedNode that names no group shows every group', () => {
         dockview.fromJSON({
             activeGroup: 'g2',

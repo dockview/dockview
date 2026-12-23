@@ -202,6 +202,29 @@ function maximizedLeafOf<T>(
 }
 
 /**
+ * `node` with `visible: true` dropped from every leaf but `keep`, so a leaf
+ * the deserializer starts hidden is not shown again by the gridview.
+ */
+function withoutShownLeaves<T>(
+    node: SerializedGridObject<T>,
+    keep: ISerializedLeafNode
+): SerializedGridObject<T> {
+    if (node.type === 'branch') {
+        return {
+            ...node,
+            data: (node.data as SerializedGridObject<T>[]).map((child) =>
+                withoutShownLeaves(child, keep)
+            ),
+        };
+    }
+    if (node === keep || node.visible !== true) {
+        return node;
+    }
+    const { visible: _visible, ...leaf } = node;
+    return leaf;
+}
+
+/**
  * An error says the most about why, so it wins; a blocked window has none, and
  * its usual cause is more useful than its name.
  */
@@ -4510,7 +4533,13 @@ export class DockviewComponent
 
             // groups behind a maximised group start hidden, as they end up
             const maximizedLeaf = maximizedLeafOf(grid);
-            this.gridview.deserialize(grid, {
+            const restoredGrid = maximizedLeaf
+                ? {
+                      ...grid,
+                      root: withoutShownLeaves(grid.root, maximizedLeaf),
+                  }
+                : grid;
+            this.gridview.deserialize(restoredGrid, {
                 fromJSON: (node: ISerializedLeafNode<GroupPanelViewState>) => {
                     return createGroupFromSerializedState(
                         node.data,
