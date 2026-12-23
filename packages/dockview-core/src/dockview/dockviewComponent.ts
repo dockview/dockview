@@ -5,6 +5,7 @@ import {
     SerializedGridObject,
     getGridLocation,
     ISerializedLeafNode,
+    ISerializedNode,
     orthogonal,
     Gridview,
     GridNode,
@@ -184,6 +185,44 @@ import {
     DockviewTabGroupColorEntry,
     TabGroupColorPalette,
 } from './tabGroupAccent';
+
+/** The leaf a saved grid maximises, if its location names one. */
+function maximizedLeafOf<T>(
+    grid: SerializedGridview<T>
+): ISerializedLeafNode | undefined {
+    const location = grid.maximizedNode?.location;
+    if (!location) {
+        return undefined;
+    }
+    let node = grid.root as ISerializedNode | undefined;
+    for (const index of location) {
+        node = node?.type === 'branch' ? node.data[index] : undefined;
+    }
+    return node?.type === 'leaf' ? node : undefined;
+}
+
+/**
+ * `node` with `visible: true` dropped from every leaf but `keep`, so a leaf
+ * the deserializer starts hidden is not shown again by the gridview.
+ */
+function withoutShownLeaves<T>(
+    node: SerializedGridObject<T>,
+    keep: ISerializedLeafNode
+): SerializedGridObject<T> {
+    if (node.type === 'branch') {
+        return {
+            ...node,
+            data: (node.data as SerializedGridObject<T>[]).map((child) =>
+                withoutShownLeaves(child, keep)
+            ),
+        };
+    }
+    if (node === keep || node.visible !== true) {
+        return node;
+    }
+    const { visible: _visible, ...leaf } = node;
+    return leaf;
+}
 
 /**
  * An error says the most about why, so it wins; a blocked window has none, and
@@ -2564,6 +2603,12 @@ export class DockviewComponent
                     popoutUrl: resolvedPopoutUrl,
                 };
 
+                const members = options?.overridePopoutGridview
+                    ? this.groups.filter((candidate) =>
+                          popoutGridview.element.contains(candidate.element)
+                      )
+                    : [group];
+
                 if (options?.overridePopoutGridview) {
                     // Restored multi-group window. Wire every member (including
                     // the anchor) to this window's containers and popout
@@ -2571,9 +2616,6 @@ export class DockviewComponent
                     // Re-setting renderContainer forces a re-render at the right
                     // time so 'always'-rendered content positions in this
                     // window rather than where it was first created.
-                    const members = this.groups.filter((candidate) =>
-                        popoutGridview.element.contains(candidate.element)
-                    );
                     for (const member of members) {
                         member.model.renderContainer = overlayRenderContainer;
                         member.model.dropTargetContainer = dropTargetContainer;
@@ -2590,6 +2632,18 @@ export class DockviewComponent
                     itemToPopout.api.location.type === 'grid'
                 ) {
                     itemToPopout.api.setVisible(false);
+                }
+
+                for (const member of members) {
+                    // A member saved hidden in a restored window stays hidden.
+                    if (
+                        !options?.overridePopoutGridview ||
+                        popoutGridview.isViewVisible(
+                            getGridLocation(member.element)
+                        )
+                    ) {
+                        this.showRestoredGroup(member, popoutGridview);
+                    }
                 }
 
                 this.doSetGroupAndPanelActive(group);
@@ -2768,6 +2822,7 @@ export class DockviewComponent
                     blockedGridview.remove(member);
                     this.redockGroupToMainGrid(member);
                 });
+                this.showRestoredGroup(member, this.gridview);
             }
             blockedGridview.dispose();
 
@@ -2785,6 +2840,7 @@ export class DockviewComponent
                 this.movingLock(() => this.doAddGroup(group, [0]));
                 group.model.location = { type: 'grid' };
             }
+            this.showRestoredGroup(group, this.gridview);
         } else {
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
@@ -2800,6 +2856,26 @@ export class DockviewComponent
 
         if (!referenceGroup.api.isVisible) {
             referenceGroup.api.setVisible(true);
+        }
+    }
+
+    /**
+     * Show a group that `fromJSON` left hidden for its popout window, in
+     * `gridview`, the layout it is in: it was added there hidden with no
+     * room. A visible group is left alone.
+     */
+    private showRestoredGroup(
+        group: DockviewGroupPanel,
+        gridview: Gridview
+    ): void {
+        if (group.api.isVisible) {
+            return;
+        }
+        const location = getGridLocation(group.element);
+        if (gridview.isViewVisible(location)) {
+            group.api._onDidVisibilityChange.fire({ isVisible: true });
+        } else {
+            gridview.setViewVisible(location, true);
         }
     }
 
@@ -4425,7 +4501,9 @@ export class DockviewComponent
 
             const createGroupFromSerializedState = (
                 data: GroupPanelViewState,
-                visible?: boolean
+                visible?: boolean,
+                /** Runs on the new group before its panels open. */
+                onCreate?: (group: DockviewGroupPanel) => void
             ) => {
                 const {
                     id,
@@ -4451,6 +4529,7 @@ export class DockviewComponent
                     hideHeader: !!hideHeader,
                     headerPosition,
                 });
+                onCreate?.(group);
 
                 // Hide the group before it is announced and before its panels
                 // open, so neither it nor its active panel reports visible,
@@ -4520,11 +4599,21 @@ export class DockviewComponent
                 return group;
             };
 
-            this.gridview.deserialize(grid, {
+            // groups behind a maximised group start hidden, as they end up
+            const maximizedLeaf = maximizedLeafOf(grid);
+            const restoredGrid = maximizedLeaf
+                ? {
+                      ...grid,
+                      root: withoutShownLeaves(grid.root, maximizedLeaf),
+                  }
+                : grid;
+            this.gridview.deserialize(restoredGrid, {
                 fromJSON: (node: ISerializedLeafNode<GroupPanelViewState>) => {
                     return createGroupFromSerializedState(
                         node.data,
-                        node.visible
+                        maximizedLeaf && node !== maximizedLeaf
+                            ? false
+                            : node.visible
                     );
                 },
             });
@@ -4547,7 +4636,14 @@ export class DockviewComponent
 
             const popoutPromises = this.deserializePopoutWindows(
                 data.popoutGroups ?? [],
-                createGroupFromSerializedState
+                // Start hidden, before the panels open, so none reports visible
+                // until the window attaches the group.
+                (state) =>
+                    createGroupFromSerializedState(state, undefined, (group) =>
+                        group.api._onDidVisibilityChange.fire({
+                            isVisible: false,
+                        })
+                    )
             );
             this._popoutWindowService?.finishRestoration(popoutPromises);
 
@@ -4689,7 +4785,7 @@ export class DockviewComponent
 
         for (const { id, panel, from } of reclaimed) {
             this.movingLock(() => {
-                from.model.removePanel(panel);
+                from.model.removePanel(panel, { skipSetActiveGroup: true });
             });
             panel.updateFromStateModel(panels[id]);
         }
@@ -4705,7 +4801,9 @@ export class DockviewComponent
      * the visible panels move: a group opens another panel when its active
      * one leaves, and this order leaves it none to open. So no panel reads
      * as hidden or shown when it is not (a lazy panel would release or create
-     * its content).
+     * its content). The moves leave the active group as it is, since
+     * activating a staging group would end a maximise and show the groups
+     * behind it.
      */
     private stageReusedPanels(
         panelIds: string[],
@@ -4744,12 +4842,13 @@ export class DockviewComponent
                      * the new layout.
                      */
                     this.movingLock(() => {
-                        // `panels` is the group's live array and
-                        // `removePanel` splices it, so iterate a copy —
-                        // walking the live array skips every other entry
-                        // and strands panels for `dispose()` to destroy.
-                        for (const panel of temporaryGroup.panels.slice()) {
-                            temporaryGroup.model.removePanel(panel);
+                        // `activeLast` iterates a copy of the live array
+                        // `removePanel` splices, and removes the active
+                        // panel last so the group opens no other panel.
+                        for (const panel of activeLast(temporaryGroup.panels)) {
+                            temporaryGroup.model.removePanel(panel, {
+                                skipSetActiveGroup: true,
+                            });
                         }
                     });
                     record?.disposable.dispose();
@@ -4796,7 +4895,6 @@ export class DockviewComponent
                         },
                         to: { group, position: 'center' },
                         keepEmptyGroups: true,
-                        // activating a staging group would end a maximise
                         skipSetActive: true,
                     });
                 }
@@ -5141,6 +5239,21 @@ export class DockviewComponent
         const groups = Array.from(this._groups.values()).map((_) => _.value);
 
         const hasActiveGroup = !!this.activeGroup;
+
+        /**
+         * Removing a grid group ends a maximise, which shows the groups
+         * behind it with their active panels, so those are emptied first.
+         */
+        if (this.hasMaximizedGroup()) {
+            for (const group of groups) {
+                if (this.isMaximizedGroup(group)) {
+                    continue;
+                }
+                for (const panel of activeLast(group.panels)) {
+                    this.removePanel(panel, { removeEmptyGroup: false });
+                }
+            }
+        }
 
         for (const group of groups) {
             if (this._edgeGroupService?.includes(group)) {
