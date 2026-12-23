@@ -2,6 +2,17 @@
 // `dockview.sizingFuzz.<n>.spec.ts`: adds with initialWidth / initialHeight
 // (DV-136, DV-152), group.api.setSize (DV-152), and changes made before the
 // first layout or while laid out at 0x0 (DV-128).
+//
+// Before the first layout the fuzz makes only changes that end as the same
+// changes made at the real size, so it leaves out:
+// - setSize and resize (a setSize held for the first layout has a mode of
+//   its own),
+// - an add that wraps its reference in a new branch, and an outer edge add
+//   across the root (see wrapsReference),
+// - a second sized add: the two held sizes keep their sizes, where at the
+//   real size the second add takes from the first group,
+// - a sized add after fromJSON, which lays the dock out at the saved size:
+//   the size then scales with the dock at the first layout.
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import type { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import type { IContentRenderer } from '../../dockview/types';
