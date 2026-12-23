@@ -1,0 +1,1469 @@
+import { fireEvent } from '@testing-library/dom';
+import { fromPartial } from '@total-typescript/shoehorn';
+import { join } from 'path';
+import { DockviewComponent } from '../dockview/dockviewComponent';
+import type { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
+import type { DockviewOptions } from '../dockview/options';
+import { themeLight } from '../dockview/theme';
+import type { IContentRenderer } from '../dockview/types';
+import { Overlay } from '../overlay/overlay';
+import { DefaultHeader } from '../paneview/defaultPaneviewHeader';
+import { Scrollbar } from '../scrollbar';
+import {
+    asLines,
+    countInventory,
+    type Inventory,
+    out,
+    rowsOf,
+    scanInputEvents,
+} from './__test_utils__/inputHandlerInventory';
+import {
+    type Row,
+    runInputHandlerTable,
+    type Scene,
+} from './__test_utils__/inputHandlerTable';
+
+/*
+ * The core input handler table: each listener that acts on user input, run
+ * against the conditions that should stop it (a host `preventDefault()`, a key
+ * from a text field, a locked layout or group, the `tabCloseGestures`
+ * options). See `__test_utils__/inputHandlerTable.ts` for the cells, and the
+ * inventory at the end of this file for every input listener in core.
+ */
+
+class TestPanel implements IContentRenderer {
+    element = document.createElement('div');
+    init(): void {
+        // noop
+    }
+    layout(): void {
+        // noop
+    }
+    dispose(): void {
+        // noop
+    }
+}
+
+function present<T>(value: T | null | undefined): T {
+    if (value === null || value === undefined) {
+        throw new Error('expected a value');
+    }
+    return value;
+}
+
+const cleanups: Array<() => void> = [];
+
+afterEach(() => {
+    while (cleanups.length > 0) {
+        cleanups.pop()?.();
+    }
+});
+
+function mount(options: Partial<DockviewOptions> = {}): DockviewComponent {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const dockview = new DockviewComponent(container, {
+        createComponent: () => new TestPanel(),
+        ...options,
+    });
+    dockview.layout(1000, 600);
+    cleanups.push(() => {
+        dockview.dispose();
+        container.remove();
+    });
+    return dockview;
+}
+
+/** A dock with panels `p1` and `p2` in one group, `p1` active. */
+function twoTabs(options: Partial<DockviewOptions> = {}) {
+    const dockview = mount(options);
+    dockview.addPanel({ id: 'p1', component: 'default' });
+    dockview.addPanel({ id: 'p2', component: 'default' });
+    const p1 = present(dockview.getGroupPanel('p1'));
+    p1.api.setActive();
+    return { dockview, group: p1.group };
+}
+
+/** A dock with `p1` and `p2` side by side, `p1`'s group active. */
+function twoGroups(options: Partial<DockviewOptions> = {}) {
+    const dockview = mount(options);
+    dockview.addPanel({ id: 'p1', component: 'default' });
+    dockview.addPanel({
+        id: 'p2',
+        component: 'default',
+        position: { referencePanel: 'p1', direction: 'right' },
+    });
+    const g1 = present(dockview.getGroupPanel('p1')).group;
+    const g2 = present(dockview.getGroupPanel('p2')).group;
+    dockview.doSetGroupActive(g1);
+    return { dockview, g1, g2 };
+}
+
+function tab(dockview: DockviewComponent, id: string): HTMLElement {
+    return present(
+        document.querySelector<HTMLElement>(
+            `.dv-tab[data-tab-panel-id="${id}"]`
+        )
+    );
+}
+
+/** An input inside `host`, focused. */
+function textField(host: HTMLElement): HTMLInputElement {
+    const input = document.createElement('input');
+    host.appendChild(input);
+    input.focus();
+    return input;
+}
+
+function menuOpen(): boolean {
+    return document.querySelector('.dv-context-menu') !== null;
+}
+
+function useFakeTimers(): void {
+    jest.useFakeTimers();
+    cleanups.push(() => jest.useRealTimers());
+}
+
+function middleClick(el: HTMLElement, init?: Record<string, unknown>): void {
+    fireEvent.mouseDown(el, { button: 1 });
+    fireEvent(
+        el,
+        new MouseEvent('auxclick', {
+            button: 1,
+            bubbles: true,
+            cancelable: true,
+            ...init,
+        })
+    );
+}
+
+function touchLongPress(el: HTMLElement): void {
+    fireEvent.pointerDown(el, {
+        pointerId: 1,
+        pointerType: 'touch',
+        bubbles: true,
+        cancelable: true,
+    });
+    jest.advanceTimersByTime(500);
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
+    // let the one-shot guards a long-press installs expire
+    jest.advanceTimersByTime(500);
+}
+
+const TAB_MENU: Partial<DockviewOptions> = {
+    getTabContextMenuItems: () => [{ label: 'Item', action: () => {} }],
+};
+
+/** `p1` and `p2` in a tab group, under a theme that renders chips. */
+function tabGroupScene(options: Partial<DockviewOptions> = {}) {
+    const { dockview, group } = twoTabs({ theme: themeLight, ...options });
+    const tabGroup = dockview.api.createTabGroup({ groupId: group.id });
+    for (const panelId of ['p1', 'p2']) {
+        dockview.api.addPanelToTabGroup({
+            groupId: group.id,
+            tabGroupId: tabGroup.id,
+            panelId,
+        });
+    }
+    // chips render on a microtask; render them now
+    (
+        group.model.header as unknown as { updateTabGroups(): void }
+    ).updateTabGroups();
+    return { dockview, group, tabGroup };
+}
+
+/** Shows `group`'s overflow button as if `tabs` and `tabGroups` overflowed. */
+function overflowButton(
+    group: DockviewGroupPanel,
+    tabs: string[],
+    tabGroups: string[] = []
+): HTMLElement {
+    (
+        group.model.header as unknown as {
+            toggleDropdown(options: object): void;
+        }
+    ).toggleDropdown({ tabs, tabGroups, pinnedTabs: [], reset: false });
+    return present(
+        group.element.querySelector<HTMLElement>(
+            '.dv-tabs-overflow-dropdown-root'
+        )
+    );
+}
+
+function overflowOpen(): boolean {
+    return document.querySelector('.dv-tabs-overflow-container') !== null;
+}
+
+/** An overlay with a title bar, as a floating group has. */
+function overlay() {
+    const container = document.createElement('div');
+    const header = document.createElement('div');
+    const content = document.createElement('div');
+    document.body.appendChild(container);
+    const cut = new Overlay({
+        height: 200,
+        width: 200,
+        left: 10,
+        top: 10,
+        minimumInViewportWidth: 0,
+        minimumInViewportHeight: 0,
+        container,
+        content,
+        header,
+    });
+    cut.setupDrag(header);
+    cleanups.push(() => {
+        cut.dispose();
+        container.remove();
+    });
+    return { cut, header, content };
+}
+
+/** Moves the pointer and releases it, after a press that may start a drag. */
+function dragPointer(): void {
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 60, clientY: 60 });
+}
+
+function endPointer(): void {
+    fireEvent.pointerUp(window, { pointerId: 1 });
+}
+
+function sash(dockview: DockviewComponent): HTMLElement {
+    return present(
+        dockview.element.querySelector<HTMLElement>('.dv-grid-view .dv-sash')
+    );
+}
+
+function sashDrag(el: HTMLElement, beforeRelease?: () => void): void {
+    const doc = el.ownerDocument;
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0, clientX: 500 });
+    fireEvent.pointerMove(doc, { pointerId: 1, clientX: 400 });
+    beforeRelease?.();
+    fireEvent.pointerUp(doc, { pointerId: 1, clientX: 400 });
+}
+
+const NOT_KEYBOARD = {
+    na: 'a pointer gesture; text field focus applies to keys',
+};
+const NOT_CLOSE = { na: 'not a close gesture' };
+const NOT_CLOSE_OPTION = { na: 'tabCloseGestures does not cover it' };
+
+const ROWS: Row[] = [
+    {
+        id: 'tab strip arrow keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            return {
+                dockview,
+                group,
+                fire: (init) =>
+                    fireEvent.keyDown(tab(dockview, 'p1'), {
+                        key: 'ArrowRight',
+                        ...init,
+                    }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(tab(dockview, 'p1')), {
+                        key: 'ArrowRight',
+                    }),
+                acted: () => document.activeElement === tab(dockview, 'p2'),
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab close keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            return {
+                dockview,
+                group,
+                fire: (init) =>
+                    fireEvent.keyDown(tab(dockview, 'p2'), {
+                        key: 'Delete',
+                        ...init,
+                    }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(tab(dockview, 'p2')), {
+                        key: 'Delete',
+                    }),
+                acted: () => !dockview.getGroupPanel('p2'),
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: 'blocks',
+        options: {
+            defaults: { tabCloseGestures: undefined },
+            variants: [
+                {
+                    name: 'keys: false',
+                    options: { tabCloseGestures: { keys: false } },
+                    expect: 'blocks',
+                },
+                {
+                    name: "keys: ['ctrl+w'], Delete",
+                    options: { tabCloseGestures: { keys: ['ctrl+w'] } },
+                    expect: 'blocks',
+                },
+                {
+                    name: "keys: ['ctrl+w'], Ctrl+W",
+                    options: { tabCloseGestures: { keys: ['ctrl+w'] } },
+                    init: { key: 'w', ctrlKey: true },
+                    expect: 'acts',
+                },
+            ],
+        },
+    },
+    {
+        id: 'tab middle-click close',
+        event: 'auxclick',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            return {
+                dockview,
+                group,
+                fire: (init) => middleClick(tab(dockview, 'p2'), init),
+                acted: () => !dockview.getGroupPanel('p2'),
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: 'blocks',
+        options: {
+            defaults: { tabCloseGestures: undefined },
+            variants: [
+                {
+                    name: 'middleClick: false',
+                    options: { tabCloseGestures: { middleClick: false } },
+                    expect: 'blocks',
+                },
+            ],
+        },
+    },
+    {
+        id: 'tab middle-button mousedown',
+        event: 'mousedown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            let prevented = false;
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    prevented = !fireEvent.mouseDown(tab(dockview, 'p2'), {
+                        button: 1,
+                    });
+                },
+                acted: () => prevented,
+            };
+        },
+        veto: {
+            na: 'its only action is preventDefault(), which a prevented event already has',
+        },
+        editable: NOT_KEYBOARD,
+        locked: 'blocks',
+        options: {
+            defaults: { tabCloseGestures: undefined },
+            variants: [
+                {
+                    name: 'middleClick: false',
+                    options: { tabCloseGestures: { middleClick: false } },
+                    expect: 'blocks',
+                },
+            ],
+        },
+    },
+    {
+        id: 'tab context menu',
+        event: 'contextmenu',
+        setup(): Scene {
+            const { dockview, group } = twoTabs(TAB_MENU);
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.contextMenu(tab(dockview, 'p1')),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab touch long-press menu',
+        event: 'pointerdown',
+        vetoEvent: 'contextmenu',
+        setup(): Scene {
+            useFakeTimers();
+            const { dockview, group } = twoTabs(TAB_MENU);
+            return {
+                dockview,
+                group,
+                fire: () => touchLongPress(tab(dockview, 'p1')),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab pointerdown activates',
+        event: 'pointerdown',
+        setup(): Scene {
+            // the pointer backend activates synchronously
+            const { dockview, group } = twoTabs({ dndStrategy: 'pointer' });
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.pointerDown(tab(dockview, 'p2'), { button: 0 }),
+                acted: () => group.activePanel?.id === 'p2',
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab shift+pointerdown floats',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.pointerDown(tab(dockview, 'p2'), {
+                        button: 0,
+                        shiftKey: true,
+                    });
+                    endPointer();
+                },
+                acted: () => dockview.floatingGroups.length > 0,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab strip pointerdown activates the group',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g2 } = twoGroups();
+            return {
+                dockview,
+                group: g2,
+                fire: () =>
+                    fireEvent.pointerDown(tab(dockview, 'p2'), { button: 0 }),
+                acted: () => dockview.activeGroup === g2,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'edge group tab click',
+        event: 'click',
+        setup(): Scene {
+            const dockview = mount();
+            dockview.addEdgeGroup('left', { id: 'edge' });
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            dockview.addPanel({
+                id: 'p2',
+                component: 'default',
+                position: { referenceGroup: 'edge' },
+            });
+            const group = present(dockview.getGroupPanel('p2')).group;
+            const initial = group.api.isCollapsed();
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.click(tab(dockview, 'p2')),
+                acted: () => group.api.isCollapsed() !== initial,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'header space pointerdown activates',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g2 } = twoGroups();
+            return {
+                dockview,
+                group: g2,
+                fire: () =>
+                    fireEvent.pointerDown(
+                        present(
+                            g2.element.querySelector<HTMLElement>(
+                                '.dv-void-container'
+                            )
+                        )
+                    ),
+                acted: () => dockview.activeGroup === g2,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'header space shift+pointerdown floats',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g2 } = twoGroups();
+            return {
+                dockview,
+                group: g2,
+                fire: () => {
+                    fireEvent.pointerDown(
+                        present(
+                            g2.element.querySelector<HTMLElement>(
+                                '.dv-void-container'
+                            )
+                        ),
+                        { shiftKey: true }
+                    );
+                    endPointer();
+                },
+                acted: () => dockview.floatingGroups.length > 0,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'floating title bar pointerdown activates',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups();
+            const p2 = present(dockview.getGroupPanel('p2'));
+            dockview.addFloatingGroup(p2.group);
+            const floating = p2.group;
+            dockview.doSetGroupActive(g1);
+            return {
+                dockview,
+                group: floating,
+                fire: () =>
+                    fireEvent.pointerDown(
+                        present(
+                            document.querySelector<HTMLElement>(
+                                '.dv-floating-titlebar'
+                            )
+                        )
+                    ),
+                acted: () => dockview.activeGroup === floating,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'watermark pointerdown activates',
+        event: 'pointerdown',
+        setup(): Scene {
+            const dockview = mount();
+            const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+            const empty = dockview.addGroup({
+                referencePanel: 'p1',
+                direction: 'right',
+            });
+            dockview.doSetGroupActive(p1.group);
+            return {
+                dockview,
+                group: empty,
+                fire: () =>
+                    fireEvent.pointerDown(
+                        present(
+                            empty.element.querySelector<HTMLElement>(
+                                '.dv-watermark'
+                            )
+                        )
+                    ),
+                acted: () => dockview.activeGroup === empty,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab overflow button click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            const trigger = overflowButton(group, ['p2']);
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.click(trigger),
+                acted: overflowOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab overflow group header click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group, tabGroup } = tabGroupScene();
+            tabGroup.collapse();
+            fireEvent.click(overflowButton(group, ['p1', 'p2'], [tabGroup.id]));
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            document.querySelector<HTMLElement>(
+                                '.dv-tabs-overflow-group-header'
+                            )
+                        )
+                    ),
+                acted: () => !tabGroup.collapsed,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab overflow row click',
+        event: 'click',
+        setup(): Scene {
+            // jsdom has no scrollIntoView
+            Element.prototype.scrollIntoView = () => {};
+            cleanups.push(() => {
+                delete (Element.prototype as Partial<Element>).scrollIntoView;
+            });
+            const { dockview, group } = twoTabs();
+            const trigger = overflowButton(group, ['p2']);
+            fireEvent.click(trigger);
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.click(
+                        present(
+                            document.querySelector<HTMLElement>(
+                                '.dv-tabs-overflow-container .dv-tab'
+                            )
+                        )
+                    );
+                },
+                acted: () => group.activePanel?.id === 'p2' || !overflowOpen(),
+            };
+        },
+        veto: {
+            open: 'a prevented row click still closes the menu (it does not activate the panel); rows are not in the documented list',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab close button click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            tab(dockview, 'p2').querySelector<HTMLElement>(
+                                '.dv-default-tab-action'
+                            )
+                        )
+                    ),
+                acted: () => !dockview.getGroupPanel('p2'),
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign: 'the close button is an explicit control (tabs.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab group chip click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group, tabGroup } = tabGroupScene();
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.dv-tab-group-chip'
+                            )
+                        )
+                    ),
+                acted: () => tabGroup.collapsed,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab group chip context menu',
+        event: 'contextmenu',
+        setup(): Scene {
+            const { dockview, group } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['collapse'],
+            });
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.contextMenu(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.dv-tab-group-chip'
+                            )
+                        )
+                    ),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'custom tab group chip context menu',
+        event: 'contextmenu',
+        setup(): Scene {
+            const { dockview, group } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['collapse'],
+                createTabGroupChipComponent: () => {
+                    const element = document.createElement('div');
+                    element.className = 'custom-chip';
+                    return { element, init: () => {}, dispose: () => {} };
+                },
+            });
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.contextMenu(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.custom-chip'
+                            )
+                        )
+                    ),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'paneview header click',
+        event: 'click',
+        setup(): Scene {
+            const header = new DefaultHeader();
+            let expanded = true;
+            header.init(
+                fromPartial({
+                    title: 't',
+                    api: fromPartial({
+                        get isExpanded() {
+                            return expanded;
+                        },
+                        setExpanded: (value: boolean) => {
+                            expanded = value;
+                        },
+                        onDidExpansionChange: () => ({ dispose: () => {} }),
+                    }),
+                })
+            );
+            document.body.appendChild(header.element);
+            cleanups.push(() => header.element.remove());
+            return {
+                fire: () => fireEvent.click(header.element),
+                acted: () => !expanded,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: { na: 'paneview has no locking' },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'sash drag',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups();
+            const start = g1.api.width;
+            return {
+                dockview,
+                group: g1,
+                fire: () => sashDrag(sash(dockview)),
+                acted: () => g1.api.width !== start,
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown still starts a resize; sashes are not in the documented list',
+        },
+        editable: NOT_KEYBOARD,
+        locked: {
+            na: 'not a close gesture (a locked layout disables sashes, covered by the splitview specs)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'sash double-click',
+        event: 'dblclick',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups();
+            g1.api.setSize({ width: 300 });
+            const start = g1.api.width;
+            return {
+                dockview,
+                group: g1,
+                fire: () => fireEvent.dblClick(sash(dockview)),
+                acted: () => g1.api.width !== start,
+            };
+        },
+        veto: {
+            open: 'a prevented dblclick still evens the neighbours; sashes are not in the documented list',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'sash drag Escape cancels',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups();
+            const start = g1.api.width;
+            return {
+                dockview,
+                group: g1,
+                fire: () =>
+                    sashDrag(sash(dockview), () =>
+                        fireEvent.keyDown(document, { key: 'Escape' })
+                    ),
+                acted: () => g1.api.width === start,
+            };
+        },
+        veto: {
+            open: 'Escape cancels the drag even when prevented, so a drag can always be undone',
+        },
+        editable: {
+            na: 'listens only during a sash drag, which the pointer holds',
+        },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'floating group drag',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { cut, header } = overlay();
+            return {
+                fire: () => {
+                    fireEvent.pointerDown(header, { pointerId: 1 });
+                    dragPointer();
+                },
+                acted: () =>
+                    cut.element.classList.contains(
+                        'dv-resize-container-dragging'
+                    ),
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'floating group shift+drag on content',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { cut, content } = overlay();
+            return {
+                fire: () => {
+                    fireEvent.pointerDown(content, {
+                        pointerId: 1,
+                        shiftKey: true,
+                    });
+                    dragPointer();
+                },
+                acted: () =>
+                    cut.element.classList.contains(
+                        'dv-resize-container-dragging'
+                    ),
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'floating group resize handle',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { cut } = overlay();
+            let changes = 0;
+            cut.onDidChange(() => changes++);
+            return {
+                fire: () => {
+                    fireEvent.pointerDown(
+                        present(
+                            cut.element.querySelector<HTMLElement>(
+                                '.dv-resize-handle-right'
+                            )
+                        ),
+                        { pointerId: 1 }
+                    );
+                    dragPointer();
+                    endPointer();
+                },
+                acted: () => changes > 0,
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown still starts a resize, like a sash',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'floating group pointerdown raises it',
+        event: 'pointerdown',
+        setup(): Scene {
+            const below = overlay();
+            const above = overlay();
+            const level = (o: Overlay) =>
+                Number(o.element.getAttribute('aria-level'));
+            return {
+                fire: () => fireEvent.pointerDown(below.content),
+                acted: () => level(below.cut) > level(above.cut),
+            };
+        },
+        veto: {
+            open: 'stacking order follows any press inside the float, prevented or not',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'custom scrollbar wheel',
+        event: 'wheel',
+        setup(): Scene {
+            const scrollbar = new Scrollbar(document.createElement('div'));
+            document.body.appendChild(scrollbar.element);
+            cleanups.push(() => {
+                scrollbar.dispose();
+                scrollbar.element.remove();
+            });
+            const offset = () =>
+                (scrollbar as unknown as { _scrollOffset: number })
+                    ._scrollOffset;
+            return {
+                fire: () => fireEvent.wheel(scrollbar.element, { deltaY: 10 }),
+                acted: () => offset() !== 0,
+            };
+        },
+        veto: {
+            open: 'scrolls on a prevented wheel event; wheel is not in the documented list',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'custom scrollbar thumb drag',
+        event: 'pointerdown',
+        setup(): Scene {
+            const scrollbar = new Scrollbar(document.createElement('div'));
+            document.body.appendChild(scrollbar.element);
+            cleanups.push(() => {
+                scrollbar.dispose();
+                scrollbar.element.remove();
+            });
+            return {
+                fire: () =>
+                    fireEvent.pointerDown(
+                        present(
+                            scrollbar.element.querySelector<HTMLElement>(
+                                '.dv-scrollbar'
+                            )
+                        )
+                    ),
+                acted: () =>
+                    scrollbar.element.classList.contains(
+                        'dv-scrollable-scrolling'
+                    ),
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown still starts a thumb drag, like a sash',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab strip wheel',
+        event: 'wheel',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            const list = present(
+                group.element.querySelector<HTMLElement>('.dv-tabs-container')
+            );
+            let scrollLeft = 0;
+            Object.defineProperties(list, {
+                scrollWidth: { value: 1000 },
+                clientWidth: { value: 100 },
+                scrollLeft: {
+                    get: () => scrollLeft,
+                    set: (v: number) => {
+                        scrollLeft = v;
+                    },
+                },
+            });
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.wheel(list, { deltaY: 50 }),
+                acted: () => scrollLeft !== 0,
+            };
+        },
+        veto: {
+            open: 'scrolls the strip on a prevented wheel event; wheel is not in the documented list',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'popover Escape closes',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs(TAB_MENU);
+            fireEvent.contextMenu(tab(dockview, 'p1'));
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(document, { key: 'Escape' }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(document.body), {
+                        key: 'Escape',
+                    }),
+                acted: () => !menuOpen(),
+            };
+        },
+        veto: 'blocks',
+        editable: {
+            byDesign:
+                'popovers hold text fields of their own (tab group rename, overflow search) that close on Escape; the rename input lets Escape and Enter through (contextMenuService.ts)',
+        },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'popover outside pointerdown closes',
+        event: 'pointerdown',
+        setup(): Scene {
+            const now = jest.spyOn(Date, 'now').mockReturnValue(0);
+            cleanups.push(() => now.mockRestore());
+            const { dockview, group } = twoTabs(TAB_MENU);
+            fireEvent.contextMenu(tab(dockview, 'p1'));
+            // past the grace period after opening
+            now.mockReturnValue(1000);
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.pointerDown(document.body),
+                acted: () => !menuOpen(),
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown outside still closes the popover',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'context menu item click',
+        event: 'click',
+        setup(): Scene {
+            let ran = false;
+            const { dockview, group } = twoTabs({
+                getTabContextMenuItems: () => [
+                    {
+                        label: 'Item',
+                        action: () => {
+                            ran = true;
+                        },
+                    },
+                ],
+            });
+            fireEvent.contextMenu(tab(dockview, 'p1'));
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            document.querySelector<HTMLElement>(
+                                '.dv-context-menu-item'
+                            )
+                        )
+                    ),
+                acted: () => ran,
+            };
+        },
+        veto: {
+            open: "a prevented click still runs the item; the close button checks, the menu's items do not",
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab group colour swatch click',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group, tabGroup } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['colorPicker'],
+            });
+            fireEvent.contextMenu(
+                present(
+                    group.element.querySelector<HTMLElement>(
+                        '.dv-tab-group-chip'
+                    )
+                )
+            );
+            const initial = tabGroup.color;
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    const swatches = document.querySelectorAll<HTMLElement>(
+                        '.dv-context-menu-color-swatch'
+                    );
+                    fireEvent.click(present(swatches.item(1)));
+                },
+                acted: () => tabGroup.color !== initial,
+            };
+        },
+        veto: {
+            open: 'a prevented click still sets the colour, as for menu items',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab HTML5 dragstart',
+        event: 'dragstart',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            let started = false;
+            dockview.onWillDragPanel(() => {
+                started = true;
+            });
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.dragStart(tab(dockview, 'p2'));
+                    fireEvent.dragEnd(tab(dockview, 'p2'));
+                },
+                acted: () => started,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab pointer drag',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs({ dndStrategy: 'pointer' });
+            let started = false;
+            dockview.onWillDragPanel(() => {
+                started = true;
+            });
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.pointerDown(tab(dockview, 'p2'), {
+                        pointerId: 1,
+                        pointerType: 'mouse',
+                        button: 0,
+                        clientX: 0,
+                        clientY: 0,
+                    });
+                    fireEvent.pointerMove(window, {
+                        pointerId: 1,
+                        pointerType: 'mouse',
+                        clientX: 50,
+                        clientY: 50,
+                    });
+                    endPointer();
+                },
+                acted: () => started,
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown still arms the drag (the close button prevents it only to keep focus, see longPress.ts); onWillDragPanel is the documented veto',
+        },
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+];
+
+const DND = out(
+    'drag and drop plumbing: drops are vetoed through onWillDrop and onWillShowOverlay, drags through onWillDragPanel and onWillDragGroup (events.mdx)'
+);
+const IN_GESTURE = out(
+    'listens only while a gesture an inventoried row started is in progress'
+);
+
+/** Every input event name in core's source, by file and event. */
+const NOT_A_LISTENER = out('not a listener');
+const KEEPS_FOCUS = out('only calls preventDefault() to keep focus');
+const FOCUS_TRACKING = out('focus tracking; focus events cannot be cancelled');
+const STOPS_PROPAGATION = out('only stops propagation');
+const FORWARDS = out('forwards the event to the app');
+const SHIFT_MARKER = out(
+    'marks the event so the float move and the HTML5 drag do not both run; no action of its own'
+);
+
+const INVENTORY: Inventory = {
+    'dockview/components/titlebar/tabs.ts': {
+        keydown: [['tab strip arrow keys', 'tab close keys']],
+        pointerdown: ['tab strip pointerdown activates the group'],
+        wheel: ['tab strip wheel'],
+        dragover: [DND, DND],
+        drop: [DND, DND],
+        dragleave: [DND],
+        dragend: [DND],
+    },
+    'dockview/components/tab/tab.ts': {
+        auxclick: ['tab middle-click close'],
+        mousedown: ['tab middle-button mousedown'],
+        contextmenu: ['tab context menu'],
+        pointerdown: [
+            ['tab pointerdown activates', 'tab shift+pointerdown floats'],
+        ],
+        click: ['edge group tab click'],
+        dragend: [DND],
+    },
+    'dockview/components/tab/defaultTab.ts': {
+        click: ['tab close button click'],
+        pointerdown: [KEEPS_FOCUS],
+    },
+    'dnd/pointer/longPress.ts': {
+        pointerdown: ['tab touch long-press menu'],
+        contextmenu: [
+            'tab touch long-press menu',
+            IN_GESTURE,
+            out('swallows the duplicate menu after a long-press'),
+        ],
+        click: [out('swallows the release click after a long-press')],
+        pointermove: [IN_GESTURE],
+        pointerup: [IN_GESTURE],
+        pointercancel: [IN_GESTURE],
+    },
+    'dockview/components/titlebar/voidContainer.ts': {
+        pointerdown: ['header space pointerdown activates', SHIFT_MARKER],
+    },
+    'dockview/components/titlebar/tabsContainer.ts': {
+        pointerdown: ['header space shift+pointerdown floats', KEEPS_FOCUS],
+        click: [
+            'tab overflow button click',
+            'tab overflow group header click',
+            'tab overflow row click',
+        ],
+        dragleave: [DND, DND],
+    },
+    'dockview/components/titlebar/floatingTitleBar.ts': {
+        pointerdown: ['floating title bar pointerdown activates', SHIFT_MARKER],
+    },
+    'dockview/dockviewGroupPanelModel.ts': {
+        pointerdown: ['watermark pointerdown activates'],
+    },
+    'dockview/components/titlebar/tabGroupChip.ts': {
+        click: ['tab group chip click'],
+        contextmenu: ['tab group chip context menu'],
+    },
+    'dockview/components/titlebar/tabGroups.ts': {
+        contextmenu: [
+            'custom tab group chip context menu',
+            out(
+                'cancels a pending drag under any menu, a host menu included, as the tab does (respectPreventDefault.spec.ts)'
+            ),
+        ],
+        dragend: [DND],
+    },
+    'paneview/defaultPaneviewHeader.ts': {
+        click: ['paneview header click'],
+    },
+    'splitview/splitview.ts': {
+        pointerdown: ['sash drag'],
+        dblclick: ['sash double-click'],
+        keydown: ['sash drag Escape cancels'],
+        pointermove: [IN_GESTURE],
+        pointerup: [IN_GESTURE],
+        pointercancel: [IN_GESTURE],
+        contextmenu: [IN_GESTURE],
+    },
+    'overlay/overlay.ts': {
+        pointerdown: [
+            'floating group drag',
+            'floating group shift+drag on content',
+            'floating group resize handle',
+            'floating group pointerdown raises it',
+        ],
+        pointermove: [IN_GESTURE, IN_GESTURE],
+        pointerup: [IN_GESTURE, IN_GESTURE],
+        pointercancel: [IN_GESTURE, IN_GESTURE],
+    },
+    'scrollbar.ts': {
+        wheel: ['custom scrollbar wheel'],
+        pointerdown: ['custom scrollbar thumb drag'],
+        pointermove: [IN_GESTURE],
+        pointerup: [IN_GESTURE],
+        pointercancel: [IN_GESTURE],
+    },
+    'dismissableLayer.ts': {
+        keydown: ['popover Escape closes'],
+        pointerdown: ['popover outside pointerdown closes'],
+        focusin: [FOCUS_TRACKING, FOCUS_TRACKING],
+    },
+    'dockview/contextMenuService.ts': {
+        click: [
+            'context menu item click',
+            'tab group colour swatch click',
+            STOPS_PROPAGATION,
+        ],
+        input: [out("typing in dockview's own field"), NOT_A_LISTENER],
+        keydown: [STOPS_PROPAGATION],
+    },
+    'dnd/backend.ts': {
+        dragstart: ['tab HTML5 dragstart'],
+        dragend: [DND],
+    },
+    'dnd/pointer/pointerDragSource.ts': {
+        pointerdown: ['tab pointer drag'],
+        pointermove: [IN_GESTURE],
+        pointerup: [IN_GESTURE],
+        pointercancel: [IN_GESTURE],
+    },
+    'dnd/pointer/pointerDragController.ts': {
+        pointermove: [IN_GESTURE],
+        pointerup: [IN_GESTURE],
+        pointercancel: [IN_GESTURE],
+    },
+    'dnd/dnd.ts': {
+        dragenter: [DND],
+        dragover: [DND],
+        dragleave: [DND],
+        dragend: [DND],
+        drop: [DND],
+    },
+    'dnd/dropForwarder.ts': {
+        dragenter: [DND],
+        dragover: [DND],
+        dragleave: [DND],
+        drop: [DND],
+    },
+    'dockview/dockviewComponent.ts': {
+        dragend: [DND],
+    },
+    'paneview/paneviewPanel.ts': {
+        mouseenter: [FORWARDS],
+        mouseleave: [FORWARDS],
+    },
+    'dom.ts': {
+        focus: [FOCUS_TRACKING],
+        blur: [FOCUS_TRACKING],
+        selectstart: [IN_GESTURE],
+    },
+    'dockview/rootDropTargetService.ts': {
+        drag: [NOT_A_LISTENER],
+    },
+    'dockview/types.ts': {
+        focus: [NOT_A_LISTENER],
+    },
+};
+
+describe('input handlers (core)', () => {
+    test('the inventory lists every input event name in the source', () => {
+        expect(asLines(countInventory(INVENTORY))).toEqual(
+            asLines(scanInputEvents(join(__dirname, '..')))
+        );
+    });
+
+    test('each in-scope entry has a row and each row an entry', () => {
+        const ids = new Set(ROWS.map((row) => row.id));
+        const covered = rowsOf(INVENTORY);
+        expect([...covered].filter((id) => !ids.has(id))).toEqual([]);
+        expect([...ids].filter((id) => !covered.has(id))).toEqual([]);
+    });
+
+    runInputHandlerTable(ROWS);
+});
