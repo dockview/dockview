@@ -1240,7 +1240,7 @@ export class DockviewComponent
      * early-returns), so observable drag behaviour is still unchanged.
      */
     private _buildFloatingDragTransform(
-        anchorGroup: DockviewGroupPanel,
+        getAnchorGroup: () => DockviewGroupPanel,
         disableSmartGuides: boolean
     ):
         | ((
@@ -1256,7 +1256,7 @@ export class DockviewComponent
         return (context) => {
             // 1. the app's transform runs first on the raw proposed box...
             const appResult = publicTransform?.({
-                group: anchorGroup,
+                group: getAnchorGroup(),
                 proposed: context.proposed,
                 container: context.container,
                 others: context.others,
@@ -1269,7 +1269,7 @@ export class DockviewComponent
                 : context.proposed;
             const snapped = useGuides
                 ? this._smartGuidesService?.transformFloatingGroupDrag({
-                      group: anchorGroup,
+                      group: getAnchorGroup(),
                       proposed,
                       container: context.container,
                       others: context.others,
@@ -3483,26 +3483,13 @@ export class DockviewComponent
                     : (this.options.floatingGroupBounds
                           ?.minimumHeightWithinViewport ??
                       DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE),
+            // the window's anchor can be reassigned, so read it on each drag
             transformDragPosition: this._buildFloatingDragTransform(
-                anchorGroup,
+                () => floatingGroupPanel.group,
                 options?.disableSmartGuides ?? false
             ),
-            getSiblingBoxes: () => this._gatherFloatingGroupBoxes(anchorGroup),
-        });
-
-        const dragHandle =
-            titleBar?.element ??
-            anchorGroup.element.querySelector('.dv-void-container');
-
-        if (!dragHandle) {
-            throw new Error('dockview: failed to find drag handle');
-        }
-
-        overlay.setupDrag(<HTMLElement>dragHandle, {
-            inDragMode:
-                typeof options?.inDragMode === 'boolean'
-                    ? options.inDragMode
-                    : false,
+            getSiblingBoxes: () =>
+                this._gatherFloatingGroupBoxes(floatingGroupPanel.group),
         });
 
         const floatingGroupPanel = service.add(
@@ -3512,6 +3499,32 @@ export class DockviewComponent
         );
         this.fitFloatingWindow(floatingGroupPanel);
 
+        const voidContainerOf = (group: DockviewGroupPanel): HTMLElement => {
+            const element =
+                group.element.querySelector<HTMLElement>('.dv-void-container');
+            if (!element) {
+                throw new Error('dockview: failed to find drag handle');
+            }
+            return element;
+        };
+
+        overlay.setupDrag(
+            titleBar?.element ?? voidContainerOf(floatingGroupPanel.group),
+            {
+                inDragMode:
+                    typeof options?.inDragMode === 'boolean'
+                        ? options.inDragMode
+                        : false,
+            }
+        );
+        if (!titleBar) {
+            floatingGroupPanel.addDisposables(
+                floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
+                    overlay.setDragHandle(voidContainerOf(anchor))
+                )
+            );
+        }
+
         // Surface the start + end of a move drag so the Smart Guides module can
         // (re)build then tear down its per-drag guides. Start (re)sets a clean
         // slate even if a prior drag aborted without an end (redock long-press);
@@ -3519,10 +3532,10 @@ export class DockviewComponent
         // when the module is absent.
         floatingGroupPanel.addDisposables(
             overlay.onDidStartMoving(() =>
-                this._onDidStartFloatingGroupDrag.fire(anchorGroup)
+                this._onDidStartFloatingGroupDrag.fire(floatingGroupPanel.group)
             ),
             overlay.onDidChangeEnd(() =>
-                this._onDidEndFloatingGroupDrag.fire(anchorGroup)
+                this._onDidEndFloatingGroupDrag.fire(floatingGroupPanel.group)
             )
         );
 
