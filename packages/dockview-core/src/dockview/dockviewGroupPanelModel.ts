@@ -1821,7 +1821,12 @@ export class DockviewGroupPanelModel
 
         this.contentContainer.layout(width, height);
 
-        if (this._activePanel?.layout) {
+        // a removed active panel stays `_activePanel` until the next one
+        // opens, and a listener of the removal can lay the group out
+        if (
+            this._activePanel?.layout &&
+            this._panels.includes(this._activePanel)
+        ) {
             this._activePanel.layout(width, height);
         }
     }

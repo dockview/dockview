@@ -923,12 +923,6 @@ function knownFailure(state: State, op: Operation): string | undefined {
     if (op.name === 'change the header position' && !state.autoHide) {
         return "fromJSON drops an edge group's header position";
     }
-    if (
-        op.name === 'move a panel into and out of the edge group' &&
-        state.mode === 'peeking'
-    ) {
-        return 'the peeked panel is laid out at the strip size as it leaves';
-    }
     if (op.name === 'resize the edge group' && state.mode === 'peeking') {
         return 'the peek keeps the old size';
     }
