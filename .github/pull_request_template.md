@@ -35,8 +35,5 @@
 - [ ] `npm run gen` has been run and generated files are up to date
 - [ ] `yarn test` passes
 - [ ] I have added or updated tests where applicable
-- [ ] Each fix has a test that fails with the fix reverted
-- [ ] Group locations (grid, floating, popout, edge, maximised) and save/restore are covered where the change reaches them
-- [ ] Refactors are in separate commits from fixes
-- [ ] Changes to the API, options, events or saved layout format are described above
+- [ ] Public API changes and behaviour changes are listed in the description
 - [ ] Breaking changes are documented
