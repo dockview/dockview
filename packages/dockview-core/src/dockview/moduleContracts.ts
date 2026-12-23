@@ -544,8 +544,9 @@ export interface IAutoHideEdgeGroupService extends IDisposable {
     autoHide(position: EdgeGroupPosition): void;
     /** The header position a layout saves for `group`: its strip's edge
      *  while pinned, where its tabs sit at the pinned tab position, else
-     *  `undefined`. */
-    savedHeaderPosition(
+     *  `undefined`. Optional: without it a layout saves the group's own
+     *  header position. */
+    savedHeaderPosition?(
         group: DockviewGroupPanel
     ): DockviewHeaderPosition | undefined;
 }

@@ -4343,7 +4343,7 @@ export class DockviewComponent
             // A pinned auto-hide group saves its strip's edge, not the pinned
             // tab position, which a restore where it isn't auto-hide would keep.
             const headerPosition =
-                this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition(
+                this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition?.(
                     group
                 ) ?? group.model.headerPosition;
             if (headerPosition !== position) {
@@ -5035,7 +5035,7 @@ export class DockviewComponent
                 // here keeps its tabs at the pinned tab position, restored
                 // above.
                 const pinned =
-                    this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition(
+                    this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition?.(
                         edgeGroup
                     ) !== undefined;
                 const headerPosition = edgeData?.headerPosition ?? position;

@@ -3,6 +3,12 @@ import type { SerializedDockview } from '../../dockview/dockviewComponent';
 import type { DockviewHeaderPosition } from '../../dockview/options';
 import type { EdgeGroupPosition } from '../../dockview/dockviewShell';
 import type { IContentRenderer } from '../../dockview/types';
+import {
+    clearRegisteredModules,
+    getRegisteredModules,
+    registerModules,
+    type DockviewModule,
+} from '../../dockview/modules';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -122,5 +128,50 @@ describe("an edge group's header position in a saved layout", () => {
             );
             dockview.dispose();
         }
+    });
+});
+
+describe('an auto-hide service without savedHeaderPosition', () => {
+    let modules: ReturnType<typeof getRegisteredModules>;
+
+    /** The service as a published release without `savedHeaderPosition` has it. */
+    const StubAutoHideModule: DockviewModule<DockviewComponent> = {
+        moduleName: 'StubAutoHide',
+        services: {
+            autoHideEdgeGroupService: () => ({
+                peek() {},
+                pin() {},
+                autoHide() {},
+                dispose() {},
+            }),
+        },
+    };
+
+    beforeEach(() => {
+        modules = getRegisteredModules();
+        registerModules([StubAutoHideModule]);
+    });
+
+    afterEach(() => {
+        clearRegisteredModules();
+        registerModules(modules);
+    });
+
+    test.each(
+        cases
+    )('a %s edge group with its header at %s saves and restores the header it shows', (position, header) => {
+        const json = saved(position, header);
+        expect(json.edgeGroups?.[position]?.headerPosition).toBe(
+            header === position ? undefined : header
+        );
+
+        const dockview = createComponent();
+        const api = addEdge(dockview, position);
+        api.setHeaderPosition(header === 'top' ? 'bottom' : 'top');
+
+        dockview.fromJSON(json);
+
+        expect(api.getHeaderPosition()).toBe(header);
+        dockview.dispose();
     });
 });
