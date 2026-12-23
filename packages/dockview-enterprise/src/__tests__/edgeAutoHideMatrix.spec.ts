@@ -920,9 +920,6 @@ afterEach(() => {
 
 /** Why a cell fails on the code as it is, or `undefined`. */
 function knownFailure(state: State, op: Operation): string | undefined {
-    if (op.name === 'resize the edge group' && state.mode === 'peeking') {
-        return 'the peek keeps the old size';
-    }
     if (
         state.autoHide &&
         (op.name === 'pin then unpin' ||
