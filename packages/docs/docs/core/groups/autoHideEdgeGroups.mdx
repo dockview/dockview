@@ -11,7 +11,7 @@ import { DocRef } from '@site/src/components/ui/reference/docRef';
 
 import { CodeRunner } from '@site/src/components/ui/codeRunner';
 
-Auto-hide turns a collapsed edge group into a **Visual Studio-style pinnable tool window**. Instead of a plain header strip, the collapsed group shows a strip of tab activators; **clicking a tab peeks the panel open as an overlay that floats over your content without reflowing the grid**. A pin button docks it permanently; closing hides it again.
+Auto-hide turns a collapsed edge group into a **Visual Studio-style pinnable tool window**. Instead of a plain header strip, the collapsed group shows a strip of tab activators; **clicking a tab peeks the panel open as an overlay that floats over your content without reflowing the grid**. A pin button docks it; pinning again returns it to the strip.
 
 For the basics of creating, sizing, collapsing, and serializing edge groups, see [Edge Groups](/docs/core/groups/edgeGroups).
 
@@ -72,9 +72,9 @@ Auto-hide is entirely **click-driven**; there is no hover interaction. Once an e
 - **Click the same tab again**, **click anywhere outside** the strip and peek, or press **Escape** → the peek hides. Clicking empty space inside the strip does nothing.
 - **Click a different tab** while peeking → the peek switches to that panel and retitles.
 - **Pin** → the group **docks** (expands) permanently. A docked group renders as a tool window: the title bar sits above the content and the tab strip moves to the bottom, or stays on the group's edge (see [Pinned tab position](#pinned-tab-position)). Pinning again auto-hides it back to the strip.
-- **Close a panel** from its tab's close button, on the strip, while peeking or while docked. Clicking a control inside a tab (its close button, or a button in a custom tab component) never opens a peek. Closing the peeked panel also dismisses the peek.
+- **Close a panel** from its tab's close button, on the strip, while peeking or while docked. Clicking a control inside a tab (its close button, or a button in a custom tab component) never opens a peek or docks the group. Closing the peeked panel also dismisses the peek.
 
-The title bar has no close button. On an overlay an X reads as "dismiss", but it would close the panel.
+The title bar has no close button: close a panel from its tab.
 
 A tab click that your own code has already default-prevented does not peek. The strip listens in the capture phase, so call `preventDefault()` from a capture-phase listener on an ancestor of the dock; a listener inside a tab component runs too late. Enter and Space on a focused tab work the same way.
 

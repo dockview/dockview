@@ -39,7 +39,9 @@ These roles are reactive: activating a tab, floating a group or calling
 Within the tab strip, Dockview uses a roving tabindex: only one tab is a tab
 stop, and the arrow keys move between tabs once the strip has focus. `Home` /
 `End` jump to the first / last tab, and `Enter` / `Space` activate the focused
-tab. This within-strip navigation is always on.
+tab. This within-strip navigation is always on. Dockview calls `preventDefault()`
+on `Space` (so the page does not scroll) but not on `Enter`, so an open menu or
+popover still closes on `Enter`.
 
 Broader keyboard operability (switching tabs, cycling groups with `F6`, jumping
 focus to the tab strip, and keyboard-driven docking) is enabled with the

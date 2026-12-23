@@ -1,5 +1,6 @@
 import {
     Classnames,
+    DoubleTapTracker,
     addStyles,
     disableIframePointEvents,
     disableTextSelection,
@@ -21,6 +22,7 @@ import {
     resolveOpaqueBackground,
     trackFocus,
     watchElementResize,
+    isNestedControl,
 } from '../dom';
 
 function stubRect(
@@ -530,6 +532,55 @@ describe('findRelativeZIndexParent', () => {
         const el = document.createElement('div');
         el.style.zIndex = 'auto';
         expect(findRelativeZIndexParent(el)).toBeNull();
+    });
+});
+
+describe('isNestedControl', () => {
+    const tab = (html: string): HTMLElement => {
+        const element = document.createElement('div');
+        element.innerHTML = html;
+        return element;
+    };
+
+    test('a button beside other content is nested', () => {
+        const container = tab('<div><span>Title</span><button></button></div>');
+        const button = container.querySelector('button');
+        expect(isNestedControl(button, container)).toBe(true);
+        expect(
+            isNestedControl(container.querySelector('span'), container)
+        ).toBe(false);
+    });
+
+    test('a button beside bare text is nested', () => {
+        const container = tab('<div>Title <button></button></div>');
+        expect(
+            isNestedControl(container.querySelector('button'), container)
+        ).toBe(true);
+    });
+
+    test('a button that wraps the whole content stands for the container', () => {
+        const root = tab('<button><span>Title</span></button>');
+        expect(isNestedControl(root.querySelector('span'), root)).toBe(false);
+        const wrapped = tab('<div> <button>Title</button> </div>');
+        expect(isNestedControl(wrapped.querySelector('button'), wrapped)).toBe(
+            false
+        );
+    });
+
+    test('a comment beside the control is not content', () => {
+        const container = tab('<div><button>Title</button><!--v-if--></div>');
+        expect(
+            isNestedControl(container.querySelector('button'), container)
+        ).toBe(false);
+    });
+
+    test('a target outside the container is not nested', () => {
+        const container = tab('<div><span>Title</span></div>');
+        const outside = tab('<div><span>x</span><button></button></div>');
+        expect(
+            isNestedControl(outside.querySelector('button'), container)
+        ).toBe(false);
+        expect(isNestedControl(null, container)).toBe(false);
     });
 });
 
@@ -1052,5 +1103,79 @@ describe('watchElementResize', () => {
             caf.mockRestore();
             window.ResizeObserver = originalResizeObserver;
         }
+    });
+});
+
+describe('DoubleTapTracker', () => {
+    function down(pointerType: string, clientX = 0, clientY = 0): PointerEvent {
+        const event = new MouseEvent('pointerdown', { clientX, clientY });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        return event as PointerEvent;
+    }
+
+    let now = 0;
+    beforeEach(() => {
+        now = 1000;
+        jest.spyOn(performance, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    test('two close touch or pen taps on one target are a double tap', () => {
+        const target = document.createElement('div');
+        for (const pointerType of ['touch', 'pen']) {
+            const taps = new DoubleTapTracker();
+            expect(taps.tap(target, down(pointerType))).toBe(false);
+            now += DoubleTapTracker.TIME;
+            expect(taps.tap(target, down(pointerType, 6, 8))).toBe(true);
+            // the double tap is used up: a third tap starts afresh
+            expect(taps.tap(target, down(pointerType, 6, 8))).toBe(false);
+        }
+    });
+
+    test('mouse presses are ignored', () => {
+        const target = document.createElement('div');
+        const taps = new DoubleTapTracker();
+        expect(taps.tap(target, down('touch'))).toBe(false);
+        expect(taps.tap(target, down('mouse'))).toBe(false);
+        expect(taps.tap(target, down('touch'))).toBe(true);
+    });
+
+    test('taps too far apart in time, space or target are not', () => {
+        const a = document.createElement('div');
+        const b = document.createElement('div');
+
+        const late = new DoubleTapTracker();
+        late.tap(a, down('touch'));
+        now += DoubleTapTracker.TIME + 1;
+        expect(late.tap(a, down('touch'))).toBe(false);
+
+        const far = new DoubleTapTracker();
+        far.tap(a, down('touch'));
+        expect(far.tap(a, down('touch', DoubleTapTracker.DISTANCE + 1))).toBe(
+            false
+        );
+
+        const other = new DoubleTapTracker();
+        other.tap(a, down('touch'));
+        expect(other.tap(b, down('touch'))).toBe(false);
+    });
+
+    test('reset forgets the last tap, or only a tap on the given target', () => {
+        const a = document.createElement('div');
+        const b = document.createElement('div');
+        const taps = new DoubleTapTracker();
+
+        taps.tap(a, down('touch'));
+        taps.reset(b);
+        expect(taps.tap(a, down('touch'))).toBe(true);
+
+        taps.tap(a, down('touch'));
+        taps.reset(a);
+        expect(taps.tap(a, down('touch'))).toBe(false);
+
+        taps.reset();
+        expect(taps.tap(a, down('touch'))).toBe(false);
     });
 });

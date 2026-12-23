@@ -148,6 +148,7 @@ export {
     type DragModifiers,
     type LayoutChangeEvent,
     type LayoutChangeReason,
+    type Size,
 } from './types';
 
 export { type DockviewPanelRenderer } from './overlay/overlayRenderContainer';
@@ -181,6 +182,7 @@ export {
     type RendererChangedEvent,
     type ContentChangeEvent,
     type WillReleaseContentEvent,
+    type WindowVisibilityEvent,
     type DockviewPanelApi,
     type DockviewPanelMoveParams,
 } from './api/dockviewPanelApi';
@@ -266,6 +268,7 @@ export { matchesBinding, type DockviewKeyBinding } from './keybinding';
 export {
     findRelativeZIndexParent,
     getActiveElement,
+    isNestedControl,
     prefersReducedMotion,
     resolveOpaqueBackground,
 } from './dom';

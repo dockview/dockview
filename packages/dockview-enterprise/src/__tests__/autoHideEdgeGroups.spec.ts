@@ -333,6 +333,7 @@ describe('auto-hide edge groups', () => {
 
             expect(onClick).toHaveBeenCalledTimes(1);
             expect(peek()).toBeNull();
+            expect(d.getEdgeGroupPanel('left')?.api.isCollapsed()).toBe(true);
 
             d.dispose();
         });
@@ -698,6 +699,35 @@ describe('auto-hide edge groups', () => {
 
             fireEvent.keyDown(tab, { key: 'Enter' });
             expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test('Enter on a tab closes a context menu opened on it, and peeks', () => {
+            const d = make(true, { getTabContextMenuItems: () => ['close'] });
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+            fireEvent.contextMenu(tab);
+            expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: 'Enter' });
+            expect(notCancelled).toBe(true);
+            expect(document.querySelector('.dv-context-menu')).toBeNull();
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
+
+        test('Space on a tab is default-prevented and peeks', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: ' ' });
+            expect(notCancelled).toBe(false);
+            expect(peek()).toBeTruthy();
 
             d.dispose();
         });

@@ -22,10 +22,10 @@ disposable.dispose();
 These events fire when panels are added, removed, moved, or change active state.
 
 ```ts
-// Fires when a panel is added (including when panels move between groups)
+// Fires when a panel is added to the layout (not when one is moved)
 api.onDidAddPanel((panel: IDockviewPanel) => {});
 
-// Fires when a panel is removed (including when panels move between groups)
+// Fires when a panel is removed from the layout (not when one is moved)
 api.onDidRemovePanel((panel: IDockviewPanel) => {});
 
 // Fires when the active panel changes. `panel` may be undefined if no panel is
@@ -47,9 +47,9 @@ api.onDidMovePanel((event: MovePanelEvent) => {
 ```
 
 :::info
-`onDidAddPanel` and `onDidRemovePanel` fire during panel moves. A panel being moved from group A to group B will trigger a remove followed by an add. Use `onDidMovePanel` if you only want to react to explicit moves.
+`onDidAddPanel` and `onDidRemovePanel` do not fire when a panel is moved. However a panel is relocated, including floating it or popping it out, the move is reported through `onDidMovePanel` alone. To track which group each panel is in, listen to all three.
 
-A move within a group, such as a tab reorder, fires only `onDidMovePanel`, with `from` and `to` the same group. Listen to it, not to add and remove, to notice a reorder.
+A move within a group, such as a tab reorder, also fires `onDidMovePanel`, with `from` and `to` the same group.
 :::
 
 ### Relocation paths
@@ -90,10 +90,10 @@ Closing a popout window is currently the one path that reports moves without a t
 These events fire when groups are added, removed, or change active state.
 
 ```ts
-// Fires when a group is added (including during moves)
+// Fires when a group is created (including when a move creates one)
 api.onDidAddGroup((group: DockviewGroupPanel) => {});
 
-// Fires when a group is removed (including during moves)
+// Fires when a group is destroyed (including when a move empties one)
 api.onDidRemoveGroup((group: DockviewGroupPanel) => {});
 
 // Fires when the active group changes. May be undefined if no group is active.
@@ -288,6 +288,10 @@ panel.api.onDidTitleChange(({ title }) => {});
 
 // Fires when the panel becomes visible or hidden
 panel.api.onDidVisibilityChange(({ isVisible }) => {});
+
+// Fires when the window the panel is in is minimised, moved to a background
+// tab, or shown again
+panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {});
 
 // Fires when the panel moves to a different group
 panel.api.onDidGroupChange(() => {});

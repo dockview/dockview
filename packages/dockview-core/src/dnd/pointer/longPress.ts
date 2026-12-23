@@ -1,4 +1,4 @@
-import { isEventWithin } from '../../dom';
+import { isEventWithin, retargetInto } from '../../dom';
 import { addDisposableListener } from '../../events';
 import { CompositeDisposable, IDisposable } from '../../lifecycle';
 
@@ -9,14 +9,18 @@ export interface LongPressOptions {
     tolerance?: number;
     /** Default true: mouse users have right-click and don't need this. */
     touchOnly?: boolean;
-    /** Receives the `pointerdown` event so consumers can read `clientX/Y`. */
-    onLongPress: (event: PointerEvent) => void;
 }
 
 const DEFAULT_DELAY = 500;
 const DEFAULT_TOLERANCE = 8;
 
 /**
+ * Turns a held press into a `contextmenu` event dispatched at the pressed
+ * element, so a consumer handles long-press and right-click in one
+ * `contextmenu` listener, and a host's `preventDefault()` on `contextmenu`
+ * vetoes both. A cancelled `pointerdown` is not a veto: controls such as a
+ * tab's close button prevent it only to keep focus.
+ *
  * Doesn't consume the pointer; movement past `tolerance` cancels
  * silently so a sibling `PointerDragSource` can take over.
  */
@@ -28,10 +32,11 @@ export class LongPressDetector extends CompositeDisposable {
     private _moveListener: IDisposable | undefined;
     private _upListener: IDisposable | undefined;
     private _cancelListener: IDisposable | undefined;
+    private _contextMenuListener: IDisposable | undefined;
 
     constructor(
         private readonly element: HTMLElement,
-        private readonly options: LongPressOptions
+        private readonly options: LongPressOptions = {}
     ) {
         super();
         this.addDisposables(
@@ -56,6 +61,10 @@ export class LongPressDetector extends CompositeDisposable {
         this._pointerId = event.pointerId;
         this._startX = event.clientX;
         this._startY = event.clientY;
+        // Read during dispatch: afterwards a target in a shadow root is
+        // retargeted to its host (or cleared).
+        const pressed = (event.composedPath?.()[0] ??
+            event.target) as Element | null;
 
         const delay = this.options.delay ?? DEFAULT_DELAY;
         const tolerance = this.options.tolerance ?? DEFAULT_TOLERANCE;
@@ -67,26 +76,17 @@ export class LongPressDetector extends CompositeDisposable {
         this._timer = setTimeout(() => {
             this._timer = undefined;
             this._cancelPending();
-            // Touch browsers synthesize a compatibility `contextmenu` event
-            // for long-press. preventDefault on the original pointerdown is
-            // too late (already dispatched), so install a one-shot
-            // capture-phase guard for the next contextmenu. Without this,
-            // consumers that don't preventDefault inside their onLongPress
-            // (or that early-return before doing so) leak the browser's
-            // native menu on top of theirs.
+            this._dispatchContextMenu(event, pressed);
+            // A browser that fires its own `contextmenu` for the long-press
+            // later than this timer would open a second menu (and its native
+            // one). Swallow it with a one-shot capture-phase guard.
             this._installContextMenuGuard(targetWindow);
-            // Same idea for `click`: when the user releases their finger
-            // after the long-press, touch browsers dispatch a `click` to
-            // the element the touch ended on (the source). Consumers
-            // typically wire click to a primary action (e.g. tab activate,
-            // tab-group chip collapse-toggle). Without this guard, the
-            // long-press immediately fires both the context menu and the
-            // primary action, and the action's side effects (e.g. a chip
-            // collapse animation) read as a screen wobble while the menu
-            // is supposed to be open. Scoped to the source element so
-            // clicks on menu items elsewhere remain effective.
+            // When the finger lifts, touch browsers dispatch a `click` to the
+            // element the touch ended on. Consumers wire click to a primary
+            // action (activate a tab, collapse a chip, close a tab from its
+            // close button), which must not run under the open menu. Scoped
+            // to the source element so clicks on menu items still work.
             this._installClickGuard(targetWindow);
-            this.options.onLongPress(event);
         }, delay);
 
         this._moveListener = addDisposableListener(
@@ -115,6 +115,21 @@ export class LongPressDetector extends CompositeDisposable {
             }
         );
 
+        // A browser that fires its own `contextmenu` before this timer has
+        // already opened the menu through the consumer's listener: drop the
+        // timer, but still keep the release click off the source.
+        // Capture phase, so content that stops the event's propagation can't
+        // hide it.
+        this._contextMenuListener = addDisposableListener(
+            this.element,
+            'contextmenu',
+            () => {
+                this._cancelPending();
+                this._installClickGuard(targetWindow);
+            },
+            { capture: true }
+        );
+
         this._cancelListener = addDisposableListener(
             targetWindow,
             'pointercancel',
@@ -124,6 +139,43 @@ export class LongPressDetector extends CompositeDisposable {
                 }
                 this._cancelPending();
             }
+        );
+    }
+
+    private _dispatchContextMenu(
+        press: PointerEvent,
+        pressed: Element | null
+    ): void {
+        // The pressed element, unless a re-render removed it from the source.
+        // It may sit in a custom tab's own shadow root below the source.
+        const target =
+            pressed &&
+            this.element.contains(retargetInto(pressed, this.element))
+                ? pressed
+                : this.element;
+        // A `PointerEvent` where the browser has one, so a listener can read
+        // `pointerType` to tell a long-press from a right-click. Built from
+        // the target's window for popouts.
+        const win = (target.ownerDocument?.defaultView ??
+            globalThis.window) as Window & typeof globalThis;
+        const ContextMenuEvent = win.PointerEvent ?? win.MouseEvent;
+        target.dispatchEvent(
+            new ContextMenuEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                button: 2,
+                pointerId: press.pointerId,
+                pointerType: press.pointerType,
+                clientX: press.clientX,
+                clientY: press.clientY,
+                screenX: press.screenX,
+                screenY: press.screenY,
+                ctrlKey: press.ctrlKey,
+                shiftKey: press.shiftKey,
+                altKey: press.altKey,
+                metaKey: press.metaKey,
+            })
         );
     }
 
@@ -172,6 +224,8 @@ export class LongPressDetector extends CompositeDisposable {
         this._moveListener?.dispose();
         this._upListener?.dispose();
         this._cancelListener?.dispose();
+        this._contextMenuListener?.dispose();
+        this._contextMenuListener = undefined;
         this._moveListener = undefined;
         this._upListener = undefined;
         this._cancelListener = undefined;
