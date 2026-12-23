@@ -881,8 +881,11 @@ export class Splitview {
                 // release lays out every view, and so does a frame that snaps
                 // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
-                    this._heldBeforeDrag ??= new Map(this._pendingSizes);
-                    this._pendingSizes.clear();
+                    // once: a size asked for later in the drag stays held
+                    if (!this._heldBeforeDrag) {
+                        this._heldBeforeDrag = new Map(this._pendingSizes);
+                        this._pendingSizes.clear();
+                    }
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
                     );

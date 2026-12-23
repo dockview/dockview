@@ -336,17 +336,64 @@ describe('sizes held while the splitview has no usable size', () => {
             expect(sizes(splitview)).toEqual([400, 600, 0]);
         });
 
-        test('a size asked for during a cancelled drag is kept', () => {
+        describe('a size asked for during a drag is kept', () => {
+            test('when the drag is cancelled', () => {
+                const frames = mockAnimationFrames();
+                splitview.layout(80, 100);
+                fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 6 })
+                );
+                frames.flush();
+                splitview.resizeView(0, 300);
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 8 })
+                );
+                frames.flush();
+                fireEvent.keyDown(document, { key: 'Escape' });
+
+                splitview.layout(1000, 100);
+                expect(sizes(splitview)).toEqual([300, 700, 0]);
+            });
+
+            test('when the drag is released elsewhere', () => {
+                const frames = mockAnimationFrames();
+                fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 6 })
+                );
+                frames.flush();
+                // too small again, so the size asked for is held
+                splitview.layout(80, 100);
+                splitview.resizeView(0, 300);
+                fireEvent(
+                    document,
+                    new MouseEvent('pointermove', { clientX: 8 })
+                );
+                frames.flush();
+                fireEvent(
+                    document,
+                    new MouseEvent('pointerup', { clientX: 8 })
+                );
+                expect(sizes(splitview)).not.toEqual([50, 70, 0]);
+                expect(splitview.getViewPendingSize(0)).toBe(300);
+            });
+        });
+
+        test('an even share during a drag replaces the held sizes', () => {
             const frames = mockAnimationFrames();
-            splitview.layout(80, 100);
             fireEvent(sash, new MouseEvent('pointerdown', { clientX: 0 }));
             fireEvent(document, new MouseEvent('pointermove', { clientX: 6 }));
             frames.flush();
-            splitview.resizeView(0, 300);
+            splitview.distributeViewSizes();
             fireEvent.keyDown(document, { key: 'Escape' });
+            expect(splitview.getViewPendingSize(0)).toBeUndefined();
 
             splitview.layout(1000, 100);
-            expect(sizes(splitview)).toEqual([300, 700, 0]);
+            expect(sizes(splitview)).toEqual([500, 500, 0]);
         });
 
         test('a size dropped during a click stays dropped', () => {
