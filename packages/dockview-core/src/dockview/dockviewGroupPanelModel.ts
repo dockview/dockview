@@ -2012,7 +2012,7 @@ export class DockviewGroupPanelModel
             this._applyStrip();
         }
 
-        // The active panel is always one of the group's panels: clear it
+        // A group emptied by this removal has no active panel: clear it
         // before announcing the removal so listeners see the emptied group.
         if (this._activePanel === panel && this._panels.length === 0) {
             this.doSetActivePanel(undefined);
