@@ -46,7 +46,7 @@ describe('dockview-angular lazy renderer', () => {
         fixture.destroy();
     });
 
-    it('creates on first show, keeps it, and creates it again after release', () => {
+    it('creates on first show, keeps it, and creates it again after release', async () => {
         log.length = 0;
         TestBed.configureTestingModule({ imports: [DockviewAngularComponent] });
         fixture = TestBed.createComponent(DockviewAngularComponent);
@@ -71,12 +71,15 @@ describe('dockview-angular lazy renderer', () => {
         appRef.tick();
         expect(log).toEqual(['mount:a', 'mount:b']);
 
-        // a, b hidden with maxCached 1: b, shown least recently, goes
+        // a, b hidden with maxCached 1: b, shown least recently, goes once
+        // c is shown
         api.getPanel('c')?.api.setActive();
+        await Promise.resolve();
         appRef.tick();
-        expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);
+        expect(log).toEqual(['mount:a', 'mount:b', 'mount:c', 'unmount:b']);
 
         api.getPanel('b')?.api.setActive();
+        await Promise.resolve();
         appRef.tick();
         expect(log.slice(4).sort()).toEqual(['mount:b', 'unmount:a']);
     });

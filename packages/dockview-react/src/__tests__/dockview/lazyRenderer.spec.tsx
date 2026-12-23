@@ -45,7 +45,7 @@ describe('dockview-react lazy renderer', () => {
         return api;
     }
 
-    test('mounts on first show, keeps it mounted, and remounts after release', () => {
+    test('mounts on first show, keeps it mounted, and remounts after release', async () => {
         const api = setup();
         act(() => {
             api.layout(1000, 800);
@@ -64,10 +64,10 @@ describe('dockview-react lazy renderer', () => {
         expect(log).toEqual(['mount:a', 'mount:b']);
 
         // a, b hidden with maxCached 1: b, shown least recently, goes
-        act(() => api.getPanel('c')?.api.setActive());
+        await act(async () => api.getPanel('c')?.api.setActive());
         expect(log).toEqual(['mount:a', 'mount:b', 'unmount:b', 'mount:c']);
 
-        act(() => api.getPanel('b')?.api.setActive());
+        await act(async () => api.getPanel('b')?.api.setActive());
         expect(log.slice(4)).toEqual(['unmount:a', 'mount:b']);
     });
 });
