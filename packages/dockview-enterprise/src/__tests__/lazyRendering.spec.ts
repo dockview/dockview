@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/dom';
 import {
     DockviewComponent,
     type DockviewPanelRenderer,
@@ -63,6 +64,9 @@ function tabs(dockview: DockviewComponent, ids: string[]): void {
 
 const show = (dockview: DockviewComponent, id: string) =>
     dockview.getGroupPanel(id)?.api.setActive();
+
+/** maxCached counts hidden panels once the current visibility changes finish. */
+const settled = () => Promise.resolve();
 
 beforeEach(() => {
     parts = [];
@@ -273,11 +277,12 @@ describe('LazyRendering: lazy mounting', () => {
 });
 
 describe('LazyRendering: release', () => {
-    test('maxCached releases the panel hidden longest ago', () => {
+    test('maxCached releases the panel hidden longest ago', async () => {
         const dockview = create({ lazyRendering: { maxCached: 1 } });
         tabs(dockview, ['a', 'b', 'c']);
         show(dockview, 'b');
         show(dockview, 'c');
+        await settled();
         expect(mounted()).toEqual(['b', 'c']);
 
         const released: string[] = [];
@@ -287,6 +292,7 @@ describe('LazyRendering: release', () => {
                 ?.api.onWillReleaseContent((e) => released.push(e.panel.id));
         }
         show(dockview, 'a');
+        await settled();
 
         expect(released).toEqual(['b']);
         expect(created('a')).toBe(2);
@@ -294,7 +300,7 @@ describe('LazyRendering: release', () => {
         dockview.dispose();
     });
 
-    test('maxCached keeps the panel hidden most recently across groups', () => {
+    test('maxCached keeps the panel hidden most recently across groups', async () => {
         const dockview = create({ lazyRendering: { maxCached: 2 } });
         dockview.addPanel({ id: 'a', component: 'x' });
         for (const id of ['b', 'c', 'd']) {
@@ -315,6 +321,7 @@ describe('LazyRendering: release', () => {
             component: 'x',
             position: { referencePanel: 'a', direction: 'within' },
         });
+        await settled();
 
         expect(mounted()).toEqual(['a', 'c', 'd', 'e']);
         dockview.dispose();
@@ -338,16 +345,58 @@ describe('LazyRendering: release', () => {
         }
     });
 
-    test('switching tabs never releases the panel being shown', () => {
+    test('switching tabs never releases the panel being shown', async () => {
         const dockview = create({ lazyRendering: { maxCached: 1 } });
         tabs(dockview, ['a', 'b']);
 
         show(dockview, 'b');
+        await settled();
         show(dockview, 'a');
+        await settled();
         show(dockview, 'b');
+        await settled();
 
         expect(created('b')).toBe(1);
         expect(mounted()).toEqual(['a', 'b']);
+        dockview.dispose();
+    });
+
+    test('switching tabs in a peeking edge group never releases the panel being shown', async () => {
+        const dockview = create({ lazyRendering: { maxCached: 1 } });
+        dockview.updateOptions({ autoHideEdgeGroups: true });
+        dockview.addPanel({ id: 'a', component: 'x' });
+        dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+        for (const id of ['x', 'y']) {
+            dockview.addPanel({
+                id,
+                component: 'x',
+                inactive: id !== 'x',
+                position: { referenceGroup: 'edge' },
+            });
+        }
+        dockview.autoHideEdgeGroup('left');
+        dockview.api.peekEdgeGroup('left', true);
+        const tab = (id: string) =>
+            Array.from(
+                dockview
+                    .getEdgeGroupPanel('left')
+                    ?.element.querySelectorAll('.dv-tab') ?? []
+            )[id === 'x' ? 0 : 1];
+        const released: string[] = [];
+        dockview
+            .getGroupPanel('y')
+            ?.api.onWillReleaseContent((e) => released.push(e.panel.id));
+
+        fireEvent.click(tab('y'));
+        await settled();
+        fireEvent.click(tab('x'));
+        await settled();
+        fireEvent.click(tab('y'));
+        await settled();
+
+        expect(dockview.getGroupPanel('y')?.api.isVisible).toBe(true);
+        expect(released).toEqual([]);
+        expect(created('y')).toBe(1);
         dockview.dispose();
     });
 
@@ -388,10 +437,11 @@ describe('LazyRendering: release', () => {
         }
     });
 
-    test('a panel created again gets the latest params', () => {
+    test('a panel created again gets the latest params', async () => {
         const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
         show(dockview, 'b');
+        await settled();
         expect(mounted()).toEqual(['b']);
 
         dockview.getGroupPanel('a')?.api.updateParameters({ v: 2 });
@@ -442,7 +492,7 @@ describe('LazyRendering: release', () => {
         }
     });
 
-    test('onWillReleaseContent fires while the content still exists', () => {
+    test('onWillReleaseContent fires while the content still exists', async () => {
         const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
         const disposedAtRelease: boolean[] = [];
@@ -451,6 +501,7 @@ describe('LazyRendering: release', () => {
         });
 
         show(dockview, 'b');
+        await settled();
 
         expect(disposedAtRelease).toEqual([false]);
         expect(parts[0].disposed).toBe(true);
@@ -481,7 +532,7 @@ describe('LazyRendering: release', () => {
         }
     });
 
-    test('making a hidden panel lazy applies the limits to it', () => {
+    test('making a hidden panel lazy applies the limits to it', async () => {
         jest.useFakeTimers();
         try {
             const dockview = create({
@@ -493,6 +544,7 @@ describe('LazyRendering: release', () => {
 
             dockview.getGroupPanel('b')?.api.setRenderer('lazy');
             dockview.getGroupPanel('c')?.api.setRenderer('lazy');
+            await settled();
             expect(mounted()).toEqual(['a', 'c']);
 
             jest.advanceTimersByTime(1000);
@@ -524,7 +576,7 @@ describe('LazyRendering: release', () => {
         }
     });
 
-    test('the limits count a panel in a collapsed edge group as hidden', () => {
+    test('the limits count a panel in a collapsed edge group as hidden', async () => {
         const dockview = create({ lazyRendering: { maxCached: 0 } });
         dockview.addPanel({ id: 'a', component: 'x' });
         const edge = dockview.addEdgeGroup('left', {
@@ -538,6 +590,7 @@ describe('LazyRendering: release', () => {
         });
 
         edge.collapse();
+        await settled();
         expect(mounted()).toEqual(['a']);
 
         edge.expand();
@@ -558,13 +611,14 @@ describe('LazyRendering: leaving lazy', () => {
         dockview.dispose();
     });
 
-    test("leaving lazy creates a released panel's content", () => {
+    test("leaving lazy creates a released panel's content", async () => {
         const dockview = create({
             defaultRenderer: 'onlyWhenVisible',
             lazyRendering: { maxCached: 0 },
         });
         dockview.addPanel({ id: 'a', component: 'x', renderer: 'lazy' });
         dockview.addPanel({ id: 'b', component: 'x' });
+        await settled();
         expect(mounted()).toEqual(['b']);
 
         dockview.getGroupPanel('a')?.api.setRenderer('onlyWhenVisible');
@@ -692,7 +746,7 @@ describe('LazyRendering: bookkeeping', () => {
 });
 
 describe('LazyRendering: app calls', () => {
-    test('content the app creates is kept and counted by the limits', () => {
+    test('content the app creates is kept and counted by the limits', async () => {
         const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
 
@@ -701,6 +755,7 @@ describe('LazyRendering: app calls', () => {
 
         show(dockview, 'b');
         show(dockview, 'a');
+        await settled();
 
         expect(mounted()).toEqual(['a']);
         dockview.dispose();
@@ -769,6 +824,30 @@ describe('LazyRendering: saved layouts', () => {
 
         expect(mounted()).toEqual(['a']);
         expect(dockview.getGroupPanel('b')?.api.isContentCreated).toBe(false);
+        dockview.dispose();
+    });
+
+    test('reuse never releases the panel the restored layout shows', async () => {
+        const dockview = create({ lazyRendering: { maxCached: 1 } });
+        tabs(dockview, ['a', 'b', 'c']);
+        show(dockview, 'b');
+        show(dockview, 'a');
+        await settled();
+        const json = dockview.toJSON();
+        const group = dockview.getGroupPanel('a')?.group.id;
+        const restored = Object.values(json.grid.root.data).find(
+            (node) => 'data' in node && node.data.id === group
+        );
+        if (!restored || !('data' in restored)) {
+            throw new Error('no group in layout');
+        }
+        restored.data.activeView = 'b';
+
+        dockview.fromJSON(json, { reuseExistingPanels: true });
+        await settled();
+
+        expect(dockview.getGroupPanel('b')?.api.isVisible).toBe(true);
+        expect(created('b')).toBe(1);
         dockview.dispose();
     });
 

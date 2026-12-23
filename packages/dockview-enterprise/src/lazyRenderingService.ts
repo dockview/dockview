@@ -34,6 +34,8 @@ export class LazyRenderingService implements IContentLifecycleService {
     private readonly disposable: CompositeDisposable;
     private hideCount = 0;
     private maxCached: number | undefined;
+    private enforceScheduled = false;
+    private isDisposed = false;
 
     constructor(private readonly host: ILazyRenderingHost) {
         this.maxCached = host.options.lazyRendering?.maxCached;
@@ -54,6 +56,7 @@ export class LazyRenderingService implements IContentLifecycleService {
     }
 
     dispose(): void {
+        this.isDisposed = true;
         for (const entry of this.entries.values()) {
             this.clearTimer(entry);
             entry.disposable.dispose();
@@ -147,7 +150,7 @@ export class LazyRenderingService implements IContentLifecycleService {
                 this.release(entry);
             }, ms);
         }
-        this.enforceMaxCached();
+        this.scheduleEnforceMaxCached();
     }
 
     /**
@@ -173,21 +176,35 @@ export class LazyRenderingService implements IContentLifecycleService {
         entry.pending = true;
     }
 
-    /**
-     * A tab switch reports its panels in tab order, so the panel being shown
-     * can still read as hidden while the one leaving is reported: it is
-     * already its visible group's active panel.
-     */
-    private isHidden(panel: IDockviewPanel): boolean {
-        const group = panel.api.group;
-        return (
-            !panel.api.isVisible &&
-            !(group.activePanel === panel && group.api.isVisible)
-        );
-    }
-
     private isReleasable(panel: IDockviewPanel): boolean {
         return panel.api.renderer === 'lazy' && panel.api.isContentCreated;
+    }
+
+    /**
+     * A tab switch, a restore or a peek reports the panel leaving before the
+     * one arriving, so a panel being shown can still read as hidden while
+     * the hides are reported. Counting once those reports are done sees
+     * where the panels ended up.
+     */
+    private scheduleEnforceMaxCached(): void {
+        if (this.enforceScheduled) {
+            return;
+        }
+        this.enforceScheduled = true;
+        void Promise.resolve().then(() => {
+            this.enforceScheduled = false;
+            if (this.isDisposed) {
+                return;
+            }
+            try {
+                this.enforceMaxCached();
+            } catch (err) {
+                console.error(
+                    'dockview: could not release the content of a hidden panel',
+                    err
+                );
+            }
+        });
     }
 
     private enforceMaxCached(): void {
@@ -198,7 +215,7 @@ export class LazyRenderingService implements IContentLifecycleService {
         const hidden = [...this.entries.values()]
             .filter(
                 (entry) =>
-                    this.isHidden(entry.panel) && this.isReleasable(entry.panel)
+                    !entry.panel.api.isVisible && this.isReleasable(entry.panel)
             )
             .sort((a, b) => a.lastHidden - b.lastHidden);
         for (const entry of hidden.slice(0, Math.max(0, hidden.length - max))) {
