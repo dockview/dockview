@@ -27,6 +27,7 @@ import { TabGroupColorPalette } from './tabGroupAccent';
 import { PopupService } from './components/popupService';
 import {
     DockviewComponentOptions,
+    EdgeGroupPinnedTabPosition,
     FloatingGroupDragContext,
     SmartGuidesOptions,
 } from './options';
@@ -447,6 +448,12 @@ export interface ISmartGuidesService extends IDisposable {
 
 // --- AutoHideEdgeGroup ---
 
+/** A title bar `height` px tall that a group shows above its content. */
+export interface EdgeGroupTitleBar {
+    readonly element: HTMLElement;
+    readonly height: number;
+}
+
 /**
  * The narrow surface the auto-hide service needs from the host
  * (`DockviewComponent`). Collapse/expand is delegated to the existing free
@@ -475,6 +482,14 @@ export interface IAutoHideEdgeGroupHost {
     /** Fires when a group's resolved auto-hide state changes at runtime
      *  (per-group `setAutoHide`), so a controller can dock/undock retroactively. */
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;
+    /** Where a pinned auto-hide edge group puts its tabs: the per-group
+     *  setting resolved against `edgeGroupPeek.pinnedTabPosition`. */
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition;
+    /** Fires when a group's own `pinnedTabPosition` changes (the runtime
+     *  setter or a layout restore). */
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel>;
     /** Fires after `updateOptions`, including a theme switch. */
     readonly onDidOptionsChange: Event<void>;
     /** The element the slide-out peek mounts on: the shell, which is also the
@@ -491,6 +506,14 @@ export interface IAutoHideEdgeGroupHost {
     setEdgeGroupPeekSize(
         group: DockviewGroupPanel,
         size: Size | undefined
+    ): void;
+    /** Mount a title bar above a pinned group's content; `undefined`
+     *  removes it. `skipLayout` leaves the content unsized, for a caller
+     *  that lays the group out next. */
+    setEdgeGroupTitleBar(
+        group: DockviewGroupPanel,
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
     ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a

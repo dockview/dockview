@@ -109,6 +109,32 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
+    test('fromJSON docks or undocks an edge group added before the restore', () => {
+        const d = make(false);
+        d.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        d.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge-left', direction: 'within' },
+        });
+        const edge = d.getEdgeGroup('left');
+        edge?.setAutoHide(true);
+        const docked = d.toJSON();
+        edge?.setAutoHide(false);
+        const plain = d.toJSON();
+        const isToolWindow = () =>
+            strip(d).classList.contains('dv-edge-tool-window');
+        expect(isToolWindow()).toBe(false);
+
+        d.fromJSON(docked);
+        expect(isToolWindow()).toBe(true);
+
+        d.fromJSON(plain);
+        expect(isToolWindow()).toBe(false);
+
+        d.dispose();
+    });
+
     test('a vetoed click does not peek', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);
