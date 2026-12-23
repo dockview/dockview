@@ -154,9 +154,9 @@ export class LazyRenderingService implements IContentLifecycleService {
     }
 
     /**
-     * A group `fromJSON` restores into a floating or popout window opens its
-     * panels before it is placed there, so behind a restored maximise its
-     * active panel reads as leaving the maximise until its location settles.
+     * A group `fromJSON` restores into a floating window opens its panels
+     * before it is placed there, so behind a restored maximise its active
+     * panel reads as leaving the maximise until its location settles.
      */
     private locationChanged(entry: Entry): void {
         if (
