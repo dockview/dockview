@@ -263,6 +263,10 @@ export class DockviewPanelApiImpl
 
     moveTo(options: DockviewPanelMoveParams): void {
         const at = resolvePanelPlacement(options);
+        // Without a target group the move is relative to the panel's own group.
+        // An edge group can't be split, so there the panel stays in it.
+        const canSplit =
+            options.group !== undefined || this.location.type !== 'edge';
 
         // Programmatic relocation: tag it `'api'` so the `'move'` layout
         // mutation reports the correct origin. User-gesture moves (DnD) drive
@@ -272,7 +276,7 @@ export class DockviewPanelApiImpl
                 from: { groupId: this._group.id, panelId: this.panel.id },
                 to: {
                     group: options.group ?? this._group,
-                    position: options.group
+                    position: canSplit
                         ? (options.position ?? 'center')
                         : 'center',
                     at,

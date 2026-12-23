@@ -1837,6 +1837,80 @@ describe('dockviewComponent', () => {
         dockview.dispose();
     });
 
+    test.each([
+        ['left', ['panel2', 'panel1', 'other']],
+        ['right', ['panel1', 'panel2', 'other']],
+        ['top', ['panel2', 'panel1', 'other']],
+        ['bottom', ['panel1', 'panel2', 'other']],
+    ] as const)(
+        'panel moveTo with only position %s splits its own group',
+        (position, expectedOrder) => {
+            const container = document.createElement('div');
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 1000);
+
+            const panel1 = dockview.addPanel({
+                id: 'panel1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel2',
+                component: 'default',
+            });
+            const other = dockview.addPanel({
+                id: 'other',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+
+            panel2.api.moveTo({ position });
+
+            expect(dockview.groups).toHaveLength(3);
+            expect(panel2.group).not.toBe(panel1.group);
+            expect(panel2.group.panels).toEqual([panel2]);
+            expect(dockview.activePanel).toBe(panel2);
+
+            // split next to its old group, not at the edge of the layout
+            const inDomOrder = [panel1, panel2, other].sort((a, b) =>
+                a.group.element.compareDocumentPosition(b.group.element) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+                    ? -1
+                    : 1
+            );
+            expect(inDomOrder.map((panel) => panel.id)).toEqual(expectedOrder);
+
+            dockview.dispose();
+        }
+    );
+
+    test('panel moveTo with only a position keeps the panel in its edge group', () => {
+        const container = document.createElement('div');
+        const dockview = new DockviewComponent(container, {
+            createComponent: (options) =>
+                new PanelContentPartTest(options.id, options.name),
+        });
+        dockview.layout(1000, 1000);
+        dockview.addEdgeGroup('left', { id: 'edge' });
+
+        const panels = ['panel1', 'panel2'].map((id) =>
+            dockview.addPanel({
+                id,
+                component: 'default',
+                position: { referenceGroup: 'edge' },
+            })
+        );
+
+        panels[0].api.moveTo({ position: 'right' });
+
+        expect(panels[0].group.id).toBe('edge');
+        expect(panels[0].group.panels).toHaveLength(2);
+
+        dockview.dispose();
+    });
+
     test('moveGroupOrPanel group move with skipSetActive should not activate group', () => {
         const container = document.createElement('div');
 
