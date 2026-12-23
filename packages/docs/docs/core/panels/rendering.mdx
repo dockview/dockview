@@ -258,6 +258,167 @@ class MyPanel implements IContentRenderer {
 
 Both hooks are optional. The framework wrappers (React, Vue, Angular) handle visibility internally; these hooks are primarily intended for JavaScript `IContentRenderer` implementations and for framework adapters that need to detach/reattach DOM (for example, the Angular adapter uses them to detach and reattach `TemplateRef` views).
 
+## Window visibility
+
+`api.isVisible` says whether the panel is shown in the layout. It stays `true` when the user minimises the browser window or switches to another browser tab. `api.isWindowVisible` covers that case: it is `false` while the window holding the panel is minimised or in a background tab. For a panel in a popout window, that is the popout window. It follows the panel into and out of popouts, and `api.onDidWindowVisibilityChange` fires when the value changes.
+
+Browsers differ on a window hidden behind other windows: some report it as hidden, others as visible.
+
+The panel is on screen when both are `true`. Use this to pause work such as polling while nobody can see it:
+
+<FrameworkSpecific framework='React'>
+```tsx title="Polling only while the panel is on screen"
+import { IDockviewPanelProps } from 'dockview-react';
+import * as React from 'react';
+
+function usePanelOnScreen(api: IDockviewPanelProps['api']): boolean {
+    const read = () => api.isVisible && api.isWindowVisible;
+    const [onScreen, setOnScreen] = React.useState(read);
+
+    React.useEffect(() => {
+        const update = () => setOnScreen(read());
+        const disposables = [
+            api.onDidVisibilityChange(update),
+            api.onDidWindowVisibilityChange(update),
+        ];
+        update();
+        return () => disposables.forEach((d) => d.dispose());
+    }, [api]);
+
+    return onScreen;
+}
+
+function Prices(props: IDockviewPanelProps) {
+    const onScreen = usePanelOnScreen(props.api);
+
+    React.useEffect(() => {
+        if (!onScreen) {
+            return;
+        }
+        const timer = setInterval(fetchPrices, 5000);
+        return () => clearInterval(timer);
+    }, [onScreen]);
+
+    return <div>...</div>;
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```vue title="Polling only while the panel is on screen"
+<script setup lang="ts">
+import { onUnmounted } from 'vue';
+import type { IDockviewPanelProps } from 'dockview-vue';
+
+const { params } = defineProps<{ params: IDockviewPanelProps }>();
+
+let timer: ReturnType<typeof setInterval> | undefined;
+
+const update = () => {
+    const onScreen = params.api.isVisible && params.api.isWindowVisible;
+    if (onScreen && !timer) {
+        timer = setInterval(fetchPrices, 5000);
+    } else if (!onScreen && timer) {
+        clearInterval(timer);
+        timer = undefined;
+    }
+};
+
+const disposables = [
+    params.api.onDidVisibilityChange(update),
+    params.api.onDidWindowVisibilityChange(update),
+];
+update();
+
+onUnmounted(() => {
+    disposables.forEach((d) => d.dispose());
+    clearInterval(timer);
+});
+</script>
+
+<template>
+    <div>...</div>
+</template>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```ts title="Polling only while the panel is on screen"
+import { Component, Input, OnInit, OnDestroy } from '@angular/core';
+import type { DockviewPanelApi } from 'dockview-angular';
+
+@Component({
+    selector: 'prices-panel',
+    template: `<div>...</div>`,
+})
+export class PricesPanel implements OnInit, OnDestroy {
+    @Input() api: DockviewPanelApi;
+
+    private timer?: ReturnType<typeof setInterval>;
+    private disposables: { dispose(): void }[] = [];
+
+    ngOnInit() {
+        const update = () => this.update();
+        this.disposables = [
+            this.api.onDidVisibilityChange(update),
+            this.api.onDidWindowVisibilityChange(update),
+        ];
+        update();
+    }
+
+    ngOnDestroy() {
+        this.disposables.forEach((d) => d.dispose());
+        clearInterval(this.timer);
+    }
+
+    private update() {
+        const onScreen = this.api.isVisible && this.api.isWindowVisible;
+        if (onScreen && !this.timer) {
+            this.timer = setInterval(fetchPrices, 5000);
+        } else if (!onScreen && this.timer) {
+            clearInterval(this.timer);
+            this.timer = undefined;
+        }
+    }
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
+```ts title="Polling only while the panel is on screen"
+class PricesPanel implements IContentRenderer {
+    readonly element = document.createElement('div');
+    private timer?: ReturnType<typeof setInterval>;
+    private disposables: { dispose(): void }[] = [];
+
+    init(parameters: GroupPanelPartInitParameters): void {
+        const { api } = parameters;
+        const update = () => {
+            const onScreen = api.isVisible && api.isWindowVisible;
+            if (onScreen && !this.timer) {
+                this.timer = setInterval(fetchPrices, 5000);
+            } else if (!onScreen && this.timer) {
+                clearInterval(this.timer);
+                this.timer = undefined;
+            }
+        };
+        this.disposables = [
+            api.onDidVisibilityChange(update),
+            api.onDidWindowVisibilityChange(update),
+        ];
+        update();
+    }
+
+    dispose(): void {
+        this.disposables.forEach((d) => d.dispose());
+        clearInterval(this.timer);
+    }
+}
+```
+</FrameworkSpecific>
+
+Window visibility does not change `isVisible` or the render mode, so switching browser tabs never releases a panel's content.
+
 ## Deferring and releasing content
 
 By default a panel's component is created as soon as the panel is added. The `deferContent` option lets you choose, panel by panel, to leave it uncreated until you call `panel.api.createContent()`. It is called once for each panel as it is added or restored, before its component is created.

@@ -335,6 +335,7 @@ VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
 WillReleaseContentEvent
+WindowVisibilityEvent
 applyTabGroupAccent
 clearRegisteredModules
 createCloseButton

@@ -10988,6 +10988,9 @@ describe('dockviewComponent', () => {
                         body: document.createElement('body'),
                         createElement: (tag: string) =>
                             document.createElement(tag),
+                        visibilityState: 'visible',
+                        addEventListener: jest.fn(),
+                        removeEventListener: jest.fn(),
                     }),
                     focus: jest.fn(),
                     requestAnimationFrame: (cb: FrameRequestCallback) =>

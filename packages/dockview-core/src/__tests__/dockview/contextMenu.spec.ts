@@ -2598,3 +2598,178 @@ describe('the free package serves context menus', () => {
         }
     });
 });
+
+describe('tab context menu and Enter on the focused tab', () => {
+    class TestPanel {
+        element = document.createElement('div');
+        init(): void {
+            // noop
+        }
+        layout(): void {
+            // noop
+        }
+        dispose(): void {
+            // noop
+        }
+    }
+
+    function present<T>(value: T | null | undefined): T {
+        if (value === null || value === undefined) {
+            throw new Error('expected a value');
+        }
+        return value;
+    }
+
+    test('Enter on the tab the menu was opened from activates it and closes the menu', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+            getTabContextMenuItems: () => ['close'],
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        const p2 = dockview.addPanel({ id: 'p2', component: 'default' });
+        const p1 = present(dockview.getGroupPanel('p1'));
+
+        const tab = present(
+            dockview.element.querySelector<HTMLElement>(
+                '.dv-tab[aria-label="p1"]'
+            )
+        );
+        tab.focus();
+        fireEvent.contextMenu(tab);
+        expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+        expect(p2.api.isActive).toBe(true);
+
+        const enter = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            bubbles: true,
+            cancelable: true,
+        });
+        tab.dispatchEvent(enter);
+
+        expect(p1.api.isActive).toBe(true);
+        expect(document.querySelector('.dv-context-menu')).toBeNull();
+
+        dockview.dispose();
+        container.remove();
+    });
+
+    test('Space on a tab is default-prevented and Enter is not', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+        const tab = present(
+            dockview.element.querySelector<HTMLElement>(
+                '.dv-tab[aria-label="p1"]'
+            )
+        );
+
+        expect(fireEvent.keyDown(tab, { key: ' ' })).toBe(false);
+        expect(fireEvent.keyDown(tab, { key: 'Enter' })).toBe(true);
+
+        dockview.dispose();
+        container.remove();
+    });
+
+    test('a touch long-press on the close button opens the menu and the release click keeps the tab', () => {
+        jest.useFakeTimers();
+        try {
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const dockview = new DockviewComponent(container, {
+                createComponent: () => new TestPanel(),
+                getTabContextMenuItems: () => ['close'],
+            });
+            dockview.layout(1000, 600);
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            const closeButton = present(
+                dockview.element.querySelector<HTMLElement>(
+                    '.dv-tab[aria-label="p1"] .dv-default-tab-action'
+                )
+            );
+
+            fireEvent.pointerDown(closeButton, {
+                pointerId: 1,
+                pointerType: 'touch',
+                bubbles: true,
+                cancelable: true,
+            });
+            jest.advanceTimersByTime(500);
+            expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+
+            fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
+            fireEvent.click(closeButton);
+            expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
+            // let the one-shot contextmenu guard expire before the next test
+            jest.advanceTimersByTime(500);
+
+            dockview.dispose();
+            container.remove();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    test('in a dock inside a shadow root, a custom tab vetoes the long-press menu from its content', () => {
+        jest.useFakeTimers();
+        try {
+            const shadowHost = document.createElement('div');
+            document.body.appendChild(shadowHost);
+            const shadow = shadowHost.attachShadow({ mode: 'open' });
+            const container = document.createElement('div');
+            shadow.appendChild(container);
+            const dockview = new DockviewComponent(container, {
+                createComponent: () => new TestPanel(),
+                getTabContextMenuItems: () => ['close'],
+                createTabComponent: () => {
+                    const element = document.createElement('span');
+                    element.addEventListener('contextmenu', (e) =>
+                        e.preventDefault()
+                    );
+                    return {
+                        element,
+                        init: () => {
+                            // noop
+                        },
+                    };
+                },
+            });
+            dockview.layout(1000, 600);
+            dockview.addPanel({
+                id: 'p1',
+                component: 'default',
+                tabComponent: 'custom',
+            });
+            const show = jest.spyOn(
+                present(dockview.contextMenuService),
+                'show'
+            );
+            const inner = present(
+                dockview.element.querySelector<HTMLElement>('.dv-tab span')
+            );
+
+            fireEvent.pointerDown(inner, {
+                pointerId: 1,
+                pointerType: 'touch',
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+            });
+            jest.advanceTimersByTime(500);
+            expect(show).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(500);
+
+            dockview.dispose();
+            shadowHost.remove();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});

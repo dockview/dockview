@@ -4,6 +4,8 @@ import type {
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
+    isEditableEvent,
+    isTabKeyTarget,
     matchesBinding,
     readKeyboardNavigation,
 } from '../keyboardShared';
@@ -315,5 +317,112 @@ describe('keyboardShared', () => {
 
             disposable.dispose();
         });
+    });
+});
+
+describe('isEditableEvent', () => {
+    /** Reads the helper from a document listener, during dispatch. */
+    function editable(el: Element): boolean {
+        let result: boolean | undefined;
+        const listener = (e: Event) => {
+            result = isEditableEvent(e);
+        };
+        document.addEventListener('keydown', listener);
+        el.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'a',
+                bubbles: true,
+                composed: true,
+            })
+        );
+        document.removeEventListener('keydown', listener);
+        if (result === undefined) {
+            throw new Error('keydown did not reach the document');
+        }
+        return result;
+    }
+
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    test('text inputs, textareas, selects and contenteditable count', () => {
+        const text = document.createElement('input');
+        const textarea = document.createElement('textarea');
+        const select = document.createElement('select');
+        const region = document.createElement('div');
+        region.setAttribute('contenteditable', 'true');
+        const inner = document.createElement('span');
+        region.appendChild(inner);
+        document.body.append(text, textarea, select, region);
+
+        expect(editable(text)).toBe(true);
+        expect(editable(textarea)).toBe(true);
+        expect(editable(select)).toBe(true);
+        expect(editable(inner)).toBe(true);
+    });
+
+    test('non-text inputs, buttons and contenteditable="false" do not', () => {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        const button = document.createElement('button');
+        const off = document.createElement('div');
+        off.setAttribute('contenteditable', 'false');
+        document.body.append(checkbox, button, off);
+
+        expect(editable(checkbox)).toBe(false);
+        expect(editable(button)).toBe(false);
+        expect(editable(off)).toBe(false);
+    });
+
+    test('reads a field inside an open shadow root', () => {
+        const host = document.createElement('div');
+        const shadow = host.attachShadow({ mode: 'open' });
+        const input = document.createElement('input');
+        shadow.appendChild(input);
+        document.body.appendChild(host);
+
+        expect(editable(input)).toBe(true);
+    });
+});
+
+describe('isTabKeyTarget', () => {
+    function targetIsTab(el: Element): boolean {
+        let result: boolean | undefined;
+        const listener = (e: Event) => {
+            result = isTabKeyTarget(e);
+        };
+        document.addEventListener('keydown', listener);
+        el.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+        );
+        document.removeEventListener('keydown', listener);
+        if (result === undefined) {
+            throw new Error('keydown did not reach the document');
+        }
+        return result;
+    }
+
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    test('holds for a key pressed on the tab element itself', () => {
+        const tab = document.createElement('div');
+        tab.className = 'dv-tab';
+        document.body.appendChild(tab);
+        expect(targetIsTab(tab)).toBe(true);
+    });
+
+    test('does not hold for a control inside a tab, or a non-tab', () => {
+        const tab = document.createElement('div');
+        tab.className = 'dv-tab';
+        const input = document.createElement('input');
+        tab.appendChild(input);
+        const other = document.createElement('div');
+        document.body.append(tab, other);
+
+        expect(targetIsTab(input)).toBe(false);
+        expect(targetIsTab(other)).toBe(false);
     });
 });
