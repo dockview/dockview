@@ -2216,6 +2216,8 @@ export class DockviewComponent
             getGridLocation(group.element),
             true
         );
+        // the window's layout is serialized, so this is a layout change
+        this._bufferOnDidLayoutChange.fire('geometry');
     }
 
     /**

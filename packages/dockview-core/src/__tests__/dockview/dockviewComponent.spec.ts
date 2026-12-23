@@ -13285,6 +13285,56 @@ describe('dockviewComponent', () => {
                     dockview.dispose();
                 });
             });
+
+            describe('showing it fires onDidLayoutChange', () => {
+                const flush = () =>
+                    new Promise((resolve) => setTimeout(resolve, 0));
+
+                test("in a floating window's layout", async () => {
+                    const { dockview, api, panel2, panel3 } = setup();
+                    api.addFloatingGroup(panel3.group);
+                    panel2.group.api.moveTo({
+                        group: panel3.group,
+                        position: 'right',
+                    });
+                    await flush();
+                    const before = JSON.stringify(dockview.toJSON());
+                    const reasons: string[][] = [];
+                    dockview.onDidLayoutChange((e) =>
+                        reasons.push([...e.reasons])
+                    );
+
+                    panel2.group.api.setVisible(true);
+                    await flush();
+
+                    expect(JSON.stringify(dockview.toJSON())).not.toBe(before);
+                    expect(reasons).toEqual([['geometry']]);
+                    dockview.dispose();
+                });
+
+                test("in a popout window's layout", async () => {
+                    window.open = () => setupMockWindow();
+                    const { dockview, api, panel2, panel3 } = setup();
+                    await api.addPopoutGroup(panel3.group);
+                    panel2.group.api.moveTo({
+                        group: api.getPanel('panel3')!.group,
+                        position: 'right',
+                    });
+                    await flush();
+                    const before = JSON.stringify(dockview.toJSON());
+                    const reasons: string[][] = [];
+                    dockview.onDidLayoutChange((e) =>
+                        reasons.push([...e.reasons])
+                    );
+
+                    panel2.group.api.setVisible(true);
+                    await flush();
+
+                    expect(JSON.stringify(dockview.toJSON())).not.toBe(before);
+                    expect(reasons).toEqual([['geometry']]);
+                    dockview.dispose();
+                });
+            });
         });
 
         test('setVisible on popout group should have no effect', async () => {
