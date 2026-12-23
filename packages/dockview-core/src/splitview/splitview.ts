@@ -222,6 +222,12 @@ export class Splitview {
     private readonly _pendingSizes = new Map<ViewItem, number>();
     /** A pending size detached by a `skipLayout` removal, for the re-add. */
     private _detachedPendingSize: number | undefined = undefined;
+    /**
+     * The held sizes a sash drag dropped when it first moved, put back if
+     * it ends where it started or is cancelled. Sizes dropped on purpose
+     * meanwhile are dropped from here too.
+     */
+    private _heldBeforeDrag: Map<ViewItem, number> | undefined = undefined;
     private _proportionalLayout: boolean;
     private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
@@ -550,7 +556,7 @@ export class Splitview {
         const viewItem = this.viewItems[index];
 
         if (!visible) {
-            this._pendingSizes.delete(viewItem);
+            this.dropHeld(viewItem);
         }
 
         viewItem.setVisible(visible, viewItem.size);
@@ -754,9 +760,10 @@ export class Splitview {
                 // a drag that moves a sash replaces the held sizes with the
                 // sizes shown; a click or a cancelled drag keeps them, unless
                 // a size was asked for meanwhile
-                let heldBeforeDrag: Map<ViewItem, number> | undefined;
                 const restoreHeld = () => {
-                    for (const [item, size] of heldBeforeDrag ?? []) {
+                    const held = this._heldBeforeDrag ?? new Map();
+                    this._heldBeforeDrag = undefined;
+                    for (const [item, size] of held) {
                         if (
                             this.viewItems.includes(item) &&
                             !this._pendingSizes.has(item)
@@ -874,7 +881,7 @@ export class Splitview {
                 // release lays out every view, and so does a frame that snaps
                 // a view, which moves a gap without changing any size.
                 const applyDelta = (delta: number, onlyChanged: boolean) => {
-                    heldBeforeDrag ??= new Map(this._pendingSizes);
+                    this._heldBeforeDrag ??= new Map(this._pendingSizes);
                     this._pendingSizes.clear();
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
@@ -965,6 +972,7 @@ export class Splitview {
                         restoreHeld();
                         return;
                     }
+                    this._heldBeforeDrag = undefined;
                     // a drag that resized something is not the first tap of
                     // a double tap
                     this._lastSashTap = undefined;
@@ -1226,6 +1234,7 @@ export class Splitview {
     distributeViewSizes(): void {
         // an even share replaces any size asked for earlier
         this._pendingSizes.clear();
+        this._heldBeforeDrag?.clear();
 
         const flexibleViewItems: ViewItem[] = [];
         let flexibleSize = 0;
@@ -1642,8 +1651,14 @@ export class Splitview {
                 clamp(size, item.minimumSize, item.maximumSize)
             );
         } else {
-            this._pendingSizes.delete(item);
+            this.dropHeld(item);
         }
+    }
+
+    /** Drops the size held for `item`, during a sash drag too. */
+    private dropHeld(item: ViewItem): void {
+        this._pendingSizes.delete(item);
+        this._heldBeforeDrag?.delete(item);
     }
 
     /**
