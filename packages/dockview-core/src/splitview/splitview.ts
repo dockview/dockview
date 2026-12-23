@@ -9,6 +9,7 @@ import {
     toggleClass,
     disableIframePointEvents,
     disableTextSelection,
+    DoubleTapTracker,
 } from '../dom';
 import { Event, Emitter } from '../events';
 import { pushToStart, pushToEnd, firstIndex } from '../array';
@@ -70,12 +71,6 @@ export interface SplitViewOptions {
  */
 export interface SashSettings {
     disableSashDoubleClick: boolean;
-    /**
-     * A double-click looks past fixed-size views (as well as hidden ones) for
-     * the views it evens, instead of doing nothing. A paneview sets it, so a
-     * collapsed pane between two expanded ones doesn't block the double-click.
-     */
-    skipFixedSashNeighbours?: boolean;
 }
 
 export enum LayoutPriority {
@@ -121,6 +116,10 @@ function setSashPosition(sash: ISashItem, left: string, top: string): void {
 interface ISashDragSnapState {
     readonly index: number;
     readonly limitDelta: number;
+    /**
+     * The size the view keeps while snapped shut: its size at the start, or
+     * the size it kept if it started hidden.
+     */
     readonly size: number;
 }
 
@@ -188,11 +187,6 @@ export interface ISplitViewDescriptor {
     }[];
 }
 
-/** Two taps on a sash at most this many ms apart make a double tap. */
-const DOUBLE_TAP_TIME = 300;
-/** Two taps on a sash at most this many px apart make a double tap. */
-const DOUBLE_TAP_DISTANCE = 10;
-
 /** The size a view takes on screen: its size, or 0 while it is hidden. */
 function shownSize(item: ViewItem): number {
     return item.visible ? item.size : 0;
@@ -234,13 +228,9 @@ export class Splitview {
     private _endSnappingEnabled = true;
     private _disabled = false;
     private readonly _sashSettings: SashSettings;
-    /**
-     * The last touch or pen tap on a sash, to detect a double tap from two
-     * `pointerdown`s: mobile Safari doesn't reliably fire `dblclick`.
-     */
-    private _lastSashTap:
-        | { sash: HTMLElement; time: number; x: number; y: number }
-        | undefined;
+    private readonly _skipFixedSashNeighbours: boolean;
+    /** Touch and pen taps on the sashes, for double taps. */
+    private readonly _sashTaps = new DoubleTapTracker();
     /**
      * The sash drag in progress, if any: `end` finishes it as a release
      * does, `stop` drops it where it is (on dispose).
@@ -464,13 +454,17 @@ export class Splitview {
     }
 
     /**
+     * @param options `skipFixedSashNeighbours` makes a double-click look past
+     * fixed-size views (as well as hidden ones) for the views it evens,
+     * instead of doing nothing. A paneview sets it, so a collapsed pane
+     * between two expanded ones doesn't block the double-click.
      * @param sashSettings a settings object to read by reference, shared
      * with other splitviews; without one the splitview keeps its own, from
      * `options`
      */
     constructor(
         private readonly container: HTMLElement,
-        options: SplitViewOptions,
+        options: SplitViewOptions & { skipFixedSashNeighbours?: boolean },
         sashSettings?: SashSettings
     ) {
         this._orientation = options.orientation ?? Orientation.VERTICAL;
@@ -480,6 +474,7 @@ export class Splitview {
         this._sashSettings = sashSettings ?? {
             disableSashDoubleClick: !!options.disableSashDoubleClick,
         };
+        this._skipFixedSashNeighbours = !!options.skipFixedSashNeighbours;
 
         this._proportionalLayout =
             options.proportionalLayout === undefined
@@ -751,7 +746,7 @@ export class Splitview {
                 // that can't (double-click off, locked, nothing to even)
                 // is an ordinary press, so the drag still starts.
                 if (
-                    this.isSashDoubleTap(sash, event) &&
+                    this._sashTaps.tap(sash, event) &&
                     this.onSashDoubleClick(sash, event.shiftKey)
                 ) {
                     return;
@@ -787,7 +782,8 @@ export class Splitview {
                     this._orientation === Orientation.HORIZONTAL
                         ? event.clientX
                         : event.clientY;
-                // only the pointer that started the drag can cancel it
+                // only the pointer that started the drag moves, ends or
+                // cancels it
                 const pointerId = event.pointerId;
 
                 const sashIndex = firstIndex(
@@ -797,11 +793,15 @@ export class Splitview {
 
                 //
                 const sizes = this.viewItems.map((x) => x.size);
-                // restored if the drag is cancelled
-                const visibleAtStart = this.viewItems.map((x) => x.visible);
+                // restored if the drag is cancelled; set only for the views
+                // hidden at the start
                 const cachedSizesAtStart = this.viewItems.map(
                     (x) => x.cachedVisibleSize
                 );
+                // a layout mid-drag (a view's constraints changing, an API
+                // call) may save the mid-drag sizes as the proportions
+                const proportionsAtStart = this._proportions;
+                const hiddenProportionsAtStart = this._hiddenProportions;
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -851,7 +851,9 @@ export class Splitview {
                         limitDelta: snappedViewItem.visible
                             ? minDelta - halfSize
                             : minDelta + halfSize,
-                        size: snappedViewItem.size,
+                        size:
+                            snappedViewItem.cachedVisibleSize ??
+                            snappedViewItem.size,
                     };
                 }
 
@@ -866,7 +868,9 @@ export class Splitview {
                         limitDelta: snappedViewItem.visible
                             ? maxDelta + halfSize
                             : maxDelta - halfSize,
-                        size: snappedViewItem.size,
+                        size:
+                            snappedViewItem.cachedVisibleSize ??
+                            snappedViewItem.size,
                     };
                 }
 
@@ -923,6 +927,9 @@ export class Splitview {
                 const onFrame = () => flush(true);
 
                 const onPointerMove = (event: PointerEvent) => {
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
                     const current =
                         this._orientation === Orientation.HORIZONTAL
                             ? event.clientX
@@ -946,7 +953,7 @@ export class Splitview {
                     selection.release();
 
                     doc.removeEventListener('pointermove', onPointerMove);
-                    doc.removeEventListener('pointerup', end);
+                    doc.removeEventListener('pointerup', onPointerUp);
                     doc.removeEventListener('pointercancel', onPointerCancel);
                     doc.removeEventListener('contextmenu', end);
                     doc.removeEventListener('keydown', onKeyDown, true);
@@ -978,7 +985,7 @@ export class Splitview {
                     this._heldBeforeDrag = undefined;
                     // a drag that resized something is not the first tap of
                     // a double tap
-                    this._lastSashTap = undefined;
+                    this._sashTaps.reset();
 
                     this.saveProportions();
                     this._onDidSashEnd.fire(undefined);
@@ -1000,25 +1007,50 @@ export class Splitview {
                     const moved = this.viewItems.some(
                         (item, i) =>
                             item.size !== sizes[i] ||
-                            item.visible !== visibleAtStart[i]
+                            item.cachedVisibleSize !== cachedSizesAtStart[i]
                     );
                     if (!moved) {
                         return;
                     }
-                    this._lastSashTap = undefined;
+                    this._sashTaps.reset();
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
-                        if (visibleAtStart[i]) {
+                        const cachedSize = cachedSizesAtStart[i];
+                        if (cachedSize === undefined) {
                             item.setVisible(true);
                             item.size = sizes[i];
                         } else {
-                            item.setVisible(false, cachedSizesAtStart[i]);
+                            item.setVisible(false, cachedSize);
+                            // showing and hiding it mid-drag through the
+                            // API replaces the size it keeps
+                            item.setCachedVisibleSize(cachedSize);
                         }
                     }
-                    // in case the splitview was resized during the drag
+
+                    // Laying out by the start proportions fits the start
+                    // layout to the splitview, which may have been resized
+                    // during the drag. Not through `layout`, which would
+                    // apply and drop any held sizes.
+                    if (this._proportionalLayout) {
+                        this._proportions = proportionsAtStart;
+                        this._hiddenProportions = hiddenProportionsAtStart;
+                        if (proportionsAtStart) {
+                            this.layoutProportionally(
+                                proportionsAtStart,
+                                this.layoutSize
+                            );
+                        }
+                    }
                     this.distributeEmptySpace();
                     this.layoutViews();
+                };
+
+                const onPointerUp = (event: PointerEvent) => {
+                    if (event.pointerId !== pointerId) {
+                        return;
+                    }
+                    end();
                 };
 
                 const onPointerCancel = (event: PointerEvent) => {
@@ -1041,7 +1073,7 @@ export class Splitview {
                 this._sashDrag = { end, stop };
 
                 doc.addEventListener('pointermove', onPointerMove);
-                doc.addEventListener('pointerup', end);
+                doc.addEventListener('pointerup', onPointerUp);
                 doc.addEventListener('pointercancel', onPointerCancel);
                 doc.addEventListener('contextmenu', end);
                 doc.addEventListener('keydown', onKeyDown, true);
@@ -1059,9 +1091,7 @@ export class Splitview {
                 disposable: () => {
                     sash.removeEventListener('pointerdown', onPointerStart);
                     sash.removeEventListener('dblclick', onDoubleClick);
-                    if (this._lastSashTap?.sash === sash) {
-                        this._lastSashTap = undefined;
-                    }
+                    this._sashTaps.reset(sash);
                     sash.remove();
                 },
             };
@@ -1109,7 +1139,7 @@ export class Splitview {
 
         const isFlexible = (item: ViewItem) =>
             item.maximumSize - item.minimumSize > 0;
-        const isNeighbour = this._sashSettings.skipFixedSashNeighbours
+        const isNeighbour = this._skipFixedSashNeighbours
             ? (item: ViewItem) => item.visible && isFlexible(item)
             : (item: ViewItem) => item.visible;
 
@@ -1200,38 +1230,6 @@ export class Splitview {
         return this.evenSashNeighbours(
             firstIndex(this.sashes, (s) => s.container === sash)
         );
-    }
-
-    /**
-     * Whether this `pointerdown` is the second tap of a touch or pen double
-     * tap on `sash`: within {@link DOUBLE_TAP_TIME} ms and
-     * {@link DOUBLE_TAP_DISTANCE} px of the first. A mouse double-click comes
-     * through `dblclick` instead.
-     */
-    private isSashDoubleTap(sash: HTMLElement, event: PointerEvent): boolean {
-        if (event.pointerType !== 'touch' && event.pointerType !== 'pen') {
-            return false;
-        }
-
-        const tap = {
-            sash,
-            time: performance.now(),
-            x: event.clientX,
-            y: event.clientY,
-        };
-        const last = this._lastSashTap;
-
-        if (
-            last?.sash === sash &&
-            tap.time - last.time <= DOUBLE_TAP_TIME &&
-            Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE
-        ) {
-            this._lastSashTap = undefined;
-            return true;
-        }
-
-        this._lastSashTap = tap;
-        return false;
     }
 
     distributeViewSizes(): void {
