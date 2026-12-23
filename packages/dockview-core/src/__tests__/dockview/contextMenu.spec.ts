@@ -601,6 +601,75 @@ describe('ContextMenuController', () => {
         });
     });
 
+    describe('close items close the active panel last', () => {
+        function closeOrder(
+            item: 'closeOthers' | 'closeLeft' | 'closeRight',
+            target: number,
+            active: number
+        ): string[] {
+            const closed: string[] = [];
+            const panels = ['p1', 'p2', 'p3', 'p4'].map((id) =>
+                makePanel(jest.fn(() => closed.push(id)))
+            );
+            const group = makeGroup(panels);
+            Object.assign(group, { activePanel: panels[active] });
+
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest.fn().mockReturnValue([item]),
+            });
+            new ContextMenuController(accessor).show(
+                panels[target],
+                group,
+                new MouseEvent('contextmenu')
+            );
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            fireEvent.click(menuEl.querySelector('.dv-context-menu-item')!);
+            return closed;
+        }
+
+        test('closeOthers', () => {
+            expect(closeOrder('closeOthers', 0, 2)).toEqual(['p2', 'p4', 'p3']);
+        });
+
+        test('closeLeft', () => {
+            expect(closeOrder('closeLeft', 3, 1)).toEqual(['p1', 'p3', 'p2']);
+        });
+
+        test('closeRight', () => {
+            expect(closeOrder('closeRight', 0, 1)).toEqual(['p3', 'p4', 'p2']);
+        });
+
+        test("the tab group chip's Close All", () => {
+            const closed: string[] = [];
+            const panels = ['p1', 'p2', 'p3', 'p4'].map((id) =>
+                fromPartial<IDockviewPanel>({
+                    id,
+                    api: { close: jest.fn(() => closed.push(id)) },
+                })
+            );
+            const group = makeGroup(panels);
+            Object.assign(group, { activePanel: panels[1] });
+            const tabGroup = fromPartial<ITabGroup>({
+                containsPanel: (id: string) => id !== 'p4',
+            });
+
+            const { accessor, openPopover } = makeAccessor({
+                getTabGroupChipContextMenuItems: jest
+                    .fn()
+                    .mockReturnValue(['close']),
+            });
+            new ContextMenuController(accessor).showForChip(
+                tabGroup,
+                group,
+                new MouseEvent('contextmenu')
+            );
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            fireEvent.click(menuEl.querySelector('.dv-context-menu-item')!);
+
+            expect(closed).toEqual(['p1', 'p3', 'p2']);
+        });
+    });
+
     describe("built-in 'closeAll' item", () => {
         test('closes the active panel last', () => {
             const closed: string[] = [];
