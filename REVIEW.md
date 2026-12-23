@@ -95,7 +95,11 @@ no test pins.
 
 Read the code before the PR description, then check that the description
 matches it: every change to the contract with apps is described, and nothing
-is described that isn't in the code.
+is described that isn't in the code. A change to what users see (styles,
+themes, layout, or the DOM a theme targets) has screenshots of it inline in
+the description, before and after or one per case it changes (each theme,
+edge or position it affects), taken at the PR's head. Missing or out of date
+screenshots are a description finding.
 
 ## Do not report
 
