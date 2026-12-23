@@ -6,6 +6,7 @@ import {
     Orientation,
     Splitview,
 } from '../../splitview/splitview';
+import { mockAnimationFrames } from '../__test_utils__/animationFrames';
 
 class TestView implements IView {
     readonly element = document.createElement('div');
@@ -35,31 +36,6 @@ class TestView implements IView {
     dispose(): void {
         // noop
     }
-}
-
-/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
-function mockAnimationFrames() {
-    let callbacks = new Map<number, FrameRequestCallback>();
-    let next = 1;
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-        const id = next++;
-        callbacks.set(id, cb);
-        return id;
-    });
-    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
-        callbacks.delete(id);
-    });
-    return {
-        flush: () => {
-            const run = callbacks;
-            callbacks = new Map();
-            for (const cb of run.values()) {
-                cb(performance.now());
-            }
-            return run.size;
-        },
-        pending: () => callbacks.size,
-    };
 }
 
 function horizontal(

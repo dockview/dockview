@@ -1,5 +1,9 @@
-/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
+/**
+ * Queues `requestAnimationFrame` callbacks until the test flushes them.
+ * Restore with `jest.restoreAllMocks()`.
+ */
 export function mockAnimationFrames(): {
+    /** Runs the queued callbacks; returns how many ran. */
     flush: () => number;
     pending: () => number;
 } {

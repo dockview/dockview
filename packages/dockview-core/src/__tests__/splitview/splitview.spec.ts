@@ -9,6 +9,7 @@ import {
 } from '../../splitview/splitview';
 import { fireEvent } from '@testing-library/dom';
 import { mockAnimationFrames } from '../__test_utils__/animationFrames';
+
 class Testview implements IView {
     private _element: HTMLElement = document.createElement('div');
     private _size = 0;
