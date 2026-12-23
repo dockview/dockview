@@ -446,8 +446,14 @@ class EdgeGroupController extends CompositeDisposable {
             return;
         }
         this._docked = undefined;
-        this.host.setEdgeGroupTitleBar(this.group, undefined);
-        // Restore the strip's edge orientation (left/right/top/bottom).
+        // Restore the strip's edge orientation (left/right/top/bottom). As on
+        // setup, when the tabs move the move lays the panel out, so removing
+        // the bar skips its layout.
+        const tabsMove =
+            this.group.api.getHeaderPosition() !== this._stripHeaderPosition;
+        this.host.setEdgeGroupTitleBar(this.group, undefined, {
+            skipLayout: tabsMove,
+        });
         this.group.api.setHeaderPosition(this._stripHeaderPosition);
     }
 

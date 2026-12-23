@@ -443,4 +443,26 @@ describe('pinned tab position of auto-hide edge groups', () => {
         }
         dockview.dispose();
     });
+
+    test('turning auto-hide off lays the panel out only at its final size', () => {
+        const dockview = make();
+        const group = addEdge(dockview, 'left');
+        // the tabs move from a 30px row at the bottom back to a 30px rail
+        const header = group?.element.querySelector(
+            '.dv-tabs-and-actions-container'
+        );
+        if (!header) {
+            throw new Error('no header');
+        }
+        Object.defineProperty(header, 'offsetWidth', { value: 30 });
+        Object.defineProperty(header, 'offsetHeight', { value: 30 });
+        dockview.pinEdgeGroup('left');
+        const renderer = renderers.get('p-left');
+        renderer?.sizes.splice(0);
+
+        group?.api.setAutoHide(false);
+
+        expect(renderer?.sizes).toEqual([{ width: 170, height: 1000 }]);
+        dockview.dispose();
+    });
 });
