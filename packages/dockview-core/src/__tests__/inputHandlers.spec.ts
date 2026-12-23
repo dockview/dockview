@@ -247,6 +247,15 @@ function closingTab(scene: Scene): HTMLElement {
     return tab(present(scene.dockview), 'p2');
 }
 
+/** A long-press opens its menu through a `contextmenu` the host can veto. */
+const LONG_PRESS_POINTERDOWN = {
+    event: 'pointerdown',
+    expect: {
+        byDesign:
+            "a cancelled pointerdown is not a veto: the tab's close button prevents it only to keep focus (longPress.ts); contextmenu is the documented veto (tabs.mdx)",
+    },
+};
+
 const NOT_KEYBOARD = {
     na: 'a pointer gesture; text field focus applies to keys',
 };
@@ -420,15 +429,7 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
-        otherVetoes: [
-            {
-                event: 'pointerdown',
-                expect: {
-                    byDesign:
-                        "a cancelled pointerdown is not a veto: the tab's close button prevents it only to keep focus (longPress.ts); contextmenu is the documented veto (tabs.mdx)",
-                },
-            },
-        ],
+        otherVetoes: [LONG_PRESS_POINTERDOWN],
         editable: NOT_KEYBOARD,
         locked: {
             byDesign:
@@ -818,6 +819,75 @@ const ROWS: Row[] = [
             };
         },
         veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab group chip touch long-press menu',
+        event: 'pointerdown',
+        vetoEvent: 'contextmenu',
+        setup(): Scene {
+            useFakeTimers();
+            const { dockview, group } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['collapse'],
+            });
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    touchLongPress(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.dv-tab-group-chip'
+                            )
+                        )
+                    ),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        otherVetoes: [LONG_PRESS_POINTERDOWN],
+        editable: NOT_KEYBOARD,
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'custom tab group chip touch long-press menu',
+        event: 'pointerdown',
+        vetoEvent: 'contextmenu',
+        setup(): Scene {
+            useFakeTimers();
+            const { dockview, group } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['collapse'],
+                createTabGroupChipComponent: () => {
+                    const element = document.createElement('div');
+                    element.className = 'custom-chip';
+                    return { element, init: () => {}, dispose: () => {} };
+                },
+            });
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    touchLongPress(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.custom-chip'
+                            )
+                        )
+                    ),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        otherVetoes: [LONG_PRESS_POINTERDOWN],
         editable: NOT_KEYBOARD,
         locked: {
             byDesign:
@@ -1306,12 +1376,22 @@ const IN_GESTURE = out(
     'listens only while a gesture an inventoried row started is in progress'
 );
 
-/** Every input event name in core's source, by file and event. */
+/**
+ * Every input event name and input helper call in core's source, by file and
+ * event or helper.
+ */
 const NOT_A_LISTENER = out('not a listener');
 const KEEPS_FOCUS = out('only calls preventDefault() to keep focus');
 const FOCUS_TRACKING = out('focus tracking; focus events cannot be cancelled');
 const STOPS_PROPAGATION = out('only stops propagation');
+const FOCUS_OUT = out(
+    'focus-out dismissal; the createDismissableLayer( call sites that turn it on carry its rows'
+);
 const FORWARDS = out('forwards the event to the app');
+const SASHES = ['sash drag', 'sash double-click', 'sash drag Escape cancels'];
+const SAME_DRAG_SOURCE = out(
+    "the backend drag source the 'tab HTML5 dragstart' and 'tab pointer drag' rows cover; drags are vetoed through onWillDragPanel and onWillDragGroup (events.mdx)"
+);
 const SHIFT_MARKER = out(
     'marks the event so the float move and the HTML5 drag do not both run; no action of its own'
 );
@@ -1321,6 +1401,10 @@ const INVENTORY: Inventory = {
         keydown: [['tab strip arrow keys', 'tab close keys']],
         pointerdown: ['tab strip pointerdown activates the group'],
         wheel: ['tab strip wheel'],
+        'new Scrollbar(': [
+            ['custom scrollbar wheel', 'custom scrollbar thumb drag'],
+        ],
+        '.createDropForwarder(': [DND, DND],
         dragover: [DND, DND],
         drop: [DND, DND],
         dragleave: [DND],
@@ -1335,6 +1419,9 @@ const INVENTORY: Inventory = {
         ],
         click: ['edge group tab click'],
         dragend: [DND],
+        'new LongPressDetector(': ['tab touch long-press menu'],
+        '.createDragSource(': ['tab HTML5 dragstart', 'tab pointer drag'],
+        '.createDropTarget(': [DND, DND],
     },
     'dockview/components/tab/defaultTab.ts': {
         click: ['tab close button click'],
@@ -1354,6 +1441,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/components/titlebar/voidContainer.ts': {
         pointerdown: ['header space pointerdown activates', SHIFT_MARKER],
+        '.createDropTarget(': [DND, DND],
     },
     'dockview/components/titlebar/tabsContainer.ts': {
         pointerdown: ['header space shift+pointerdown floats', KEEPS_FOCUS],
@@ -1373,6 +1461,7 @@ const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabGroupChip.ts': {
         click: ['tab group chip click'],
         contextmenu: ['tab group chip context menu'],
+        'new LongPressDetector(': ['tab group chip touch long-press menu'],
     },
     'dockview/components/titlebar/tabGroups.ts': {
         contextmenu: [
@@ -1382,6 +1471,48 @@ const INVENTORY: Inventory = {
             ),
         ],
         dragend: [DND],
+        'new LongPressDetector(': [
+            'custom tab group chip touch long-press menu',
+        ],
+        '.createDragSource(': [SAME_DRAG_SOURCE, SAME_DRAG_SOURCE],
+        '.createDropTarget(': [DND, DND],
+    },
+    'dockview/components/titlebar/groupDragSource.ts': {
+        '.createDragSource(': [SAME_DRAG_SOURCE, SAME_DRAG_SOURCE],
+    },
+    'paneview/draggablePaneviewPanel.ts': {
+        '.createDragSource(': [SAME_DRAG_SOURCE, SAME_DRAG_SOURCE],
+        '.createDropTarget(': [DND, DND],
+    },
+    'dockview/components/panel/content.ts': {
+        '.createDropTarget(': [DND],
+        'trackFocus(': [FOCUS_TRACKING],
+    },
+    'gridview/basePanelView.ts': {
+        'trackFocus(': [FOCUS_TRACKING],
+    },
+    'gridview/branchNode.ts': {
+        'new Splitview(': [SASHES, SASHES],
+    },
+    'paneview/paneview.ts': {
+        'new Splitview(': [SASHES],
+    },
+    'splitview/splitviewComponent.ts': {
+        'new Splitview(': [SASHES, SASHES],
+    },
+    'dockview/dockviewShell.ts': {
+        'new Splitview(': [SASHES, SASHES],
+    },
+    'dockview/components/popupService.ts': {
+        'createDismissableLayer(': [
+            ['popover Escape closes', 'popover outside pointerdown closes'],
+        ],
+    },
+    'dnd/droptarget.ts': {
+        'new DragAndDropObserver(': [DND],
+    },
+    'overlay/overlayRenderContainer.ts': {
+        'new DragAndDropObserver(': [DND],
     },
     'paneview/defaultPaneviewHeader.ts': {
         click: ['paneview header click'],
@@ -1394,6 +1525,7 @@ const INVENTORY: Inventory = {
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
         contextmenu: [IN_GESTURE],
+        'disableTextSelection(': [IN_GESTURE],
     },
     'overlay/overlay.ts': {
         pointerdown: [
@@ -1416,7 +1548,7 @@ const INVENTORY: Inventory = {
     'dismissableLayer.ts': {
         keydown: ['popover Escape closes'],
         pointerdown: ['popover outside pointerdown closes'],
-        focusin: [FOCUS_TRACKING, FOCUS_TRACKING],
+        focusin: [FOCUS_OUT, FOCUS_OUT],
     },
     'dockview/contextMenuService.ts': {
         click: [
@@ -1430,17 +1562,23 @@ const INVENTORY: Inventory = {
     'dnd/backend.ts': {
         dragstart: ['tab HTML5 dragstart'],
         dragend: [DND],
+        'new PointerDragSource(': ['tab pointer drag'],
+        'new Html5DropForwarder(': [DND],
+        'new PointerDropForwarder(': [DND],
     },
     'dnd/pointer/pointerDragSource.ts': {
         pointerdown: ['tab pointer drag'],
         pointermove: [IN_GESTURE],
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
+        'disableTextSelection(': [IN_GESTURE],
     },
     'dnd/pointer/pointerDragController.ts': {
         pointermove: [IN_GESTURE],
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
+        'new PointerDragController(': [IN_GESTURE],
+        'disableTextSelection(': [IN_GESTURE],
     },
     'dnd/dnd.ts': {
         dragenter: [DND],
@@ -1457,6 +1595,15 @@ const INVENTORY: Inventory = {
     },
     'dockview/dockviewComponent.ts': {
         dragend: [DND],
+        'new Overlay(': ['floating group resize handle'],
+        '.setupDrag(': [
+            [
+                'floating group drag',
+                'floating group shift+drag on content',
+                'floating group pointerdown raises it',
+            ],
+        ],
+        '.createDropTarget(': [DND, DND],
     },
     'paneview/paneviewPanel.ts': {
         mouseenter: [FORWARDS],
@@ -1469,6 +1616,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/rootDropTargetService.ts': {
         drag: [NOT_A_LISTENER],
+        '.createDropTarget(': [DND, DND],
     },
     'dockview/types.ts': {
         focus: [NOT_A_LISTENER],
@@ -1476,7 +1624,7 @@ const INVENTORY: Inventory = {
 };
 
 describe('input handlers (core)', () => {
-    test('the inventory lists every input event name in the source', () => {
+    test('the inventory lists every input event name and helper call in the source', () => {
         expect(asLines(countInventory(INVENTORY))).toEqual(
             asLines(scanInputEvents(join(__dirname, '..')))
         );

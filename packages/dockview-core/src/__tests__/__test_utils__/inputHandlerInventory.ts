@@ -47,6 +47,39 @@ export const INPUT_EVENTS: readonly string[] = [
     'selectstart',
 ];
 
+/**
+ * Calls to the helpers that add input listeners whose event names live inside
+ * the helper, so a call site adds listeners without naming an event. Each
+ * call site is inventoried as well as the helper's own listeners.
+ */
+export const INPUT_HELPERS: readonly string[] = [
+    // dismissableLayer.ts: Escape keydown, outside pointerdown, focusin
+    'createDismissableLayer(',
+    // dnd/pointer/longPress.ts: pointerdown, then contextmenu at the target
+    'new LongPressDetector(',
+    // dnd/pointer/pointerDragSource.ts and pointerDragController.ts
+    'new PointerDragSource(',
+    'new PointerDragController(',
+    // dnd/backend.ts: drag sources, drop targets and forwarders
+    '.createDragSource(',
+    '.createDropTarget(',
+    '.createDropForwarder(',
+    // dnd/dnd.ts and dnd/dropForwarder.ts
+    'new DragAndDropObserver(',
+    'new Html5DropForwarder(',
+    'new PointerDropForwarder(',
+    // overlay/overlay.ts: resize handles; drag, shift+drag and raise on press
+    'new Overlay(',
+    '.setupDrag(',
+    // scrollbar.ts: wheel and thumb drag
+    'new Scrollbar(',
+    // splitview/splitview.ts: sashes
+    'new Splitview(',
+    // dom.ts: focus and blur; selectstart during a drag
+    'trackFocus(',
+    'disableTextSelection(',
+];
+
 /** Why an occurrence of an input event name is not a row. */
 export type OutOfScope = { readonly outOfScope: string };
 
@@ -61,7 +94,7 @@ export function out(reason: string): OutOfScope {
  */
 export type InventoryEntry = string | readonly string[] | OutOfScope;
 
-/** Entries by file (relative to the package's `src`), then by event. */
+/** Entries by file (relative to the package's `src`), then by event or helper. */
 export type Inventory = Readonly<
     Record<string, Readonly<Record<string, readonly InventoryEntry[]>>>
 >;
@@ -87,12 +120,17 @@ function stripComments(source: string): string {
         .replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
 }
 
+function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Counts, per `file event`, the quoted input event names in the source under
- * `srcDir` (comments and `removeEventListener` calls excluded). Any way of
- * adding a listener names its event somewhere as a literal (directly, in a
- * `{ type: 'keydown' }` spec, or in an array of event names), so a new
- * listener shows up here whatever helper registers it.
+ * `srcDir` (comments and `removeEventListener` calls excluded), and per
+ * `file helper` the calls to each of {@link INPUT_HELPERS} (their
+ * definitions excluded). A listener added directly names its event as a
+ * literal (in the call, a `{ type: 'keydown' }` spec, or an array of event
+ * names); one added through a helper shows up as a call to the helper.
  */
 export function scanInputEvents(srcDir: string): Map<string, number> {
     const names = INPUT_EVENTS.join('|');
@@ -101,7 +139,12 @@ export function scanInputEvents(srcDir: string): Map<string, number> {
         `removeEventListener\\(\\s*['"](${names})['"]`,
         'g'
     );
+    const helper = new RegExp(
+        `(?<!function )(${INPUT_HELPERS.map(escapeRegExp).join('|')})`,
+        'g'
+    );
     const counts = new Map<string, number>();
+    const count = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (const path of sourceFiles(srcDir)) {
         const file = relative(srcDir, path).split(sep).join('/');
         const source = stripComments(readFileSync(path, 'utf8')).replace(
@@ -109,8 +152,10 @@ export function scanInputEvents(srcDir: string): Map<string, number> {
             ''
         );
         for (const match of source.matchAll(literal)) {
-            const key = `${file} ${match[1]}`;
-            counts.set(key, (counts.get(key) ?? 0) + 1);
+            count(`${file} ${match[1]}`);
+        }
+        for (const match of source.matchAll(helper)) {
+            count(`${file} ${match[1]}`);
         }
     }
     return counts;

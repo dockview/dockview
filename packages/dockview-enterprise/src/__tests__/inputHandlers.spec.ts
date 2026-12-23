@@ -122,6 +122,34 @@ function autoHideScene() {
     return { dockview, group, peeking };
 }
 
+/**
+ * {@link autoHideScene} with the peek open, and a focusable button in the
+ * grid away from it.
+ */
+function peekScene() {
+    const scene = autoHideScene();
+    const outside = outsidePeek(scene.dockview);
+    fireEvent.click(tab('p1'));
+    if (!scene.peeking()) {
+        throw new Error('expected the peek to open');
+    }
+    return { ...scene, outside };
+}
+
+/** jsdom lays nothing out, so the button's box is set outside the peek's. */
+function outsidePeek(dockview: DockviewComponent): HTMLElement {
+    dockview.addPanel({
+        id: 'grid',
+        component: 'default',
+        position: { direction: 'right' },
+    });
+    const button = present(
+        contentOf(dockview, 'grid').querySelector<HTMLElement>('button')
+    );
+    button.getBoundingClientRect = () => new DOMRect(500, 500, 10, 10);
+    return button;
+}
+
 /** `a` pinned in the separate pinned row, `b` active. */
 function pinnedRowScene() {
     const dockview = mount({
@@ -174,6 +202,7 @@ const NOT_KEYBOARD = {
 };
 const NOT_CLOSE = { na: 'not a close gesture' };
 const NOT_CLOSE_OPTION = { na: 'tabCloseGestures does not cover it' };
+const PEEK_NOT_CLOSE = { na: 'dismisses the peek; closes no panel' };
 
 const ROWS: Row[] = [
     {
@@ -237,6 +266,69 @@ const ROWS: Row[] = [
         },
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'auto-hide peek Escape dismisses',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group, peeking } = peekScene();
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(tab('p1'), { key: 'Escape' }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(contentOf(dockview, 'p1')), {
+                        key: 'Escape',
+                    }),
+                acted: () => !peeking(),
+            };
+        },
+        veto: 'blocks',
+        editable: {
+            open: 'Escape typed in a text field inside the peeking panel closes the peek: the layer listens in window capture, so the field cannot prevent it first',
+        },
+        locked: PEEK_NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'auto-hide peek outside pointerdown dismisses',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, group, peeking, outside } = peekScene();
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.pointerDown(outside, {
+                        clientX: 500,
+                        clientY: 500,
+                    }),
+                acted: () => !peeking(),
+            };
+        },
+        veto: {
+            open: 'a prevented pointerdown outside still closes the peek, as for the popover',
+        },
+        editable: NOT_KEYBOARD,
+        locked: PEEK_NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'auto-hide peek focus-out dismisses',
+        event: 'focusin',
+        setup(): Scene {
+            const { dockview, group, peeking, outside } = peekScene();
+            return {
+                dockview,
+                group,
+                fire: () => outside.focus(),
+                acted: () => !peeking(),
+            };
+        },
+        veto: { na: 'focus events cannot be cancelled' },
+        editable: { na: 'a focus move, not a key' },
+        locked: PEEK_NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
     {
@@ -570,7 +662,10 @@ const DND = out(
 );
 const IN_GESTURE = out('listens only while a drag is in progress');
 
-/** Every input event name in enterprise's source, by file and event. */
+/**
+ * Every input event name and input helper call in enterprise's source, by
+ * file and event or helper.
+ */
 const NOT_A_LISTENER = out('not a listener');
 const FOCUS_TRACKING = out('focus tracking; focus events cannot be cancelled');
 
@@ -578,6 +673,13 @@ const INVENTORY: Inventory = {
     'autoHideEdgeGroupService.ts': {
         click: ['auto-hide strip tab click peeks', 'auto-hide peek pin button'],
         keydown: ['auto-hide strip tab Enter peeks'],
+        'createDismissableLayer(': [
+            [
+                'auto-hide peek Escape dismisses',
+                'auto-hide peek outside pointerdown dismisses',
+                'auto-hide peek focus-out dismisses',
+            ],
+        ],
     },
     'pinnedTabsService.ts': {
         click: ['pinned row click activates'],
@@ -630,7 +732,7 @@ const INVENTORY: Inventory = {
 };
 
 describe('input handlers (enterprise)', () => {
-    test('the inventory lists every input event name in the source', () => {
+    test('the inventory lists every input event name and helper call in the source', () => {
         expect(asLines(countInventory(INVENTORY))).toEqual(
             asLines(scanInputEvents(join(__dirname, '..')))
         );
