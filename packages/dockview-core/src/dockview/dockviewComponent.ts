@@ -4743,7 +4743,9 @@ export class DockviewComponent
             }
             staging.existingPanels.set(panel.api.id, panel);
             let group: DockviewGroupPanel;
-            if (panel.api.isVisible) {
+            // a peek closes once its panel leaves the group, so a peeking
+            // panel is staged hidden
+            if (panel.api.isVisible && !panel.group.api.isPeeking()) {
                 group = createTemporaryGroup();
                 visible.push({ panel, group });
             } else {
@@ -4767,6 +4769,8 @@ export class DockviewComponent
                         },
                         to: { group, position: 'center' },
                         keepEmptyGroups: true,
+                        // activating a staging group would end a maximise
+                        skipSetActive: true,
                     });
                 }
             });
