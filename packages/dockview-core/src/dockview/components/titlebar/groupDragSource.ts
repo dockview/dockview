@@ -32,9 +32,10 @@ export interface GroupDragSourceOptions {
     /**
      * The group this handle drags. Pass a function when the handle outlives the
      * group it represents and can be retargeted, e.g. a floating window's
-     * dedicated title bar, whose anchor group is reassigned when the original
-     * anchor leaves a multi-group window. A fixed reference (the tab-bar void
-     * container, which lives inside its own group's DOM) is also accepted.
+     * dedicated title bar, whose anchor group is reassigned when the anchor
+     * leaves the window or is hidden while another member is shown. A fixed
+     * reference (the tab-bar void container, which lives inside its own
+     * group's DOM) is also accepted.
      */
     readonly group: DockviewGroupPanel | (() => DockviewGroupPanel);
     /**

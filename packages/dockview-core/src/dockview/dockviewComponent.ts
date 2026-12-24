@@ -3508,8 +3508,8 @@ export class DockviewComponent
             // Tie the title bar's lifetime to the floating window and surface
             // its redock drag through the same public `onWillDragGroup` event
             // the tab-bar handle uses. Register it so anchor reassignment (when
-            // the original anchor leaves a multi-group window) retargets the
-            // bar at a group that still lives here.
+            // the anchor leaves the window or is hidden while another member
+            // is shown) retargets the bar at a group that still lives here.
             floatingGroupPanel.setTitleBar(titleBar);
             floatingGroupPanel.addDisposables(
                 titleBar,
