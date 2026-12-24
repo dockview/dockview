@@ -15,6 +15,12 @@ class TestPanel implements IContentRenderer {
  * holding G2 (its first anchor) and G3, after G2 moves into the grid and G3
  * takes over as the anchor.
  */
+const cleanups: (() => void)[] = [];
+
+afterEach(() => {
+    cleanups.splice(0).forEach((cleanup) => cleanup());
+});
+
 function setup() {
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -39,11 +45,11 @@ function setup() {
         to: { group: g1, position: 'right' },
     });
     const float = dockview.getFloatingWindowForGroup(g3)!;
-    const cleanup = () => {
+    cleanups.push(() => {
         dockview.dispose();
         container.remove();
-    };
-    return { dockview, g2, g3, float, cleanup };
+    });
+    return { dockview, g2, g3, float };
 }
 
 const tabBar = (group: DockviewGroupPanel) =>
@@ -51,7 +57,7 @@ const tabBar = (group: DockviewGroupPanel) =>
 
 describe('a tab-bar floating window whose anchor is reassigned', () => {
     test('the old anchor, now in the grid, does not move the window', () => {
-        const { g2, float, cleanup } = setup();
+        const { g2, float } = setup();
         expect(float.group).not.toBe(g2);
         expect(g2.api.location.type).toBe('grid');
 
@@ -68,11 +74,10 @@ describe('a tab-bar floating window whose anchor is reassigned', () => {
             )
         ).toBe(false);
         fireEvent.pointerUp(window, { pointerId: 1 });
-        cleanup();
     });
 
     test('the old anchor, now in the grid, redocks with a plain drag', () => {
-        const { dockview, g2, cleanup } = setup();
+        const { dockview, g2 } = setup();
         let dragged: DockviewGroupPanel | undefined;
         dockview.onWillDragGroup((e) => {
             dragged = e.group;
@@ -82,6 +87,5 @@ describe('a tab-bar floating window whose anchor is reassigned', () => {
 
         expect(dragged).toBe(g2);
         fireEvent.dragEnd(tabBar(g2));
-        cleanup();
     });
 });

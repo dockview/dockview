@@ -734,7 +734,7 @@ Middle-click close uses the `auxclick` event, which Safari supports from version
 
 ### Stopping a close from your own code
 
-Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's. A capture-phase listener on the tab element, or on one of its ancestors such as the element that holds dockview, always does. The tab element is the `.dv-tab` element dockview renders around each tab component. A bubble-phase listener on the tab element works for close keys only, and a bubble-phase listener on `document` runs too late for any of them.
+Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's. A capture-phase listener on the tab element, or on one of its ancestors such as the element that holds dockview, runs first. A tab in a popout window lives in that window's document, so listen on the tab element or on the popout's document instead. The tab element is the `.dv-tab` element dockview renders around each tab component. A bubble-phase listener on the tab element works for close keys only, and a bubble-phase listener on `document` runs too late for any of them.
 
 <FrameworkSpecific framework='React'>
 ```tsx
@@ -751,7 +751,7 @@ Call `preventDefault()` on the event to stop dockview acting on it. Your listene
 </FrameworkSpecific>
 
 <FrameworkSpecific framework='Vue'>
-```html
+```vue
 <template>
     <div @keydown.capture="onKeyDown">
         <dockview-vue @ready="onReady" />
