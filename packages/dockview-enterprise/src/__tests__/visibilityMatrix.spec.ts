@@ -804,7 +804,9 @@ const operations: Operation[] = [
                     torn: (_, current) => builtIn(current),
                 },
                 (d) => {
-                    jest.spyOn(console, 'error').mockImplementation();
+                    allowConsoleErrors(
+                        /^dockview: failed to (deserialize layout|create popout)\b/
+                    );
                     const failing = withFailingPopout(d.toJSON());
                     expect(() => d.fromJSON(failing)).toThrow('broken');
                     expect(d.panels).toEqual([]);
@@ -1094,6 +1096,21 @@ async function settle(d: DockviewComponent): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/** `console.error` calls no `allowConsoleErrors` pattern matched. */
+let unexpectedErrors: unknown[][];
+
+/**
+ * Silences `console.error` calls whose message matches `expected`; any other
+ * call is kept and fails the test.
+ */
+function allowConsoleErrors(expected: RegExp): void {
+    jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+        if (typeof args[0] !== 'string' || !expected.test(args[0])) {
+            unexpectedErrors.push(args);
+        }
+    });
+}
+
 let container: HTMLElement;
 
 async function build(
@@ -1128,7 +1145,7 @@ async function build(
     await state.setup(d);
     await settle(d);
     if (state.blocked) {
-        jest.spyOn(console, 'error').mockImplementation();
+        allowConsoleErrors(/^dockview: failed to create popout\b/);
         window.open = () => null;
     }
     return d;
@@ -1136,6 +1153,7 @@ async function build(
 
 beforeEach(() => {
     step = 0;
+    unexpectedErrors = [];
     serialising = 0;
     panelTracks = new Map();
     groupTracks = new Map();
@@ -1149,6 +1167,7 @@ beforeEach(() => {
 
 afterEach(() => {
     jest.restoreAllMocks();
+    expect(unexpectedErrors).toEqual([]);
     container.remove();
 });
 

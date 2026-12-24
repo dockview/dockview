@@ -17,6 +17,9 @@ class TestPanel implements IContentRenderer {
     }
 }
 
+const BLOCKED_POPOUT_ERROR =
+    'dockview: failed to create popout. perhaps you need to allow pop-ups for this website';
+
 /** Whether `group` is shown in the layout it is in, not only reported shown. */
 function isLaidOutShown(group: DockviewGroupPanel): boolean {
     return group.element.parentElement?.classList.contains('visible') ?? false;
@@ -148,6 +151,8 @@ describe('fromJSON with a popout group', () => {
             jest.runAllTimers();
             await dockview.popoutRestorationPromise;
 
+            expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
+
             expect(p2.api.location.type).toBe('grid');
             expect(p2.api.isVisible).toBe(true);
             expect(isLaidOutShown(p2.group)).toBe(true);
@@ -184,6 +189,8 @@ describe('fromJSON with a popout group', () => {
             jest.runAllTimers();
             await dockview.popoutRestorationPromise;
 
+            expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
+
             expect(p2.api.location.type).toBe('grid');
             expect(p2.api.isVisible).toBe(true);
             expect(p3?.api.isVisible).toBe(true);
@@ -206,6 +213,8 @@ describe('fromJSON with a popout group', () => {
 
             jest.runAllTimers();
             await dockview.popoutRestorationPromise;
+
+            expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
 
             expect(p2.api.isVisible).toBe(true);
             expect(isLaidOutShown(p2.group)).toBe(true);
@@ -251,6 +260,8 @@ describe('fromJSON with a popout group', () => {
 
                 jest.runAllTimers();
                 await dockview.popoutRestorationPromise;
+
+                expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
 
                 expect(p2.api.location.type).toBe('grid');
                 expect(p2.group.api.isVisible).toBe(false);
@@ -376,6 +387,8 @@ describe('fromJSON with a popout group', () => {
 
             jest.runAllTimers();
             await dockview.popoutRestorationPromise;
+
+            expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
 
             expect(p2.api.location.type).toBe('grid');
             expect(p2.group).toBe(dockview.getGroupPanel('p1')?.group);
