@@ -123,7 +123,8 @@ is described that isn't in the code. A change to what users see (styles,
 themes, layout, or the DOM a theme targets) has screenshots of it inline in
 the description, before and after or one per case it changes (each theme,
 edge or position it affects), taken at the PR's head. Missing or out of date
-screenshots are a description finding.
+screenshots are a description finding. To take them, see "Screenshots for PR
+descriptions" in `AGENTS.md`.
 
 ## Do not report
 

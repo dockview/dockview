@@ -198,6 +198,18 @@ describe('auto-hide peek layout (DV-139)', () => {
         expect(lastLayout.p2).toEqual(after);
     });
 
+    test('resizing the group while it peeks resizes the peek', () => {
+        fireEvent.click(tabs()[1]);
+        layouts.p2 = [];
+
+        dockview.getEdgeGroup('left')?.setSize({ width: EXPANDED + 60 });
+
+        const size = peekContentSize();
+        expect(size.width).toBe(EXPANDED + 60);
+        expect(layouts.p2).toEqual([size]);
+        expect(dockview.getEdgeGroup('left')?.isCollapsed()).toBe(true);
+    });
+
     test('closing the peek lays the panel out at the strip size again', () => {
         const stripSize = lastLayout.p2;
         fireEvent.click(tabs()[1]);

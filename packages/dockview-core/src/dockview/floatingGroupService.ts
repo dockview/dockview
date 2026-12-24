@@ -151,7 +151,7 @@ export class FloatingGroupService implements IFloatingGroupService {
                 dispose: () => {
                     disposable.dispose();
                     remove(this._floatingGroups, floatingGroupPanel);
-                    group.model.location = { type: 'grid' };
+                    floatingGroupPanel.group.model.location = { type: 'grid' };
                 },
             }
         );
@@ -180,13 +180,15 @@ export class FloatingGroupService implements IFloatingGroupService {
             const position = floating.overlay.toJSON();
             const root = grid.root;
 
-            // A single-group window keeps the legacy `data` shape so layouts
-            // round-trip byte-stably and older readers keep working; only
-            // genuine multi-group windows emit the nested `grid` form.
+            // A window of one shown group keeps the legacy `data` shape so
+            // layouts round-trip byte-stably and older readers keep working;
+            // other windows emit the nested `grid` form, which keeps each
+            // group's visibility.
             if (
                 root.type === 'branch' &&
                 root.data.length === 1 &&
-                root.data[0].type === 'leaf'
+                root.data[0].type === 'leaf' &&
+                root.data[0].visible !== false
             ) {
                 return {
                     data: (

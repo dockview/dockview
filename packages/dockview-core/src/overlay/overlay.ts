@@ -79,6 +79,7 @@ export class Overlay extends CompositeDisposable {
     readonly onDidStartMoving: Event<void> = this._onDidStartMoving.event;
 
     private readonly _dragMove = new MutableDisposable();
+    private readonly _dragHandle = new MutableDisposable();
     private _dragCancelled = false;
 
     private static readonly MINIMUM_HEIGHT = 20;
@@ -148,7 +149,8 @@ export class Overlay extends CompositeDisposable {
             this._onDidChange,
             this._onDidChangeEnd,
             this._onDidStartMoving,
-            this._dragMove
+            this._dragMove,
+            this._dragHandle
         );
 
         this._element.className = 'dv-resize-container';
@@ -350,187 +352,8 @@ export class Overlay extends CompositeDisposable {
         dragTarget: HTMLElement,
         options?: { inDragMode?: boolean }
     ): void {
-        const track = (captureTarget?: HTMLElement, pointerId?: number) => {
-            let offset: { x: number; y: number } | null = null;
-            let hasMoved = false;
-            this._dragCancelled = false;
-
-            // Snapshot once per drag; siblings don't move while this one drags.
-            const siblingBoxes = this.options.transformDragPosition
-                ? (this.options.getSiblingBoxes?.() ?? [])
-                : [];
-
-            const iframes = disableIframePointEvents();
-
-            if (
-                captureTarget &&
-                typeof pointerId === 'number' &&
-                typeof captureTarget.setPointerCapture === 'function'
-            ) {
-                try {
-                    captureTarget.setPointerCapture(pointerId);
-                } catch {
-                    // ignore: non-fatal if the browser refuses capture
-                }
-            }
-
-            const end = () => {
-                toggleClass(
-                    this._element,
-                    'dv-resize-container-dragging',
-                    false
-                );
-
-                this._dragMove.value = Disposable.NONE;
-                this._onDidChangeEnd.fire();
-            };
-
-            this._dragMove.value = new CompositeDisposable(
-                {
-                    dispose: () => {
-                        iframes.release();
-                        if (
-                            captureTarget &&
-                            typeof pointerId === 'number' &&
-                            typeof captureTarget.releasePointerCapture ===
-                                'function'
-                        ) {
-                            try {
-                                captureTarget.releasePointerCapture(pointerId);
-                            } catch {
-                                // ignore: pointer may already be released
-                            }
-                        }
-                    },
-                },
-                addDisposableListener(globalThis.window, 'pointermove', (e) => {
-                    if (this._dragCancelled) {
-                        return;
-                    }
-                    const containerRect =
-                        this.options.container.getBoundingClientRect();
-                    const x = e.clientX - containerRect.left;
-                    const y = e.clientY - containerRect.top;
-
-                    toggleClass(
-                        this._element,
-                        'dv-resize-container-dragging',
-                        true
-                    );
-
-                    const overlayRect = this._element.getBoundingClientRect();
-                    offset ??= {
-                        x: e.clientX - overlayRect.left,
-                        y: e.clientY - overlayRect.top,
-                    };
-
-                    const xOffset = Math.max(
-                        0,
-                        this.getMinimumWidth(overlayRect.width)
-                    );
-                    const yOffset = Math.max(
-                        0,
-                        this.getMinimumHeight(overlayRect.height)
-                    );
-
-                    let proposedTop = y - offset.y;
-                    let proposedLeft = x - offset.x;
-
-                    // Let a consumer nudge the proposed position (snapping,
-                    // custom bounds) before the container clamp below.
-                    if (this.options.transformDragPosition) {
-                        const adjusted = this.options.transformDragPosition({
-                            proposed: {
-                                top: proposedTop,
-                                left: proposedLeft,
-                                width: overlayRect.width,
-                                height: overlayRect.height,
-                            },
-                            container: {
-                                width: containerRect.width,
-                                height: containerRect.height,
-                            },
-                            others: siblingBoxes,
-                            modifiers: {
-                                altKey: e.altKey,
-                                ctrlKey: e.ctrlKey,
-                                metaKey: e.metaKey,
-                                shiftKey: e.shiftKey,
-                            },
-                        });
-                        if (adjusted) {
-                            proposedTop = adjusted.top;
-                            proposedLeft = adjusted.left;
-                        }
-                    }
-
-                    const maxTop = Math.max(
-                        0,
-                        containerRect.height - overlayRect.height + yOffset
-                    );
-                    const maxLeft = Math.max(
-                        0,
-                        containerRect.width - overlayRect.width + xOffset
-                    );
-
-                    const top = clamp(proposedTop, -yOffset, maxTop);
-
-                    const bottom = clamp(
-                        containerRect.height - overlayRect.height - proposedTop,
-                        -yOffset,
-                        maxTop
-                    );
-
-                    const left = clamp(proposedLeft, -xOffset, maxLeft);
-
-                    const right = clamp(
-                        containerRect.width - overlayRect.width - proposedLeft,
-                        -xOffset,
-                        maxLeft
-                    );
-
-                    const bounds: any = {};
-
-                    // Anchor to top or to bottom depending on which one is closer
-                    if (top <= bottom) {
-                        bounds.top = top;
-                    } else {
-                        bounds.bottom = bottom;
-                    }
-
-                    // Anchor to left or to right depending on which one is closer
-                    if (left <= right) {
-                        bounds.left = left;
-                    } else {
-                        bounds.right = right;
-                    }
-
-                    this.setBounds(bounds);
-                    if (!hasMoved) {
-                        hasMoved = true;
-                        this._onDidStartMoving.fire();
-                    }
-                }),
-                addDisposableListener(globalThis.window, 'pointerup', end),
-                addDisposableListener(globalThis.window, 'pointercancel', end)
-            );
-        };
-
+        this.setDragHandle(dragTarget);
         this.addDisposables(
-            addDisposableListener(dragTarget, 'pointerdown', (event) => {
-                if (event.defaultPrevented) {
-                    event.preventDefault();
-                    return;
-                }
-
-                // if somebody has marked this event then treat as a defaultPrevented
-                // without actually calling event.preventDefault()
-                if (quasiDefaultPrevented(event)) {
-                    return;
-                }
-
-                track(dragTarget, event.pointerId);
-            }),
             addDisposableListener(
                 this.options.content,
                 'pointerdown',
@@ -546,7 +369,7 @@ export class Overlay extends CompositeDisposable {
                     }
 
                     if (event.shiftKey) {
-                        track(this.options.content, event.pointerId);
+                        this.trackDrag(this.options.content, event.pointerId);
                     }
                 }
             ),
@@ -561,8 +384,192 @@ export class Overlay extends CompositeDisposable {
         );
 
         if (options?.inDragMode) {
-            track();
+            this.trackDrag();
         }
+    }
+
+    /** Moves the overlay by dragging `dragTarget`, in place of the previous handle. */
+    setDragHandle(dragTarget: HTMLElement): void {
+        this._dragHandle.value = addDisposableListener(
+            dragTarget,
+            'pointerdown',
+            (event) => {
+                if (event.defaultPrevented) {
+                    event.preventDefault();
+                    return;
+                }
+
+                // if somebody has marked this event then treat as a defaultPrevented
+                // without actually calling event.preventDefault()
+                if (quasiDefaultPrevented(event)) {
+                    return;
+                }
+
+                this.trackDrag(dragTarget, event.pointerId);
+            }
+        );
+    }
+
+    private trackDrag(captureTarget?: HTMLElement, pointerId?: number): void {
+        let offset: { x: number; y: number } | null = null;
+        let hasMoved = false;
+        this._dragCancelled = false;
+
+        // Snapshot once per drag; siblings don't move while this one drags.
+        const siblingBoxes = this.options.transformDragPosition
+            ? (this.options.getSiblingBoxes?.() ?? [])
+            : [];
+
+        const iframes = disableIframePointEvents();
+
+        if (
+            captureTarget &&
+            typeof pointerId === 'number' &&
+            typeof captureTarget.setPointerCapture === 'function'
+        ) {
+            try {
+                captureTarget.setPointerCapture(pointerId);
+            } catch {
+                // ignore: non-fatal if the browser refuses capture
+            }
+        }
+
+        const end = () => {
+            toggleClass(this._element, 'dv-resize-container-dragging', false);
+
+            this._dragMove.value = Disposable.NONE;
+            this._onDidChangeEnd.fire();
+        };
+
+        this._dragMove.value = new CompositeDisposable(
+            {
+                dispose: () => {
+                    iframes.release();
+                    if (
+                        captureTarget &&
+                        typeof pointerId === 'number' &&
+                        typeof captureTarget.releasePointerCapture ===
+                            'function'
+                    ) {
+                        try {
+                            captureTarget.releasePointerCapture(pointerId);
+                        } catch {
+                            // ignore: pointer may already be released
+                        }
+                    }
+                },
+            },
+            addDisposableListener(globalThis.window, 'pointermove', (e) => {
+                if (this._dragCancelled) {
+                    return;
+                }
+                const containerRect =
+                    this.options.container.getBoundingClientRect();
+                const x = e.clientX - containerRect.left;
+                const y = e.clientY - containerRect.top;
+
+                toggleClass(
+                    this._element,
+                    'dv-resize-container-dragging',
+                    true
+                );
+
+                const overlayRect = this._element.getBoundingClientRect();
+                offset ??= {
+                    x: e.clientX - overlayRect.left,
+                    y: e.clientY - overlayRect.top,
+                };
+
+                const xOffset = Math.max(
+                    0,
+                    this.getMinimumWidth(overlayRect.width)
+                );
+                const yOffset = Math.max(
+                    0,
+                    this.getMinimumHeight(overlayRect.height)
+                );
+
+                let proposedTop = y - offset.y;
+                let proposedLeft = x - offset.x;
+
+                // Let a consumer nudge the proposed position (snapping,
+                // custom bounds) before the container clamp below.
+                if (this.options.transformDragPosition) {
+                    const adjusted = this.options.transformDragPosition({
+                        proposed: {
+                            top: proposedTop,
+                            left: proposedLeft,
+                            width: overlayRect.width,
+                            height: overlayRect.height,
+                        },
+                        container: {
+                            width: containerRect.width,
+                            height: containerRect.height,
+                        },
+                        others: siblingBoxes,
+                        modifiers: {
+                            altKey: e.altKey,
+                            ctrlKey: e.ctrlKey,
+                            metaKey: e.metaKey,
+                            shiftKey: e.shiftKey,
+                        },
+                    });
+                    if (adjusted) {
+                        proposedTop = adjusted.top;
+                        proposedLeft = adjusted.left;
+                    }
+                }
+
+                const maxTop = Math.max(
+                    0,
+                    containerRect.height - overlayRect.height + yOffset
+                );
+                const maxLeft = Math.max(
+                    0,
+                    containerRect.width - overlayRect.width + xOffset
+                );
+
+                const top = clamp(proposedTop, -yOffset, maxTop);
+
+                const bottom = clamp(
+                    containerRect.height - overlayRect.height - proposedTop,
+                    -yOffset,
+                    maxTop
+                );
+
+                const left = clamp(proposedLeft, -xOffset, maxLeft);
+
+                const right = clamp(
+                    containerRect.width - overlayRect.width - proposedLeft,
+                    -xOffset,
+                    maxLeft
+                );
+
+                const bounds: any = {};
+
+                // Anchor to top or to bottom depending on which one is closer
+                if (top <= bottom) {
+                    bounds.top = top;
+                } else {
+                    bounds.bottom = bottom;
+                }
+
+                // Anchor to left or to right depending on which one is closer
+                if (left <= right) {
+                    bounds.left = left;
+                } else {
+                    bounds.right = right;
+                }
+
+                this.setBounds(bounds);
+                if (!hasMoved) {
+                    hasMoved = true;
+                    this._onDidStartMoving.fire();
+                }
+            }),
+            addDisposableListener(globalThis.window, 'pointerup', end),
+            addDisposableListener(globalThis.window, 'pointercancel', end)
+        );
     }
 
     private setupResize(

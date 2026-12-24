@@ -256,6 +256,121 @@ describe('pinned tab position of auto-hide edge groups', () => {
         dockview.dispose();
     });
 
+    test.each(
+        EDGES
+    )('a pinned %s group restored where it is not auto-hide has its tabs on its edge', (position) => {
+        const source = make();
+        addEdge(source, position);
+        source.pinEdgeGroup(position);
+        const json = source.toJSON();
+        expect(json.edgeGroups?.[position]?.autoHide).toBeUndefined();
+        expect(json.edgeGroups?.[position]?.headerPosition).toBeUndefined();
+        source.dispose();
+        container.remove();
+
+        for (const existing of [false, true]) {
+            const dockview = make({ autoHideEdgeGroups: false });
+            if (existing) {
+                addEdge(dockview, position);
+            }
+
+            dockview.fromJSON(json);
+
+            const group = dockview.getEdgeGroupPanel(position);
+            expect(group?.api.isAutoHide()).toBe(false);
+            expect(group?.api.getHeaderPosition()).toBe(position);
+            dockview.dispose();
+            container.remove();
+        }
+    });
+
+    test.each(
+        EDGES
+    )('a pinned %s group in a layout saved by 8.11 restores where it is not auto-hide with its tabs on its edge', (position) => {
+        const source = make();
+        addEdge(source, position);
+        source.pinEdgeGroup(position);
+        const json = source.toJSON();
+        source.dispose();
+        container.remove();
+        // 8.11 saved the edge entry without a header position and the
+        // pinned group's state with its docked tabs at the bottom
+        const entry = json.edgeGroups?.[position];
+        const group = entry?.group as { headerPosition?: string } | undefined;
+        if (!entry || !group) {
+            throw new Error('no saved edge group');
+        }
+        delete entry.headerPosition;
+        group.headerPosition = 'bottom';
+
+        for (const existing of [false, true]) {
+            for (const reuseExistingPanels of [false, true]) {
+                const dockview = make({ autoHideEdgeGroups: false });
+                if (existing) {
+                    addEdge(dockview, position);
+                }
+
+                dockview.fromJSON(json, { reuseExistingPanels });
+
+                const group = dockview.getEdgeGroupPanel(position);
+                expect(group?.api.isAutoHide()).toBe(false);
+                expect(group?.api.getHeaderPosition()).toBe(position);
+                expect(
+                    dockview.toJSON().edgeGroups?.[position]?.headerPosition
+                ).toBeUndefined();
+                dockview.dispose();
+                container.remove();
+            }
+        }
+    });
+
+    test.each(
+        EDGES
+    )('a pinned %s group restored into a new dock saves its edge before and after it docks', async (position) => {
+        const source = make();
+        addEdge(source, position);
+        source.pinEdgeGroup(position);
+        const json = source.toJSON();
+        source.dispose();
+        container.remove();
+
+        const dockview = make();
+        dockview.fromJSON(json);
+        const group = dockview.getEdgeGroupPanel(position);
+        // the controller docks a group added during the restore a microtask later
+        expect(group?.api.getHeaderPosition()).toBe(position);
+        expect(
+            dockview.toJSON().edgeGroups?.[position]?.headerPosition
+        ).toBeUndefined();
+
+        await flush();
+
+        expect(group?.api.isCollapsed()).toBe(false);
+        expect(group?.api.getHeaderPosition()).toBe('bottom');
+        expect(
+            dockview.toJSON().edgeGroups?.[position]?.headerPosition
+        ).toBeUndefined();
+        dockview.dispose();
+    });
+
+    test.each(
+        EDGES
+    )('a pinned %s group keeps its docked tabs when a layout without a header position restores onto it', async (position) => {
+        const dockview = make();
+        const group = addEdge(dockview, position);
+        dockview.pinEdgeGroup(position);
+        const json = dockview.toJSON();
+        delete json.edgeGroups?.[position]?.headerPosition;
+        for (const reuseExistingPanels of [false, true]) {
+            dockview.fromJSON(json, { reuseExistingPanels });
+            await flush();
+
+            expect(group?.api.isCollapsed()).toBe(false);
+            expect(group?.api.getHeaderPosition()).toBe('bottom');
+        }
+        dockview.dispose();
+    });
+
     test('other option changes leave a header position the app set', () => {
         const dockview = make();
         const group = addEdge(dockview, 'left');

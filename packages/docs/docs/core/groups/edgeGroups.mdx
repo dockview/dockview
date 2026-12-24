@@ -170,7 +170,7 @@ api.getEdgeGroup('right')?.setAutoHide(true);
 const autoHides = api.getEdgeGroup('right')?.isAutoHide(); // boolean
 ```
 
-Turning auto-hide **off** on a group that is currently collapsed leaves a strip with no way to open it: the click-to-peek trigger goes away with auto-hide and the sash is locked at the collapsed size. Call `expand()` alongside `setAutoHide(false)` if the group might be collapsed.
+Turning auto-hide **off** on a group that is currently collapsed leaves a strip with no way to open it: the click-to-peek trigger goes away with auto-hide and the sash is locked at the collapsed size. Call `expand()` alongside `setAutoHide(false)` if the group might be collapsed. Changing the `autoHideEdgeGroups` option at runtime acts on each group without its own setting as `setAutoHide` does: an expanded group docks or undocks, and a collapsed one stays collapsed, so expand it first if it might be collapsed.
 
 ## Custom header actions
 
@@ -272,6 +272,8 @@ api.fromJSON(state); // auto-creates and restores edge groups
 ```
 
 An edge group you added with `addEdgeGroup` before the restore takes its auto-hide setting and pinned tab position from the saved layout. A layout saved without one clears the group's own setting, so the group follows the option (`autoHideEdgeGroups` or `edgeGroupPeek.pinnedTabPosition`). Its `autoReveal` and size limits stay as you set them. Undo and redo leave both settings alone.
+
+An edge group's header position, as set with `setHeaderPosition`, is saved as `headerPosition` on its entry (left out when the header is on the group's own edge) and restored, including onto an edge group you added before the restore. A layout saved without `headerPosition` puts that group's header back on its edge. A pinned [auto-hide](/docs/core/groups/autoHideEdgeGroups) group keeps its tabs at its pinned tab position whatever the layout saves. A header position you set on a pinned group is not saved: the layout saves the group's edge, where its header goes back to when the group is unpinned.
 
 ## See also
 

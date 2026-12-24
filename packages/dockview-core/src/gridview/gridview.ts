@@ -1100,13 +1100,21 @@ export class Gridview implements IDisposable {
 
         const [pathToParent, parent] = this.getNode(rest);
 
+        // A view that reports itself hidden, such as a hidden group moved to
+        // a new place, is added hidden with no room.
+        const hidden = view.isVisible === false;
+
         if (parent instanceof BranchNode) {
             const node = new LeafNode(
                 view,
                 orthogonal(parent.orientation),
                 parent.orthogonalSize
             );
-            parent.addChild(node, size, index);
+            if (hidden) {
+                parent.addHiddenChild(node, size, index);
+            } else {
+                parent.addChild(node, size, index);
+            }
         } else {
             const [grandParent, ..._] = [...pathToParent].reverse();
             const [parentIndex, ...__] = [...rest].reverse();
@@ -1114,26 +1122,21 @@ export class Gridview implements IDisposable {
             let newSiblingSize = 0;
 
             // A hidden leaf keeps its size for when it is shown again. The new
-            // branch holds a visible view, so it takes that size, and the
-            // hidden leaf stays hidden inside it. Its cached size is on the
-            // parent's axis, so inside the branch it gets half of the branch
-            // less the gap instead, as a split of a visible leaf would, and a
-            // split gives the new view the other half rather than splitting
-            // the hidden leaf's half again. The branch is as long as the
-            // leaf's orthogonal size, which is 0 while an ancestor is hidden;
-            // the grandparent's size in its own parent, kept while hidden, is
-            // that length then.
+            // branch takes that size, shown when the new view is and hidden
+            // when both views are, and the hidden leaf stays hidden inside
+            // it. Its cached size is on the parent's axis, so inside the
+            // branch it gets half of the branch less the gap instead, as a
+            // split of a visible leaf would, and a split gives the new view
+            // the other half rather than splitting the hidden leaf's half
+            // again.
             const cachedVisibleSize =
                 grandParent.getChildCachedVisibleSize(parentIndex);
             if (typeof cachedVisibleSize === 'number') {
-                const greatGrandParent = pathToParent[pathToParent.length - 2];
-                const grandParentIndex = rest[rest.length - 2];
-                const branchLength =
-                    parent.orthogonalSize > 0 || !greatGrandParent
-                        ? parent.orthogonalSize
-                        : (greatGrandParent.getChildCachedVisibleSize(
-                              grandParentIndex
-                          ) ?? greatGrandParent.getChildSize(grandParentIndex));
+                const branchLength = this.hiddenLeafBranchLength(
+                    pathToParent,
+                    rest,
+                    parent
+                );
                 newSiblingSize = (branchLength - this.margin) / 2;
                 if (typeof size !== 'number' && size.type === 'split') {
                     size = branchLength - this.margin - newSiblingSize;
@@ -1143,8 +1146,7 @@ export class Gridview implements IDisposable {
 
             // Replace the leaf with the new branch at the room the leaf has,
             // or keeps for when it is shown, so the siblings never change
-            // size. The branch holds the new, shown view, so it is shown
-            // whether or not the leaf was.
+            // size. The branch is shown when either view in it is.
             const newParent = new BranchNode(
                 parent.orientation,
                 this.proportionalLayout,
@@ -1161,7 +1163,7 @@ export class Gridview implements IDisposable {
                     {
                         node: newParent,
                         shownSize: grandParent.getChildShownSize(parentIndex),
-                        visible: true,
+                        visible: !hidden || cachedVisibleSize === undefined,
                     },
                 ])
                 .dispose();
@@ -1183,8 +1185,34 @@ export class Gridview implements IDisposable {
                 grandParent.orientation,
                 parent.size
             );
-            newParent.addChild(node, size, index);
+            if (hidden) {
+                newParent.addHiddenChild(node, size, index);
+            } else {
+                newParent.addChild(node, size, index);
+            }
         }
+    }
+
+    /**
+     * The length of the branch that replaces the hidden leaf at `location`:
+     * the leaf's orthogonal size, which is 0 while an ancestor is hidden. The
+     * grandparent's size in its own parent, kept while hidden, is that length
+     * then.
+     */
+    private hiddenLeafBranchLength(
+        pathToLeaf: BranchNode[],
+        location: number[],
+        leaf: LeafNode
+    ): number {
+        const greatGrandParent = pathToLeaf[pathToLeaf.length - 2];
+        if (leaf.orthogonalSize > 0 || !greatGrandParent) {
+            return leaf.orthogonalSize;
+        }
+        const grandParentIndex = location[location.length - 2];
+        return (
+            greatGrandParent.getChildCachedVisibleSize(grandParentIndex) ??
+            greatGrandParent.getChildSize(grandParentIndex)
+        );
     }
 
     public remove(view: IGridView, sizing?: Sizing): IGridView {
