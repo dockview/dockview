@@ -1,6 +1,7 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import type { SerializedDockview } from '../../dockview/dockviewComponent';
 import type { IContentRenderer } from '../../dockview/types';
+import type { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { setupMockWindow } from '../__mocks__/mockWindow';
 
 class TestPanel implements IContentRenderer {
@@ -14,6 +15,11 @@ class TestPanel implements IContentRenderer {
     dispose(): void {
         // noop
     }
+}
+
+/** Whether `group` is shown in the layout it is in, not only reported shown. */
+function isLaidOutShown(group: DockviewGroupPanel): boolean {
+    return group.element.parentElement?.classList.contains('visible') ?? false;
 }
 
 function createComponent() {
@@ -114,6 +120,7 @@ describe('fromJSON with a popout group', () => {
         expect(p2.api.location.type).toBe('popout');
         expect(p2.api.isVisible).toBe(true);
         expect(p2.group.api.isVisible).toBe(true);
+        expect(isLaidOutShown(p2.group)).toBe(true);
         expect(seen).toEqual([true]);
         dockview.dispose();
     });
@@ -130,6 +137,7 @@ describe('fromJSON with a popout group', () => {
 
             expect(p2.api.location.type).toBe('grid');
             expect(p2.api.isVisible).toBe(true);
+            expect(isLaidOutShown(p2.group)).toBe(true);
             expect(seen).toEqual([true]);
             dockview.dispose();
         } finally {
@@ -175,6 +183,8 @@ describe('fromJSON with a popout group', () => {
             expect(p2.api.location.type).toBe('grid');
             expect(p2.api.isVisible).toBe(true);
             expect(p3?.api.isVisible).toBe(true);
+            expect(isLaidOutShown(p2.group)).toBe(true);
+            expect(p3 && isLaidOutShown(p3.group)).toBe(true);
             dockview.dispose();
         } finally {
             error.mockRestore();
@@ -191,6 +201,7 @@ describe('fromJSON with a popout group', () => {
 
         expect(p2.api.location.type).toBe('popout');
         expect(p2.api.isVisible).toBe(true);
+        expect(isLaidOutShown(p2.group)).toBe(true);
         expect(seen).toEqual([true]);
         dockview.dispose();
     });
