@@ -316,7 +316,26 @@ function floatingWindow(handle: DragHandle, role: WindowRole) {
     }
     dockview.doSetGroupActive(grid);
     const group = role === 'anchor' ? anchor : member;
-    return { dockview, float, anchor, group };
+    return { dockview, float, grid, anchor, group };
+}
+
+/**
+ * {@link floatingWindow}, after its first anchor moves into the grid and the
+ * member takes over as the window's anchor.
+ */
+function reassignedWindow(handle: DragHandle) {
+    const { dockview, float, grid, anchor, group } = floatingWindow(
+        handle,
+        'member'
+    );
+    dockview.moveGroup({
+        from: { group: anchor },
+        to: { group: grid, position: 'right' },
+    });
+    if (float.group !== group || anchor.api.location.type !== 'grid') {
+        throw new Error('expected p3 to anchor the floating window');
+    }
+    return { dockview, float, oldAnchor: anchor, group };
 }
 
 function voidContainerOf(group: DockviewGroupPanel): HTMLElement {
@@ -508,6 +527,65 @@ function contentRaisesRow(handle: DragHandle, role: WindowRole): Row {
     };
 }
 
+/**
+ * After the anchor is reassigned, the new anchor's tab bar moves the window
+ * ('tabbar') and the title bar still does ('titlebar').
+ */
+function reassignedWindowMoveRow(handle: DragHandle): Row {
+    const gesture =
+        handle === 'titlebar'
+            ? 'title bar drag moves the window'
+            : 'header space drag moves the window';
+    return {
+        id: windowRowId(handle, 'new anchor', gesture),
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, float, group } = reassignedWindow(handle);
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.pointerDown(moveHandle(float, handle), {
+                        pointerId: 1,
+                    });
+                    dragPointer();
+                },
+                acted: () => windowMoving(float),
+            };
+        },
+        veto: 'blocks',
+        ...WINDOW_GESTURE,
+    };
+}
+
+/** The new anchor's tab bar redocks with Shift, as the first anchor's did. */
+const reassignedHeaderSpaceRedockRow: Row = {
+    id: windowRowId(
+        'tabbar',
+        'new anchor',
+        'header space shift+dragstart redocks'
+    ),
+    event: 'dragstart',
+    setup(): Scene {
+        const { dockview, group } = reassignedWindow('tabbar');
+        let dragged: DockviewGroupPanel | undefined;
+        dockview.onWillDragGroup((e) => {
+            dragged = e.group;
+        });
+        return {
+            dockview,
+            group,
+            fire: () => {
+                shiftDragStart(voidContainerOf(group), true);
+                fireEvent.dragEnd(voidContainerOf(group));
+            },
+            acted: () => dragged === group,
+        };
+    },
+    veto: 'blocks',
+    ...WINDOW_GESTURE,
+};
+
 const titleBarActivatesAnchorRow: Row = {
     id: windowRowId(
         'titlebar',
@@ -545,6 +623,9 @@ const FLOATING_WINDOW_ROWS: Row[] = [
     ]),
     windowMoveRow('titlebar'),
     windowMoveRow('tabbar'),
+    reassignedWindowMoveRow('titlebar'),
+    reassignedWindowMoveRow('tabbar'),
+    reassignedHeaderSpaceRedockRow,
     titleBarActivatesAnchorRow,
 ];
 

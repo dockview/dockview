@@ -73,7 +73,8 @@ export class VoidContainer extends CompositeDisposable {
             accessor: this.accessor,
             group: this.group,
             // The void container is the float's move handle only when there is
-            // no dedicated title bar and its group anchors the window. When a
+            // no dedicated title bar and its group anchors the window (the
+            // overlay's move gesture follows the anchor's void container). When a
             // title bar moves the float (the overlay is
             // `.dv-resize-container-with-titlebar`), or another group anchors
             // it, the void container redocks with a plain drag, like a group

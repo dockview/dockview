@@ -3369,26 +3369,37 @@ export class DockviewComponent
             getSiblingBoxes: () => this._gatherFloatingGroupBoxes(anchorGroup),
         });
 
-        const dragHandle =
-            titleBar?.element ??
-            anchorGroup.element.querySelector('.dv-void-container');
-
-        if (!dragHandle) {
-            throw new Error('dockview: failed to find drag handle');
-        }
-
-        overlay.setupDrag(<HTMLElement>dragHandle, {
-            inDragMode:
-                typeof options?.inDragMode === 'boolean'
-                    ? options.inDragMode
-                    : false,
-        });
-
         const floatingGroupPanel = service.add(
             anchorGroup,
             overlay,
             floatingGridview
         );
+
+        const voidContainerOf = (group: DockviewGroupPanel): HTMLElement => {
+            const element =
+                group.element.querySelector<HTMLElement>('.dv-void-container');
+            if (!element) {
+                throw new Error('dockview: failed to find drag handle');
+            }
+            return element;
+        };
+
+        overlay.setupDrag(
+            titleBar?.element ?? voidContainerOf(floatingGroupPanel.group),
+            {
+                inDragMode:
+                    typeof options?.inDragMode === 'boolean'
+                        ? options.inDragMode
+                        : false,
+            }
+        );
+        if (!titleBar) {
+            floatingGroupPanel.addDisposables(
+                floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
+                    overlay.setDragHandle(voidContainerOf(anchor))
+                )
+            );
+        }
 
         // Surface the start + end of a move drag so the Smart Guides module can
         // (re)build then tear down its per-drag guides. Start (re)sets a clean
