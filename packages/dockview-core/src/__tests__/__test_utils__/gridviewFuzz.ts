@@ -323,7 +323,12 @@ export function runGridviewFuzz(
         layouts.start();
         target.view.requestSize({ [along]: size });
         // within the view's minimum
-        const kept = Math.max(size, target.view.minimumWidth);
+        const kept = Math.max(
+            size,
+            along === 'width'
+                ? target.view.minimumWidth
+                : target.view.minimumHeight
+        );
         requested.set(target.view, kept);
 
         // a size held for the view is the one just asked for
