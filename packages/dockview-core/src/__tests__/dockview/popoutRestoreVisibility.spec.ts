@@ -474,7 +474,7 @@ describe('fromJSON with a blocked popout beside a maximised group', () => {
         dockview.dispose();
     });
 
-    test('a size requested while the window opens applies as without the maximise', async () => {
+    test('a size requested while a single-group window opens applies as without the maximise', async () => {
         const run = async (maximise: boolean) => {
             const json = await savedLayout();
             if (maximise) {

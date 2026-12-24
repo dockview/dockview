@@ -3000,7 +3000,9 @@ export class DockviewComponent
     /**
      * Gives a hidden group room in `gridview`'s layout behind the maximised
      * group, which tells it nothing until the maximise ends, so a size held
-     * for it applies here, where showing it would apply it.
+     * for it applies here, once it has its room. (Showing a group applies
+     * it while the room is being made, so the space it frees can land on
+     * other groups than here.)
      */
     private showBehindMaximizedGroup(
         group: DockviewGroupPanel,
