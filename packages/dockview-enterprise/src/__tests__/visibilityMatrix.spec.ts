@@ -312,6 +312,26 @@ const states: State[] = [
         target: (d) => group(d, 'm'),
     },
     {
+        // popped out of a floating window, so the window has no grid group
+        // to return to
+        name: 'a popout window of a hidden group, from a floating window',
+        kinds: ['popout'],
+        setup: async (d) => {
+            floating(d);
+            await d.addPopoutGroup(group(d, 'f'));
+            hideBeside(d, 'f');
+            d.moveGroupOrPanel({
+                from: { groupId: group(d, 'f').id },
+                to: { group: group(d, 'a'), position: 'bottom' },
+            });
+            expect(group(d, 'm').api.location.type).toBe('popout');
+            expect(d.toJSON().popoutGroups?.[0].gridReferenceGroup).toBe(
+                undefined
+            );
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
         name: 'edge group collapsed',
         kinds: ['edge'],
         setup: (d) => {

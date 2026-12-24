@@ -2479,10 +2479,16 @@ export class DockviewComponent
 
                 /**
                  * The group that is being added doesn't already exist within the DOM, the most likely occurrence
-                 * of this case is when being called from the `fromJSON(...)` method
+                 * of this case is when being called from the `fromJSON(...)` method.
+                 * A restored window with no grid group to return to falls back to
+                 * its own anchor, which sits in the window's detached gridview: it
+                 * is not a group in the DOM to return to either.
                  */
                 const isGroupAddedToDom =
-                    referenceGroup.element.parentElement !== null;
+                    referenceGroup.element.parentElement !== null &&
+                    !options?.overridePopoutGridview?.element.contains(
+                        referenceGroup.element
+                    );
 
                 let group: DockviewGroupPanel;
 
@@ -2923,7 +2929,12 @@ export class DockviewComponent
         }
         blockedGridview.dispose();
 
-        if (referenceGroup && !referenceGroup.api.isVisible) {
+        // the grid group the window was taken from, unless the window had
+        // none and `referenceGroup` is its own anchor
+        if (
+            !members.includes(referenceGroup) &&
+            !referenceGroup.api.isVisible
+        ) {
             referenceGroup.api.setVisible(true);
         }
     }

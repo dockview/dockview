@@ -218,6 +218,99 @@ describe('fromJSON with a popout group', () => {
         }
     });
 
+    describe.each([
+        // as a window popped out of a floating group is saved
+        [
+            'no grid reference',
+            (json: SerializedDockview) => {
+                delete json.popoutGroups![0].gridReferenceGroup;
+            },
+        ],
+        // a saved window naming its own anchor as the group to return to
+        [
+            'a grid reference to its own anchor',
+            (json: SerializedDockview) => {
+                const popout = json.popoutGroups![0];
+                const leaves = popout.grid!.root.data as {
+                    data: { id: string };
+                }[];
+                popout.gridReferenceGroup = leaves[0].data.id;
+            },
+        ],
+    ])('with %s', (_, editGridReference) => {
+        test('a blocked popout keeps its anchor saved hidden hidden', async () => {
+            const json = await savedMultiGroupLayout();
+            editGridReference(json);
+            // p2's group is the window's first group, the anchor
+            hideInPopout(json, 'p2');
+            window.open = () => null;
+            const error = jest.spyOn(console, 'error').mockImplementation();
+            try {
+                const { dockview, p2 } = restore(json);
+                const p3 = dockview.getGroupPanel('p3');
+
+                jest.runAllTimers();
+                await dockview.popoutRestorationPromise;
+
+                expect(p2.api.location.type).toBe('grid');
+                expect(p2.group.api.isVisible).toBe(false);
+                expect(isLaidOutShown(p2.group)).toBe(false);
+                expect(p3?.group.api.isVisible).toBe(true);
+                expect(p3 && isLaidOutShown(p3.group)).toBe(true);
+                dockview.dispose();
+            } finally {
+                error.mockRestore();
+            }
+        });
+
+        test('a popout keeps its anchor saved hidden hidden', async () => {
+            const json = await savedMultiGroupLayout();
+            editGridReference(json);
+            hideInPopout(json, 'p2');
+
+            const { dockview, p2 } = restore(json);
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
+
+            expect(p2.api.location.type).toBe('popout');
+            expect(p2.group.api.isVisible).toBe(false);
+            expect(dockview.getGroupPanel('p3')?.group.api.isVisible).toBe(
+                true
+            );
+            dockview.dispose();
+        });
+
+        test('closing a restored popout docks every group in the grid', async () => {
+            const json = await savedMultiGroupLayout();
+            editGridReference(json);
+
+            const { dockview, p2 } = restore(json);
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
+
+            expect(
+                dockview.toJSON().popoutGroups?.[0].gridReferenceGroup
+            ).toBeUndefined();
+
+            const location = p2.group.api.location;
+            if (location.type !== 'popout') {
+                throw new Error('p2 is not in a popout window');
+            }
+            location.getWindow().close();
+
+            expect(dockview.panels.map((panel) => panel.id).sort()).toEqual([
+                'p1',
+                'p2',
+                'p3',
+            ]);
+            for (const panel of dockview.panels) {
+                expect(panel.api.location.type).toBe('grid');
+                expect(panel.api.isVisible).toBe(true);
+            }
+            dockview.dispose();
+        });
+    });
+
     test('a popout window left holding one hidden group saves it hidden', async () => {
         window.open = () => setupMockWindow();
         const source = createComponent();
