@@ -2113,24 +2113,7 @@ export class Splitview {
                 }
             }
 
-            // calculate view position (diffed against the last write — most
-            // views don't move on a given frame); a maximised view covers
-            // the splitview whatever its size, unless it is hidden
-            const maximized = view === this._maximizedItem && view.visible;
-            const extent = maximized ? '100%' : `${size}px`;
-            const start = maximized ? '0px' : `${offset}px`;
-            if (this._orientation === Orientation.HORIZONTAL) {
-                view.setContainerGeometry('width', extent);
-                view.setContainerGeometry('left', start);
-                view.setContainerGeometry('top', '');
-                view.setContainerGeometry('height', '');
-            }
-            if (this._orientation === Orientation.VERTICAL) {
-                view.setContainerGeometry('height', extent);
-                view.setContainerGeometry('top', start);
-                view.setContainerGeometry('width', '');
-                view.setContainerGeometry('left', '');
-            }
+            this.positionContainer(view, size, offset);
 
             const previousSize = previousSizes?.[i];
             if (previousSize !== size || shift !== 0) {
@@ -2145,6 +2128,32 @@ export class Splitview {
                 visibleViewsBefore++;
             }
         });
+    }
+
+    /**
+     * Places a view's container (diffed against the last write: most views
+     * don't move on a given frame). A maximised view covers the splitview
+     * whatever its size, unless it is hidden.
+     */
+    private positionContainer(
+        view: ViewItem,
+        size: number,
+        offset: number
+    ): void {
+        const maximized = view === this._maximizedItem && view.visible;
+        const extent = maximized ? '100%' : `${size}px`;
+        const start = maximized ? '0px' : `${offset}px`;
+        if (this._orientation === Orientation.HORIZONTAL) {
+            view.setContainerGeometry('width', extent);
+            view.setContainerGeometry('left', start);
+            view.setContainerGeometry('top', '');
+            view.setContainerGeometry('height', '');
+        } else {
+            view.setContainerGeometry('height', extent);
+            view.setContainerGeometry('top', start);
+            view.setContainerGeometry('width', '');
+            view.setContainerGeometry('left', '');
+        }
     }
 
     private findFirstSnapIndex(indexes: number[]): number | undefined {
