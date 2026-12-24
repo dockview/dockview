@@ -109,6 +109,12 @@ export class KeyboardNavigationService
         // defaultPrevented, so panel content that uses Esc keeps priority.
         const onEscape = (e: Event): void =>
             this._onFloatingEscape(e as KeyboardEvent);
+        // The float's Tab trap also runs in the bubble phase, so a field
+        // that uses Tab itself (a code editor indenting) prevents it first.
+        // Content that stops the event's propagation opts out too: no phase
+        // runs after content handlers and before the browser moves focus.
+        const onTab = (e: Event): void =>
+            this._onFloatingTab(e as KeyboardEvent);
 
         this.addDisposables(
             shadowFocus,
@@ -116,6 +122,7 @@ export class KeyboardNavigationService
                 { type: 'keydown', handler: onKeyDown, capture: true },
                 { type: 'focusin', handler: onDocumentFocusIn, capture: true },
                 { type: 'keydown', handler: onEscape, capture: false },
+                { type: 'keydown', handler: onTab, capture: false },
             ]),
             // When a structural change pulls focus out of the dock, return it to
             // the neighbour the component just activated rather than leaving it
@@ -206,19 +213,33 @@ export class KeyboardNavigationService
         this._returnFocusFromFloat();
     }
 
+    /** Trap Tab within a floating group so focus doesn't leak to the grid
+     *  behind it (the float is non-modal, but its Tab order should be). */
+    private _onFloatingTab(e: KeyboardEvent): void {
+        if (
+            !this._nav ||
+            this._moveActive ||
+            e.defaultPrevented ||
+            e.key !== 'Tab'
+        ) {
+            return;
+        }
+        this._trapFloatTab(e);
+    }
+
     /**
      * Keep Tab inside the floating group that holds focus: at the last tabbable
-     * Tab wraps to the first, at the first Shift+Tab wraps to the last. Returns
-     * true if it handled the event. No-op outside a float.
+     * Tab wraps to the first, at the first Shift+Tab wraps to the last. No-op
+     * outside a float.
      */
-    private _trapFloatTab(e: KeyboardEvent): boolean {
+    private _trapFloatTab(e: KeyboardEvent): void {
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Element)) {
-            return false;
+            return;
         }
         const float = target.closest('[role="dialog"]');
         if (!float || !this.host.ownsElement(float)) {
-            return false;
+            return;
         }
         // Always manage Tab inside a float, never only at the boundary: focus
         // often sits on non-tabbable plumbing (the content container, which is
@@ -228,7 +249,7 @@ export class KeyboardNavigationService
         e.preventDefault();
         const tabbables = this._tabbables(float);
         if (tabbables.length === 0) {
-            return true;
+            return;
         }
         const active = getActiveElement(float);
         const index =
@@ -241,7 +262,6 @@ export class KeyboardNavigationService
             next = (index + (e.shiftKey ? -1 : 1) + n) % n;
         }
         tabbables[next].focus();
-        return true;
     }
 
     private _tabbables(root: Element): HTMLElement[] {
@@ -291,11 +311,6 @@ export class KeyboardNavigationService
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
-            return;
-        }
-        // Trap Tab within a floating group so focus doesn't leak to the grid
-        // behind it (the float is non-modal, but its Tab order should be).
-        if (e.key === 'Tab' && this._trapFloatTab(e)) {
             return;
         }
         const keymap = this._keymap;

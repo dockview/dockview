@@ -62,6 +62,18 @@ export interface OptionModuleRule {
 
 export const OPTION_MODULE_RULES: OptionModuleRule[] = [
     {
+        optionKey: 'defaultRenderer',
+        reason: "defaultRenderer: 'lazy'",
+        moduleName: 'LazyRendering',
+        when: (o) => o.defaultRenderer === 'lazy',
+    },
+    {
+        optionKey: 'lazyRendering',
+        reason: 'lazyRendering',
+        moduleName: 'LazyRendering',
+        when: (o) => !!o.lazyRendering,
+    },
+    {
         optionKey: 'smartGuides',
         reason: 'smartGuides',
         moduleName: 'SmartGuides',

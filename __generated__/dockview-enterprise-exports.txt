@@ -16,6 +16,8 @@ KeyboardNavigationModule
 KeyboardNavigationService
 LayoutHistoryModule
 LayoutHistoryService
+LazyRenderingModule
+LazyRenderingService
 LicenseManager
 LicenseModule
 LicenseService

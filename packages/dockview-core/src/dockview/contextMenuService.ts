@@ -2,6 +2,7 @@ import { findRelativeZIndexParent } from '../dom';
 import { CompositeDisposable } from '../lifecycle';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
+import { activeLast } from './panelRemovalOrder';
 import {
     BuiltInChipContextMenuItem,
     BuiltInContextMenuItem,
@@ -80,6 +81,37 @@ function buildSeparator(): HTMLElement {
     el.className = 'dv-context-menu-separator';
     el.setAttribute('role', 'separator');
     return el;
+}
+
+/** Close `panels`, the active one last so no other is shown on the way. */
+function closeEach(panels: readonly IDockviewPanel[]): void {
+    for (const panel of activeLast(panels)) {
+        panel.api.close();
+    }
+}
+
+/**
+ * Remove separators with no item on one side, which items left out (an
+ * unavailable action) leave behind. Returns whether any item remains.
+ */
+function tidySeparators(menuEl: HTMLElement): boolean {
+    const isSeparator = (el: Element | null) =>
+        !!el?.classList.contains('dv-context-menu-separator');
+    for (const el of Array.from(menuEl.children)) {
+        if (
+            isSeparator(el) &&
+            (!el.previousElementSibling ||
+                isSeparator(el.previousElementSibling))
+        ) {
+            el.remove();
+        }
+    }
+    let last = menuEl.lastElementChild;
+    while (last && isSeparator(last)) {
+        last.remove();
+        last = menuEl.lastElementChild;
+    }
+    return menuEl.childElementCount > 0;
 }
 
 function isCoarsePrimaryInput(): boolean {
@@ -304,24 +336,18 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem('Close', close, () => panel.api.close());
             case 'closeOthers':
                 return buildItem('Close Others', close, () => {
-                    group.panels
-                        .filter((p) => p !== panel)
-                        .forEach((p) => p.api.close());
+                    closeEach(group.panels.filter((p) => p !== panel));
                 });
             case 'closeAll':
                 return buildItem('Close All', close, () => {
-                    [...group.panels].forEach((p) => p.api.close());
+                    closeEach(group.panels);
                 });
             case 'closeLeft': {
                 const index = group.panels.indexOf(panel);
                 return buildItem(
                     'Close to the Left',
                     close,
-                    () => {
-                        group.panels
-                            .filter((_, i) => i < index)
-                            .forEach((p) => p.api.close());
-                    },
+                    () => closeEach(group.panels.filter((_, i) => i < index)),
                     index <= 0
                 );
             }
@@ -330,11 +356,7 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem(
                     'Close to the Right',
                     close,
-                    () => {
-                        group.panels
-                            .filter((_, i) => i > index)
-                            .forEach((p) => p.api.close());
-                    },
+                    () => closeEach(group.panels.filter((_, i) => i > index)),
                     index === -1 || index >= group.panels.length - 1
                 );
             }
@@ -428,8 +450,6 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
-        event.preventDefault();
-
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
         const renderers = new CompositeDisposable();
@@ -460,7 +480,25 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
 
-        popupService.openPopover(
+        this.openMenu(menuEl, group, event, renderers);
+    }
+
+    /**
+     * Open `menuEl` at the pointer, or leave the browser's own menu if no item
+     * is left to show.
+     */
+    private openMenu(
+        menuEl: HTMLElement,
+        group: DockviewGroupPanel,
+        event: MouseEvent,
+        renderers: CompositeDisposable
+    ): void {
+        if (!tidySeparators(menuEl)) {
+            renderers.dispose();
+            return;
+        }
+        event.preventDefault();
+        this.accessor.getPopupServiceForGroup(group).openPopover(
             menuEl,
             {
                 x: event.clientX,
@@ -491,8 +529,6 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
-        event.preventDefault();
-
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
         const renderers = new CompositeDisposable();
@@ -517,11 +553,13 @@ export class ContextMenuController implements IContextMenuService {
                     menuEl.appendChild(this.buildCollapseItem(tabGroup, close));
                 } else if (item === 'close') {
                     menuEl.appendChild(
-                        buildItem('Close All', close, () => {
-                            group.panels
-                                .filter((p) => tabGroup.containsPanel(p.id))
-                                .forEach((p) => p.api.close());
-                        })
+                        buildItem('Close All', close, () =>
+                            closeEach(
+                                group.panels.filter((p) =>
+                                    tabGroup.containsPanel(p.id)
+                                )
+                            )
+                        )
                     );
                 } else if (isItemConfig(item)) {
                     this.appendConfigItem(
@@ -539,15 +577,7 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
 
-        popupService.openPopover(
-            menuEl,
-            {
-                x: event.clientX,
-                y: event.clientY,
-                zIndex: popoverZIndexFor(event.target, group),
-            },
-            { onClose: () => renderers.dispose() }
-        );
+        this.openMenu(menuEl, group, event, renderers);
     }
 }
 

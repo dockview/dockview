@@ -486,6 +486,12 @@ export interface DockviewOptions {
      * `panel.api.createContent()` is called. Read each time a panel is added.
      */
     deferContent?: (panel: IDockviewPanel) => boolean;
+    /**
+     * When hidden `renderer: 'lazy'` panels release their content.
+     * A released panel's content is created again the next time it is shown.
+     * Needs dockview-enterprise.
+     */
+    lazyRendering?: LazyRenderingOptions;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -751,7 +757,7 @@ export interface DockviewOptions {
      */
     dockToEdgeGroups?: EdgeGroupSet;
     /**
-     * Peek interaction tuning for `autoHideEdgeGroups` (global, not per-edge).
+     * Peek and pinned settings for `autoHideEdgeGroups` (global, not per-edge).
      */
     edgeGroupPeek?: EdgeGroupPeekOptions;
     /**
@@ -818,6 +824,22 @@ export interface PinnedTabsOptions {
     contextMenuItem?: boolean;
 }
 
+export interface LazyRenderingOptions {
+    /**
+     * Keep the content of at most this many hidden panels, releasing the one
+     * hidden longest ago first. Applied again straight away when changed with
+     * `updateOptions`.
+     */
+    maxCached?: number;
+    /**
+     * Release a hidden panel's content once it has been hidden this long, in
+     * milliseconds. A change applies to panels hidden after it. A value over
+     * 2147483647 (about 24.8 days), the longest timer browsers allow, never
+     * releases.
+     */
+    releaseAfterMs?: number;
+}
+
 export interface LayoutHistoryOptions {
     /** Record mutations. Default `false` (module is registered but inert). */
     enabled?: boolean;
@@ -837,10 +859,24 @@ export interface LayoutHistoryOptions {
     coalesceMs?: number;
 }
 
+/**
+ * Where a pinned auto-hide edge group puts its tabs.
+ * - `'bottom'`: below the content.
+ * - `'edge'`: on the group's own edge, where the collapsed strip was. Left and
+ *   right groups keep a vertical rail, a top group keeps its tabs above the
+ *   title bar, and a bottom group is the same as `'bottom'`.
+ */
+export type EdgeGroupPinnedTabPosition = 'bottom' | 'edge';
+
 export interface EdgeGroupPeekOptions {
     /** Slide the peek overlay in. Default true; ignored when the OS requests
      *  reduced motion. */
     animate?: boolean;
+    /**
+     * Where a pinned auto-hide edge group puts its tabs. Default `'bottom'`.
+     * A group's own `pinnedTabPosition` overrides it.
+     */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
 }
 
 /**
@@ -923,6 +959,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         nonce: undefined,
         defaultRenderer: undefined,
         deferContent: undefined,
+        lazyRendering: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,

@@ -106,8 +106,10 @@ DroptargetOverlayModel
 EdgeGroupModule
 EdgeGroupOptions
 EdgeGroupPeekOptions
+EdgeGroupPinnedTabPosition
 EdgeGroupPosition
 EdgeGroupSet
+EdgeGroupTitleBar
 ExactSizing
 ExpansionEvent
 FloatingGroupDragContext
@@ -179,6 +181,7 @@ IKeyboardNavigationHost
 IKeyboardNavigationService
 ILayoutHistoryHost
 ILayoutHistoryService
+ILazyRenderingHost
 IMultiRowTabsHost
 IMultiRowTabsService
 INodeDescriptor
@@ -218,6 +221,7 @@ LayoutHistoryChangeEvent
 LayoutHistoryKind
 LayoutHistoryOptions
 LayoutPriority
+LazyRenderingOptions
 LiveRegionEvent
 LiveRegionModule
 LocalSelectionTransfer
@@ -333,6 +337,7 @@ VisibilityDistribution
 VisibilityEvent
 WatermarkRendererInitParameters
 WillReleaseContentEvent
+WindowVisibilityEvent
 applyTabGroupAccent
 clearRegisteredModules
 createCloseButton
@@ -360,6 +365,7 @@ isEdgeGroupEnabled
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
+isNestedControl
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
 matchesBinding

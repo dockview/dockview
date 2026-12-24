@@ -13,6 +13,7 @@ import {
     removeClasses,
     toggleClass,
     watchElementResize,
+    isNestedControl,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -771,8 +772,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         if (event.defaultPrevented) {
             return;
         }
-        // Only handle when a tab element itself is focused; never hijack keys
-        // typed inside a custom tab renderer's own controls (inputs etc.).
+        // Only a key pressed on a tab element itself, never one typed in a
+        // control inside a custom tab renderer.
         const index = this._tabs.findIndex(
             (tab) => tab.value.element === event.target
         );
@@ -804,8 +805,13 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 break;
             case 'Enter':
             case ' ':
-                // Manual activation of the focused tab.
-                event.preventDefault();
+                // Manual activation of the focused tab. Only Space is
+                // default-prevented (it would scroll the page): Enter has no
+                // default on a tab, and leaving it unprevented lets an open
+                // popover, such as this tab's context menu, close on it.
+                if (event.key === ' ') {
+                    event.preventDefault();
+                }
                 this.accessor.withOrigin('user', () =>
                     this._tabs[index].value.panel.api.setActive()
                 );
@@ -1120,6 +1126,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     return;
                 }
                 if (this.group.api.location.type !== 'edge') {
+                    return;
+                }
+                // A control inside the tab handles its own click.
+                if (isNestedControl(event.target, tab.element)) {
                     return;
                 }
                 if (this.group.activePanel === panel) {

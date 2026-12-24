@@ -182,6 +182,31 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   Code comments describe the current state of the code, not its history. Don't reference the fix, PR, or what changed unless that context is critical to understanding the code as it stands.
 -   Keep comments brief and concise.
 
+### Making and Reviewing Changes
+
+-   **Revert-check every fix.** With the new test in place, revert the fix and
+    see the test fail, then restore it. A test that passes either way covers a
+    different branch from the fix.
+-   **Fix the class of bug, not only the reported case.** Test the fix in every
+    group location (grid, floating, popout, edge collapsed, peeking and pinned,
+    maximised), lifecycle step and save/restore path the changed code can reach.
+-   **Test combinations, not only cases.** A feature that interacts with
+    group locations, maximise, edge groups or save and restore gets a
+    table-driven test: each state against each operation, checking the same
+    invariants in every cell.
+-   **Run every package's tests.** `dockview-vue` runs on Vitest
+    (`npx vitest run` in `packages/dockview-vue`), so
+    `npx jest --selectProjects ...` doesn't run its specs.
+-   **When you move or reorder code** (a guard, an early return, a call, a
+    listener), name what it enforced and check the new code still does on
+    every path. Watch for calls that move below an early return or past a call
+    that fires an event.
+-   **One fix or feature per PR.** Keep refactors and simplifications in their
+    own commits or PRs, after tests pin the behaviour they touch, and don't
+    apply them while a PR is under review.
+-   **Reviews follow `REVIEW.md`** at the repository root: what counts as an
+    Important finding, the cases to check and when review is done.
+
 ### Public Documentation
 
 -   **Refrain from mentioning `dockview-core` in public-facing documentation.** It is

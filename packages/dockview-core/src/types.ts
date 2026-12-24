@@ -37,7 +37,8 @@ export type LayoutChangeReason =
     | 'structure'
     | 'activePanel'
     | 'panelTitle'
-    | 'panelParameters';
+    | 'panelParameters'
+    | 'edgeGroupSettings';
 
 /** `onDidLayoutChange` payload: the union of reasons since the previous
  *  (coalesced) fire. */
