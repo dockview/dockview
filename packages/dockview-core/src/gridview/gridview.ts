@@ -614,61 +614,46 @@ export class Gridview implements IDisposable {
 
     public serialize(): SerializedGridview<any> {
         const maximizedView = this.maximizedView();
-
-        let maxmizedViewLocation: number[] | undefined;
-
-        if (maximizedView) {
-            /**
-             * The minimum information we can get away with in order to serialize a maxmized view is it's location within the grid
-             * which is represented as a branch of indices
-             */
-            maxmizedViewLocation = getGridLocation(maximizedView.element);
+        if (!maximizedView) {
+            return this.serializeLayout();
         }
 
-        /**
-         * We pause the onDidMaximizedNodeChange events because this method needs to
-         * call `this.exitMaximizedView()`. We don't want this to invoke any listeners
-         * since we undo it before leaving this method
-         */
+        // The saved sizes are those the views have when the maximise ends,
+        // so end it, save, and maximise again. The views are not told: they
+        // end where they started, and listeners see none of it.
+        const location = getGridLocation(maximizedView.element);
+        const leaves = this.leaves();
         const pauseToken = this._onDidMaximizedNodeChange.pause();
-
+        for (const leaf of leaves) {
+            leaf.suspend();
+        }
         try {
-            if (this.hasMaximizedView()) {
-                /**
-                 * the saved layout cannot be in its maxmized state otherwise all of the underlying
-                 * view dimensions will be wrong
-                 *
-                 * To counteract this we temporaily remove the maximized view to compute the serialized output
-                 * of the grid before adding back the maxmized view as to not alter the layout from the users
-                 * perspective when `.toJSON()` is called
-                 */
-                this.exitMaximizedView();
-            }
-
-            const root = serializeBranchNode(this.getView(), this.orientation);
-
-            const result: SerializedGridview<any> = {
-                root,
-                width: this.width,
-                height: this.height,
-                orientation: this.orientation,
-            };
-
-            if (maxmizedViewLocation) {
-                result.maximizedNode = {
-                    location: maxmizedViewLocation,
-                };
-            }
-
-            if (maximizedView) {
-                // replace any maximzied view that was removed for serialization purposes
-                this.maximizeView(maximizedView);
-            }
-
-            return result;
+            this.exitMaximizedView();
+            const result = this.serializeLayout();
+            this.maximizeView(maximizedView);
+            return { ...result, maximizedNode: { location } };
         } finally {
+            for (const leaf of leaves) {
+                leaf.resume();
+            }
             pauseToken.dispose();
         }
+    }
+
+    private serializeLayout(): SerializedGridview<any> {
+        return {
+            root: serializeBranchNode(this.getView(), this.orientation),
+            width: this.width,
+            height: this.height,
+            orientation: this.orientation,
+        };
+    }
+
+    /** Every leaf in the tree. */
+    private leaves(node: Node = this.root): LeafNode[] {
+        return node instanceof LeafNode
+            ? [node]
+            : node.children.flatMap((child) => this.leaves(child));
     }
 
     public dispose(): void {

@@ -18,6 +18,11 @@ export class LeafNode implements IView {
     private _size: number;
     private _orthogonalSize: number;
     private readonly _disposable: IDisposable;
+    /** What the view was last told, while it is not told of changes. */
+    private _suspended:
+        | { visible: boolean | undefined; width: number; height: number }
+        | undefined;
+    private _visible: boolean | undefined;
 
     private get minimumWidth(): number {
         return this.view.minimumWidth;
@@ -119,8 +124,9 @@ export class LeafNode implements IView {
     }
 
     public setVisible(visible: boolean): void {
-        if (this.view.setVisible) {
-            this.view.setVisible(visible);
+        this._visible = visible;
+        if (!this._suspended) {
+            this.view.setVisible?.(visible);
         }
     }
 
@@ -128,7 +134,36 @@ export class LeafNode implements IView {
         this._size = size;
         this._orthogonalSize = orthogonalSize;
 
-        this.view.layout(this.width, this.height);
+        if (!this._suspended) {
+            this.view.layout(this.width, this.height);
+        }
+    }
+
+    /**
+     * Stops telling the view of visibility and layout changes until
+     * `resume`, which tells it of any that remain.
+     */
+    public suspend(): void {
+        this._suspended ??= {
+            visible: this._visible,
+            width: this.width,
+            height: this.height,
+        };
+    }
+
+    public resume(): void {
+        const before = this._suspended;
+        if (!before) {
+            return;
+        }
+        this._suspended = undefined;
+
+        if (this._visible !== undefined && this._visible !== before.visible) {
+            this.view.setVisible?.(this._visible);
+        }
+        if (this.width !== before.width || this.height !== before.height) {
+            this.view.layout(this.width, this.height);
+        }
     }
 
     public dispose(): void {
