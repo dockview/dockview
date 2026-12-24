@@ -1605,9 +1605,7 @@ const ROWS: Row[] = [
                 acted: () => ran,
             };
         },
-        veto: {
-            open: "a prevented click still runs the item; the close button checks, the menu's items do not",
-        },
+        veto: 'blocks',
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -1639,9 +1637,7 @@ const ROWS: Row[] = [
                 acted: () => tabGroup.color !== initial,
             };
         },
-        veto: {
-            open: 'a prevented click still sets the colour, as for menu items',
-        },
+        veto: 'blocks',
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,

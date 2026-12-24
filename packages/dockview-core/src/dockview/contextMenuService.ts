@@ -68,7 +68,10 @@ function buildItem(
     }
     el.textContent = label;
     if (!disabled) {
-        el.addEventListener('click', () => {
+        el.addEventListener('click', (event) => {
+            if (event.defaultPrevented) {
+                return;
+            }
             action();
             close();
         });
@@ -189,7 +192,10 @@ function buildColorPicker(
         if (tabGroup.color === entry.id) {
             swatch.classList.add('dv-context-menu-color-swatch--selected');
         }
-        swatch.addEventListener('click', () => {
+        swatch.addEventListener('click', (event) => {
+            if (event.defaultPrevented) {
+                return;
+            }
             tabGroup.setColor(entry.id);
         });
         wrapper.appendChild(swatch);
