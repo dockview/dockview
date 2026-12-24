@@ -69,10 +69,9 @@ function buildItem(
     el.textContent = label;
     if (!disabled) {
         el.addEventListener('click', (event) => {
-            if (event.defaultPrevented) {
-                return;
+            if (!event.defaultPrevented) {
+                action();
             }
-            action();
             close();
         });
     }

@@ -814,7 +814,7 @@ The same applies to dockview's other pointer and mouse handlers. Each of these d
 
 - a click on the tab close button
 - a tab or tab group chip context menu
-- a click on a context menu item or a tab group colour swatch
+- a click on a tab group colour swatch
 - a tab group chip click
 - a pointerdown that activates a group on its empty header space, floating title bar or watermark
 - the tab overflow button and its group headers
@@ -825,6 +825,7 @@ On touch, a long-press opens the same menus by dispatching a `contextmenu` event
 A few handlers act whatever the event's default, on purpose:
 
 - A click on a row in the tab overflow menu closes the menu. If its default has been prevented, the panel is not activated.
+- A click on a context menu item closes the menu. If its default has been prevented, the item's action does not run.
 - A press outside an open context menu or popover closes it. Editors, canvases and drag libraries often prevent `pointerdown` to keep focus, and a press into one of them should still close the menu.
 - A double-click or double tap on the handle between two groups evens their sizes. See [Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
 

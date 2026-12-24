@@ -1677,18 +1677,18 @@ const ROWS: Row[] = [
                     },
                 ],
             });
-            fireEvent.contextMenu(tab(dockview, 'p1'));
+            const item = () =>
+                document.querySelector<HTMLElement>('.dv-context-menu-item');
             return {
                 dockview,
                 group,
-                fire: () =>
-                    fireEvent.click(
-                        present(
-                            document.querySelector<HTMLElement>(
-                                '.dv-context-menu-item'
-                            )
-                        )
-                    ),
+                // a click on an item closes the menu, so open it for each click
+                fire: () => {
+                    if (!item()) {
+                        fireEvent.contextMenu(tab(dockview, 'p1'));
+                    }
+                    fireEvent.click(present(item()));
+                },
                 acted: () => ran,
             };
         },
