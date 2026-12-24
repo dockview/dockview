@@ -199,7 +199,7 @@ describe('defaultTab', () => {
     test.each([
         ['api.close()', false],
         ['closeActionOverride', true],
-    ])('that a close click prevented by a capture listener on the tab does not call %s', async (_name, override) => {
+    ])('that a close click prevented by a capture listener on the tab does not call %s', (_name, override) => {
         const api = fromPartial<DockviewPanelApi>({
             close: jest.fn(),
             onDidTitleChange: jest
@@ -222,7 +222,7 @@ describe('defaultTab', () => {
             />
         );
 
-        const element = await screen.getByTestId('dockview-dv-default-tab');
+        const element = screen.getByTestId('dockview-dv-default-tab');
         const btn = element.querySelector(
             '.dv-default-tab-action'
         ) as HTMLElement;
