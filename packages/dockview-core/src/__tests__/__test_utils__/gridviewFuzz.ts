@@ -714,9 +714,11 @@ export function runGridviewFuzz(
         const reference = sizingState(gridview, views);
         report(
             `after the drag cancelled across a resize at step ${step}`,
-            after === reference
+            sameSizing(after, reference)
                 ? []
-                : [`left ${after}, the resize alone gives ${reference}`]
+                : [
+                      `left ${JSON.stringify(after)}, the resize alone gives ${JSON.stringify(reference)}`,
+                  ]
         );
         // `undersized` is a layout not at a full size along both axes, so
         // one too small along the drag's axis, which kept its size, still is
@@ -963,16 +965,48 @@ function captureSizing(gridview: Gridview): () => void {
 }
 
 /** The tree, the views' sizes and the sizes held, to compare two layouts. */
-function sizingState(gridview: Gridview, views: MockGridview[]): string {
+function sizingState(gridview: Gridview, views: MockGridview[]): unknown {
     const held = [...snapshotTree(gridview)].map(([branch, snapshot]) => [
         snapshot.location,
         snapshot.children.map((_, i) => branch.getChildPendingSize(i)),
     ]);
-    return JSON.stringify({
-        tree: gridview.serialize().root,
-        views: views.map((v) => `${v.id} ${v.width}x${v.height}`),
-        held,
-    });
+    // round trip through JSON so the two states compare as plain data
+    return JSON.parse(
+        JSON.stringify({
+            tree: gridview.serialize().root,
+            views: views.map((v) => [v.id, v.width, v.height]),
+            held,
+        })
+    );
+}
+
+/**
+ * Two sizing states match when they have the same shape and every size is
+ * within `EPSILON`: two routes to the same layout can round differently.
+ */
+function sameSizing(a: unknown, b: unknown): boolean {
+    if (typeof a === 'number' && typeof b === 'number') {
+        return Math.abs(a - b) <= EPSILON;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return (
+            a.length === b.length &&
+            a.every((value, i) => sameSizing(value, b[i]))
+        );
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+        const keys = Object.keys(a);
+        return (
+            keys.length === Object.keys(b).length &&
+            keys.every((key) =>
+                sameSizing(
+                    (a as Record<string, unknown>)[key],
+                    (b as Record<string, unknown>)[key]
+                )
+            )
+        );
+    }
+    return a === b;
 }
 
 function sashesOf(branch: BranchNode): HTMLElement[] {
