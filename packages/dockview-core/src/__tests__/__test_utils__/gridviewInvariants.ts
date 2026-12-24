@@ -14,7 +14,7 @@ import { LeafNode } from '../../gridview/leafNode';
  * 1. A branch is hidden in its parent exactly when none of its children is
  *    visible.
  * 2. A leaf that is visible along its whole path has a size on both axes,
- *    and at least its minimum.
+ *    within its minimum and maximum.
  * 3. The visible children of a branch fill it along its axis, less the gaps
  *    between them.
  * 4. A hidden leaf keeps a size greater than 0 to come back to.
@@ -153,7 +153,7 @@ function visitBranch(
 
         if (shown && !tolerated && !hasSize(child)) {
             violations.push(
-                `leaf ${childWhere}: visible but ${child.width}x${child.height} (minimum ${child.view.minimumWidth}x${child.view.minimumHeight})`
+                `leaf ${childWhere}: visible but ${child.width}x${child.height} (minimum ${child.view.minimumWidth}x${child.view.minimumHeight}, maximum ${child.view.maximumWidth}x${child.view.maximumHeight})`
             );
         }
     });
@@ -164,7 +164,9 @@ function hasSize(leaf: LeafNode): boolean {
         leaf.width > 0 &&
         leaf.height > 0 &&
         leaf.width >= leaf.view.minimumWidth &&
-        leaf.height >= leaf.view.minimumHeight
+        leaf.height >= leaf.view.minimumHeight &&
+        leaf.width <= leaf.view.maximumWidth &&
+        leaf.height <= leaf.view.maximumHeight
     );
 }
 

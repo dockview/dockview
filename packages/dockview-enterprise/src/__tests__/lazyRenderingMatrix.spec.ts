@@ -26,8 +26,10 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  * `toJSON`, so their hidden panels start with no content.
  *
  * Each operation checks that it did its work, and every operation but
- * `clear` leaves the panels a state shows in the places it shows them,
- * with any popout window the operation restores open before the checks.
+ * `clear` leaves the panels a state shows in the places it shows them, and
+ * a maximise as the state left it unless the operation maximises, exits or
+ * moves a grid group, with any popout window the operation restores open
+ * before the checks.
  */
 
 const RELEASE_AFTER_MS = 1000;
@@ -192,6 +194,25 @@ const states: State[] = [
         },
         { a: 'grid' },
     ],
+    [
+        'a restored layout maximised with a floating group',
+        (d) => {
+            floatingGroup(d);
+            group(d, 'a').api.maximize();
+            d.fromJSON(d.toJSON());
+        },
+        { a: 'grid', f: 'floating' },
+    ],
+    [
+        'a restored layout maximised with a popout group',
+        async (d) => {
+            await popoutGroup(d);
+            group(d, 'a').api.maximize();
+            d.fromJSON(d.toJSON());
+            await popoutsRestored(d);
+        },
+        { a: 'grid', p: 'popout' },
+    ],
 ];
 
 const operations: [string, Operation][] = [
@@ -329,6 +350,7 @@ describe.each(states)('lazy rendering with %s', (_, setup, shown) => {
         const before = new Map(dockview.panels.map((p) => [p.id, p]));
         const partsBefore = new Set(parts);
         const liveBefore = parts.filter((p) => !p.disposed);
+        const maximised = dockview.hasMaximizedGroup();
 
         await run(dockview);
         await popoutsRestored(dockview);
@@ -340,6 +362,12 @@ describe.each(states)('lazy rendering with %s', (_, setup, shown) => {
                     dockview.getGroupPanel(id)?.api.location.type,
                 ])
             ).toEqual(Object.entries(shown));
+        }
+        if (name === 'moving a group') {
+            // a move in the grid ends a maximise
+            expect(dockview.hasMaximizedGroup()).toBe(false);
+        } else if (name !== 'clear' && name !== 'maximising or exiting') {
+            expect(dockview.hasMaximizedGroup()).toBe(maximised);
         }
 
         const releasedDuring = (id: string) =>

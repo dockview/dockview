@@ -480,7 +480,8 @@ export interface IAutoHideEdgeGroupHost {
      *  co-exist. */
     isEdgeGroupAutoHide(group: DockviewGroupPanel): boolean;
     /** Fires when a group's resolved auto-hide state changes at runtime
-     *  (per-group `setAutoHide`), so a controller can dock/undock retroactively. */
+     *  (per-group `setAutoHide`, or an `autoHideEdgeGroups` change the group
+     *  inherits), so a controller can dock/undock retroactively. */
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;
     /** Where a pinned auto-hide edge group puts its tabs: the per-group
      *  setting resolved against `edgeGroupPeek.pinnedTabPosition`. */

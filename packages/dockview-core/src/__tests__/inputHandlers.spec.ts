@@ -1825,6 +1825,9 @@ const SAME_DRAG_SOURCE = out(
 const SHIFT_MARKER = out(
     'marks the event so the float move and the HTML5 drag do not both run; no action of its own'
 );
+const REDOCK_MIRROR = out(
+    'drops the pending touch redock once the float starts moving; no action of its own'
+);
 
 /** The ids of the floating window rows whose gesture ends with `suffix`. */
 function windowRowIds(suffix: string): string[] {
@@ -1929,6 +1932,7 @@ const INVENTORY: Inventory = {
         '.createDropTarget(': [DND, DND],
     },
     'dockview/components/titlebar/groupDragSource.ts': {
+        pointerdown: [REDOCK_MIRROR],
         '.createDragSource(': [SAME_DRAG_SOURCE, SAME_DRAG_SOURCE],
     },
     'paneview/draggablePaneviewPanel.ts': {

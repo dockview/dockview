@@ -62,6 +62,8 @@ const api = createDockview(element, {
 
 Auto-hide is **off by default**; leaving `autoHideEdgeGroups` unset (or `false`) keeps the plain collapse/expand behaviour, with no peek overlay.
 
+Changing `autoHideEdgeGroups` while the dock is running acts on each edge group that has no `autoHide` setting of its own, as `setAutoHide` would: an expanded group docks as a pinned tool window or goes back to a plain group, an open peek closes, and a collapsed group stays collapsed. Turning the option off leaves such a collapsed group as a strip that can't be opened, so call `expand()` on it first (see [Edge Groups](/docs/core/groups/edgeGroups)). A group with its own setting keeps it.
+
 <CodeRunner id="dockview/auto-hide-edge-groups" height={400} />
 
 ## The click-to-peek model

@@ -17,7 +17,9 @@ describe('voidContainer', () => {
             doSetGroupActive: jest.fn(),
             options: {},
         });
-        const group = fromPartial<DockviewGroupPanel>({});
+        const group = fromPartial<DockviewGroupPanel>({
+            api: { location: { type: 'grid' } },
+        });
         const cut = new VoidContainer(accessor, group);
 
         expect(accessor.doSetGroupActive).not.toHaveBeenCalled();

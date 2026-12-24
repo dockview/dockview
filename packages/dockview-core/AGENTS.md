@@ -26,6 +26,8 @@ Framework-agnostic core layout engine with zero runtime dependencies. All other 
 
 - `test` - Jest with `@swc/jest`, jsdom environment (not type-checked at run time; types are checked in the build via `tsc`)
 - `src/__tests__/gridview/gridview.fuzz.<n>.spec.ts` - Seeded random gridview operations checked against the tree invariants (`__test_utils__/gridviewFuzz.ts`), split across files so jest runs them in parallel. Replay a failing seed with `GRIDVIEW_FUZZ_SEED=<seed>`.
+- `src/__tests__/gridview/gridview.sizingFuzz.<n>.spec.ts` - The same operations plus sash drags (across animation frames, released or cancelled, some cancelled after a container resize and compared with the resize alone) and sash double-clicks, checked against the sizing contracts in `__test_utils__/sizingContract.ts`. Replay with `GRIDVIEW_FUZZ_SEED=<seed>` too.
+- `src/__tests__/dockview/dockview.sizingFuzz.<n>.spec.ts` - Seeded sizing operations through `DockviewComponent` (`__test_utils__/dockviewSizingFuzz.ts`): adds with `initialWidth` / `initialHeight`, `group.api.setSize`, and changes before the first layout or while laid out at 0x0, compared with a dock laid out from the start. Replay with `DOCKVIEW_SIZING_FUZZ_SEED=<seed>`.
 - Config: `jest.config.ts` (project name: `dockview-core`)
 
 ## Config Files

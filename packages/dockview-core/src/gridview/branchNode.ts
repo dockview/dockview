@@ -492,6 +492,10 @@ export class BranchNode extends CompositeDisposable implements IView {
         );
     }
 
+    captureLayout(): () => void {
+        return this.splitview.captureLayout();
+    }
+
     /** The size along this branch's axis held for the child at `index`, if any. */
     getChildPendingSize(index: number): number | undefined {
         return this.splitview.getViewPendingSize(index);
@@ -515,6 +519,46 @@ export class BranchNode extends CompositeDisposable implements IView {
             visible ? shownSize : keptSizing(shownSize),
             index,
             skipLayout
+        );
+    }
+
+    /**
+     * Adds `node` at `index` hidden, keeping for when it is shown the room
+     * that `size` would give it if it were added shown.
+     */
+    addHiddenChild(node: Node, size: number | Sizing, index: number): void {
+        this.addChild(node, keptSizing(this.shownSizeFor(size)), index);
+    }
+
+    private shownSizeFor(size: number | Sizing): number {
+        if (typeof size === 'number') {
+            return size;
+        }
+        switch (size.type) {
+            case 'invisible':
+                return size.cachedVisibleSize;
+            case 'exact':
+                return size.size;
+            case 'split':
+                if (size.index < this.children.length) {
+                    return (
+                        Math.max(
+                            0,
+                            this.getChildShownSize(size.index) - this.margin
+                        ) / 2
+                    );
+                }
+                break;
+        }
+        let shown = 0;
+        for (let index = 0; index < this.splitview.length; index++) {
+            if (this.splitview.isViewVisible(index)) {
+                shown++;
+            }
+        }
+        return Math.max(
+            0,
+            (this.splitview.size - this.margin * shown) / (shown + 1)
         );
     }
 

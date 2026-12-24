@@ -35,9 +35,9 @@ export class FloatingTitleBar extends CompositeDisposable {
     }
 
     /**
-     * Retarget the bar at a new anchor group. Called when the original anchor
-     * leaves a multi-group floating window and another member is promoted, so
-     * the bar keeps activating/redocking a group that actually lives here.
+     * Retarget the bar at a new anchor group. Called when the window's anchor
+     * is reassigned (the anchor leaves, or is hidden while another member is
+     * shown), so the bar keeps activating/redocking a group that lives here.
      */
     setGroup(group: DockviewGroupPanel): void {
         this._group = group;

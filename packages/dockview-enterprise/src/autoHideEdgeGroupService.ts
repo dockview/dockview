@@ -182,6 +182,15 @@ class EdgeGroupController extends CompositeDisposable {
                     this._syncOverlay();
                 }
             }),
+            // `setSize` on a collapsed group sets the size it expands to,
+            // which the peek is sized to. The shell takes the size first:
+            // it subscribed when the group was added.
+            this.group.onDidChange((event) => {
+                if (event && this._peek && this.group.api.isCollapsed()) {
+                    this._positionOverlay();
+                    this._syncOverlay();
+                }
+            }),
             // Runtime per-group auto-hide toggle: reconcile the chrome. Turning
             // it off while peeking/docked closes the peek and restores the
             // group's normal header (via _updateDocked → _teardownDocked).

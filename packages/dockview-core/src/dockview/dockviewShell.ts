@@ -89,6 +89,10 @@ export interface SerializedEdgeGroup {
     /** Per-group pinned tab position. Absent = inherit
      *  `edgeGroupPeek.pinnedTabPosition`. */
     pinnedTabPosition?: EdgeGroupPinnedTabPosition;
+    /** The group's header position. Absent = on its edge. A pinned auto-hide
+     *  group saves its strip's edge. The `headerPosition` inside `group` is
+     *  not read for an edge group. */
+    headerPosition?: DockviewHeaderPosition;
     /** User-configured geometry constraints (as passed to `addEdgeGroup`), so
      *  they survive the auto-create fromJSON path. Absent = use the defaults. */
     minimumSize?: number;
