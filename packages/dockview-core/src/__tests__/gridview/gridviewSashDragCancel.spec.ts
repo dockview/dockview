@@ -161,3 +161,89 @@ describe.each([
         gridview.dispose();
     });
 });
+
+/**
+ * The places where two serialized layouts differ, sizes within a pixel
+ * (scaling the row back to its width rounds differently).
+ */
+function layoutDifferences(a: unknown, b: unknown, path = ''): string[] {
+    if (typeof a === 'number' && typeof b === 'number') {
+        return Math.abs(a - b) <= 1 ? [] : [`${path}: ${a} != ${b}`];
+    }
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) {
+        return a === b ? [] : [`${path}: ${a} != ${b}`];
+    }
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    return [...keys].flatMap((key) =>
+        layoutDifferences(
+            (a as Record<string, unknown>)[key],
+            (b as Record<string, unknown>)[key],
+            `${path}.${key}`
+        )
+    );
+}
+
+describe.each([
+    true,
+    false,
+])('a view added, removed or moved in a nested branch mid-drag (proportional layout %s)', (proportionalLayout) => {
+    /** {@link nestedRow} with c twice as wide as d and e. */
+    function unevenRow() {
+        const gridview = nestedRow(0, proportionalLayout, 10);
+        (gridview.getView([1, 1, 0]).view as MockGridview).requestSize({
+            width: 250,
+        });
+        return gridview;
+    }
+
+    test.each([
+        [
+            'added',
+            (gridview: ReturnType<typeof createGridview>) =>
+                gridview.addView(
+                    new MockGridview('f', 10),
+                    Sizing.Distribute,
+                    [1, 1, 3]
+                ),
+        ],
+        [
+            'removed',
+            (gridview: ReturnType<typeof createGridview>) =>
+                gridview.removeView([1, 1, 0]),
+        ],
+        [
+            'moved',
+            (gridview: ReturnType<typeof createGridview>) =>
+                gridview.moveView([1, 1], 0, 2),
+        ],
+    ])('a view %s ends as if changed without the drag after Escape', (_, change) => {
+        const gridview = unevenRow();
+        const reference = unevenRow();
+        if (proportionalLayout) {
+            change(reference);
+        } else {
+            // without proportions the views changed have no start sizes:
+            // the branch is laid out from the sizes the change gave them,
+            // as if the sash had been dragged back
+            const there = startDrag(reference);
+            there.move(100);
+            fireEvent(document, new MouseEvent('pointerup', { clientX: 100 }));
+            change(reference);
+            const back = startDrag(reference);
+            back.move(-100);
+            fireEvent(document, new MouseEvent('pointerup', { clientX: -100 }));
+        }
+
+        const drag = startDrag(gridview);
+        drag.move(100);
+        change(gridview);
+        drag.escape();
+
+        expect(checkGridviewInvariants(gridview)).toEqual([]);
+        expect(
+            layoutDifferences(gridview.serialize(), reference.serialize())
+        ).toEqual([]);
+        gridview.dispose();
+        reference.dispose();
+    });
+});
