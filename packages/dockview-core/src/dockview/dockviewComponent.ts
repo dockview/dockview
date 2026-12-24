@@ -4148,6 +4148,8 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        // The collapsed state is serialized, so it persists as a layout change.
+        this.fireLayoutChange('geometry');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {

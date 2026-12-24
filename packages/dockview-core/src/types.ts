@@ -29,8 +29,9 @@ export type Size = { width: number; height: number };
 export type AnchoredBox = Size & AnchorPosition;
 
 /** Why `onDidLayoutChange` fired. Only `'geometry'` (sizes / positions,
- *  including maximize, visibility and floating / popout bounds) is a resize;
- *  the rest are serialized too, which is why they fire the event. */
+ *  including maximize, visibility, edge group collapse and floating / popout
+ *  bounds) is a resize; the rest are serialized too, which is why they fire the
+ *  event. */
 export type LayoutChangeReason =
     | 'geometry'
     | 'structure'

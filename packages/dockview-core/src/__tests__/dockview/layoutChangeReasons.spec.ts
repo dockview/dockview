@@ -172,6 +172,40 @@ describe('onDidLayoutChange reasons', () => {
         expect(pings[0]).toContain('geometry');
     });
 
+    test('collapsing and expanding an edge group each ping with geometry', async () => {
+        const left = dockview.addEdgeGroup('left', { id: 'left' });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'left' },
+        });
+        await flush();
+        pings.length = 0;
+
+        left.collapse();
+        await flush();
+        expect(pings).toEqual([['geometry']]);
+        expect(dockview.toJSON().edgeGroups?.left?.collapsed).toBe(true);
+        pings.length = 0;
+
+        left.expand();
+        await flush();
+        expect(pings).toEqual([['geometry']]);
+        expect(dockview.toJSON().edgeGroups?.left?.collapsed).toBeFalsy();
+    });
+
+    test('collapsing an edge group that is already collapsed does not ping', async () => {
+        const left = dockview.addEdgeGroup('left', { id: 'left' });
+        left.collapse();
+        await flush();
+        pings.length = 0;
+
+        left.collapse();
+        await flush();
+
+        expect(pings).toEqual([]);
+    });
+
     test('several changes in one task coalesce into one ping with the union', async () => {
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addPanel({ id: 'p2', component: 'default' });
