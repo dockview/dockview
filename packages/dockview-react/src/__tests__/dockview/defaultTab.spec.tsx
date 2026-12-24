@@ -196,6 +196,55 @@ describe('defaultTab', () => {
         expect(api.close).toHaveBeenCalledTimes(1);
     });
 
+    test.each([
+        ['api.close()', false],
+        ['closeActionOverride', true],
+    ])('that a close click prevented by a capture listener on the tab does not call %s', (_name, override) => {
+        const api = fromPartial<DockviewPanelApi>({
+            close: jest.fn(),
+            onDidTitleChange: jest
+                .fn()
+                .mockImplementation(() => Disposable.NONE),
+            onDidChangePinned: jest
+                .fn()
+                .mockImplementation(() => Disposable.NONE),
+        });
+        const closeActionOverride = jest.fn();
+        const closed = override ? closeActionOverride : api.close;
+
+        render(
+            <DockviewDefaultTab
+                tabLocation="header"
+                api={api}
+                containerApi={fromPartial<DockviewApi>({})}
+                params={{}}
+                closeActionOverride={override ? closeActionOverride : undefined}
+            />
+        );
+
+        const element = screen.getByTestId('dockview-dv-default-tab');
+        const btn = element.querySelector(
+            '.dv-default-tab-action'
+        ) as HTMLElement;
+        let veto = true;
+        element.addEventListener(
+            'click',
+            (event) => {
+                if (veto) {
+                    event.preventDefault();
+                }
+            },
+            true
+        );
+
+        fireEvent.click(btn);
+        expect(closed).not.toHaveBeenCalled();
+
+        veto = false;
+        fireEvent.click(btn);
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
     test('that the pin glyph reflects the pinned state', async () => {
         const onDidChangePinned = new Emitter<PinnedChangeEvent>();
 

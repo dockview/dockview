@@ -266,9 +266,40 @@ const ROWS: Row[] = [
                 acted: () => !group.api.isCollapsed(),
             };
         },
-        veto: {
-            open: "a prevented click still pins the group; core's close button checks, this button does not",
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'auto-hide docked pin button',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group } = autoHideScene();
+            fireEvent.click(tab('p1'));
+            fireEvent.click(
+                present(
+                    document.querySelector<HTMLElement>('.dv-edge-peek-pin')
+                )
+            );
+            if (group.api.isCollapsed()) {
+                throw new Error('expected the edge group to be docked');
+            }
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.dv-edge-peek-pin'
+                            )
+                        )
+                    ),
+                acted: () => group.api.isCollapsed(),
+            };
         },
+        veto: 'blocks',
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -291,7 +322,8 @@ const ROWS: Row[] = [
         },
         veto: 'blocks',
         editable: {
-            open: 'Escape typed in a text field inside the peeking panel closes the peek: the layer listens in window capture, so the field cannot prevent it first',
+            byDesign:
+                'Escape from a text field in the peek closes it, as for popovers; a field that uses Escape prevents it and keeps the peek open (autoHideEdgeGroups.mdx)',
         },
         locked: PEEK_NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -313,7 +345,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented pointerdown outside still closes the peek, as for the popover',
+            byDesign:
+                'editors, canvases and drag libraries prevent pointerdown to keep focus, and a press into them still closes the peek (autoHideEdgeGroups.mdx)',
         },
         editable: NOT_KEYBOARD,
         locked: PEEK_NOT_CLOSE,
@@ -716,11 +749,14 @@ const KEYBOARD_MOVE = [
 
 const INVENTORY: Inventory = {
     'autoHideEdgeGroupService.ts': {
-        click: ['auto-hide strip tab click peeks', 'auto-hide peek pin button'],
+        click: [
+            'auto-hide strip tab click peeks',
+            ['auto-hide peek pin button', 'auto-hide docked pin button'],
+        ],
         keydown: ['auto-hide strip tab Enter peeks'],
         'createDismissableLayer(': [
+            'auto-hide peek Escape dismisses',
             [
-                'auto-hide peek Escape dismisses',
                 'auto-hide peek outside pointerdown dismisses',
                 'auto-hide peek focus-out dismisses',
             ],
@@ -792,4 +828,16 @@ describe('input handlers (enterprise)', () => {
     });
 
     runInputHandlerTable(ROWS);
+
+    test('a text field in the peek that prevents Escape keeps the peek open', () => {
+        const { dockview, peeking } = peekScene();
+        const field = textField(contentOf(dockview, 'p1'));
+        field.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+            }
+        });
+        fireEvent.keyDown(field, { key: 'Escape' });
+        expect(peeking()).toBe(true);
+    });
 });

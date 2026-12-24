@@ -67,6 +67,10 @@ export const DockviewDefaultTab: React.FunctionComponent<
 
     const onClose = React.useCallback(
         (event: React.MouseEvent<HTMLElement>) => {
+            if (event.defaultPrevented) {
+                return;
+            }
+
             event.preventDefault();
 
             if (closeActionOverride) {

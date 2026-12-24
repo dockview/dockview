@@ -567,6 +567,30 @@ describe('ContextMenuController', () => {
             expect(closePanelMock).toHaveBeenCalled();
             expect(close).toHaveBeenCalled();
         });
+
+        test('a click whose default is prevented closes the popup without closing the panel', () => {
+            const closePanelMock = jest.fn();
+            const { accessor, openPopover, close } = makeAccessor({
+                getTabContextMenuItems: jest.fn().mockReturnValue(['close']),
+            });
+            const controller = new ContextMenuController(accessor);
+
+            controller.show(
+                makePanel(closePanelMock),
+                makeGroup(),
+                new MouseEvent('contextmenu')
+            );
+
+            const menuEl = openPopover.mock.calls[0][0] as HTMLElement;
+            const item = menuEl.querySelector('.dv-context-menu-item')!;
+            item.addEventListener('click', (e) => e.preventDefault(), {
+                capture: true,
+            });
+            fireEvent.click(item);
+
+            expect(closePanelMock).not.toHaveBeenCalled();
+            expect(close).toHaveBeenCalled();
+        });
     });
 
     describe("built-in 'closeOthers' item", () => {

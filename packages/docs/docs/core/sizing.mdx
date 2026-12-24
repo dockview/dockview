@@ -355,7 +355,8 @@ Hidden groups are skipped: the double-click evens the nearest visible group on
 each side. Nothing changes when the layout is `locked`, when either group can't
 be resized, or when the groups are already even. The sashes beside an
 [edge group](/docs/core/groups/edgeGroups) are left alone, so a sidebar never
-takes half the screen.
+takes half the screen. A double-click or double tap still makes the groups equal
+when your own code has prevented the event's default.
 
 A double-click is reported like a finished drag: one layout change, and the new
 sizes are what a saved layout keeps. A click on a sash that moves nothing
