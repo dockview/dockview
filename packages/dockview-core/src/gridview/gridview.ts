@@ -420,8 +420,9 @@ export class Gridview implements IDisposable {
      * The maximised leaf, whether it is shown in the layout behind the
      * maximise, and the branches from the root down to it. Every change to
      * the tree ends the maximise first, except adding a leaf to an existing
-     * branch behind it (`addViewBehindMaximizedView`), so these hold until
-     * it ends.
+     * branch behind it and showing a leaf behind it in the layout
+     * (`addViewBehindMaximizedView`, `showViewBehindMaximizedView`), which
+     * leave the path as it is, so these hold until it ends.
      */
     private _maximizedNode:
         | { leaf: LeafNode; visible: boolean; path: BranchNode[] }

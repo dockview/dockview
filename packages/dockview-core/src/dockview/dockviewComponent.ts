@@ -2971,7 +2971,7 @@ export class DockviewComponent
         }
         const location = getGridLocation(group.element);
         if (behindMaximize) {
-            gridview.showViewBehindMaximizedView(location);
+            this.showBehindMaximizedGroup(group, gridview);
         } else if (gridview.isViewVisible(location)) {
             group.api._onDidVisibilityChange.fire({ isVisible: true });
         } else {
@@ -2991,12 +2991,23 @@ export class DockviewComponent
             return;
         }
         if (behindMaximize && this.gridview.element.contains(group.element)) {
-            this.gridview.showViewBehindMaximizedView(
-                getGridLocation(group.element)
-            );
+            this.showBehindMaximizedGroup(group, this.gridview);
         } else {
             group.api.setVisible(true);
         }
+    }
+
+    /**
+     * Gives a hidden group room in `gridview`'s layout behind the maximised
+     * group, which tells it nothing until the maximise ends, so a size held
+     * for it applies here, where showing it would apply it.
+     */
+    private showBehindMaximizedGroup(
+        group: DockviewGroupPanel,
+        gridview: Gridview
+    ): void {
+        gridview.showViewBehindMaximizedView(getGridLocation(group.element));
+        group.api.applyHeldSize();
     }
 
     /**
