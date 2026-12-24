@@ -249,6 +249,23 @@ const states: State[] = [
         windowMate: 'f',
     },
     {
+        // the target anchors the window
+        name: 'a floating window of shown groups',
+        kinds: ['floating'],
+        setup: (d) => {
+            floating(d);
+            group(d, 'm').api.moveTo({
+                group: group(d, 'f'),
+                position: 'right',
+            });
+            expect(d.getFloatingWindowForGroup(group(d, 'f'))?.group).toBe(
+                group(d, 'f')
+            );
+        },
+        target: (d) => group(d, 'f'),
+        windowMate: 'm',
+    },
+    {
         name: 'a floating window of hidden groups',
         kinds: ['floating'],
         setup: (d) => {
@@ -601,10 +618,44 @@ const operations: Operation[] = [
     },
     {
         name: 'show then hide the group',
-        steps: (s) => [
-            (d) => s.target(d).api.setVisible(true),
-            (d) => s.target(d).api.setVisible(false),
-        ],
+        steps: (s) => {
+            if (has(s, 'edge')) {
+                return 'edge groups are shown and hidden by setEdgeGroupVisible';
+            }
+            return [
+                (d) => {
+                    s.target(d).api.setVisible(true);
+                    expect(s.target(d).api.isVisible).toBe(true);
+                },
+                (d) => {
+                    s.target(d).api.setVisible(false);
+                    // a group in a popout window cannot be hidden
+                    expect(s.target(d).api.isVisible).toBe(has(s, 'popout'));
+                },
+            ];
+        },
+    },
+    {
+        name: "hide then show the window's other group",
+        steps: (s) => {
+            const mate = s.windowMate;
+            return mate && !has(s, 'popout')
+                ? [
+                      (d) => {
+                          const visible = s.target(d).api.isVisible;
+                          group(d, mate).api.setVisible(false);
+                          expect(group(d, mate).api.isVisible).toBe(false);
+                          expect(s.target(d).api.isVisible).toBe(visible);
+                      },
+                      (d) => {
+                          const visible = s.target(d).api.isVisible;
+                          group(d, mate).api.setVisible(true);
+                          expect(group(d, mate).api.isVisible).toBe(true);
+                          expect(s.target(d).api.isVisible).toBe(visible);
+                      },
+                  ]
+                : 'no other group in a floating window';
+        },
     },
     {
         name: 'clear',
