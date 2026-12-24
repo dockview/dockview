@@ -28,7 +28,9 @@ export interface IDockviewPanel extends IDisposable, IPanel {
      * pinning is off. Whether the tab is pinned now is `api.isPinned`.
      */
     readonly isPinned: boolean;
+    readonly isHidden: boolean;
     setPinned(pinned: boolean): void;
+    setHidden(hidden: boolean): void;
     updateParentGroup(group: DockviewGroupPanel): void;
     updateFromStateModel(state: GroupviewPanelState): void;
     init(params: IGroupPanelInitParameters): void;
@@ -54,6 +56,7 @@ export class DockviewPanel
     private _title: string | undefined;
     private _renderer: DockviewPanelRenderer | undefined;
     private _pinned = false;
+    private _hidden = false;
     private _releasing = false;
 
     private _minimumWidth: number | undefined;
@@ -71,6 +74,10 @@ export class DockviewPanel
 
     get isPinned(): boolean {
         return this._pinned;
+    }
+
+    get isHidden(): boolean {
+        return this._hidden;
     }
 
     get group(): DockviewGroupPanel {
@@ -242,6 +249,8 @@ export class DockviewPanel
             maximumWidth: this._maximumWidth,
             // Emit only when pinned so existing layouts stay byte-stable.
             pinned: this._pinned ? true : undefined,
+            // Likewise for hidden.
+            hidden: this._hidden ? true : undefined,
         };
     }
 
@@ -274,6 +283,22 @@ export class DockviewPanel
         if (this.api.isPinned !== wasPinned) {
             this.api._onDidChangePinned.fire({ isPinned: this.api.isPinned });
         }
+    }
+
+    /**
+     * Low-level hidden-state mutation. Sets the flag and fires the panel-api
+     * event; it does not touch the group. The public entry point is
+     * `panel.api.setHidden` → `DockviewComponent.setPanelHidden`, which also
+     * asks the group to drop or restore the tab and re-pick its active panel.
+     * Deserialization drives this directly before the panel joins its group,
+     * at which point `doAddPanel` honours the flag.
+     */
+    setHidden(hidden: boolean): void {
+        if (this._hidden === hidden) {
+            return;
+        }
+        this._hidden = hidden;
+        this.api._onDidHiddenChange.fire({ isHidden: hidden });
     }
 
     setRenderer(renderer: DockviewPanelRenderer): void {
@@ -328,6 +353,7 @@ export class DockviewPanel
         this.setRenderer(state.renderer ?? this.accessor.renderer);
         // The stored flag loads whether or not pinning is on.
         this.setPinned(state.pinned ?? false);
+        this.setHidden(state.hidden ?? false);
 
         // state.contentComponent;
         // state.tabComponent;
