@@ -162,6 +162,105 @@ describe.each([
     });
 });
 
+/** `[a | (b / c)]`, minimums 120, laid out too short for b and c, with a height held for b. */
+function heldInColumn(proportionalLayout: boolean) {
+    const gridview = createGridview(0, proportionalLayout);
+    const b = new MockGridview('b', 120);
+    gridview.addView(new MockGridview('a', 120), Sizing.Distribute, [0]);
+    gridview.addView(b, Sizing.Distribute, [1]);
+    gridview.addView(new MockGridview('c', 120), Sizing.Distribute, [1, 1]);
+    // too short for the column's minimums, so the size asked for is held
+    gridview.layout(1000, 200);
+    b.requestSize({ height: 150 });
+    expect(
+        (rootOf(gridview).children[1] as BranchNode).getChildPendingSize(0)
+    ).toBe(150);
+    return { gridview, b };
+}
+
+function rowOf(gridview: ReturnType<typeof createGridview>): BranchNode {
+    return (rootOf(gridview).children[1] as BranchNode)
+        .children[1] as BranchNode;
+}
+
+describe.each([
+    true,
+    false,
+])('a cancelled drag keeps what else changed the nested views mid-drag (proportional layout %s)', (proportionalLayout) => {
+    test('a container resize that applies a held size keeps it', () => {
+        const reference = heldInColumn(proportionalLayout);
+        reference.gridview.layout(1000, 400);
+        expect(reference.b.height).toBe(150);
+
+        const { gridview, b } = heldInColumn(proportionalLayout);
+        const drag = startDrag(gridview);
+        drag.move(100);
+        // e.g. the window grows mid-drag
+        gridview.layout(1000, 400);
+        expect(b.height).toBe(150);
+        drag.escape();
+
+        expect(b.height).toBe(150);
+        expect(JSON.stringify(gridview.serialize())).toBe(
+            JSON.stringify(reference.gridview.serialize())
+        );
+        gridview.dispose();
+        reference.gridview.dispose();
+    });
+
+    test('a container resize without a held size lays out as without the drag', () => {
+        const gridview = nestedRow(0, proportionalLayout, 10);
+        const reference = nestedRow(0, proportionalLayout, 10);
+        reference.layout(1000, 700);
+
+        const drag = startDrag(gridview);
+        drag.move(300);
+        gridview.layout(1000, 700);
+        drag.escape();
+
+        expect(JSON.stringify(gridview.serialize())).toBe(
+            JSON.stringify(reference.serialize())
+        );
+        gridview.dispose();
+        reference.dispose();
+    });
+
+    test('a size a nested view asks for mid-drag is kept', () => {
+        const gridview = nestedRow(0, proportionalLayout, 10);
+        const reference = nestedRow(0, proportionalLayout, 10);
+        const b = gridview.getView([1, 0]).view as MockGridview;
+        (reference.getView([1, 0]).view as MockGridview).requestSize({
+            height: 300,
+        });
+
+        const drag = startDrag(gridview);
+        drag.move(100);
+        // e.g. an app calling `api.setSize` as the layout changes
+        b.requestSize({ height: 300 });
+        drag.escape();
+
+        expect(b.height).toBe(300);
+        expect(JSON.stringify(gridview.serialize())).toBe(
+            JSON.stringify(reference.serialize())
+        );
+        gridview.dispose();
+        reference.dispose();
+    });
+});
+
+test('a size a view in a resized nested row asks for mid-drag keeps its share of the row', () => {
+    const gridview = nestedRow(0, true, 10);
+    const d = gridview.getView([1, 1, 1]).view as MockGridview;
+    const drag = startDrag(gridview);
+    drag.move(300);
+    d.requestSize({ width: 300 });
+    const share = d.width / rowOf(gridview).size;
+    drag.escape();
+
+    expect(d.width / rowOf(gridview).size).toBeCloseTo(share, 2);
+    gridview.dispose();
+});
+
 /**
  * The places where two serialized layouts differ, sizes within a pixel
  * (scaling the row back to its width rounds differently).
