@@ -12570,6 +12570,160 @@ describe('dockviewComponent', () => {
             expect(panel2.api.isActive).toBeFalsy();
             expect(panel2.group.api.isActive).toBeFalsy();
         });
+
+        describe('setSize behind the maximised group (DV-159)', () => {
+            function createDock() {
+                const dockview = new DockviewComponent(
+                    document.createElement('div'),
+                    {
+                        createComponent: (options) =>
+                            new PanelContentPartTest(options.id, options.name),
+                    }
+                );
+                dockview.layout(1000, 500);
+                const add = (id: string, position?: AddPanelPositionOptions) =>
+                    dockview.addPanel({ id, component: 'default', position });
+                return { dockview, add };
+            }
+
+            /** a | (b / c); `c` resized, then the dock resized. */
+            function resizeBehind(maximise: boolean) {
+                const { dockview, add } = createDock();
+                add('a');
+                const b = add('b', { direction: 'right' });
+                const c = add('c', { referencePanel: 'b', direction: 'below' });
+                if (maximise) {
+                    b.api.maximize();
+                }
+                c.group.api.setSize({ height: 100 });
+                dockview.layout(1000, 1000);
+                const saved = dockview.toJSON();
+                dockview.exitMaximizedGroup();
+                return {
+                    saved: saved.grid.root,
+                    heights: [b.group.api.height, c.group.api.height],
+                };
+            }
+
+            test('is applied once, as without the maximise', () => {
+                const maximised = resizeBehind(true);
+                const control = resizeBehind(false);
+
+                expect(maximised.heights).toEqual(control.heights);
+                expect(maximised.saved).toEqual(control.saved);
+            });
+
+            test('a request held by a hidden group survives maximising it', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    b.group.api.setVisible(false);
+                    b.group.api.setSize({ width: 200 });
+                    if (maximise) {
+                        b.api.maximize();
+                        dockview.layout(1000, 500);
+                        dockview.exitMaximizedGroup();
+                    }
+                    b.group.api.setVisible(true);
+                    return [a, b].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+
+            test('the last request wins, as without the maximise', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    const c = add('c', { direction: 'right' });
+                    if (maximise) {
+                        c.api.maximize();
+                    }
+                    b.group.api.setSize({ width: 100 });
+                    a.group.api.setSize({ width: 100 });
+                    dockview.exitMaximizedGroup();
+                    return [a, b, c].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+        });
+
+        test('ending it tells the groups behind it while it still holds', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const a = dockview.addPanel({ id: 'a', component: 'default' });
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const c = dockview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            a.api.maximize();
+            const seen: [string, boolean, boolean][] = [];
+            for (const panel of [b, c]) {
+                panel.group.api.onDidVisibilityChange(({ isVisible }) =>
+                    seen.push([
+                        panel.id,
+                        isVisible,
+                        dockview.hasMaximizedGroup(),
+                    ])
+                );
+            }
+
+            dockview.exitMaximizedGroup();
+
+            expect(seen).toEqual([
+                ['c', true, true],
+                ['b', true, true],
+            ]);
+        });
+
+        test('toJSON tells the groups and panels nothing (DV-159)', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const panel1 = dockview.addPanel({
+                id: 'panel_1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel_2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            panel1.api.maximize();
+            const before = dockview.toJSON();
+
+            const events = jest.fn();
+            for (const panel of [panel1, panel2]) {
+                panel.api.onDidVisibilityChange(events);
+                panel.api.onDidActiveChange(events);
+                panel.api.onDidDimensionsChange(events);
+                panel.group.api.onDidVisibilityChange(events);
+                panel.group.api.onDidActiveChange(events);
+                panel.group.api.onDidDimensionsChange(events);
+            }
+            dockview.onDidMaximizedGroupChange(events);
+
+            const saved = dockview.toJSON();
+
+            expect(events).not.toHaveBeenCalled();
+            expect(saved).toEqual(before);
+            expect(saved.grid.maximizedNode).toBeDefined();
+            expect(panel2.group.api.isVisible).toBe(false);
+        });
     });
 
     describe('that emits onDidLayoutChange', () => {

@@ -7338,6 +7338,21 @@ export class DockviewComponent
         this.mutation('maximize', () => super.exitMaximizedGroup());
     }
 
+    /**
+     * Whether `group` is hidden only by another group's maximise: its place
+     * in the grid's layout is shown, so the layout goes on sizing it.
+     */
+    isBehindMaximizedGroup(group: DockviewGroupPanel): boolean {
+        const maximized = this.gridview.maximizedView();
+        return (
+            maximized !== undefined &&
+            maximized !== group &&
+            group.api.location.type === 'grid' &&
+            this.gridview.element.contains(group.element) &&
+            this.gridview.isViewVisible(getGridLocation(group.element))
+        );
+    }
+
     private _doMoveGroup(options: MoveGroupOptions): void {
         const from = options.from.group;
         const to = options.to.group;
