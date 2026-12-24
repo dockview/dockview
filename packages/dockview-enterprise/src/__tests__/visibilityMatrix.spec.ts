@@ -325,9 +325,9 @@ const states: State[] = [
                 to: { group: group(d, 'a'), position: 'bottom' },
             });
             expect(group(d, 'm').api.location.type).toBe('popout');
-            expect(d.toJSON().popoutGroups?.[0].gridReferenceGroup).toBe(
-                undefined
-            );
+            expect(
+                d.toJSON().popoutGroups?.[0].gridReferenceGroup
+            ).toBeUndefined();
         },
         target: (d) => group(d, 'm'),
     },
