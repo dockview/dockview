@@ -44,6 +44,18 @@ function createTabs(): Tabs {
  * `isChildEntirelyVisibleWithinParent` reports every tab as fully visible, so
  * the default overflow set is empty here, isolating the forcing predicate.
  */
+
+/** Pin the tabs `pinned` picks, as `panel.api.isPinned` reports them. */
+function pinTabs(tabs: Tabs, pinned: (id: string) => boolean): void {
+    for (const tab of tabs.tabs) {
+        (tab.panel as any).api = {
+            ...tab.panel.api,
+            isPinned: pinned(tab.panel.id),
+        };
+    }
+    tabs.refreshOverflow();
+}
+
 describe('tabs: forced overflow seam', () => {
     const fire = (
         tabs: Tabs,
@@ -122,7 +134,7 @@ describe('tabs: forced overflow seam', () => {
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
 
-        tabs.setOverflowExclude((id) => id === 'b');
+        pinTabs(tabs, (id) => id === 'b');
         tabs.setForcedOverflow((id) => id === 'b');
 
         expect(fire(tabs, false).tabs).toEqual([]);

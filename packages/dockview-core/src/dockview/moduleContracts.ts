@@ -38,7 +38,6 @@ import {
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
     GroupNavigationDirection,
-    MovePanelEvent,
     SerializedDockview,
 } from './dockviewComponent';
 import { DockviewWillDropEvent } from './dockviewGroupPanelModel';
@@ -695,12 +694,6 @@ export interface IPinnedTabsHost {
      *  row follows `tabCloseGestures.middleClick` and locking as the main
      *  strip does. */
     middleClickClosesTab(group: DockviewGroupPanel): boolean;
-    /** @deprecated Use the component's `onDidRemovePanel`; the service no
-     *  longer reads this. Removed in the next major. */
-    readonly onDidRemovePanel: Event<IDockviewPanel>;
-    /** @deprecated Use the component's `onDidMovePanel`; the service no
-     *  longer reads this. Removed in the next major. */
-    readonly onDidMovePanel: Event<MovePanelEvent>;
 }
 
 /**
@@ -711,12 +704,6 @@ export interface IPinnedTabsHost {
  * @internal
  */
 export interface IPinnedTabsService extends IDisposable {
-    /** @deprecated No replacement needed: core re-sorts the strip when pin
-     *  state changes. Removed in the next major. */
-    enforceOrder(group: DockviewGroupPanel): void;
-    /** @deprecated Use `panel.api.isPinned`: core keeps pinned tabs out of
-     *  overflow. Removed in the next major. */
-    isExcludedFromOverflow(panelId: string): boolean;
     /** Where a header drop of `panelId` at `index` lands against the
      *  group's pin boundary: clamped to the right side, or, when
      *  `togglePinOnCrossBoundaryDrag` is on, at `index` with the pinned
@@ -726,13 +713,6 @@ export interface IPinnedTabsService extends IDisposable {
         panelId: string,
         index: number
     ): TabDropResolution;
-    /** @deprecated Use `resolveDrop`, which also says how the pin changes.
-     *  Removed in the next major. */
-    resolveDropIndex(
-        group: DockviewGroupPanel,
-        panelId: string,
-        index: number
-    ): number;
 }
 
 /** Where a header drop lands once the pin boundary is applied. */

@@ -25,8 +25,8 @@ const FRAMEWORK_LINKS: { label: string; icon: string; param: string }[] = [
 // Bump on each major, alongside the `RELEASES` array in whats-new.tsx. Links
 // straight at the release notes rather than the /whats-new index so the pill
 // lands on the actual content in one click.
-const LATEST_VERSION = 'v8.0';
-const LATEST_RELEASE_NOTES = '/docs/releases/whats-new/whats-new-v8';
+const LATEST_VERSION = 'v9.0';
+const LATEST_RELEASE_NOTES = '/docs/releases/whats-new/whats-new-v9';
 
 function HeroRelease() {
     return (

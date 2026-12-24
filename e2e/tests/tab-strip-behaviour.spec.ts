@@ -394,9 +394,7 @@ test.describe('tab strip placement through the API', () => {
         expect(await tabGroupOf(page, 't1')).toBeNull();
     });
 
-    test('getTabGroups lists tab groups in tab order on request', async ({
-        page,
-    }) => {
+    test('getTabGroups lists tab groups in tab order', async ({ page }) => {
         const labels = await page.evaluate(() => {
             const dv = (window as any).__dockview;
             const groupId = dv.getGroupPanel('t1').group.id;
@@ -406,14 +404,13 @@ test.describe('tab strip placement through the API', () => {
                 tabGroupId: y.id,
                 panelId: 't1',
             });
-            const names = (order?: string) =>
-                dv.api
-                    .getTabGroups({ groupId, order })
-                    .map((tg: any) => tg.label);
-            return { creation: names(), tab: names('tab') };
+            return dv.api
+                .getTabGroups({ groupId })
+                .map((tg: any) => tg.label);
         });
 
-        expect(labels).toEqual({ creation: ['X', 'Y'], tab: ['Y', 'X'] });
+        // Y was created after X but its tab comes first
+        expect(labels).toEqual(['Y', 'X']);
     });
 });
 
