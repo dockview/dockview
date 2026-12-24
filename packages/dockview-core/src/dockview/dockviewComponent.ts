@@ -3512,6 +3512,11 @@ export class DockviewComponent
     }
 
     override updateOptions(options: Partial<DockviewComponentOptions>): void {
+        const autoHideBefore =
+            'autoHideEdgeGroups' in options
+                ? this.edgeGroupAutoHideStates()
+                : undefined;
+
         super.updateOptions(options);
 
         // Validate what the caller passed, not the merged result: every key of
@@ -3587,6 +3592,10 @@ export class DockviewComponent
                     }
                 });
             }
+        }
+
+        if (autoHideBefore) {
+            this.fireEdgeGroupAutoHideChanges(autoHideBefore);
         }
 
         this._onDidOptionsChange.fire();
@@ -4092,6 +4101,56 @@ export class DockviewComponent
         }
     }
 
+    /** Whether the auto-hide service shows `group` pinned: auto-hide and
+     *  expanded. It then owns the group's header, which holds the tabs at
+     *  the pinned tab position. */
+    private isEdgeGroupPinned(group: DockviewGroupPanel): boolean {
+        return (
+            !!this._moduleRegistry.services.autoHideEdgeGroupService &&
+            this.isEdgeGroupAutoHide(group) &&
+            !group.api.isCollapsed()
+        );
+    }
+
+    /** Each edge group with its resolved auto-hide state. */
+    /**
+     * Fires `onDidEdgeGroupAutoHideChange` for each edge group whose resolved
+     * auto-hide state differs from `before`, so a group that inherits the
+     * option docks or undocks as if its own flag had changed.
+     */
+    private fireEdgeGroupAutoHideChanges(
+        before: [DockviewGroupPanel, boolean][]
+    ): void {
+        for (const [group, autoHide] of before) {
+            if (this.isEdgeGroupAutoHide(group) !== autoHide) {
+                this._onDidEdgeGroupAutoHideChange.fire(group);
+            }
+        }
+    }
+
+    /**
+     * The header position an edge group saves, or `undefined` when it is on
+     * the group's edge. A pinned auto-hide group saves its edge, not the
+     * pinned tab position, which a restore where it isn't auto-hide would keep.
+     */
+    private savedHeaderPosition(
+        group: DockviewGroupPanel,
+        position: EdgeGroupPosition
+    ): DockviewHeaderPosition | undefined {
+        if (this.isEdgeGroupPinned(group)) {
+            return undefined;
+        }
+        const headerPosition = group.model.headerPosition;
+        return headerPosition === position ? undefined : headerPosition;
+    }
+
+    private edgeGroupAutoHideStates(): [DockviewGroupPanel, boolean][] {
+        return Array.from(this._edgeGroupService?.entries() ?? [], ([, g]) => [
+            g,
+            this.isEdgeGroupAutoHide(g),
+        ]);
+    }
+
     /**
      * Resolve whether an edge group should behave as an auto-hide (pinnable)
      * tool window: the per-group flag when set, otherwise the per-edge
@@ -4340,6 +4399,10 @@ export class DockviewComponent
                 continue;
             }
             entry.group = group.toJSON();
+            const headerPosition = this.savedHeaderPosition(group, position);
+            if (headerPosition) {
+                entry.headerPosition = headerPosition;
+            }
             if (this._edgeGroupService.isAutoReveal(group)) {
                 entry.autoReveal = true;
             }
@@ -5021,6 +5084,17 @@ export class DockviewComponent
                 // group state is the authority, as on the grid path.
                 edgeGroup.locked = locked ?? false;
                 edgeGroup.header.hidden = !!hideHeader;
+                // The header comes from the edge entry: the group state's
+                // holds a pinned auto-hide group's docked tabs. A group pinned
+                // here keeps its tabs at the pinned tab position, restored
+                // above.
+                const headerPosition = edgeData?.headerPosition ?? position;
+                if (
+                    !this.isEdgeGroupPinned(edgeGroup) &&
+                    edgeGroup.model.headerPosition !== headerPosition
+                ) {
+                    edgeGroup.model.headerPosition = headerPosition;
+                }
                 const createdPanels = this.buildGroupPanels(
                     views.filter((panelId) => panels[panelId]),
                     panels,
