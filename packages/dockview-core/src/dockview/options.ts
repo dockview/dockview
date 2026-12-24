@@ -235,8 +235,9 @@ export interface FloatingGroupDragContext {
     /** Size of the container the floating group is dragged within. */
     readonly container: { width: number; height: number };
     /**
-     * Bounds of the other floating groups (relative to the same container),
-     * snapshotted at drag start.
+     * Bounds of the other floating groups on screen (relative to the same
+     * container), snapshotted at drag start. A floating window whose groups
+     * are all hidden is left out.
      */
     readonly others: readonly Box[];
     /** Modifier-key state from this frame's pointer event. */
@@ -433,9 +434,9 @@ export interface DockviewOptions {
      * unchanged. Use it for snapping, alignment, or custom bounds. Move only:
      * resizing a floating group is unaffected.
      *
-     * `context.others` holds the bounds of the other floating groups (relative
-     * to the same container), snapshotted at drag start, so the callback can
-     * align the dragged group against its siblings.
+     * `context.others` holds the bounds of the other floating groups on
+     * screen (relative to the same container), snapshotted at drag start, so
+     * the callback can align the dragged group against its siblings.
      */
     transformFloatingGroupDrag?: (
         context: FloatingGroupDragContext

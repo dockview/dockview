@@ -1133,14 +1133,18 @@ export class DockviewComponent
     }
 
     /** ISmartGuidesHost: the other floats' group identity + container-relative
-     *  box, for the snap-together detector. */
+     *  box, for the snap-together detector. Windows hidden because all their
+     *  groups are hidden are left out: they have no box on screen. */
     getFloatingGroupSnapshots(
         exclude: DockviewGroupPanel
     ): readonly { group: DockviewGroupPanel; box: Box }[] {
         const container = this.getFloatingContainer();
         const containerRect = container.getBoundingClientRect();
         return this.floatingGroups
-            .filter((floating) => floating.group !== exclude)
+            .filter(
+                (floating) =>
+                    floating.group !== exclude && floating.overlay.isVisible
+            )
             .map((floating) => {
                 const rect = floating.overlay.element.getBoundingClientRect();
                 return {
@@ -2475,10 +2479,16 @@ export class DockviewComponent
 
                 /**
                  * The group that is being added doesn't already exist within the DOM, the most likely occurrence
-                 * of this case is when being called from the `fromJSON(...)` method
+                 * of this case is when being called from the `fromJSON(...)` method.
+                 * A restored window whose saved grid group is missing, unknown or
+                 * one of its own groups uses a group in the window's detached
+                 * gridview: that is not a group in the DOM to return to either.
                  */
                 const isGroupAddedToDom =
-                    referenceGroup.element.parentElement !== null;
+                    referenceGroup.element.parentElement !== null &&
+                    !options?.overridePopoutGridview?.element.contains(
+                        referenceGroup.element
+                    );
 
                 let group: DockviewGroupPanel;
 
@@ -2858,27 +2868,10 @@ export class DockviewComponent
         this._onDidOpenPopoutWindowFail.fire(failure);
 
         if (options?.overridePopoutGridview) {
-            // Restoring a multi-group popout window: its nested gridview was
-            // built up-front but never attached to a window. Dock every member
-            // into the main grid so no group is lost, then discard the
-            // detached gridview.
-            const blockedGridview = options.overridePopoutGridview;
-            const members = this.groups.filter((candidate) =>
-                blockedGridview.element.contains(candidate.element)
+            this.redockBlockedPopoutGridview(
+                options.overridePopoutGridview,
+                referenceGroup
             );
-            for (const member of members) {
-                this.movingLock(() => {
-                    blockedGridview.remove(member);
-                    this.redockGroupToMainGrid(member);
-                });
-                this.showRestoredGroup(member, this.gridview);
-            }
-            blockedGridview.dispose();
-
-            if (referenceGroup && !referenceGroup.api.isVisible) {
-                referenceGroup.api.setVisible(true);
-            }
-
             return;
         }
 
@@ -2904,6 +2897,44 @@ export class DockviewComponent
         }
 
         if (!referenceGroup.api.isVisible) {
+            referenceGroup.api.setVisible(true);
+        }
+    }
+
+    /**
+     * Restoring a multi-group popout window whose window never opened: its
+     * nested gridview was built up-front but never attached to a window. Dock
+     * every member into the main grid so no group is lost, then discard the
+     * detached gridview.
+     */
+    private redockBlockedPopoutGridview(
+        blockedGridview: Gridview,
+        referenceGroup: DockviewGroupPanel
+    ): void {
+        const members = this.groups.filter((candidate) =>
+            blockedGridview.element.contains(candidate.element)
+        );
+        for (const member of members) {
+            // a member saved hidden in the window stays hidden
+            const savedVisible = blockedGridview.isViewVisible(
+                getGridLocation(member.element)
+            );
+            this.movingLock(() => {
+                blockedGridview.remove(member);
+                this.redockGroupToMainGrid(member);
+            });
+            if (savedVisible) {
+                this.showRestoredGroup(member, this.gridview);
+            }
+        }
+        blockedGridview.dispose();
+
+        // the grid group the window was taken from, unless the window had
+        // none and `referenceGroup` is its own anchor
+        if (
+            !members.includes(referenceGroup) &&
+            !referenceGroup.api.isVisible
+        ) {
             referenceGroup.api.setVisible(true);
         }
     }

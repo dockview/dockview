@@ -378,7 +378,7 @@ export interface ISmartGuidesHost {
      */
     readonly onDidEndFloatingGroupDrag: Event<DockviewGroupPanel>;
     /**
-     * The live floating windows other than `exclude`, each with its group
+     * The floating windows on screen other than `exclude`, each with its group
      * identity and container-relative box; the snap-together detector needs
      * identity (which neighbour to dock into), not just geometry.
      */
