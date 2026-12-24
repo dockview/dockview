@@ -1095,6 +1095,10 @@ export class Splitview {
                     if (moved) {
                         this._sashTaps.reset();
                     }
+                    const shownAtCancel = this.viewItems.map(shownSize);
+                    const visibleAtCancel = this.viewItems.map(
+                        (item) => item.visible
+                    );
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
@@ -1128,7 +1132,22 @@ export class Splitview {
                     for (const item of this.viewItems) {
                         innerLayoutsAtStart.get(item)?.();
                     }
-                    this.layoutViews();
+                    // views whose size and place are unchanged need laying
+                    // out again only if they hold views that were put back
+                    const unchanged = this.viewItems.every(
+                        (item, i) =>
+                            item.visible === visibleAtCancel[i] &&
+                            shownSize(item) === shownAtCancel[i]
+                    );
+                    this.layoutViews(
+                        unchanged
+                            ? this.viewItems.map((item, i) =>
+                                  innerLayoutsAtStart.get(item)
+                                      ? undefined
+                                      : shownAtCancel[i]
+                              )
+                            : undefined
+                    );
                 };
 
                 const onPointerUp = (event: PointerEvent) => {
@@ -2005,11 +2024,15 @@ export class Splitview {
      * sits centred in the gap that follows its view.
      *
      * With `previousSizes` (from {@link shownSize}, same views visible),
-     * views whose size and position are unchanged are skipped. A view that
-     * only moves is still laid out, so content over it (`renderer: 'always'`)
-     * follows. `fromLayout` marks the layout `layout` makes.
+     * views whose size and position are unchanged are skipped, except those
+     * with no previous size. A view that only moves is still laid out, so
+     * content over it (`renderer: 'always'`) follows. `fromLayout` marks
+     * the layout `layout` makes.
      */
-    private layoutViews(previousSizes?: number[], fromLayout = false): void {
+    private layoutViews(
+        previousSizes?: (number | undefined)[],
+        fromLayout = false
+    ): void {
         if (!fromLayout) {
             this._changes++;
         }

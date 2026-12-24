@@ -150,14 +150,18 @@ describe.each([
     ])('Escape puts back the nested row: %s', (_, deltas) => {
         const gridview = nestedRow(0, proportionalLayout, 10);
         const before = JSON.stringify(gridview.serialize());
+        const a = gridview.getView([0]).view as MockGridview;
         const drag = startDrag(gridview);
 
         for (const delta of deltas) {
             drag.move(delta);
         }
+        const aLayouts = a.layoutCount;
         drag.escape();
 
         expect(JSON.stringify(gridview.serialize())).toBe(before);
+        // a holds no views to put back
+        expect(a.layoutCount).toBe(aLayouts);
         gridview.dispose();
     });
 });
