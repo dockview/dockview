@@ -715,10 +715,12 @@ class EdgeGroupController extends CompositeDisposable {
     private _armCloseListeners(): void {
         const doc = this.group.element.ownerDocument;
         // The whole dismissal lifecycle (Esc + outside-pointerdown + resize +
-        // focus-out) is the shared layer's job. Inside/outside is geometry-based
+        // focus-out) is the shared layers' job. Inside/outside is geometry-based
         // (for a pointer event and for a focused element's centre) because an
         // `always` panel's content is a sibling overlay on top, not inside the
-        // peek's DOM subtree. Capture so it's seen before content handlers.
+        // peek's DOM subtree. Pointer and focus signals listen in the capture
+        // phase so they're seen before content handlers; Escape listens in the
+        // bubble phase so a text field in the peek can prevent it first.
         const withinCentre = (el: Element): boolean => {
             const r = el.getBoundingClientRect();
             return this._pointWithinPeek(
@@ -726,10 +728,17 @@ class EdgeGroupController extends CompositeDisposable {
                 r.top + r.height / 2
             );
         };
+        const win = doc.defaultView ?? window;
         this._closeListeners = new CompositeDisposable(
             createDismissableLayer({
-                window: doc.defaultView ?? window,
+                window: win,
+                onDismiss: () => this._closePeek(),
+                outsidePointerDown: false,
+            }),
+            createDismissableLayer({
+                window: win,
                 capture: true,
+                escape: false,
                 onDismiss: () => this._closePeek(),
                 isInside: (e) => this._pointWithinPeek(e.clientX, e.clientY),
                 // Anchored to the strip and not re-laid-out on resize → close

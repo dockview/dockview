@@ -80,6 +80,8 @@ A tab click that your own code has already default-prevented does not peek. The 
 
 A click on the pin button, in the peek or in a docked group's title bar, does nothing when its default has been prevented.
 
+Escape typed in a text field inside the peek closes the peek. A field that uses Escape itself (to cancel an edit or close its own dropdown, for example) can call `preventDefault()` on the `keydown` event, from a listener on the field or anywhere inside the peek, and the peek stays open.
+
 A press outside the peek closes it even when the `pointerdown` default has been prevented, as for context menus: editors, canvases and drag libraries often prevent `pointerdown` to keep focus, and a press into one of them should still close the peek.
 
 Peeking is a transient interaction and is never serialized: a layout saved during a peek restores as a collapsed (auto-hidden) group.
