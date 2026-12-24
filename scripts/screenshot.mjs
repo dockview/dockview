@@ -8,29 +8,20 @@
  *
  *   yarn nx run-many -t build:bundle -p dockview-core dockview-enterprise
  *
- * Usage:
- *   node scripts/screenshot.mjs --setup scripts/screenshot.example.mjs \
- *     --before ../dockview-master --after . --themes abyss,light \
- *     --out /tmp/shots --name edge-left
- *
- * Flags:
- *   --setup <file>      ES module; default export (dock, dockview) builds the
- *                       layout (may be async); optional `options` export is
- *                       merged into the constructor options. Required.
- *   --before <tree>     tree root for the "before" shot (optional)
- *   --after <tree>      tree root for the "after" shot (default: this repo)
- *   --themes <a,b>      theme names, e.g. abyss,light (default: no theme)
- *   --viewport <WxH>    CSS pixels (default 1000x560), shot at 2x
- *   --out <dir>         output directory (default ./screenshots)
- *   --name <base>       file name base (default: the setup file's name)
- *   --wait <ms>         extra settle time after setup (default 200)
- *   --base-url <url>    image URL prefix for the markdown table
+ * Run `node scripts/screenshot.mjs --help` for the flags.
  *
  * Uses the repo's Playwright: `yarn playwright install chromium` once, or set
  * PLAYWRIGHT_CHROMIUM_EXECUTABLE to a Chromium binary.
  */
 import { chromium } from '@playwright/test';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+    createReadStream,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    statSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,21 +35,66 @@ function fail(message) {
     process.exit(1);
 }
 
+const USAGE = `Usage: node scripts/screenshot.mjs --setup <file> [flags]
+
+  --setup <file>      ES module; default export (dock, dockview) builds the
+                      layout (may be async); optional \`options\` export is
+                      merged into the constructor options. It may import
+                      sibling files from its folder. Required.
+  --before <tree>     tree root for the "before" shot (optional)
+  --after <tree>      tree root for the "after" shot (default: this repo)
+  --themes <a,b>      theme names, e.g. abyss,light (default: no theme)
+  --viewport <WxH>    CSS pixels (default 1000x560), shot at 2x
+  --out <dir>         output directory (default ./screenshots)
+  --name <base>       file name base and table "Case" (default: the setup
+                      file's name)
+  --wait <ms>         extra settle time after setup (default 200)
+  --base-url <url>    image URL prefix for the markdown table
+  --headings <b,a>    table column headings (default with --before:
+                      "Before (master),After (this PR)")
+  --help              print this and exit
+
+Example:
+  node scripts/screenshot.mjs --setup scripts/screenshot.example.mjs \\
+    --before ../dockview-master --after . --themes abyss,light \\
+    --out /tmp/shots --name edge-left`;
+
+const VALUE_FLAGS = [
+    'setup',
+    'before',
+    'after',
+    'themes',
+    'viewport',
+    'out',
+    'name',
+    'wait',
+    'base-url',
+    'headings',
+];
+
 function parseArgs(argv) {
     const args = {};
     for (let i = 0; i < argv.length; i++) {
         const flag = argv[i];
-        if (!flag.startsWith('--') || i + 1 >= argv.length) {
-            fail(`unexpected argument "${flag}" (flags take a value)`);
+        if (flag === '--help' || flag === '-h') {
+            console.log(USAGE);
+            process.exit(0);
         }
-        args[flag.slice(2)] = argv[++i];
+        const key = flag.startsWith('--') ? flag.slice(2) : undefined;
+        if (!key || !VALUE_FLAGS.includes(key)) {
+            fail(`unknown argument "${flag}". See --help.`);
+        }
+        if (i + 1 >= argv.length) {
+            fail(`${flag} needs a value. See --help.`);
+        }
+        args[key] = argv[++i];
     }
     return args;
 }
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.setup) {
-    fail('--setup <file> is required');
+    fail('--setup <file> is required. See --help.');
 }
 const setupFile = resolve(args.setup);
 if (!existsSync(setupFile)) {
@@ -79,6 +115,16 @@ if (args.before) {
     trees.push({ label: 'before', root: resolve(args.before) });
 }
 trees.push({ label: 'after', root: resolve(args.after ?? REPO_ROOT) });
+
+// Markdown table column headings, one per tree.
+const headings = args.headings
+    ? args.headings.split(',')
+    : trees.length === 2
+      ? ['Before (master)', 'After (this PR)']
+      : ['After (this PR)'];
+if (headings.length !== trees.length) {
+    fail(`--headings needs ${trees.length} names, got "${args.headings}"`);
+}
 
 for (const { label, root } of trees) {
     for (const file of [
@@ -105,6 +151,26 @@ for (const { label, root } of trees) {
                 'enterprise features will be missing from that shot'
         );
     }
+}
+
+// Print each tree's dockview-core bundle checksum, so it is visible that the
+// trees really differ (a stale build or the wrong tree shows up here).
+for (const tree of trees) {
+    const bytes = readFileSync(
+        join(tree.root, 'packages/dockview-core/dist/dockview-core.js')
+    );
+    tree.sum = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    console.log(
+        `${tree.label}: dockview-core.js sha256 ${tree.sum}, ` +
+            `${(bytes.length / 1024).toFixed(0)} KiB (${tree.root})`
+    );
+}
+if (trees.length === 2 && trees[0].sum === trees[1].sum) {
+    console.warn(
+        'dockview: before and after have identical dockview-core bundles; ' +
+            'check that each tree is built and that --before points at ' +
+            'the right tree'
+    );
 }
 
 // Each URL prefix serves one directory: the page, the setup module's folder
@@ -212,27 +278,27 @@ if (failure) {
 }
 
 // Markdown for the PR description: one row per theme, one column per tree.
+// The leading "Case" column lets tables from several runs share one header.
 const baseUrl = (args['base-url'] ?? 'BASE_URL').replace(/\/$/, '');
-const labels = trees.map((t) => t.label);
-const heading = (l) => l[0].toUpperCase() + l.slice(1);
-const withTheme = themes.length > 1 || themes[0] !== '';
 const rows = [
-    `| ${withTheme ? 'Theme | ' : ''}${labels.map(heading).join(' | ')} |`,
-    `| ${withTheme ? '--- | ' : ''}${labels.map(() => '---').join(' | ')} |`,
+    `| Case | ${headings.join(' | ')} |`,
+    `| --- | ${headings.map(() => '---').join(' | ')} |`,
     ...themes.map((theme) => {
-        const cells = labels.map((label) => {
+        const cells = trees.map(({ label }) => {
             const shot = shots.find(
                 (s) => s.theme === theme && s.label === label
             );
             return `<img src="${baseUrl}/${basename(shot.file)}" width="420">`;
         });
-        return `| ${withTheme ? `${theme || 'default'} | ` : ''}${cells.join(' | ')} |`;
+        const caseName = themes.length > 1 ? `${name} (${theme})` : name;
+        return `| ${caseName} | ${cells.join(' | ')} |`;
     }),
 ];
 console.log(`\n${rows.join('\n')}`);
 if (!args['base-url']) {
     console.log(
-        '\nReplace BASE_URL with the raw.githubusercontent.com URL of the ' +
-            'folder the PNGs are pushed to, pinned to its commit SHA.'
+        '\nReplace BASE_URL once the PNGs are committed and pushed: the ' +
+            'raw.githubusercontent.com URL of their folder, pinned to that ' +
+            'commit SHA (or re-run with --base-url).'
     );
 }

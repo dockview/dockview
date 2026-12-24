@@ -219,22 +219,45 @@ command.
     `yarn nx run-many -t build:bundle -p dockview-core dockview-enterprise`.
 2.  **Write a setup module** that builds the layout: an ES module whose
     default export receives `(dock, dockview)` and may be async; an
-    `options` export is merged into the constructor options. See
+    `options` export is merged into the constructor options. Its folder is
+    served too, so it can import sibling files (shared helpers, say). See
     `scripts/screenshot.example.mjs`.
-3.  **Run it**:
+3.  **Run it** without `--base-url`:
 
         node scripts/screenshot.mjs --setup my-setup.mjs \
           --before ../dockview-master --after . \
           --themes abyss,light --out /tmp/shots --name edge-left
 
-    It writes `<name>-<theme>-<before|after>.png` (2x) and prints a markdown
-    table to paste. `--viewport`, `--base-url` and `--wait` are optional. It
+    It prints a checksum and size for each tree's `dockview-core.js` and
+    warns if before and after are the same (a stale build or the wrong
+    tree). Then it writes `<name>-<theme>-<before|after>.png` (2x) and prints
+    a markdown table with a `BASE_URL` placeholder. The first column, Case,
+    holds `--name` (and the theme when there are several), so tables from
+    several runs can go under one header. `--help` lists every flag. It
     uses the repo's Playwright: run `yarn playwright install chromium` once,
     or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium binary.
-4.  **Push the PNGs** to an orphan branch `claude/<ticket>-screenshots`, under
-    `<ticket>/` (e.g. `claude/dv-162-screenshots`, `dv-162/`), and embed them by raw.githubusercontent.com URL pinned to
-    that branch's commit SHA (pass it as `--base-url`). Never commit them to
-    the PR branch.
+4.  **Commit and push the PNGs** to an orphan branch
+    `claude/<ticket>-screenshots`, under `<ticket>/`. Never commit them to
+    the PR branch. From the branch's worktree, with `dv-162` as the ticket:
+
+        git worktree add --detach ../dv-162-shots
+        cd ../dv-162-shots
+        git checkout --orphan claude/dv-162-screenshots
+        git rm -rfq .
+        mkdir dv-162 && cp /tmp/shots/*.png dv-162/
+        echo "Screenshots for DV-162 PR descriptions." > README.md
+        git add dv-162 README.md
+        git commit -m "chore(DV-162): screenshots"
+        git push -u origin claude/dv-162-screenshots
+        git rev-parse HEAD
+        cd - && git worktree remove ../dv-162-shots
+
+    Removing a worktree whose `node_modules` is a symlink removes only the
+    link, not the main checkout's packages.
+5.  **Fill in the image URLs** with the SHA that `git rev-parse` printed:
+    replace `BASE_URL` in the table with
+    `https://raw.githubusercontent.com/dockview/dockview/<sha>/dv-162`, or
+    re-run step 3 with that as `--base-url`.
 
 Take one shot per theme, edge and position the change affects.
 
