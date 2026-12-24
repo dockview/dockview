@@ -2115,8 +2115,8 @@ export class Splitview {
 
             // calculate view position (diffed against the last write — most
             // views don't move on a given frame); a maximised view covers
-            // the splitview whatever its size
-            const maximized = view === this._maximizedItem;
+            // the splitview whatever its size, unless it is hidden
+            const maximized = view === this._maximizedItem && view.visible;
             const extent = maximized ? '100%' : `${size}px`;
             const start = maximized ? '0px' : `${offset}px`;
             if (this._orientation === Orientation.HORIZONTAL) {

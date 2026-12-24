@@ -12613,6 +12613,25 @@ describe('dockviewComponent', () => {
                 expect(maximised.saved).toEqual(control.saved);
             });
 
+            test('a request held by a hidden group survives maximising it', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    b.group.api.setVisible(false);
+                    b.group.api.setSize({ width: 200 });
+                    if (maximise) {
+                        b.api.maximize();
+                        dockview.layout(1000, 500);
+                        dockview.exitMaximizedGroup();
+                    }
+                    b.group.api.setVisible(true);
+                    return [a, b].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+
             test('the last request wins, as without the maximise', () => {
                 const run = (maximise: boolean) => {
                     const { dockview, add } = createDock();

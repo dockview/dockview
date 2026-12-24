@@ -564,11 +564,12 @@ export class Gridview implements IDisposable {
             this.exitMaximizedView();
         }
 
-        // the views first, so the layouts below tell them nothing
+        // the views first, so the layouts below tell them nothing; a view
+        // hidden in the layout stays hidden while it is maximised
         let maximizedVisible = false;
         for (const { leaf, visible } of this.leaves()) {
-            if (leaf === node) {
-                maximizedVisible = visible;
+            if (leaf === node && visible) {
+                maximizedVisible = true;
                 leaf.setDisplay(
                     { width: this.width, height: this.height },
                     visible
@@ -1316,8 +1317,9 @@ export class Gridview implements IDisposable {
                 ? [height, width]
                 : [width, height];
         this.root.layout(size, orthogonalSize);
-        const maximized = this._maximizedNode;
-        maximized?.leaf.setDisplay({ width, height }, maximized.visible);
+        if (this._maximizedNode?.visible) {
+            this._maximizedNode.leaf.setDisplay({ width, height }, true);
+        }
     }
 
     private getNode(

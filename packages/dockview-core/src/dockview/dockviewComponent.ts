@@ -7295,6 +7295,7 @@ export class DockviewComponent
             maximized !== undefined &&
             maximized !== group &&
             group.api.location.type === 'grid' &&
+            this.gridview.element.contains(group.element) &&
             this.gridview.isViewVisible(getGridLocation(group.element))
         );
     }

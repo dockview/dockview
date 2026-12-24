@@ -862,19 +862,21 @@ const operations: Operation[] = [
 ];
 
 /**
- * Whether a splitview view is hidden: behind another view maximised in its
- * splitview, or, with none maximised there, hidden in its layout. A
- * maximised view shows even if it is hidden in the layout.
+ * Whether a splitview view is hidden: hidden in its splitview's layout, or
+ * behind another view maximised in that splitview.
  */
 function isHiddenView(node: HTMLElement): boolean {
     if (!node.classList.contains('dv-view')) {
         return false;
     }
-    const splitview = node.closest('.dv-split-view-container');
-    if (splitview?.classList.contains('dv-splitview-maximized')) {
-        return !node.classList.contains('dv-view-maximized');
+    if (!node.classList.contains('visible')) {
+        return true;
     }
-    return !node.classList.contains('visible');
+    const splitview = node.closest('.dv-split-view-container');
+    return (
+        !!splitview?.classList.contains('dv-splitview-maximized') &&
+        !node.classList.contains('dv-view-maximized')
+    );
 }
 
 /** Whether `element` is under no hidden splitview view or floating overlay. */

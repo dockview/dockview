@@ -245,20 +245,21 @@ describe('the views of a maximised layout', () => {
         expect([c.setVisibleCount, c.layoutCount]).toEqual([0, 0]);
     });
 
-    test('a view hidden in the layout shows while maximised and is hidden again after', () => {
+    test('a view hidden in the layout stays hidden while maximised', () => {
         const { gridview, a, c } = layout();
         resetCounts(a, c);
 
         gridview.maximizeView(c);
+        gridview.layout(800, 600);
 
-        expect([c.visible, c.width, c.height]).toEqual([true, 1000, 1000]);
-        expect(gridview.isViewVisible([1, 1])).toBe(false);
+        expect(gridview.maximizedView()).toBe(c);
+        expect([c.setVisibleCount, c.layoutCount]).toEqual([0, 0]);
+        expect(a.visible).toBe(false);
 
         gridview.exitMaximizedView();
 
-        expect(c.visible).toBe(false);
+        expect([c.setVisibleCount, c.layoutCount]).toEqual([0, 0]);
         expect(a.visible).toBe(true);
-        expect(c.setVisibleCount).toBe(2);
     });
 
     test('maximising another view moves the maximise to it', () => {
