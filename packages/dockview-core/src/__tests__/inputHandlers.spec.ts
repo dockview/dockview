@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/dom';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { join } from 'path';
 import { DockviewComponent } from '../dockview/dockviewComponent';
+import type { DockviewFloatingGroupPanel } from '../dockview/dockviewFloatingGroupPanel';
 import type { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
 import type { DockviewOptions } from '../dockview/options';
 import { themeLight } from '../dockview/theme';
@@ -277,6 +278,236 @@ const NOT_KEYBOARD = {
 };
 const NOT_CLOSE = { na: 'not a close gesture' };
 const NOT_CLOSE_OPTION = { na: 'tabCloseGestures does not cover it' };
+
+const FLOAT_RAISE_OPEN = {
+    open: 'stacking order follows any press inside the float, prevented or not',
+};
+
+type DragHandle = 'titlebar' | 'tabbar';
+type WindowRole = 'anchor' | 'member';
+
+const WINDOW_CASES: ReadonlyArray<[DragHandle, WindowRole]> = [
+    ['titlebar', 'anchor'],
+    ['titlebar', 'member'],
+    ['tabbar', 'anchor'],
+    ['tabbar', 'member'],
+];
+
+/**
+ * `p1` in the grid, its group active, and one floating window holding `p2`'s
+ * group (the window's anchor) and `p3`'s group (a member) side by side.
+ */
+function floatingWindow(handle: DragHandle, role: WindowRole) {
+    const dockview = mount({ floatingGroupDragHandle: handle });
+    const grid = dockview.addPanel({ id: 'p1', component: 'default' }).group;
+    const anchor = dockview.addPanel({
+        id: 'p2',
+        component: 'default',
+        floating: true,
+    }).group;
+    const member = dockview.addPanel({
+        id: 'p3',
+        component: 'default',
+        position: { referenceGroup: anchor, direction: 'right' },
+    }).group;
+    const float = present(dockview.getFloatingWindowForGroup(member));
+    if (float.group !== anchor) {
+        throw new Error('expected p2 to anchor the floating window');
+    }
+    dockview.doSetGroupActive(grid);
+    const group = role === 'anchor' ? anchor : member;
+    return { dockview, float, anchor, group };
+}
+
+function voidContainerOf(group: DockviewGroupPanel): HTMLElement {
+    return present(
+        group.element.querySelector<HTMLElement>('.dv-void-container')
+    );
+}
+
+function contentOf(group: DockviewGroupPanel): HTMLElement {
+    return present(
+        group.element.querySelector<HTMLElement>('.dv-content-container')
+    );
+}
+
+function windowMoving(float: DockviewFloatingGroupPanel): boolean {
+    return float.overlay.element.classList.contains(
+        'dv-resize-container-dragging'
+    );
+}
+
+/** The element a pointer drag on a window moves it from. */
+function moveHandle(
+    float: DockviewFloatingGroupPanel,
+    handle: DragHandle
+): HTMLElement {
+    return handle === 'titlebar'
+        ? present(
+              float.overlay.element.querySelector<HTMLElement>(
+                  '.dv-floating-titlebar'
+              )
+          )
+        : voidContainerOf(float.group);
+}
+
+const WINDOW_GESTURE = {
+    editable: NOT_KEYBOARD,
+    locked: NOT_CLOSE,
+    options: NOT_CLOSE_OPTION,
+} as const;
+
+function windowRowId(
+    handle: DragHandle,
+    role: WindowRole | undefined,
+    gesture: string
+): string {
+    const where = role ? `${handle}, ${role}` : handle;
+    return `floating window (${where}) ${gesture}`;
+}
+
+function headerSpaceActivatesRow(handle: DragHandle, role: WindowRole): Row {
+    return {
+        id: windowRowId(handle, role, 'header space pointerdown activates'),
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, group } = floatingWindow(handle, role);
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.pointerDown(voidContainerOf(group)),
+                acted: () => dockview.activeGroup === group,
+            };
+        },
+        veto: 'blocks',
+        ...WINDOW_GESTURE,
+    };
+}
+
+function windowMoveRow(handle: DragHandle): Row {
+    const gesture =
+        handle === 'titlebar'
+            ? 'title bar drag moves the window'
+            : 'header space drag moves the window';
+    return {
+        id: windowRowId(
+            handle,
+            handle === 'tabbar' ? 'anchor' : undefined,
+            gesture
+        ),
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, float, anchor } = floatingWindow(
+                handle,
+                'anchor'
+            );
+            return {
+                dockview,
+                group: anchor,
+                fire: () => {
+                    fireEvent.pointerDown(moveHandle(float, handle), {
+                        pointerId: 1,
+                    });
+                    dragPointer();
+                },
+                acted: () => windowMoving(float),
+            };
+        },
+        veto: 'blocks',
+        ...WINDOW_GESTURE,
+    };
+}
+
+function contentShiftDragRow(handle: DragHandle, role: WindowRole): Row {
+    return {
+        id: windowRowId(handle, role, 'shift+drag on content moves the window'),
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, float, group } = floatingWindow(handle, role);
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    fireEvent.pointerDown(contentOf(group), {
+                        pointerId: 1,
+                        shiftKey: true,
+                    });
+                    dragPointer();
+                },
+                acted: () => windowMoving(float),
+            };
+        },
+        veto: 'blocks',
+        ...WINDOW_GESTURE,
+    };
+}
+
+function contentRaisesRow(handle: DragHandle, role: WindowRole): Row {
+    return {
+        id: windowRowId(handle, role, 'pointerdown on content raises it'),
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, float, group } = floatingWindow(handle, role);
+            const above = present(
+                dockview.addPanel({
+                    id: 'p4',
+                    component: 'default',
+                    floating: true,
+                }).api.group
+            );
+            const other = present(dockview.getFloatingWindowForGroup(above));
+            const level = (w: DockviewFloatingGroupPanel) =>
+                Number(w.overlay.element.getAttribute('aria-level'));
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.pointerDown(contentOf(group)),
+                acted: () => level(float) > level(other),
+            };
+        },
+        veto: FLOAT_RAISE_OPEN,
+        ...WINDOW_GESTURE,
+    };
+}
+
+const titleBarActivatesAnchorRow: Row = {
+    id: windowRowId(
+        'titlebar',
+        'member',
+        'title bar pointerdown activates the anchor'
+    ),
+    event: 'pointerdown',
+    setup(): Scene {
+        const { dockview, float, anchor, group } = floatingWindow(
+            'titlebar',
+            'member'
+        );
+        dockview.doSetGroupActive(group);
+        return {
+            dockview,
+            group,
+            fire: () => fireEvent.pointerDown(moveHandle(float, 'titlebar')),
+            acted: () => dockview.activeGroup === anchor,
+        };
+    },
+    veto: 'blocks',
+    ...WINDOW_GESTURE,
+};
+
+/**
+ * The floating rows again inside a window of two groups, for each
+ * `floatingGroupDragHandle` and each group's role in the window.
+ */
+const FLOATING_WINDOW_ROWS: Row[] = [
+    ...WINDOW_CASES.flatMap(([handle, role]) => [
+        headerSpaceActivatesRow(handle, role),
+        contentShiftDragRow(handle, role),
+        contentRaisesRow(handle, role),
+    ]),
+    windowMoveRow('titlebar'),
+    windowMoveRow('tabbar'),
+    titleBarActivatesAnchorRow,
+];
 
 const ROWS: Row[] = [
     {
@@ -1154,9 +1385,7 @@ const ROWS: Row[] = [
                 acted: () => level(below.cut) > level(above.cut),
             };
         },
-        veto: {
-            open: 'stacking order follows any press inside the float, prevented or not',
-        },
+        veto: FLOAT_RAISE_OPEN,
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -1440,6 +1669,7 @@ const ROWS: Row[] = [
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
+    ...FLOATING_WINDOW_ROWS,
 ];
 
 const DND = out(
@@ -1473,6 +1703,13 @@ const SAME_DRAG_SOURCE = out(
 const SHIFT_MARKER = out(
     'marks the event so the float move and the HTML5 drag do not both run; no action of its own'
 );
+
+/** The ids of the floating window rows whose gesture ends with `suffix`. */
+function windowRowIds(suffix: string): string[] {
+    return FLOATING_WINDOW_ROWS.map((row) => row.id).filter((id) =>
+        id.endsWith(suffix)
+    );
+}
 
 const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabs.ts': {
@@ -1518,7 +1755,13 @@ const INVENTORY: Inventory = {
         pointercancel: [IN_GESTURE],
     },
     'dockview/components/titlebar/voidContainer.ts': {
-        pointerdown: ['header space pointerdown activates', SHIFT_MARKER],
+        pointerdown: [
+            [
+                'header space pointerdown activates',
+                ...windowRowIds('header space pointerdown activates'),
+            ],
+            SHIFT_MARKER,
+        ],
         'new GroupDragSource(': [SAME_DRAG_SOURCE],
         '.createDropTarget(': [DND, DND],
     },
@@ -1532,7 +1775,13 @@ const INVENTORY: Inventory = {
         dragleave: [DND, DND],
     },
     'dockview/components/titlebar/floatingTitleBar.ts': {
-        pointerdown: ['floating title bar pointerdown activates', SHIFT_MARKER],
+        pointerdown: [
+            [
+                'floating title bar pointerdown activates',
+                ...windowRowIds('title bar pointerdown activates the anchor'),
+            ],
+            SHIFT_MARKER,
+        ],
         'new GroupDragSource(': [SAME_DRAG_SOURCE],
     },
     'dockview/dockviewGroupPanelModel.ts': {
@@ -1683,6 +1932,8 @@ const INVENTORY: Inventory = {
                 'floating group drag',
                 'floating group shift+drag on content',
                 'floating group pointerdown raises it',
+                ...windowRowIds('moves the window'),
+                ...windowRowIds('raises it'),
             ],
         ],
         '.createDropTarget(': [DND, DND],
