@@ -266,9 +266,40 @@ const ROWS: Row[] = [
                 acted: () => !group.api.isCollapsed(),
             };
         },
-        veto: {
-            open: "a prevented click still pins the group; core's close button checks, this button does not",
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'auto-hide docked pin button',
+        event: 'click',
+        setup(): Scene {
+            const { dockview, group } = autoHideScene();
+            fireEvent.click(tab('p1'));
+            fireEvent.click(
+                present(
+                    document.querySelector<HTMLElement>('.dv-edge-peek-pin')
+                )
+            );
+            if (group.api.isCollapsed()) {
+                throw new Error('expected the edge group to be docked');
+            }
+            return {
+                dockview,
+                group,
+                fire: () =>
+                    fireEvent.click(
+                        present(
+                            group.element.querySelector<HTMLElement>(
+                                '.dv-edge-peek-pin'
+                            )
+                        )
+                    ),
+                acted: () => group.api.isCollapsed(),
+            };
         },
+        veto: 'blocks',
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -716,7 +747,10 @@ const KEYBOARD_MOVE = [
 
 const INVENTORY: Inventory = {
     'autoHideEdgeGroupService.ts': {
-        click: ['auto-hide strip tab click peeks', 'auto-hide peek pin button'],
+        click: [
+            'auto-hide strip tab click peeks',
+            ['auto-hide peek pin button', 'auto-hide docked pin button'],
+        ],
         keydown: ['auto-hide strip tab Enter peeks'],
         'createDismissableLayer(': [
             [

@@ -335,7 +335,12 @@ class EdgeGroupController extends CompositeDisposable {
         const icon = createPinButton();
         icon.setAttribute('aria-hidden', 'true');
         pin.appendChild(icon);
-        pin.addEventListener('click', opts.onPin);
+        pin.addEventListener('click', (event) => {
+            if (event.defaultPrevented) {
+                return;
+            }
+            opts.onPin();
+        });
         bar.appendChild(pin);
         return { element: bar, title: titleEl };
     }
