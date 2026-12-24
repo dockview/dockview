@@ -1409,7 +1409,8 @@ const ROWS: Row[] = [
         },
         editable: NOT_KEYBOARD,
         locked: {
-            open: "a locked layout still resizes a float from its edges: locked.mdx names 'the handles that resize ... floating groups', which reads as covering them, but the overlay's handles do not check the lock (the float's inner sashes do)",
+            byDesign:
+                "a locked layout stops the handles between groups; a floating window's outer edges still resize it (locked.mdx)",
         },
         locks: ['layout'],
         options: NOT_CLOSE_OPTION,
