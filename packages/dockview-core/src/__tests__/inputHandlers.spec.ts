@@ -351,6 +351,13 @@ function moveHandle(
         : voidContainerOf(float.group);
 }
 
+/** A `dragstart` carrying `shiftKey`, which jsdom's DragEvent drops. */
+function shiftDragStart(el: HTMLElement, shiftKey: boolean): void {
+    const event = new Event('dragstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'shiftKey', { value: shiftKey });
+    fireEvent(el, event);
+}
+
 const WINDOW_GESTURE = {
     editable: NOT_KEYBOARD,
     locked: NOT_CLOSE,
@@ -377,6 +384,37 @@ function headerSpaceActivatesRow(handle: DragHandle, role: WindowRole): Row {
                 group,
                 fire: () => fireEvent.pointerDown(voidContainerOf(group)),
                 acted: () => dockview.activeGroup === group,
+            };
+        },
+        veto: 'blocks',
+        ...WINDOW_GESTURE,
+    };
+}
+
+/**
+ * The header space redocks its group with an HTML5 drag. Only the window's
+ * move handle needs Shift, so a plain drag still moves the window.
+ */
+function headerSpaceRedockRow(handle: DragHandle, role: WindowRole): Row {
+    const shiftKey = handle === 'tabbar' && role === 'anchor';
+    const gesture = `header space ${shiftKey ? 'shift+' : ''}dragstart redocks`;
+    return {
+        id: windowRowId(handle, role, gesture),
+        event: 'dragstart',
+        setup(): Scene {
+            const { dockview, group } = floatingWindow(handle, role);
+            let dragged: DockviewGroupPanel | undefined;
+            dockview.onWillDragGroup((e) => {
+                dragged = e.group;
+            });
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    shiftDragStart(voidContainerOf(group), shiftKey);
+                    fireEvent.dragEnd(voidContainerOf(group));
+                },
+                acted: () => dragged === group,
             };
         },
         veto: 'blocks',
@@ -501,6 +539,7 @@ const titleBarActivatesAnchorRow: Row = {
 const FLOATING_WINDOW_ROWS: Row[] = [
     ...WINDOW_CASES.flatMap(([handle, role]) => [
         headerSpaceActivatesRow(handle, role),
+        headerSpaceRedockRow(handle, role),
         contentShiftDragRow(handle, role),
         contentRaisesRow(handle, role),
     ]),
@@ -1762,7 +1801,7 @@ const INVENTORY: Inventory = {
             ],
             SHIFT_MARKER,
         ],
-        'new GroupDragSource(': [SAME_DRAG_SOURCE],
+        'new GroupDragSource(': [windowRowIds('dragstart redocks')],
         '.createDropTarget(': [DND, DND],
     },
     'dockview/components/titlebar/tabsContainer.ts': {
