@@ -20,6 +20,8 @@ You can move a panel through the [Panel API](/docs/api/dockview/panelApi) and yo
 panel.api.moveTo({ group, position, index });
 ```
 
+Leave out `group` to move the panel relative to its own group. For example, `panel.api.moveTo({ position: 'right' })` splits it off to the right of the group it is in. A panel in an edge group stays there, because an edge group can't be split.
+
 ## Tab groups
 
 An `index` never splits a [tab group](/docs/core/panels/tabGroups). If it falls between two tabs of a tab group, the panel moves to the nearer edge of that tab group instead.
