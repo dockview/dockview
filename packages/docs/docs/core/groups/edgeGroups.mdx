@@ -170,7 +170,7 @@ api.getEdgeGroup('right')?.setAutoHide(true);
 const autoHides = api.getEdgeGroup('right')?.isAutoHide(); // boolean
 ```
 
-Turning auto-hide **off** on a group that is currently collapsed leaves a strip with no way to open it: the click-to-peek trigger goes away with auto-hide and the sash is locked at the collapsed size. Call `expand()` alongside `setAutoHide(false)` if the group might be collapsed. Changing the `autoHideEdgeGroups` option at runtime does the same to each group without its own setting: an expanded group docks or undocks, and a collapsed one stays collapsed.
+Turning auto-hide **off** on a group that is currently collapsed leaves a strip with no way to open it: the click-to-peek trigger goes away with auto-hide and the sash is locked at the collapsed size. Call `expand()` alongside `setAutoHide(false)` if the group might be collapsed. Changing the `autoHideEdgeGroups` option at runtime acts on each group without its own setting as `setAutoHide` does: an expanded group docks or undocks, and a collapsed one stays collapsed, so expand it first if it might be collapsed.
 
 ## Custom header actions
 
