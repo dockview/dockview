@@ -1122,8 +1122,9 @@ export class Gridview implements IDisposable {
             let newSiblingSize = 0;
 
             // A hidden leaf keeps its size for when it is shown again. The new
-            // branch holds a visible view, so it takes that size, and the
-            // hidden leaf stays hidden inside it. Its cached size is on the
+            // branch takes that size, shown when the new view is and hidden
+            // when both views are, and the hidden leaf stays hidden inside
+            // it. Its cached size is on the
             // parent's axis, so inside the branch it gets half of the branch
             // less the gap instead, as a split of a visible leaf would, and a
             // split gives the new view the other half rather than splitting
