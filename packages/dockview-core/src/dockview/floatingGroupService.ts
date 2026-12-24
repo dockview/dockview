@@ -5,7 +5,13 @@ import {
 } from '../lifecycle';
 import { remove } from '../array';
 import { watchElementResize } from '../dom';
-import { Gridview, ISerializedLeafNode } from '../gridview/gridview';
+import {
+    GridNode,
+    Gridview,
+    IGridView,
+    ISerializedLeafNode,
+    isGridBranchNode,
+} from '../gridview/gridview';
 import { Overlay } from '../overlay/overlay';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../constants';
 import { DockviewFloatingGroupPanel } from './dockviewFloatingGroupPanel';
@@ -237,13 +243,25 @@ export class FloatingGroupService implements IFloatingGroupService {
     disposeAll(): void {
         // Iterate a copy: dispose removes entries from _floatingGroups as it goes.
         for (const floating of [...this._floatingGroups]) {
+            // read before dispose, which takes the groups out of the gridview
+            const members = groupsIn(floating.gridview.getView());
             floating.dispose();
+            for (const member of members) {
+                member.model.location = { type: 'grid' };
+            }
         }
     }
 
     dispose(): void {
         this.disposeAll();
     }
+}
+
+/** The groups in a floating window's gridview, hidden ones included. */
+function groupsIn(node: GridNode<IGridView>): DockviewGroupPanel[] {
+    return isGridBranchNode(node)
+        ? node.children.flatMap(groupsIn)
+        : [node.view as DockviewGroupPanel];
 }
 
 export const FloatingGroupModule = defineModule<

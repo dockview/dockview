@@ -28,7 +28,18 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     `onDidWindowVisibilityChange` never repeats a value, fires nothing for
  *     a panel whose window didn't change (but see `Step.reopensPopouts` for
  *     panels in a popout window), and ends on `isWindowVisible`;
- * (e) a floating window on screen holds a group on screen.
+ * (e) a floating window on screen holds a group on screen;
+ * (f) each group's `api.location.type` names where its element is: an edge
+ *     group, the popout window, a floating overlay or the dock's grid.
+ *
+ * Steps marked `Step.tearsDown` dispose groups along with the floating
+ * windows they are in: (g) none of those groups reports `'floating'`, the
+ * location the floating window hands back to its groups when it is disposed.
+ * After a failed `fromJSON` (a), (b), (e) and (f) hold for the groups left
+ * ((c) does not: the restore shows what it built before it fails); after
+ * `dispose` there is no layout left to check them against, so only (g)
+ * applies. (Groups in a popout window keep reporting `'popout'` once the
+ * component is disposed: its windows close without handing them back.)
  *
  * The popout window has a document of its own, hidden, so a panel tracking
  * the wrong window reports the wrong `isWindowVisible`.
@@ -362,10 +373,56 @@ type Step = ((d: DockviewComponent) => void | Promise<void>) & {
      * window is a real change.
      */
     readonly reopensPopouts?: true;
+    /** Disposes the component or the groups `torn` picks, for (g). */
+    readonly tearsDown?: Teardown;
 };
+
+interface Teardown {
+    /** The component is disposed, so only (g) is checked. */
+    readonly disposesComponent: boolean;
+    /** The groups the step disposes, given the step's number. */
+    readonly torn: (
+        d: DockviewComponent,
+        current: number
+    ) => DockviewGroupPanel[];
+}
 
 const reopensPopouts = (run: Step): Step =>
     Object.assign(run, { reopensPopouts: true as const });
+
+const tearsDown = (teardown: Teardown, run: Step): Step =>
+    Object.assign(run, { tearsDown: teardown });
+
+/** Groups first seen in step `current`: those a failed restore built. */
+const builtIn = (current: number): DockviewGroupPanel[] =>
+    [...groupTracks.entries()]
+        .filter(([, track]) => track.values[0][0] === current)
+        .map(([g]) => g);
+
+/**
+ * `saved` with a popout window appended whose panel fails to render: its
+ * restore throws after every grid, edge and floating group is built.
+ */
+function withFailingPopout(saved: SerializedDockview): SerializedDockview {
+    return {
+        ...saved,
+        panels: {
+            ...saved.panels,
+            broken: { id: 'broken', contentComponent: 'broken' },
+        },
+        popoutGroups: [
+            ...(saved.popoutGroups ?? []),
+            {
+                data: {
+                    id: 'broken-group',
+                    views: ['broken'],
+                    activeView: 'broken',
+                },
+                position: null,
+            },
+        ],
+    };
+}
 
 interface Operation {
     readonly name: string;
@@ -658,6 +715,35 @@ const operations: Operation[] = [
         },
     },
     {
+        name: 'dispose',
+        steps: () => [
+            tearsDown(
+                {
+                    disposesComponent: true,
+                    torn: () => [...groupTracks.keys()],
+                },
+                (d) => d.dispose()
+            ),
+        ],
+    },
+    {
+        name: 'a fromJSON that fails',
+        steps: () => [
+            tearsDown(
+                {
+                    disposesComponent: false,
+                    torn: (_, current) => builtIn(current),
+                },
+                (d) => {
+                    jest.spyOn(console, 'error').mockImplementation();
+                    const failing = withFailingPopout(d.toJSON());
+                    expect(() => d.fromJSON(failing)).toThrow('broken');
+                    expect(d.panels).toEqual([]);
+                }
+            ),
+        ],
+    },
+    {
         name: 'clear',
         steps: () => [
             (d) => {
@@ -771,6 +857,43 @@ function isPanelOnScreen(p: IDockviewPanel): boolean {
         return true;
     }
     return p.group.element.contains(content) && isGroupOnScreen(p.group);
+}
+
+/** Where a group's element is, as `api.location.type` names it. */
+function placeOf(g: DockviewGroupPanel): string {
+    const element = g.element;
+    if (element.classList.contains('dv-edge-group')) {
+        return 'edge';
+    }
+    if (element.ownerDocument === popoutDoc) {
+        return 'popout';
+    }
+    if (element.closest('.dv-resize-container')) {
+        return 'floating';
+    }
+    return container.contains(element) ? 'grid' : 'nowhere';
+}
+
+/** Problems with (f). */
+function checkLocations(d: DockviewComponent): string[] {
+    return d.groups
+        .filter((g) => g.api.location.type !== placeOf(g))
+        .map(
+            (g) =>
+                `(f) group ${g.id} reports ${g.api.location.type}, is in ${placeOf(g)}`
+        );
+}
+
+/** Problems with (g) after a step that tears groups down. */
+function checkTeardown(
+    d: DockviewComponent,
+    current: number,
+    teardown: Teardown
+): string[] {
+    return teardown
+        .torn(d, current)
+        .filter((g) => g.api.location.type === 'floating')
+        .map((g) => `(g) disposed group ${g.id} reports floating`);
 }
 
 /** Values as a sequence of strings for readable failures. */
@@ -892,6 +1015,8 @@ function check(
         }
     }
 
+    problems.push(...checkLocations(d));
+
     return problems;
 }
 
@@ -907,7 +1032,12 @@ async function build(
     history = false
 ): Promise<DockviewComponent> {
     const d = new DockviewComponent(container, {
-        createComponent: () => new Part(),
+        createComponent: ({ name }) => {
+            if (name === 'broken') {
+                throw new Error('broken');
+            }
+            return new Part();
+        },
         layoutHistory: {
             enabled: history,
             undoableProgrammaticMutations: true,
@@ -945,6 +1075,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    jest.restoreAllMocks();
     container.remove();
 });
 
@@ -974,12 +1105,21 @@ describe.each(
                 step++;
                 await run(d);
                 await settle(d);
-                d.groups.forEach(trackGroup);
-                problems.push(
-                    ...check(d, step, before, run).map(
-                        (p) => `step ${step}: ${p}`
-                    )
-                );
+                const found = run.tearsDown
+                    ? checkTeardown(d, step, run.tearsDown)
+                    : [];
+                if (!run.tearsDown?.disposesComponent) {
+                    d.groups.forEach(trackGroup);
+                    found.push(
+                        ...check(
+                            d,
+                            step,
+                            run.tearsDown ? undefined : before,
+                            run
+                        )
+                    );
+                }
+                problems.push(...found.map((p) => `step ${step}: ${p}`));
             }
             expect(problems).toEqual([]);
             d.dispose();
