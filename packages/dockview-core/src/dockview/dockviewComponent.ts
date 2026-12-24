@@ -2602,13 +2602,10 @@ export class DockviewComponent
                                 break;
                             case 'floating':
                             case 'popout':
-                                floatingBox = this.floatingGroups
-                                    .find(
-                                        (value) =>
-                                            value.group.api.id ===
-                                            itemToPopout.api.id
-                                    )
-                                    ?.overlay.toJSON();
+                                floatingBox =
+                                    this.getFloatingWindowForGroup(
+                                        itemToPopout
+                                    )?.overlay.toJSON();
 
                                 this.removeGroup(referenceGroup);
 
