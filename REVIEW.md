@@ -66,7 +66,7 @@ Existing code the change calls can do more than its name says, and those side
 effects reach the change. Activating a group in another location ends a
 maximise (`doSetGroupAndPanelActive`), and so does any change to the grid's
 tree (adding, removing, moving or hiding a group, or changing the
-orientation). Moving a panel out of a group opens the group's next panel. Follow the
+orientation), except a group a blocked popout returns behind it. Moving a panel out of a group opens the group's next panel. Follow the
 calls the change makes, or makes newly reachable, far enough to see these.
 
 ### Work that runs later

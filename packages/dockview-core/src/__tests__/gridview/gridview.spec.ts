@@ -2593,8 +2593,10 @@ describe('gridview', () => {
             gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [0]);
             gridview.showViewBehindMaximizedView([0]);
 
+            // shown in the layout, but not laid out until the maximise ends
             expect(gridview.maximizedView()).toBe(b);
-            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(gridview.isViewVisible([0])).toBe(true);
+            expect(added.width).toBe(0);
 
             gridview.exitMaximizedView();
 
@@ -2616,11 +2618,14 @@ describe('gridview', () => {
             gridview.addView(b, Sizing.Distribute, [1]);
             gridview.setViewVisible([0], false);
             gridview.maximizeView(b);
+            const hiddenWidth = a.width;
 
             gridview.showViewBehindMaximizedView([0]);
 
+            // shown in the layout, but not laid out until the maximise ends
             expect(gridview.maximizedView()).toBe(b);
-            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(gridview.isViewVisible([0])).toBe(true);
+            expect(a.width).toBe(hiddenWidth);
 
             gridview.exitMaximizedView();
 

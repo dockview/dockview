@@ -463,7 +463,7 @@ describe('fromJSON with a blocked popout beside a maximised group', () => {
         expect(dockview.hasMaximizedGroup()).toBe(true);
         expect(p2.api.location.type).toBe('grid');
         expect(p2.api.isVisible).toBe(false);
-        expect(isLaidOutShown(p2.group)).toBe(false);
+        expect(dockview.isBehindMaximizedGroup(p2.group)).toBe(true);
         expect(seen).toEqual([]);
 
         dockview.exitMaximizedGroup();
