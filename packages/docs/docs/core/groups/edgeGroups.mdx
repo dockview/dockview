@@ -273,7 +273,7 @@ api.fromJSON(state); // auto-creates and restores edge groups
 
 An edge group you added with `addEdgeGroup` before the restore takes its auto-hide setting and pinned tab position from the saved layout. A layout saved without one clears the group's own setting, so the group follows the option (`autoHideEdgeGroups` or `edgeGroupPeek.pinnedTabPosition`). Its `autoReveal` and size limits stay as you set them. Undo and redo leave both settings alone.
 
-An edge group's header position, as set with `setHeaderPosition`, is saved as `headerPosition` on its entry (left out when the header is on the group's own edge) and restored, including onto an edge group you added before the restore. A header position you set on a pinned [auto-hide](/docs/core/groups/autoHideEdgeGroups) group is not saved: the layout saves the group's edge, where its header goes back to when the group is unpinned.
+An edge group's header position, as set with `setHeaderPosition`, is saved as `headerPosition` on its entry (left out when the header is on the group's own edge) and restored, including onto an edge group you added before the restore. A layout saved without `headerPosition` puts that group's header back on its edge. A header position you set on a pinned [auto-hide](/docs/core/groups/autoHideEdgeGroups) group is not saved: the layout saves the group's edge, where its header goes back to when the group is unpinned.
 
 ## See also
 
