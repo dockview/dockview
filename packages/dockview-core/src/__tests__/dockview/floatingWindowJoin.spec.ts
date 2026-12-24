@@ -20,8 +20,8 @@ function isLeafShown(
 
 /**
  * G1, G2 and G3 in the grid, G2 hidden in a floating window of its own:
- * floated while hidden (`hiddenLeaf`), or floated and then hidden, which
- * hides the window through its anchor (`hiddenAnchor`).
+ * floated while hidden (`hiddenLeaf`), or floated and then hidden as the
+ * window's anchor (`hiddenAnchor`).
  */
 function setup(hidden: 'hiddenLeaf' | 'hiddenAnchor') {
     const container = document.createElement('div');
@@ -145,4 +145,21 @@ describe('a shown group joining a hidden floating window', () => {
             dockview.dispose();
         });
     });
+});
+
+test('a floating group hidden through its window can be hidden again after a group joins and it is shown', () => {
+    const s = setup('hiddenAnchor');
+    const { dockview, panel3, hiddenGroup } = s;
+    panel3.group.api.moveTo({ group: hiddenGroup, position: 'right' });
+
+    hiddenGroup.api.setVisible(true);
+    expect(hiddenGroup.api.isVisible).toBe(true);
+
+    hiddenGroup.api.setVisible(false);
+
+    expect(hiddenGroup.api.isVisible).toBe(false);
+    expect(isLeafShown(dockview, hiddenGroup)).toBe(false);
+    expect(isWindowHidden(panel3.group)).toBe(false);
+    expect(panel3.group.api.isVisible).toBe(true);
+    dockview.dispose();
 });

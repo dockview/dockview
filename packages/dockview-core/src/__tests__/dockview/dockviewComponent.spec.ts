@@ -13244,7 +13244,7 @@ describe('dockviewComponent', () => {
                     return saved;
                 }
 
-                test('showing it while its anchor hides the window shows the window before reporting', () => {
+                test('showing it while every group of its window is hidden shows the window before reporting', () => {
                     const { dockview, member, anchor, panel2, events } =
                         floatingSetup();
                     anchor.api.setVisible(false);
@@ -13269,8 +13269,12 @@ describe('dockviewComponent', () => {
                     expect(panel2.api.isVisible).toBeTruthy();
                     expect(windowShownWhenReported).toEqual([true]);
                     expect(events).toEqual([false, true]);
-                    // the anchor is on screen again with its window
-                    expect(anchor.api.isVisible).toBeTruthy();
+                    // the anchor stays hidden, and the shown group anchors
+                    expect(anchor.api.isVisible).toBeFalsy();
+                    expect(isViewShown(anchor)).toBeFalsy();
+                    expect(
+                        dockview.getFloatingWindowForGroup(member)!.group
+                    ).toBe(member);
                     dockview.dispose();
                 });
 
@@ -13405,7 +13409,7 @@ describe('dockviewComponent', () => {
                         dockview.dispose();
                     });
 
-                    test('after the anchor hid the window, a shown group left in it shows it', () => {
+                    test('after the anchor is hidden, the shown group left in it keeps the window shown', () => {
                         const s = floatingSetup();
                         const { dockview, api, anchor, panel1 } = s;
                         const shown = api.addPanel({
@@ -13419,7 +13423,10 @@ describe('dockviewComponent', () => {
                         anchor.api.setVisible(false);
                         expect(
                             overlayOf(shown).classList.contains('dv-hidden')
-                        ).toBe(true);
+                        ).toBe(false);
+                        expect(
+                            dockview.getFloatingWindowForGroup(shown)!.group
+                        ).toBe(shown);
 
                         dockview.moveGroupOrPanel({
                             from: { groupId: anchor.id },
@@ -13456,20 +13463,20 @@ describe('dockviewComponent', () => {
                     dockview.dispose();
                 });
 
-                test('hiding it while shown leaves it shown', () => {
+                test('hiding it again once shown hides only it', () => {
                     const { dockview, member, anchor, events } =
                         floatingSetup();
                     member.api.setVisible(true);
 
                     member.api.setVisible(false);
 
-                    expect(member.api.isVisible).toBeTruthy();
-                    expect(isViewShown(member)).toBeTruthy();
+                    expect(member.api.isVisible).toBeFalsy();
+                    expect(isViewShown(member)).toBeFalsy();
                     expect(
                         overlayOf(member).classList.contains('dv-hidden')
                     ).toBe(false);
                     expect(anchor.api.isVisible).toBeTruthy();
-                    expect(events).toEqual([false, true]);
+                    expect(events).toEqual([false, true, false]);
                     dockview.dispose();
                 });
 

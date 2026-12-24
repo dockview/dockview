@@ -86,6 +86,14 @@ const reassignments: [string, (s: Setup) => void][] = [
             g2.api.moveTo({ group: panel1.group, position: 'right' });
         },
     ],
+    [
+        'G3 moved beside floating G2 and G2 hidden',
+        ({ api, panel2, panel3 }) => {
+            api.addFloatingGroup(panel2.group);
+            panel3.group.api.moveTo({ group: panel2.group, position: 'right' });
+            panel2.group.api.setVisible(false);
+        },
+    ],
 ];
 
 describe('a floating window whose anchor is reassigned', () => {
