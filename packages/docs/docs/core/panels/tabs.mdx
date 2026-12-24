@@ -748,7 +748,7 @@ element.addEventListener(
 );
 ```
 
-The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a click on a context menu item or a tab group colour swatch, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented. On touch, a long-press opens the same menus by dispatching a `contextmenu` event at the pressed element, so a `preventDefault()` on `contextmenu` stops those too. Where the browser supports it, that event is a `PointerEvent` whose `pointerType` is the press's (`'touch'` or `'pen'`), so your listener can tell it from a right-click.
+The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a click on a context menu item or a tab group colour swatch, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented. A click on a row in the tab overflow menu whose default has been prevented closes the menu without activating the panel. On touch, a long-press opens the same menus by dispatching a `contextmenu` event at the pressed element, so a `preventDefault()` on `contextmenu` stops those too. Where the browser supports it, that event is a `PointerEvent` whose `pointerType` is the press's (`'touch'` or `'pen'`), so your listener can tell it from a right-click.
 
 ## Tab groups
 

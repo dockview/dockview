@@ -992,7 +992,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented row click still closes the menu and does not activate the panel; rows are not in the documented list',
+            byDesign:
+                'a prevented row click closes the menu without activating the panel (tabs.mdx)',
         },
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
