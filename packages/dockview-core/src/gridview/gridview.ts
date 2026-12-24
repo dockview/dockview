@@ -1190,6 +1190,10 @@ export class Gridview implements IDisposable {
             } else {
                 newParent.addChild(node, size, index);
             }
+            // The branch held no view when it replaced the leaf, so the
+            // grandparent has not yet asked its parent for the room the new
+            // views need.
+            grandParent.relayoutIfOverConstrained();
         }
     }
 

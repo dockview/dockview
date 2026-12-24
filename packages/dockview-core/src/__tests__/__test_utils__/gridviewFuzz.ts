@@ -99,7 +99,7 @@ export function restoreView(json: ISerializedLeafNode): IGridView {
 // show, which can squeeze a sibling to its minimum, is not reported
 // as a view without size.
 const MINIMUM_SIZE = 1;
-export const GRIDVIEW_FUZZ_SEEDS = 400;
+export const GRIDVIEW_FUZZ_SEEDS = 1000;
 const OPERATIONS = 40;
 
 export function mulberry32(seed: number): () => number {
