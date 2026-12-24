@@ -4,6 +4,7 @@ import {
     type DockviewHeaderPosition,
     type DockviewPanelApi,
     type EdgeGroupPosition,
+    type EdgeGroupSet,
     type GroupPanelPartInitParameters,
     type IContentRenderer,
     type IDockviewPanel,
@@ -164,10 +165,12 @@ function popoutWindow(): Window {
 
 function createDock(
     ctx: Pick<Context, 'width' | 'height'>,
-    history = false
+    history = false,
+    autoHideEdgeGroups?: EdgeGroupSet
 ): DockviewComponent {
     const d = new DockviewComponent(container, {
         createComponent: () => new Part(),
+        autoHideEdgeGroups,
         layoutHistory: {
             enabled: history,
             undoableProgrammaticMutations: true,
@@ -350,11 +353,17 @@ function snapshot(ctx: Context): EdgeSnapshot {
     };
 }
 
-/** (a): the layout restored into a new dock matches the dock under test. */
+/**
+ * (a): the layout restored into a new dock with the same `autoHideEdgeGroups`
+ * matches the dock under test.
+ */
 async function checkRoundTrip(ctx: Context): Promise<string[]> {
     const saved = ctx.d.toJSON();
     const expected = snapshot(ctx);
-    const copy: Context = { ...ctx, d: createDock(ctx) };
+    const copy: Context = {
+        ...ctx,
+        d: createDock(ctx, false, ctx.d.options.autoHideEdgeGroups),
+    };
     copy.d.fromJSON(saved);
     await settle(copy.d);
     const problems: string[] = [];
@@ -706,6 +715,26 @@ const setAutoHide =
 const autoHideOn = setAutoHide(true);
 const autoHideOff = setAutoHide(false);
 
+/** Set the `autoHideEdgeGroups` option; the group follows it or keeps its own flag. */
+const setOption =
+    (on: boolean, follows: boolean): Step =>
+    (ctx) => {
+        const before = edge(ctx).api.isAutoHide();
+        ctx.d.updateOptions({ autoHideEdgeGroups: on });
+        expect(edge(ctx).api.isAutoHide()).toBe(follows ? on : before);
+    };
+
+const optionOn = setOption(true, true);
+const optionOff = setOption(false, true);
+
+/** Clear the group's own flag, with the option set to the same value. */
+const inheritOption: Step = (ctx) => {
+    const autoHide = edge(ctx).api.isAutoHide();
+    ctx.d.updateOptions({ autoHideEdgeGroups: autoHide });
+    edge(ctx).api.setAutoHide(undefined);
+    expect(edge(ctx).api.isAutoHide()).toBe(autoHide);
+};
+
 /** The steps that resize the dock. */
 const dockResizes = new Set<Step>();
 
@@ -759,6 +788,20 @@ const operations: Operation[] = [
         name: 'turn auto-hide on and off',
         steps: (s) =>
             s.autoHide ? [autoHideOff, autoHideOn] : [autoHideOn, autoHideOff],
+    },
+    {
+        name: 'toggle the autoHideEdgeGroups option',
+        steps: (s) => [
+            inheritOption,
+            ...(s.autoHide ? [optionOff, optionOn] : [optionOn, optionOff]),
+        ],
+    },
+    {
+        name: 'toggle the autoHideEdgeGroups option over the group flag',
+        steps: (s) => [
+            setOption(!s.autoHide, false),
+            setOption(s.autoHide, false),
+        ],
     },
     {
         name: 'fromJSON',
@@ -1038,7 +1081,8 @@ interface KnownLayouts {
  *   size (200x800 then 200x772 on pinning a left group; 35x772 then 35x800
  *   on unpinning it). Removing the chrome needs to happen before the shell
  *   lays the group out.
- * - Unpinning, or turning auto-hide off, when the pinned tabs already sit
+ * - Unpinning, or turning auto-hide off (for the group or through the
+ *   option), when the pinned tabs already sit
  *   on the strip's edge (`pinnedTabPosition: 'edge'`, or a bottom group):
  *   `_teardownDocked` lays the panel out when it removes the title bar, as
  *   the tabs don't move, then `setHeaderPosition` with the unchanged edge
@@ -1061,7 +1105,7 @@ function knownLayouts(state: State, run: Step): KnownLayouts | undefined {
             : { stale: 'unpin' };
     }
     if (
-        run === autoHideOff &&
+        (run === autoHideOff || run === optionOff) &&
         (state.mode === 'pinned' || state.mode === 'expanded') &&
         tabsOnStrip
     ) {

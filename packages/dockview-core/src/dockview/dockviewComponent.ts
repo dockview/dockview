@@ -3512,6 +3512,11 @@ export class DockviewComponent
     }
 
     override updateOptions(options: Partial<DockviewComponentOptions>): void {
+        const autoHideBefore =
+            'autoHideEdgeGroups' in options
+                ? this.edgeGroupAutoHideStates()
+                : undefined;
+
         super.updateOptions(options);
 
         // Validate what the caller passed, not the merged result: every key of
@@ -3586,6 +3591,16 @@ export class DockviewComponent
                         }
                     }
                 });
+            }
+        }
+
+        // An edge group that inherits the option docks or undocks as if its
+        // own flag had changed.
+        if (autoHideBefore) {
+            for (const [group, autoHide] of autoHideBefore) {
+                if (this.isEdgeGroupAutoHide(group) !== autoHide) {
+                    this._onDidEdgeGroupAutoHideChange.fire(group);
+                }
             }
         }
 
@@ -4101,6 +4116,14 @@ export class DockviewComponent
             this.isEdgeGroupAutoHide(group) &&
             !group.api.isCollapsed()
         );
+    }
+
+    /** Each edge group with its resolved auto-hide state. */
+    private edgeGroupAutoHideStates(): [DockviewGroupPanel, boolean][] {
+        return Array.from(this._edgeGroupService?.entries() ?? [], ([, g]) => [
+            g,
+            this.isEdgeGroupAutoHide(g),
+        ]);
     }
 
     /**
