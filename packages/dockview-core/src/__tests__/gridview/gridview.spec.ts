@@ -2547,4 +2547,122 @@ describe('gridview', () => {
             gridview.dispose();
         });
     });
+
+    describe('views behind a maximised view', () => {
+        /** Views a, b and c in a row, laid out 900 wide, with b maximised. */
+        function maximisedRow() {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const [a, b, c] = [
+                new MockGridview('a'),
+                new MockGridview('b'),
+                new MockGridview('c'),
+            ];
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+            gridview.addView(c, Sizing.Distribute, [2]);
+            gridview.maximizeView(b);
+            return { gridview, a, b, c };
+        }
+
+        test('an added view stays hidden when the maximise ends', () => {
+            const { gridview, b } = maximisedRow();
+            const added = new MockGridview('added');
+
+            gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [0]);
+
+            expect(gridview.maximizedView()).toBe(b);
+            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(b.width).toBe(900);
+
+            gridview.exitMaximizedView();
+
+            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(added.width).toBe(0);
+            gridview.dispose();
+        });
+
+        test('an added view that is then shown appears when the maximise ends', () => {
+            const { gridview, a, b, c } = maximisedRow();
+            const added = new MockGridview('added');
+
+            gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [0]);
+            gridview.showViewBehindMaximizedView([0]);
+
+            expect(gridview.maximizedView()).toBe(b);
+            expect(gridview.isViewVisible([0])).toBe(false);
+
+            gridview.exitMaximizedView();
+
+            expect(gridview.isViewVisible([0])).toBe(true);
+            expect(added.width).toBeGreaterThan(0);
+            expect(added.width + a.width + b.width + c.width).toBe(900);
+            gridview.dispose();
+        });
+
+        test('a view hidden before the maximise appears when it ends', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const [a, b] = [new MockGridview('a'), new MockGridview('b')];
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+            gridview.setViewVisible([0], false);
+            gridview.maximizeView(b);
+
+            gridview.showViewBehindMaximizedView([0]);
+
+            expect(gridview.maximizedView()).toBe(b);
+            expect(gridview.isViewVisible([0])).toBe(false);
+
+            gridview.exitMaximizedView();
+
+            expect(gridview.isViewVisible([0])).toBe(true);
+            expect(a.width + b.width).toBe(900);
+            gridview.dispose();
+        });
+
+        test('splitting a leaf adds the view as addView does, ending the maximise', () => {
+            const { gridview } = maximisedRow();
+            const added = new MockGridview('added');
+
+            gridview.addViewBehindMaximizedView(
+                added,
+                Sizing.Distribute,
+                [0, 1]
+            );
+
+            expect(gridview.hasMaximizedView()).toBe(false);
+            expect(gridview.isViewVisible([0, 1])).toBe(true);
+            gridview.dispose();
+        });
+
+        test('without a maximised view, the view is added and shown now', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const a = new MockGridview('a');
+            gridview.addView(a, Sizing.Distribute, [0]);
+            const added = new MockGridview('added');
+
+            gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [1]);
+            expect(gridview.isViewVisible([1])).toBe(true);
+
+            gridview.setViewVisible([1], false);
+            gridview.showViewBehindMaximizedView([1]);
+            expect(gridview.isViewVisible([1])).toBe(true);
+            expect(a.width + added.width).toBe(900);
+            gridview.dispose();
+        });
+    });
 });

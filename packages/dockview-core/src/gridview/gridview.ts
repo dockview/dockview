@@ -612,6 +612,53 @@ export class Gridview implements IDisposable {
         });
     }
 
+    /**
+     * Adds `view` hidden behind the maximised view, keeping the maximise. It
+     * stays hidden when the maximise ends unless `showViewBehindMaximizedView`
+     * is called for it. Without a maximised view, or where `location` would
+     * split a leaf, this is `addView`.
+     */
+    addViewBehindMaximizedView(
+        view: IGridView,
+        size: number | Sizing,
+        location: number[]
+    ): void {
+        const [rest, index] = tail(location);
+        const [, parent] = this.getNode(rest);
+
+        if (!this._maximizedNode || !(parent instanceof BranchNode)) {
+            this.addView(view, size, location);
+            return;
+        }
+
+        const node = new LeafNode(
+            view,
+            orthogonal(parent.orientation),
+            parent.orthogonalSize
+        );
+        parent.addHiddenChild(node, size, index);
+        this._maximizedNode.hiddenOnMaximize.push(node);
+    }
+
+    /**
+     * Shows the view at `location` when the maximise ends, keeping the
+     * maximise. Without a maximised view the view is shown now.
+     */
+    showViewBehindMaximizedView(location: number[]): void {
+        if (!this._maximizedNode) {
+            this.setViewVisible(location, true);
+            return;
+        }
+
+        const [, node] = this.getNode(location);
+        const { hiddenOnMaximize } = this._maximizedNode;
+        const index =
+            node instanceof LeafNode ? hiddenOnMaximize.indexOf(node) : -1;
+        if (index !== -1) {
+            hiddenOnMaximize.splice(index, 1);
+        }
+    }
+
     public serialize(): SerializedGridview<any> {
         const maximizedView = this.maximizedView();
 

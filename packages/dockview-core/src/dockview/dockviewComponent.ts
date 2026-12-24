@@ -307,6 +307,11 @@ interface DockviewPopoutGroupOptionsInternal
     overridePopoutGridview?: Gridview;
     /** Leave the active group as it is once the window opens. */
     skipActiveGroup?: boolean;
+    /**
+     * A window that cannot open returns its groups behind a maximised group,
+     * keeping the maximise. Set by `fromJSON`, which restores the maximise.
+     */
+    behindMaximizedGroup?: boolean;
 }
 
 export interface PanelReference {
@@ -2867,10 +2872,14 @@ export class DockviewComponent
         popoutWindowDisposable.dispose();
         this._onDidOpenPopoutWindowFail.fire(failure);
 
+        const behindMaximize =
+            options?.behindMaximizedGroup === true && this.hasMaximizedGroup();
+
         if (options?.overridePopoutGridview) {
             this.redockBlockedPopoutGridview(
                 options.overridePopoutGridview,
-                referenceGroup
+                referenceGroup,
+                behindMaximize
             );
             return;
         }
@@ -2879,15 +2888,17 @@ export class DockviewComponent
             // No separate grid group to return to (e.g. restoring a popout
             // straight from JSON), so dock this group into the main grid.
             if (!this.gridview.element.contains(group.element)) {
-                this.movingLock(() => this.doAddGroup(group, [0]));
+                this.movingLock(() =>
+                    this.addToMainGrid(group, behindMaximize)
+                );
                 group.model.location = { type: 'grid' };
             }
-            this.showRestoredGroup(group, this.gridview);
+            this.showRestoredGroup(group, this.gridview, behindMaximize);
         } else {
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
             // doesn't linger as an orphan.
-            this.returnPanelsToGroup(group, referenceGroup);
+            this.returnPanelsToGroup(group, referenceGroup, behindMaximize);
 
             if (group.model.size === 0 && this._groups.has(group.id)) {
                 group.dispose();
@@ -2896,9 +2907,7 @@ export class DockviewComponent
             }
         }
 
-        if (!referenceGroup.api.isVisible) {
-            referenceGroup.api.setVisible(true);
-        }
+        this.showGroup(referenceGroup, behindMaximize);
     }
 
     /**
@@ -2909,7 +2918,8 @@ export class DockviewComponent
      */
     private redockBlockedPopoutGridview(
         blockedGridview: Gridview,
-        referenceGroup: DockviewGroupPanel
+        referenceGroup: DockviewGroupPanel,
+        behindMaximize: boolean
     ): void {
         const members = this.groups.filter((candidate) =>
             blockedGridview.element.contains(candidate.element)
@@ -2921,41 +2931,62 @@ export class DockviewComponent
             );
             this.movingLock(() => {
                 blockedGridview.remove(member);
-                this.redockGroupToMainGrid(member);
+                this.redockGroupToMainGrid(member, behindMaximize);
             });
             if (savedVisible) {
-                this.showRestoredGroup(member, this.gridview);
+                this.showRestoredGroup(member, this.gridview, behindMaximize);
             }
         }
         blockedGridview.dispose();
 
         // the grid group the window was taken from, unless the window had
         // none and `referenceGroup` is its own anchor
-        if (
-            !members.includes(referenceGroup) &&
-            !referenceGroup.api.isVisible
-        ) {
-            referenceGroup.api.setVisible(true);
+        if (!members.includes(referenceGroup)) {
+            this.showGroup(referenceGroup, behindMaximize);
         }
     }
 
     /**
      * Show a group that `fromJSON` left hidden for its popout window, in
      * `gridview`, the layout it is in: it was added there hidden with no
-     * room. A visible group is left alone.
+     * room. A visible group is left alone. With `behindMaximize` it is shown
+     * when the maximise ends instead.
      */
     private showRestoredGroup(
         group: DockviewGroupPanel,
-        gridview: Gridview
+        gridview: Gridview,
+        behindMaximize = false
     ): void {
         if (group.api.isVisible) {
             return;
         }
         const location = getGridLocation(group.element);
-        if (gridview.isViewVisible(location)) {
+        if (behindMaximize) {
+            gridview.showViewBehindMaximizedView(location);
+        } else if (gridview.isViewVisible(location)) {
             group.api._onDidVisibilityChange.fire({ isVisible: true });
         } else {
             gridview.setViewVisible(location, true);
+        }
+    }
+
+    /**
+     * Show `group` if it is hidden. With `behindMaximize`, a group in the
+     * main grid is shown when the maximise ends instead.
+     */
+    private showGroup(
+        group: DockviewGroupPanel,
+        behindMaximize: boolean
+    ): void {
+        if (group.api.isVisible) {
+            return;
+        }
+        if (behindMaximize && this.gridview.element.contains(group.element)) {
+            this.gridview.showViewBehindMaximizedView(
+                getGridLocation(group.element)
+            );
+        } else {
+            group.api.setVisible(true);
         }
     }
 
@@ -2966,11 +2997,10 @@ export class DockviewComponent
      */
     private returnPanelsToGroup(
         from: DockviewGroupPanel,
-        to: DockviewGroupPanel
+        to: DockviewGroupPanel,
+        behindMaximize = false
     ): void {
-        if (!to.api.isVisible) {
-            to.api.setVisible(true);
-        }
+        this.showGroup(to, behindMaximize);
         this.movingLock(() => moveGroupWithoutDestroying({ from, to }));
     }
 
@@ -2981,11 +3011,33 @@ export class DockviewComponent
      * gridview; the detach strategy differs between the window-teardown path
      * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
      */
-    private redockGroupToMainGrid(group: DockviewGroupPanel): void {
+    private redockGroupToMainGrid(
+        group: DockviewGroupPanel,
+        behindMaximize = false
+    ): void {
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
         group.model.location = { type: 'grid' };
-        this.doAddGroup(group, [0]);
+        this.addToMainGrid(group, behindMaximize);
+    }
+
+    /**
+     * Dock `group` at the root of the main grid. With `behindMaximize` it is
+     * added hidden behind the maximised group, keeping the maximise.
+     */
+    private addToMainGrid(
+        group: DockviewGroupPanel,
+        behindMaximize: boolean
+    ): void {
+        if (behindMaximize) {
+            this.gridview.addViewBehindMaximizedView(
+                group,
+                Sizing.Distribute,
+                [0]
+            );
+        } else {
+            this.doAddGroup(group, [0]);
+        }
     }
 
     /**
@@ -5384,6 +5436,7 @@ export class DockviewComponent
                             : undefined,
                         popoutUrl: url,
                         skipActiveGroup: true,
+                        behindMaximizedGroup: true,
                     }),
                 () => {
                     // The group was registered in _groups synchronously but the
