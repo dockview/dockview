@@ -474,9 +474,60 @@ describe('fromJSON with a blocked popout beside a maximised group', () => {
         dockview.dispose();
     });
 
-    test('a size requested while a single-group window opens applies as without the maximise', async () => {
+    /** The grid group a blocked window returns to, hidden until then. */
+    function hiddenReferenceGroup(dockview: DockviewComponent) {
+        const reference = dockview.groups.find(
+            (group) =>
+                group.api.location.type === 'grid' &&
+                !group.api.isVisible &&
+                !group.api.isMaximized()
+        );
+        if (!reference) {
+            throw new Error('no hidden grid group to return to');
+        }
+        return reference;
+    }
+
+    function panelGroup(dockview: DockviewComponent, id: string) {
+        const panel = dockview.getGroupPanel(id);
+        if (!panel) {
+            throw new Error(`no panel ${id}`);
+        }
+        return panel.group;
+    }
+
+    // A size requested while the window opens is the size the group gets,
+    // with or without the maximise. (Where the space it frees lands among
+    // the other groups of a window can differ, so only the target is read.)
+    test.each([
+        [
+            'the group a single-group window returns to',
+            savedLayout,
+            () => undefined,
+            hiddenReferenceGroup,
+        ],
+        [
+            'the group a window of several groups returns to',
+            savedMultiGroupLayout,
+            () => undefined,
+            hiddenReferenceGroup,
+        ],
+        [
+            'a group of a window of several groups',
+            savedMultiGroupLayout,
+            () => undefined,
+            (dockview: DockviewComponent) => panelGroup(dockview, 'p3'),
+        ],
+        [
+            'a group saved hidden in a window of several groups',
+            savedMultiGroupLayout,
+            (json: SerializedDockview) => hideInPopout(json, 'p3'),
+            (dockview: DockviewComponent) => panelGroup(dockview, 'p3'),
+        ],
+    ])('a size requested for %s applies as without the maximise', async (_, save, edit, target) => {
         const run = async (maximise: boolean) => {
-            const json = await savedLayout();
+            const json = await save();
+            edit(json);
             if (maximise) {
                 maximiseInGrid(json, 'p1');
             }
@@ -485,31 +536,24 @@ describe('fromJSON with a blocked popout beside a maximised group', () => {
             try {
                 const dockview = createComponent();
                 dockview.fromJSON(json);
-                // the grid group the window returns to, hidden until then
-                const reference = dockview.groups.find(
-                    (group) =>
-                        group.api.location.type === 'grid' &&
-                        !group.api.isVisible &&
-                        !group.api.isMaximized()
-                );
-                if (!reference) {
-                    throw new Error('no hidden grid group to return to');
-                }
-                reference.api.setSize({ width: 200 });
+                const group = target(dockview);
+                group.api.setSize({ width: 200 });
                 jest.runAllTimers();
                 await dockview.popoutRestorationPromise;
                 dockview.exitMaximizedGroup();
-                const p1 = dockview.getGroupPanel('p1');
-                const p2 = dockview.getGroupPanel('p2');
-                const widths = [p1?.group.api.width, p2?.group.api.width];
+                const shownAfterRestore = group.api.isVisible;
+                group.api.setVisible(true);
+                const result = [shownAfterRestore, group.api.width];
                 dockview.dispose();
-                return widths;
+                return result;
             } finally {
                 error.mockRestore();
             }
         };
 
-        expect(await run(true)).toEqual(await run(false));
+        const control = await run(false);
+        expect(control[1]).toBe(200);
+        expect(await run(true)).toEqual(control);
     });
 
     test('a group saved hidden in the window stays hidden once the maximise ends', async () => {
