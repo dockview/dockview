@@ -10,7 +10,7 @@ import {
     pointerBackend,
 } from '../../../dnd/backend';
 import { DockviewComponent } from '../../dockviewComponent';
-import { Emitter } from '../../../events';
+import { addDisposableListener, Emitter } from '../../../events';
 import {
     CompositeDisposable,
     Disposable,
@@ -236,22 +236,21 @@ export class GroupDragSource extends CompositeDisposable {
 
         // Mirror direction: once the overlay's move-the-float gesture has
         // actually moved something, cancel the pending redock arm so the
-        // ghost doesn't appear mid-drag if the user holds past 500ms.
+        // ghost doesn't appear mid-drag if the user holds past 500ms. The
+        // overlay is resolved by window membership at each press, so it is
+        // right for every member whichever group is the window's anchor.
         const overlayMoveSub = new MutableDisposable();
-        const refreshOverlayMoveSub = () => {
-            const overlay = this.getFloatingOverlay();
-            overlayMoveSub.value = overlay
-                ? overlay.onDidStartMoving(() => {
-                      this.pointerDragSource.cancelPending();
-                  })
-                : Disposable.NONE;
-        };
-        refreshOverlayMoveSub();
-        this.addDisposables(overlayMoveSub);
-        const locationChange = this.group?.api?.onDidLocationChange;
-        if (locationChange) {
-            this.addDisposables(locationChange(refreshOverlayMoveSub));
-        }
+        this.addDisposables(
+            overlayMoveSub,
+            addDisposableListener(this._element, 'pointerdown', () => {
+                const overlay = this.getFloatingOverlay();
+                overlayMoveSub.value = overlay
+                    ? overlay.onDidStartMoving(() => {
+                          this.pointerDragSource.cancelPending();
+                      })
+                    : Disposable.NONE;
+            })
+        );
 
         this.addDisposables(this.html5DragSource, this.pointerDragSource);
     }
@@ -266,12 +265,10 @@ export class GroupDragSource extends CompositeDisposable {
     }
 
     private getFloatingOverlay() {
-        if (!this.group) {
+        if (this.group.api.location.type !== 'floating') {
             return undefined;
         }
-        return this.accessor.floatingGroups?.find(
-            (fg) => fg.group === this.group
-        )?.overlay;
+        return this.accessor.getFloatingWindowForGroup(this.group)?.overlay;
     }
 }
 
