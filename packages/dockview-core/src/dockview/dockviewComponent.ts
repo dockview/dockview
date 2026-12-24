@@ -2480,9 +2480,9 @@ export class DockviewComponent
                 /**
                  * The group that is being added doesn't already exist within the DOM, the most likely occurrence
                  * of this case is when being called from the `fromJSON(...)` method.
-                 * A restored window with no grid group to return to falls back to
-                 * its own anchor, which sits in the window's detached gridview: it
-                 * is not a group in the DOM to return to either.
+                 * A restored window whose saved grid group is missing, unknown or
+                 * one of its own groups uses a group in the window's detached
+                 * gridview: that is not a group in the DOM to return to either.
                  */
                 const isGroupAddedToDom =
                     referenceGroup.element.parentElement !== null &&

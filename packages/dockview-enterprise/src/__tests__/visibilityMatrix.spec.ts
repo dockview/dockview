@@ -1167,8 +1167,8 @@ beforeEach(() => {
 
 afterEach(() => {
     jest.restoreAllMocks();
-    expect(unexpectedErrors).toEqual([]);
     container.remove();
+    expect(unexpectedErrors).toEqual([]);
 });
 
 describe.each(
