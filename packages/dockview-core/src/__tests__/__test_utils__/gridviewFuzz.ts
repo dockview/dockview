@@ -718,7 +718,8 @@ export function runGridviewFuzz(
                 ? []
                 : [`left ${after}, the resize alone gives ${reference}`]
         );
-        // still undersized along the drag's axis if it was
+        // `undersized` is a layout not at a full size along both axes, so
+        // one too small along the drag's axis, which kept its size, still is
         if (!undersized) {
             requested.clear();
         }
