@@ -91,6 +91,13 @@ export interface IView extends IBaseView {
     readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }>;
     layout(size: number, orthogonalSize: number): void;
     setVisible(visible: boolean): void;
+    /**
+     * Captures the layout of the views inside this one and returns a
+     * function that puts it back, for a cancelled sash drag that resized
+     * this view.
+     * @internal
+     */
+    captureLayout?(): () => void;
 }
 
 interface ISashItem {
@@ -222,6 +229,12 @@ export class Splitview {
      * meanwhile are dropped from here too.
      */
     private _heldBeforeDrag: Map<ViewItem, number> | undefined = undefined;
+    /**
+     * Counts the views added and removed and the layouts the splitview
+     * makes other than in `layout`, which tell `captureLayout` a change
+     * made to the views from a layout given by the parent.
+     */
+    private _changes = 0;
     private _proportionalLayout: boolean;
     private _visibilityDistribution: VisibilityDistribution = 'last';
     private _startSnappingEnabled = true;
@@ -564,6 +577,62 @@ export class Splitview {
         this.saveProportions();
     }
 
+    /**
+     * Captures the sizes the views have, keep for being shown and are held
+     * at, and the layout of the views inside them, and returns a function
+     * that puts them back without a layout, for the parent to lay out at
+     * the size it has then. It undoes the layouts the parent gave meanwhile,
+     * and keeps any other change (a view added, removed, moved, shown,
+     * hidden or resized): the views are then laid out from that change. The
+     * views inside are put back the same way, each on its own.
+     * @internal
+     */
+    captureLayout(): () => void {
+        const items = [...this.viewItems];
+        const sizes = items.map((item) => item.size);
+        const cachedSizes = items.map((item) => item.cachedVisibleSize);
+        const pendingSizes = new Map(this._pendingSizes);
+        const changes = this._changes;
+        const size = this._size;
+        const orthogonalSize = this._orthogonalSize;
+        const contentSize = this._contentSize;
+        const proportions = this._proportions;
+        const hiddenProportions = this._hiddenProportions;
+        const inner = items.map((item) => item.view.captureLayout?.());
+
+        return () => {
+            items.forEach((item, i) => {
+                if (this.viewItems.includes(item)) {
+                    inner[i]?.();
+                }
+            });
+            if (this._changes !== changes) {
+                return;
+            }
+            items.forEach((item, i) => {
+                item.size = sizes[i];
+                const cachedSize = cachedSizes[i];
+                if (cachedSize !== undefined) {
+                    item.setCachedVisibleSize(cachedSize);
+                }
+            });
+            this._pendingSizes.clear();
+            for (const [item, pending] of pendingSizes) {
+                this._pendingSizes.set(item, pending);
+            }
+            this._size = size;
+            this._orthogonalSize = orthogonalSize;
+            this._contentSize = contentSize;
+            // a splitview turned off meanwhile keeps no proportions; one
+            // turned on has none captured, so its next layout adopts the
+            // sizes put back
+            if (this._proportionalLayout) {
+                this._proportions = proportions;
+                this._hiddenProportions = hiddenProportions;
+            }
+        };
+    }
+
     getViewSize(index: number): number {
         if (index < 0 || index >= this.viewItems.length) {
             return -1;
@@ -691,6 +760,7 @@ export class Splitview {
                 'dockview: Sizing.Adjacent only applies to removeView'
             );
         }
+        this._changes++;
 
         const container = document.createElement('div');
         container.className = 'dv-view';
@@ -802,6 +872,13 @@ export class Splitview {
                 // call) may save the mid-drag sizes as the proportions
                 const proportionsAtStart = this._proportions;
                 const hiddenProportionsAtStart = this._hiddenProportions;
+                // the views inside the views the drag resizes
+                const innerLayoutsAtStart = new Map(
+                    this.viewItems.map((item) => [
+                        item,
+                        item.view.captureLayout?.(),
+                    ])
+                );
 
                 //
                 let snapBefore: ISashDragSnapState | undefined;
@@ -880,6 +957,9 @@ export class Splitview {
                 const win = doc.defaultView ?? window;
                 let pendingDelta: number | undefined;
                 let frame: number | undefined;
+                // a frame resized a view, which also lays out the views
+                // inside it, even if a later frame put its size back
+                let resizedMidDrag = false;
 
                 // A frame lays out only the views it resized or moved. The
                 // release lays out every view, and so does a frame that snaps
@@ -893,9 +973,7 @@ export class Splitview {
                     const visibleBefore = this.viewItems.map(
                         (item) => item.visible
                     );
-                    const sizesBefore = onlyChanged
-                        ? this.viewItems.map(shownSize)
-                        : undefined;
+                    const shownBefore = this.viewItems.map(shownSize);
                     this.resize(
                         sashIndex,
                         delta,
@@ -911,7 +989,14 @@ export class Splitview {
                     const snapped = this.viewItems.some(
                         (item, i) => item.visible !== visibleBefore[i]
                     );
-                    this.layoutViews(snapped ? undefined : sizesBefore);
+                    resizedMidDrag ||=
+                        snapped ||
+                        this.viewItems.some(
+                            (item, i) => shownSize(item) !== shownBefore[i]
+                        );
+                    this.layoutViews(
+                        snapped || !onlyChanged ? undefined : shownBefore
+                    );
                 };
 
                 const flush = (onlyChanged: boolean) => {
@@ -1009,10 +1094,16 @@ export class Splitview {
                             item.size !== sizes[i] ||
                             item.cachedVisibleSize !== cachedSizesAtStart[i]
                     );
-                    if (!moved) {
+                    if (!moved && !resizedMidDrag) {
                         return;
                     }
-                    this._sashTaps.reset();
+                    if (moved) {
+                        this._sashTaps.reset();
+                    }
+                    const shownAtCancel = this.viewItems.map(shownSize);
+                    const visibleAtCancel = this.viewItems.map(
+                        (item) => item.visible
+                    );
 
                     for (let i = 0; i < this.viewItems.length; i++) {
                         const item = this.viewItems[i];
@@ -1043,7 +1134,25 @@ export class Splitview {
                         }
                     }
                     this.distributeEmptySpace();
-                    this.layoutViews();
+                    for (const item of this.viewItems) {
+                        innerLayoutsAtStart.get(item)?.();
+                    }
+                    // views whose size and place are unchanged need laying
+                    // out again only if they hold views that were put back
+                    const unchanged = this.viewItems.every(
+                        (item, i) =>
+                            item.visible === visibleAtCancel[i] &&
+                            shownSize(item) === shownAtCancel[i]
+                    );
+                    this.layoutViews(
+                        unchanged
+                            ? this.viewItems.map((item, i) =>
+                                  innerLayoutsAtStart.get(item)
+                                      ? undefined
+                                      : shownAtCancel[i]
+                              )
+                            : undefined
+                    );
                 };
 
                 const onPointerUp = (event: PointerEvent) => {
@@ -1291,6 +1400,7 @@ export class Splitview {
         if (sizing?.type === 'adjacent' && skipLayout) {
             throw new Error('dockview: Sizing.Adjacent requires a layout');
         }
+        this._changes++;
 
         const viewItem = this.viewItems.splice(index, 1)[0];
         viewItem.dispose();
@@ -1402,7 +1512,7 @@ export class Splitview {
         }
 
         this.distributeEmptySpace();
-        this.layoutViews();
+        this.layoutViews(undefined, true);
     }
 
     /**
@@ -1919,11 +2029,18 @@ export class Splitview {
      * sits centred in the gap that follows its view.
      *
      * With `previousSizes` (from {@link shownSize}, same views visible),
-     * views whose size and position are unchanged are skipped. A view that
-     * only moves is still laid out, so content over it (`renderer: 'always'`)
-     * follows.
+     * views whose size and position are unchanged are skipped, except those
+     * with no previous size. A view that only moves is still laid out, so
+     * content over it (`renderer: 'always'`) follows. `fromLayout` marks
+     * the layout `layout` makes.
      */
-    private layoutViews(previousSizes?: number[]): void {
+    private layoutViews(
+        previousSizes?: (number | undefined)[],
+        fromLayout = false
+    ): void {
+        if (!fromLayout) {
+            this._changes++;
+        }
         // single pass to derive content size and the visible-view count
         let contentSize = 0;
         for (const item of this.viewItems) {

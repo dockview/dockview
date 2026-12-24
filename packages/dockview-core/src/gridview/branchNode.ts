@@ -492,6 +492,10 @@ export class BranchNode extends CompositeDisposable implements IView {
         );
     }
 
+    captureLayout(): () => void {
+        return this.splitview.captureLayout();
+    }
+
     /** The size along this branch's axis held for the child at `index`, if any. */
     getChildPendingSize(index: number): number | undefined {
         return this.splitview.getViewPendingSize(index);
