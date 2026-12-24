@@ -1133,14 +1133,18 @@ export class DockviewComponent
     }
 
     /** ISmartGuidesHost: the other floats' group identity + container-relative
-     *  box, for the snap-together detector. */
+     *  box, for the snap-together detector. Windows hidden because all their
+     *  groups are hidden are left out: they have no box on screen. */
     getFloatingGroupSnapshots(
         exclude: DockviewGroupPanel
     ): readonly { group: DockviewGroupPanel; box: Box }[] {
         const container = this.getFloatingContainer();
         const containerRect = container.getBoundingClientRect();
         return this.floatingGroups
-            .filter((floating) => floating.group !== exclude)
+            .filter(
+                (floating) =>
+                    floating.group !== exclude && floating.overlay.isVisible
+            )
             .map((floating) => {
                 const rect = floating.overlay.element.getBoundingClientRect();
                 return {
