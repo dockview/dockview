@@ -13,6 +13,8 @@ main document, so a popout there is not a genuine second window.)
   `window.__dv` handle (`addPanel`, `popoutActiveGroup`, `groupCount`).
 - `fixtures/popout.html` — the served target a popout window navigates to
   before dockview injects the group (avoids an `about:blank` 404).
+- `fixtures/screenshot.html` — not a test fixture: the page
+  `scripts/screenshot.mjs` drives for PR screenshots (see `AGENTS.md`).
 - `tests/` — the specs.
 
 ## Running
