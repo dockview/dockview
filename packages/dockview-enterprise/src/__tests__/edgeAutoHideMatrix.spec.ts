@@ -24,7 +24,8 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     which is the group's expanded size across (less the title bar). Each
  *     panel in the edge group before or after a step that is shown after it
  *     was last laid out at its group's content box (the peek's content size
- *     while peeking), and during the step it is laid out only at that size:
+ *     while peeking; outside a peek, the group's size less its title bar),
+ *     and during the step it is laid out only at that size:
  *     exactly once if the box differs from its size before the step, at most
  *     once otherwise. A hidden panel laid out during the step is laid out at
  *     one size. Layouts inside `toJSON` (DV-159: it exits a maximise and
@@ -450,6 +451,25 @@ function checkLayouts(
         );
         const layouts = all.filter((l) => l.step === current && !l.inToJSON);
         const box = p.api.isVisible ? contentBox(p.group) : undefined;
+        if (box && !p.group.api.isPeeking()) {
+            // the group's size less its title bar (jsdom lays the header
+            // out at 0)
+            const expected = {
+                width: p.group.width,
+                height:
+                    p.group.height -
+                    (modeOf(p.group) === 'pinned' ? TITLE_BAR : 0),
+            };
+            if (
+                box.width !== expected.width ||
+                box.height !== expected.height
+            ) {
+                problems.push(
+                    `(b) panel ${p.id} content box ${sizeText(box)}, group less title bar ${sizeText(expected)}`
+                );
+                continue;
+            }
+        }
         if (box) {
             const size = all.at(-1);
             if (
