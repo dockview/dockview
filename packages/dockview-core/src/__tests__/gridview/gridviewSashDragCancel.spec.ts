@@ -350,3 +350,30 @@ describe.each([
         reference.dispose();
     });
 });
+
+describe.each([
+    [true, false],
+    [false, true],
+])('proportionalLayout %s changed to %s mid-drag', (from, to) => {
+    test.each([
+        0, 10,
+    ])('the nested views follow the new option after Escape (margin %s)', (margin) => {
+        const gridview = nestedRow(margin, from);
+        const drag = startDrag(gridview);
+        drag.move(400);
+        gridview.proportionalLayout = to;
+        drag.escape();
+        gridview.layout(1400, 1000);
+
+        const reference = nestedRow(margin, from);
+        reference.proportionalLayout = to;
+        reference.layout(1400, 1000);
+
+        expect(checkGridviewInvariants(gridview)).toEqual([]);
+        expect(
+            layoutDifferences(gridview.serialize(), reference.serialize())
+        ).toEqual([]);
+        gridview.dispose();
+        reference.dispose();
+    });
+});

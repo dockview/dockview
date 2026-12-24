@@ -623,8 +623,13 @@ export class Splitview {
             this._size = size;
             this._orthogonalSize = orthogonalSize;
             this._contentSize = contentSize;
-            this._proportions = proportions;
-            this._hiddenProportions = hiddenProportions;
+            // a splitview turned off meanwhile keeps no proportions; one
+            // turned on has none captured, so its next layout adopts the
+            // sizes put back
+            if (this._proportionalLayout) {
+                this._proportions = proportions;
+                this._hiddenProportions = hiddenProportions;
+            }
         };
     }
 
