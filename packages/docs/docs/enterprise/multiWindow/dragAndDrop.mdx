@@ -1,0 +1,87 @@
+---
+title: Dragging between windows
+description: Drag a tab or group from one window to another, or out of every window into a new one.
+sidebar_position: 2
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+Once installed, tabs and groups drag between windows the same way they drag
+within one. Drop a tab on another window's group, tab bar or layout edge and
+it moves there.
+
+## Listening for moves
+
+```ts
+multiWindow.onDidMoveAcrossWindows(({ panels, from, to, reason }) => {
+    // reason is 'drop', 'detach', 'undo' or 'redo'
+});
+```
+
+`from` and `to` are window ids. The event fires in every window, not just the
+two involved.
+
+## Dropping outside every window
+
+With `detach` turned on, a tab or group dropped outside every window opens in
+a new window. Your orchestrator has to be able to open windows for this to
+work; with `MultiWindowOrchestrator`, that means passing `createWindow`.
+
+```ts
+installMultiWindow(api, transport, { detach: true });
+
+// or later
+multiWindow.updateOptions({ detach: true });
+```
+
+`detach` is off by default because the browser can't tell a drop on the
+desktop from a cancelled drag. With it on, pressing Escape while the pointer
+is outside every window also opens a new window. A drag released inside its
+own window never detaches, even over a spot that refuses the drop.
+
+A detach fires `onDidMoveAcrossWindows` with reason `'detach'`, but it can't
+be undone, since undo can't close the window the host opened. It also clears
+the source window's earlier undo steps, because each of them would restore a
+layout that still contains the panels now in the new window.
+
+## When a drop fails
+
+- A window refuses a drop if it already has a panel with the same id.
+- If the destination can't add what was dropped, for example because it
+  doesn't register the panel's component, the panel is lost from view: the
+  source window has already removed it. The move is still recorded, so an
+  undo puts it back.
+
+Refused drops, failed drops and an unreachable orchestrator are logged to the
+console.
+
+## Touch and pen
+
+Only HTML5 drags can leave a window. Drags made with the pointer backend
+(touch and pen, see [drag and drop strategy](/docs/core/dnd/strategy)) stay
+inside their window.
+
+## How it works
+
+When a drag starts, the window gives it a session id, stored on the drag's
+`DataTransfer` under the type `application/x-dockview-multi-window`. It also
+sends the orchestrator a copy of what's being dragged: the panel's `toJSON()`
+state, or the group's `serializeGroup()` output. Sending it at the start means
+the drop can still complete if the source window is busy by then.
+
+When the drag enters another window, that window's dockview sees a drag it
+didn't start and asks about it through `onUnhandledDragOver`. The
+multi-window type is present, so the drag is accepted and the usual drop
+overlay appears. Browsers let you read a drag's types while it's in progress
+but not its data, which is why the type alone decides this.
+
+On drop, the window reads the session id, fetches the payload from the
+orchestrator and accepts it. Only the first accept succeeds. The orchestrator
+tells the source window to remove its copy, and the destination adds the
+payload where it was dropped, using
+[`addPanelFromJSON` or `addGroupFromJSON`](/docs/core/groups/add).
+
+The source window's `dragend` fires as soon as the drop happens, often before
+the destination's accept reaches the orchestrator. The orchestrator therefore
+keeps a finished drag open for a short grace period before discarding it.
