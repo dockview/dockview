@@ -79,3 +79,64 @@ describe('smart guides on a floating window whose anchor is reassigned', () => {
         container.remove();
     });
 });
+
+describe('smart guides beside a hidden floating window', () => {
+    test('a drag neither snaps nor docks to a window whose groups are all hidden', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const d = new DockviewComponent(container, {
+            createComponent: () => new Part(),
+            smartGuides: {
+                snapTogether: true,
+                snapTargets: { container: false },
+            },
+        });
+        d.layout(1000, 1000);
+        d.addPanel({ id: 'a', component: 'x' });
+        d.addPanel({
+            id: 'h',
+            component: 'x',
+            position: { referencePanel: 'a', direction: 'right' },
+        });
+        d.addPanel({
+            id: 'f',
+            component: 'x',
+            position: { referencePanel: 'h', direction: 'right' },
+        });
+        const hidden = d.getGroupPanel('h')!.group;
+        hidden.api.setVisible(false);
+        d.addFloatingGroup(hidden);
+        const dragged = d.getGroupPanel('f')!.group;
+        d.addFloatingGroup(dragged);
+        const window = d.getFloatingWindowForGroup(dragged)!;
+        expect(d.getFloatingWindowForGroup(hidden)!.overlay.isVisible).toBe(
+            false
+        );
+
+        // the hidden window measures as an empty box at the origin, the
+        // dragged one a few pixels from it
+        jest.spyOn(
+            window.overlay.element,
+            'getBoundingClientRect'
+        ).mockReturnValue(
+            DOMRect.fromRect({ x: 4, y: 4, width: 300, height: 200 })
+        );
+        const snapped: string[] = [];
+        d.onDidSnapFloat(() => snapped.push('snap'));
+        d.onDidSnapTogether(() => snapped.push('dock'));
+
+        const handle = window.overlay.element.querySelector(
+            '.dv-floating-titlebar'
+        )!;
+        pointer('pointerdown', handle, 50, 10);
+        pointer('pointermove', globalThis.window, 51, 11);
+        pointer('pointermove', globalThis.window, 52, 12);
+        pointer('pointerup', globalThis.window, 52, 12);
+
+        expect(snapped).toEqual([]);
+        expect(d.getFloatingWindowForGroup(hidden)).not.toBe(window);
+        expect(hidden.api.isVisible).toBe(false);
+        d.dispose();
+        container.remove();
+    });
+});

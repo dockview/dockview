@@ -453,7 +453,7 @@ export class BranchNode extends CompositeDisposable implements IView {
      * the same in turn. A branch without room on an axis is hidden, or not
      * laid out yet, and is left alone.
      */
-    private relayoutIfOverConstrained(): void {
+    relayoutIfOverConstrained(): void {
         const overConstrained =
             (this.orthogonalSize > 0 &&
                 this.minimumSize > this.orthogonalSize) ||

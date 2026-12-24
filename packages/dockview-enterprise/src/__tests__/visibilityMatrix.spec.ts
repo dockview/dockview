@@ -28,7 +28,18 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     `onDidWindowVisibilityChange` never repeats a value, fires nothing for
  *     a panel whose window didn't change (but see `Step.reopensPopouts` for
  *     panels in a popout window), and ends on `isWindowVisible`;
- * (e) a floating window on screen holds a group on screen.
+ * (e) a floating window on screen holds a group on screen;
+ * (f) each group's `api.location.type` names where its element is: an edge
+ *     group, the popout window, a floating overlay or the dock's grid.
+ *
+ * Steps marked `Step.tearsDown` dispose groups along with the floating
+ * windows they are in: (g) none of those groups reports `'floating'`, the
+ * location the floating window hands back to its groups when it is disposed.
+ * After a failed `fromJSON` (a), (b), (e) and (f) hold for the groups left
+ * ((c) does not: the restore shows what it built before it fails); after
+ * `dispose` there is no layout left to check them against, so only (g)
+ * applies. (Groups in a popout window keep reporting `'popout'` once the
+ * component is disposed: its windows close without handing them back.)
  *
  * The popout window has a document of its own, hidden, so a panel tracking
  * the wrong window reports the wrong `isWindowVisible`.
@@ -205,6 +216,8 @@ interface State {
     readonly targetIsG1?: boolean;
     /** A panel of the other group in the target's floating or popout window. */
     readonly windowMate?: string;
+    /** Popout windows open during setup; every later `window.open` fails. */
+    readonly blocked?: true;
 }
 
 const states: State[] = [
@@ -285,6 +298,40 @@ const states: State[] = [
         windowMate: 'p',
     },
     {
+        name: 'a popout window of a hidden group',
+        kinds: ['popout'],
+        setup: async (d) => {
+            await popout(d);
+            hideBeside(d, 'p');
+            d.moveGroupOrPanel({
+                from: { groupId: group(d, 'p').id },
+                to: { group: group(d, 'a'), position: 'bottom' },
+            });
+            expect(group(d, 'm').api.location.type).toBe('popout');
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
+        // popped out of a floating window, so the window has no grid group
+        // to return to
+        name: 'a popout window of a hidden group, from a floating window',
+        kinds: ['popout'],
+        setup: async (d) => {
+            floating(d);
+            await d.addPopoutGroup(group(d, 'f'));
+            hideBeside(d, 'f');
+            d.moveGroupOrPanel({
+                from: { groupId: group(d, 'f').id },
+                to: { group: group(d, 'a'), position: 'bottom' },
+            });
+            expect(group(d, 'm').api.location.type).toBe('popout');
+            expect(
+                d.toJSON().popoutGroups?.[0].gridReferenceGroup
+            ).toBeUndefined();
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
         name: 'edge group collapsed',
         kinds: ['edge'],
         setup: (d) => {
@@ -355,6 +402,18 @@ const states: State[] = [
     },
 ];
 
+// the popout states again, with popout windows blocked once set up, so a
+// reload or undo restores their groups to the grid
+states.push(
+    ...states
+        .filter((s) => s.kinds.includes('popout'))
+        .map((s) => ({
+            ...s,
+            name: `${s.name}, popouts blocked`,
+            blocked: true as const,
+        }))
+);
+
 type Step = ((d: DockviewComponent) => void | Promise<void>) & {
     /**
      * Reloads a layout with popout groups, whose reused panels wait in the
@@ -362,10 +421,56 @@ type Step = ((d: DockviewComponent) => void | Promise<void>) & {
      * window is a real change.
      */
     readonly reopensPopouts?: true;
+    /** Disposes the component or the groups `torn` picks, for (g). */
+    readonly tearsDown?: Teardown;
 };
+
+interface Teardown {
+    /** The component is disposed, so only (g) is checked. */
+    readonly disposesComponent: boolean;
+    /** The groups the step disposes, given the step's number. */
+    readonly torn: (
+        d: DockviewComponent,
+        current: number
+    ) => DockviewGroupPanel[];
+}
 
 const reopensPopouts = (run: Step): Step =>
     Object.assign(run, { reopensPopouts: true as const });
+
+const tearsDown = (teardown: Teardown, run: Step): Step =>
+    Object.assign(run, { tearsDown: teardown });
+
+/** Groups first seen in step `current`: those a failed restore built. */
+const builtIn = (current: number): DockviewGroupPanel[] =>
+    [...groupTracks.entries()]
+        .filter(([, track]) => track.values[0][0] === current)
+        .map(([g]) => g);
+
+/**
+ * `saved` with a popout window appended whose panel fails to render: its
+ * restore throws after every grid, edge and floating group is built.
+ */
+function withFailingPopout(saved: SerializedDockview): SerializedDockview {
+    return {
+        ...saved,
+        panels: {
+            ...saved.panels,
+            broken: { id: 'broken', contentComponent: 'broken' },
+        },
+        popoutGroups: [
+            ...(saved.popoutGroups ?? []),
+            {
+                data: {
+                    id: 'broken-group',
+                    views: ['broken'],
+                    activeView: 'broken',
+                },
+                position: null,
+            },
+        ],
+    };
+}
 
 interface Operation {
     readonly name: string;
@@ -387,6 +492,39 @@ function activeId(g: DockviewGroupPanel): string {
         throw new Error(`no active panel in group ${g.id}`);
     }
     return active.id;
+}
+
+/** `api.isVisible` of each panel by id. */
+const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
+    Object.fromEntries(d.panels.map((p) => [p.id, p.api.isVisible]));
+
+/**
+ * Save, then `restore` the saved layout, then check that every panel is shown
+ * or hidden as it was saved, popout windows included, also when one cannot
+ * open and its groups return to the grid. That last check is left out for an
+ * open peek, which is not saved, and when a floating or popout window is
+ * restored beside a maximised group: the restore ends the maximise there.
+ */
+function restoreSteps(
+    s: State,
+    restore: (d: DockviewComponent, saved: SerializedDockview) => void,
+    /** `Step.reopensPopouts` for the restore. */
+    reopens = false
+): Step[] {
+    let saved: SerializedDockview;
+    let shown: Record<string, boolean>;
+    const save: Step = (d) => {
+        saved = d.toJSON();
+        shown = panelsShown(d);
+    };
+    const load: Step = (d) => restore(d, saved);
+    const run = reopens ? reopensPopouts(load) : load;
+    const keepsShown: Step = (d) => expect(panelsShown(d)).toEqual(shown);
+    const endsMaximise =
+        has(s, 'maximised') && (has(s, 'floating') || has(s, 'popout'));
+    return endsMaximise || s.name === 'edge group peeking'
+        ? [save, run]
+        : [save, run, keepsShown];
 }
 
 const operations: Operation[] = [
@@ -558,39 +696,27 @@ const operations: Operation[] = [
     },
     {
         name: 'fromJSON',
-        steps: () => {
-            let saved: SerializedDockview;
-            return [
-                (d) => {
-                    saved = d.toJSON();
-                },
-                (d) => {
-                    const before = d.panels;
-                    d.fromJSON(saved);
-                    expect(d.panels.some((p) => before.includes(p))).toBe(
-                        false
-                    );
-                },
-            ];
-        },
+        steps: (s) =>
+            restoreSteps(s, (d, saved) => {
+                const before = d.panels;
+                d.fromJSON(saved);
+                expect(d.panels.some((p) => before.includes(p))).toBe(false);
+            }),
     },
     {
         name: 'fromJSON with reuseExistingPanels',
-        steps: () => {
-            let saved: SerializedDockview;
-            return [
-                (d) => {
-                    saved = d.toJSON();
-                },
-                reopensPopouts((d) => {
+        steps: (s) =>
+            restoreSteps(
+                s,
+                (d, saved) => {
                     const before = d.panels;
                     d.fromJSON(saved, { reuseExistingPanels: true });
                     expect(d.panels.every((p) => before.includes(p))).toBe(
                         true
                     );
-                }),
-            ];
-        },
+                },
+                true
+            ),
     },
     {
         name: 'undo then redo',
@@ -656,6 +782,37 @@ const operations: Operation[] = [
                   ]
                 : 'no other group in a floating window';
         },
+    },
+    {
+        name: 'dispose',
+        steps: () => [
+            tearsDown(
+                {
+                    disposesComponent: true,
+                    torn: () => [...groupTracks.keys()],
+                },
+                (d) => d.dispose()
+            ),
+        ],
+    },
+    {
+        name: 'a fromJSON that fails',
+        steps: () => [
+            tearsDown(
+                {
+                    disposesComponent: false,
+                    torn: (_, current) => builtIn(current),
+                },
+                (d) => {
+                    allowConsoleErrors(
+                        /^dockview: failed to (deserialize layout|create popout)\b/
+                    );
+                    const failing = withFailingPopout(d.toJSON());
+                    expect(() => d.fromJSON(failing)).toThrow('broken');
+                    expect(d.panels).toEqual([]);
+                }
+            ),
+        ],
     },
     {
         name: 'clear',
@@ -771,6 +928,43 @@ function isPanelOnScreen(p: IDockviewPanel): boolean {
         return true;
     }
     return p.group.element.contains(content) && isGroupOnScreen(p.group);
+}
+
+/** Where a group's element is, as `api.location.type` names it. */
+function placeOf(g: DockviewGroupPanel): string {
+    const element = g.element;
+    if (element.classList.contains('dv-edge-group')) {
+        return 'edge';
+    }
+    if (element.ownerDocument === popoutDoc) {
+        return 'popout';
+    }
+    if (element.closest('.dv-resize-container')) {
+        return 'floating';
+    }
+    return container.contains(element) ? 'grid' : 'nowhere';
+}
+
+/** Problems with (f). */
+function checkLocations(d: DockviewComponent): string[] {
+    return d.groups
+        .filter((g) => g.api.location.type !== placeOf(g))
+        .map(
+            (g) =>
+                `(f) group ${g.id} reports ${g.api.location.type}, is in ${placeOf(g)}`
+        );
+}
+
+/** Problems with (g) after a step that tears groups down. */
+function checkTeardown(
+    d: DockviewComponent,
+    current: number,
+    teardown: Teardown
+): string[] {
+    return teardown
+        .torn(d, current)
+        .filter((g) => g.api.location.type === 'floating')
+        .map((g) => `(g) disposed group ${g.id} reports floating`);
 }
 
 /** Values as a sequence of strings for readable failures. */
@@ -892,12 +1086,29 @@ function check(
         }
     }
 
+    problems.push(...checkLocations(d));
+
     return problems;
 }
 
 async function settle(d: DockviewComponent): Promise<void> {
     await d.popoutRestorationPromise;
     await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** `console.error` calls no `allowConsoleErrors` pattern matched. */
+let unexpectedErrors: unknown[][];
+
+/**
+ * Silences `console.error` calls whose message matches `expected`; any other
+ * call is kept and fails the test.
+ */
+function allowConsoleErrors(expected: RegExp): void {
+    jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+        if (typeof args[0] !== 'string' || !expected.test(args[0])) {
+            unexpectedErrors.push(args);
+        }
+    });
 }
 
 let container: HTMLElement;
@@ -907,7 +1118,12 @@ async function build(
     history = false
 ): Promise<DockviewComponent> {
     const d = new DockviewComponent(container, {
-        createComponent: () => new Part(),
+        createComponent: ({ name }) => {
+            if (name === 'broken') {
+                throw new Error('broken');
+            }
+            return new Part();
+        },
         layoutHistory: {
             enabled: history,
             undoableProgrammaticMutations: true,
@@ -928,11 +1144,16 @@ async function build(
     addTabs(d, ['m', 'n'], { referencePanel: 'a', direction: 'right' });
     await state.setup(d);
     await settle(d);
+    if (state.blocked) {
+        allowConsoleErrors(/^dockview: failed to create popout\b/);
+        window.open = () => null;
+    }
     return d;
 }
 
 beforeEach(() => {
     step = 0;
+    unexpectedErrors = [];
     serialising = 0;
     panelTracks = new Map();
     groupTracks = new Map();
@@ -945,7 +1166,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    jest.restoreAllMocks();
     container.remove();
+    expect(unexpectedErrors).toEqual([]);
 });
 
 describe.each(
@@ -974,12 +1197,21 @@ describe.each(
                 step++;
                 await run(d);
                 await settle(d);
-                d.groups.forEach(trackGroup);
-                problems.push(
-                    ...check(d, step, before, run).map(
-                        (p) => `step ${step}: ${p}`
-                    )
-                );
+                const found = run.tearsDown
+                    ? checkTeardown(d, step, run.tearsDown)
+                    : [];
+                if (!run.tearsDown?.disposesComponent) {
+                    d.groups.forEach(trackGroup);
+                    found.push(
+                        ...check(
+                            d,
+                            step,
+                            run.tearsDown ? undefined : before,
+                            run
+                        )
+                    );
+                }
+                problems.push(...found.map((p) => `step ${step}: ${p}`));
             }
             expect(problems).toEqual([]);
             d.dispose();
