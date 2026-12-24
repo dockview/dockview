@@ -21,13 +21,16 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     active panel, header and pinned tab position. Operations that restore
  *     a layout check the same against the state they saved;
  * (b) a peeking group's active panel is laid out at the peek's content size,
- *     which is the group's expanded size across (less the title bar), and
- *     each panel in the edge group before or after a step is laid out during
- *     it only at one size: its `api.width` and `api.height` when it is
- *     shown, and exactly once if it is shown after the step. Layouts inside
- *     `toJSON` (DV-159: it exits a maximise and enters it again) and at 0x0
- *     (a restored panel before it has room) are left out, and so are the
- *     known extra layouts `knownLayouts` describes;
+ *     which is the group's expanded size across (less the title bar). Each
+ *     panel in the edge group before or after a step that is shown after it
+ *     was last laid out at its group's content box (the peek's content size
+ *     while peeking), and during the step it is laid out only at that size:
+ *     exactly once if the box differs from its size before the step, at most
+ *     once otherwise. A hidden panel laid out during the step is laid out at
+ *     one size. Layouts inside `toJSON` (DV-159: it exits a maximise and
+ *     enters it again) are not counted, layouts at 0x0 (a restored panel
+ *     before it has room) are left out, and so are the known extra layouts
+ *     `knownLayouts` describes;
  * (c) an auto-hide group keeps its strip on its own edge, and while pinned
  *     its tabs at the bottom or, with `pinnedTabPosition: 'edge'`, on its
  *     edge (DV-119). It has one title bar while pinned or peeking and none
@@ -392,9 +395,25 @@ const sizeText = (s: { width: number; height: number }) =>
 const edgePanelIds = (ctx: Context) => edge(ctx).panels.map((p) => p.id);
 
 /**
- * (b): the peek's size, and each panel of the edge group, at the start or
- * end of the step, laid out only at its final size, and once if it is
- * shown. A 0x0 layout, before a restored panel has room, is left out.
+ * The box the group gives its active panel: its content box less header and
+ * title bar, or the peek's content size while peeking.
+ */
+function contentBox(
+    g: DockviewGroupPanel
+): { width: number; height: number } | undefined {
+    return (
+        g.model as unknown as {
+            contentContainer: {
+                dimensions?: { width: number; height: number };
+            };
+        }
+    ).contentContainer.dimensions;
+}
+
+/**
+ * (b): the peek's size, and each panel of the edge group at the start or
+ * end of the step: a shown one last laid out at its content box, and laid
+ * out once in the step if that box differs from its size before it.
  */
 function checkLayouts(
     ctx: Context,
@@ -426,18 +445,31 @@ function checkLayouts(
     let excused = false;
     const ids = new Set([...edgePanelsBefore, ...edgePanelIds(ctx)]);
     for (const p of ctx.d.panels.filter((p) => ids.has(p.id))) {
-        const layouts = (parts.get(p.api)?.layouts ?? []).filter(
-            (l) =>
-                l.step === current &&
-                !l.inToJSON &&
-                (l.width > 0 || l.height > 0)
+        const all = (parts.get(p.api)?.layouts ?? []).filter(
+            (l) => l.width > 0 || l.height > 0
         );
-        if (layouts.length === 0) {
+        const layouts = all.filter((l) => l.step === current && !l.inToJSON);
+        const box = p.api.isVisible ? contentBox(p.group) : undefined;
+        if (box) {
+            const size = all.at(-1);
+            if (
+                !size ||
+                size.width !== box.width ||
+                size.height !== box.height
+            ) {
+                problems.push(
+                    `(b) panel ${p.id} last laid out at ${size && sizeText(size)}, content box ${sizeText(box)}`
+                );
+                continue;
+            }
+        } else if (layouts.length === 0) {
             continue;
         }
-        const final = p.api.isVisible
-            ? { width: p.api.width, height: p.api.height }
-            : layouts[layouts.length - 1];
+        const final = box ?? layouts[layouts.length - 1];
+        const earlier = all.filter((l) => l.step < current).at(-1);
+        const changed =
+            !!box &&
+            (earlier?.width !== box.width || earlier?.height !== box.height);
         if (known && p === g.activePanel) {
             const expected = [
                 ...(known.stale
@@ -468,13 +500,13 @@ function checkLayouts(
             }
         }
         if (
-            (p.api.isVisible && layouts.length !== 1) ||
+            (changed ? layouts.length !== 1 : layouts.length > 1) ||
             layouts.some(
                 (l) => l.width !== final.width || l.height !== final.height
             )
         ) {
             problems.push(
-                `(b) panel ${p.id} laid out at ${layouts.map(sizeText).join(', ')}, final size ${sizeText(final)}`
+                `(b) panel ${p.id} laid out at ${layouts.map(sizeText).join(', ') || 'nothing'}, ${box ? `content box ${sizeText(box)}${changed ? ' (changed)' : ''}` : `final size ${sizeText(final)}`}`
             );
         }
     }
