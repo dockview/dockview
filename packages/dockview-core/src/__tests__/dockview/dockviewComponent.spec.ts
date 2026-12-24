@@ -12571,6 +12571,104 @@ describe('dockviewComponent', () => {
             expect(panel2.group.api.isActive).toBeFalsy();
         });
 
+        describe('setSize behind the maximised group (DV-159)', () => {
+            function createDock() {
+                const dockview = new DockviewComponent(
+                    document.createElement('div'),
+                    {
+                        createComponent: (options) =>
+                            new PanelContentPartTest(options.id, options.name),
+                    }
+                );
+                dockview.layout(1000, 500);
+                const add = (id: string, position?: AddPanelPositionOptions) =>
+                    dockview.addPanel({ id, component: 'default', position });
+                return { dockview, add };
+            }
+
+            /** a | (b / c); `c` resized, then the dock resized. */
+            function resizeBehind(maximise: boolean) {
+                const { dockview, add } = createDock();
+                add('a');
+                const b = add('b', { direction: 'right' });
+                const c = add('c', { referencePanel: 'b', direction: 'below' });
+                if (maximise) {
+                    b.api.maximize();
+                }
+                c.group.api.setSize({ height: 100 });
+                dockview.layout(1000, 1000);
+                const saved = dockview.toJSON();
+                dockview.exitMaximizedGroup();
+                return {
+                    saved: saved.grid.root,
+                    heights: [b.group.api.height, c.group.api.height],
+                };
+            }
+
+            test('is applied once, as without the maximise', () => {
+                const maximised = resizeBehind(true);
+                const control = resizeBehind(false);
+
+                expect(maximised.heights).toEqual(control.heights);
+                expect(maximised.saved).toEqual(control.saved);
+            });
+
+            test('the last request wins, as without the maximise', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    const c = add('c', { direction: 'right' });
+                    if (maximise) {
+                        c.api.maximize();
+                    }
+                    b.group.api.setSize({ width: 100 });
+                    a.group.api.setSize({ width: 100 });
+                    dockview.exitMaximizedGroup();
+                    return [a, b, c].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+        });
+
+        test('ending it tells the groups behind it while it still holds', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const a = dockview.addPanel({ id: 'a', component: 'default' });
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const c = dockview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            a.api.maximize();
+            const seen: [string, boolean, boolean][] = [];
+            for (const panel of [b, c]) {
+                panel.group.api.onDidVisibilityChange(({ isVisible }) =>
+                    seen.push([
+                        panel.id,
+                        isVisible,
+                        dockview.hasMaximizedGroup(),
+                    ])
+                );
+            }
+
+            dockview.exitMaximizedGroup();
+
+            expect(seen).toEqual([
+                ['c', true, true],
+                ['b', true, true],
+            ]);
+        });
+
         test('toJSON tells the groups and panels nothing (DV-159)', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent: (options) =>

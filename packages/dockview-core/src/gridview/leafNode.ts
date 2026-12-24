@@ -6,13 +6,13 @@
 import { IView, LayoutPriority, Orientation } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { IGridView } from './gridview';
+import { IDisposable } from '../lifecycle';
 
 /**
  * What a leaf's view is shown in place of its place in the layout: hidden,
  * or laid out at a size of its own.
  */
 export type LeafDisplay = 'hidden' | { width: number; height: number };
-import { IDisposable } from '../lifecycle';
 
 export class LeafNode implements IView {
     private readonly _onDidChange = new Emitter<{

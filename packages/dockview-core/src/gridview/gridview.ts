@@ -594,16 +594,18 @@ export class Gridview implements IDisposable {
         }
 
         const { leaf: maximized, path } = this._maximizedNode;
-        this._maximizedNode = undefined;
 
-        // the layouts first, so each view is told once, of where it is
+        // the layouts first, so each view is told once, of where it is; the
+        // views are told last to first while the maximise still holds, so
+        // their listeners see it end only with the event below
         for (const branch of path) {
             branch.setMaximizedChild(undefined);
         }
-        for (const { leaf, visible } of this.leaves()) {
+        for (const { leaf, visible } of this.leaves().reverse()) {
             leaf.setDisplay(undefined, visible);
         }
 
+        this._maximizedNode = undefined;
         this._onDidMaximizedNodeChange.fire({
             view: maximized.view,
             isMaximized: false,
