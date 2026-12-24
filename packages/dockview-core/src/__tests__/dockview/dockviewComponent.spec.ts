@@ -12570,6 +12570,43 @@ describe('dockviewComponent', () => {
             expect(panel2.api.isActive).toBeFalsy();
             expect(panel2.group.api.isActive).toBeFalsy();
         });
+
+        test('toJSON tells the groups and panels nothing (DV-159)', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const panel1 = dockview.addPanel({
+                id: 'panel_1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel_2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            panel1.api.maximize();
+            const before = dockview.toJSON();
+
+            const events = jest.fn();
+            for (const panel of [panel1, panel2]) {
+                panel.api.onDidVisibilityChange(events);
+                panel.api.onDidActiveChange(events);
+                panel.api.onDidDimensionsChange(events);
+                panel.group.api.onDidVisibilityChange(events);
+                panel.group.api.onDidActiveChange(events);
+                panel.group.api.onDidDimensionsChange(events);
+            }
+            dockview.onDidMaximizedGroupChange(events);
+
+            const saved = dockview.toJSON();
+
+            expect(events).not.toHaveBeenCalled();
+            expect(saved).toEqual(before);
+            expect(saved.grid.maximizedNode).toBeDefined();
+            expect(panel2.group.api.isVisible).toBe(false);
+        });
     });
 
     describe('that emits onDidLayoutChange', () => {

@@ -373,6 +373,14 @@ export class BranchNode extends CompositeDisposable implements IView {
         }
     }
 
+    /**
+     * Shows the child at `index` over the whole branch, or with `undefined`
+     * shows every child again. The children keep their sizes.
+     */
+    setMaximizedChild(index: number | undefined): void {
+        this.splitview.setMaximizedView(index);
+    }
+
     moveChild(from: number, to: number): void {
         if (from === to) {
             return;

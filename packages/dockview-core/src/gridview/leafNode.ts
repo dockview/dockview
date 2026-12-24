@@ -6,6 +6,12 @@
 import { IView, LayoutPriority, Orientation } from '../splitview/splitview';
 import { Emitter, Event } from '../events';
 import { IGridView } from './gridview';
+
+/**
+ * What a leaf's view is shown in place of its place in the layout: hidden,
+ * or laid out at a size of its own.
+ */
+export type LeafDisplay = 'hidden' | { width: number; height: number };
 import { IDisposable } from '../lifecycle';
 
 export class LeafNode implements IView {
@@ -18,11 +24,7 @@ export class LeafNode implements IView {
     private _size: number;
     private _orthogonalSize: number;
     private readonly _disposable: IDisposable;
-    /** What the view was last told, while it is not told of changes. */
-    private _suspended:
-        | { visible: boolean | undefined; width: number; height: number }
-        | undefined;
-    private _visible: boolean | undefined;
+    private _display: LeafDisplay | undefined;
 
     private get minimumWidth(): number {
         return this.view.minimumWidth;
@@ -124,8 +126,7 @@ export class LeafNode implements IView {
     }
 
     public setVisible(visible: boolean): void {
-        this._visible = visible;
-        if (!this._suspended) {
+        if (this._display === undefined) {
             this.view.setVisible?.(visible);
         }
     }
@@ -134,35 +135,34 @@ export class LeafNode implements IView {
         this._size = size;
         this._orthogonalSize = orthogonalSize;
 
-        if (!this._suspended) {
+        if (this._display === undefined) {
             this.view.layout(this.width, this.height);
         }
     }
 
     /**
-     * Stops telling the view of visibility and layout changes until
-     * `resume`, which tells it of any that remain.
+     * Shows the view as `display` says rather than as its place in the
+     * layout says, or with `undefined` as its place says again. `visible` is
+     * whether the leaf is shown in the layout; the leaf keeps its size there
+     * either way.
      */
-    public suspend(): void {
-        this._suspended ??= {
-            visible: this._visible,
-            width: this.width,
-            height: this.height,
-        };
-    }
+    public setDisplay(
+        display: LeafDisplay | undefined,
+        visible: boolean
+    ): void {
+        const isShown = (d: LeafDisplay | undefined) =>
+            d === undefined ? visible : d !== 'hidden';
+        const wasShown = isShown(this._display);
+        this._display = display;
+        const shown = isShown(display);
 
-    public resume(): void {
-        const before = this._suspended;
-        if (!before) {
-            return;
+        if (shown !== wasShown) {
+            this.view.setVisible?.(shown);
         }
-        this._suspended = undefined;
-
-        if (this._visible !== undefined && this._visible !== before.visible) {
-            this.view.setVisible?.(this._visible);
-        }
-        if (this.width !== before.width || this.height !== before.height) {
-            this.view.layout(this.width, this.height);
+        if (shown) {
+            const { width, height } =
+                typeof display === 'object' ? display : this;
+            this.view.layout(width, height);
         }
     }
 

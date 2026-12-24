@@ -416,8 +416,13 @@ export class Gridview implements IDisposable {
      * object to its floating and popout gridviews, so they follow too.
      */
     readonly sashSettings: SashSettings;
+    /**
+     * The maximised leaf, whether it is shown in the layout behind the
+     * maximise, and the branches from the root down to it. Every change to
+     * the tree ends the maximise first, so these hold until it ends.
+     */
     private _maximizedNode:
-        | { leaf: LeafNode; hiddenOnMaximize: LeafNode[] }
+        | { leaf: LeafNode; visible: boolean; path: BranchNode[] }
         | undefined = undefined;
     private readonly disposable: MutableDisposable = new MutableDisposable();
 
@@ -448,6 +453,7 @@ export class Gridview implements IDisposable {
             return;
         }
 
+        this.exitMaximizedView();
         const { size, orthogonalSize } = this.root;
         // Flipping orientation transposes the axes, so the swapped argument
         // order into flipNode is intentional.
@@ -537,9 +543,14 @@ export class Gridview implements IDisposable {
         return this._maximizedNode !== undefined;
     }
 
+    /**
+     * Shows `view` over the whole grid and hides the others from their views.
+     * The layout is left as it is: every view keeps its place and size, and
+     * resizes go on changing them as they would without the maximise.
+     */
     maximizeView(view: IGridView): void {
         const location = getGridLocation(view.element);
-        const [_, node] = this.getNode(location);
+        const [path, node] = this.getNode(location);
 
         if (!(node instanceof LeafNode)) {
             return;
@@ -553,29 +564,24 @@ export class Gridview implements IDisposable {
             this.exitMaximizedView();
         }
 
-        serializeBranchNode(this.getView(), this.orientation);
-
-        const hiddenOnMaximize: LeafNode[] = [];
-
-        function hideAllViewsBut(parent: BranchNode, exclude: LeafNode): void {
-            for (let i = 0; i < parent.children.length; i++) {
-                const child = parent.children[i];
-                if (child instanceof LeafNode) {
-                    if (child !== exclude) {
-                        if (parent.isChildVisible(i)) {
-                            parent.setChildVisible(i, false);
-                        } else {
-                            hiddenOnMaximize.push(child);
-                        }
-                    }
-                } else {
-                    hideAllViewsBut(child, exclude);
-                }
+        // the views first, so the layouts below tell them nothing
+        let maximizedVisible = false;
+        for (const { leaf, visible } of this.leaves()) {
+            if (leaf === node) {
+                maximizedVisible = visible;
+                leaf.setDisplay(
+                    { width: this.width, height: this.height },
+                    visible
+                );
+            } else {
+                leaf.setDisplay('hidden', visible);
             }
         }
+        path.forEach((branch, depth) =>
+            branch.setMaximizedChild(location[depth])
+        );
 
-        hideAllViewsBut(this.root, node);
-        this._maximizedNode = { leaf: node, hiddenOnMaximize };
+        this._maximizedNode = { leaf: node, visible: maximizedVisible, path };
         this._onDidMaximizedNodeChange.fire({
             view: node.view,
             isMaximized: true,
@@ -587,73 +593,47 @@ export class Gridview implements IDisposable {
             return;
         }
 
-        const hiddenOnMaximize = this._maximizedNode.hiddenOnMaximize;
+        const { leaf: maximized, path } = this._maximizedNode;
+        this._maximizedNode = undefined;
 
-        function showViewsInReverseOrder(parent: BranchNode): void {
-            for (let index = parent.children.length - 1; index >= 0; index--) {
-                const child = parent.children[index];
-                if (child instanceof LeafNode) {
-                    if (!hiddenOnMaximize.includes(child)) {
-                        parent.setChildVisible(index, true);
-                    }
-                } else {
-                    showViewsInReverseOrder(child);
-                }
-            }
+        // the layouts first, so each view is told once, of where it is
+        for (const branch of path) {
+            branch.setMaximizedChild(undefined);
+        }
+        for (const { leaf, visible } of this.leaves()) {
+            leaf.setDisplay(undefined, visible);
         }
 
-        showViewsInReverseOrder(this.root);
-
-        const tmp = this._maximizedNode.leaf;
-        this._maximizedNode = undefined;
         this._onDidMaximizedNodeChange.fire({
-            view: tmp.view,
+            view: maximized.view,
             isMaximized: false,
         });
     }
 
     public serialize(): SerializedGridview<any> {
-        const maximizedView = this.maximizedView();
-        if (!maximizedView) {
-            return this.serializeLayout();
-        }
-
-        // The saved sizes are those the views have when the maximise ends,
-        // so end it, save, and maximise again. The views are not told: they
-        // end where they started, and listeners see none of it.
-        const location = getGridLocation(maximizedView.element);
-        const leaves = this.leaves();
-        const pauseToken = this._onDidMaximizedNodeChange.pause();
-        for (const leaf of leaves) {
-            leaf.suspend();
-        }
-        try {
-            this.exitMaximizedView();
-            const result = this.serializeLayout();
-            this.maximizeView(maximizedView);
-            return { ...result, maximizedNode: { location } };
-        } finally {
-            for (const leaf of leaves) {
-                leaf.resume();
-            }
-            pauseToken.dispose();
-        }
-    }
-
-    private serializeLayout(): SerializedGridview<any> {
-        return {
+        const result: SerializedGridview<any> = {
             root: serializeBranchNode(this.getView(), this.orientation),
             width: this.width,
             height: this.height,
             orientation: this.orientation,
         };
+        if (this._maximizedNode) {
+            result.maximizedNode = {
+                location: getGridLocation(this._maximizedNode.leaf.element),
+            };
+        }
+        return result;
     }
 
-    /** Every leaf in the tree. */
-    private leaves(node: Node = this.root): LeafNode[] {
-        return node instanceof LeafNode
-            ? [node]
-            : node.children.flatMap((child) => this.leaves(child));
+    /** Every leaf under `branch`, with whether it is shown in its branch. */
+    private leaves(
+        branch: BranchNode = this.root
+    ): { leaf: LeafNode; visible: boolean }[] {
+        return branch.children.flatMap((child, index) =>
+            child instanceof LeafNode
+                ? [{ leaf: child, visible: branch.isChildVisible(index) }]
+                : this.leaves(child)
+        );
     }
 
     public dispose(): void {
@@ -828,6 +808,7 @@ export class Gridview implements IDisposable {
             return;
         }
 
+        this.exitMaximizedView();
         oldRoot.element.remove();
 
         const child = oldRoot.removeChild(0); // Remove child to prevent double disposal
@@ -856,6 +837,7 @@ export class Gridview implements IDisposable {
             return;
         }
 
+        this.exitMaximizedView();
         const oldRoot = this.root;
         oldRoot.element.remove();
 
@@ -1332,6 +1314,8 @@ export class Gridview implements IDisposable {
                 ? [height, width]
                 : [width, height];
         this.root.layout(size, orthogonalSize);
+        const maximized = this._maximizedNode;
+        maximized?.leaf.setDisplay({ width, height }, maximized.visible);
     }
 
     private getNode(
