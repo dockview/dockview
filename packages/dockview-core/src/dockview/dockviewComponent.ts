@@ -3594,14 +3594,8 @@ export class DockviewComponent
             }
         }
 
-        // An edge group that inherits the option docks or undocks as if its
-        // own flag had changed.
         if (autoHideBefore) {
-            for (const [group, autoHide] of autoHideBefore) {
-                if (this.isEdgeGroupAutoHide(group) !== autoHide) {
-                    this._onDidEdgeGroupAutoHideChange.fire(group);
-                }
-            }
+            this.fireEdgeGroupAutoHideChanges(autoHideBefore);
         }
 
         this._onDidOptionsChange.fire();
@@ -4119,6 +4113,37 @@ export class DockviewComponent
     }
 
     /** Each edge group with its resolved auto-hide state. */
+    /**
+     * Fires `onDidEdgeGroupAutoHideChange` for each edge group whose resolved
+     * auto-hide state differs from `before`, so a group that inherits the
+     * option docks or undocks as if its own flag had changed.
+     */
+    private fireEdgeGroupAutoHideChanges(
+        before: [DockviewGroupPanel, boolean][]
+    ): void {
+        for (const [group, autoHide] of before) {
+            if (this.isEdgeGroupAutoHide(group) !== autoHide) {
+                this._onDidEdgeGroupAutoHideChange.fire(group);
+            }
+        }
+    }
+
+    /**
+     * The header position an edge group saves, or `undefined` when it is on
+     * the group's edge. A pinned auto-hide group saves its edge, not the
+     * pinned tab position, which a restore where it isn't auto-hide would keep.
+     */
+    private savedHeaderPosition(
+        group: DockviewGroupPanel,
+        position: EdgeGroupPosition
+    ): DockviewHeaderPosition | undefined {
+        if (this.isEdgeGroupPinned(group)) {
+            return undefined;
+        }
+        const headerPosition = group.model.headerPosition;
+        return headerPosition === position ? undefined : headerPosition;
+    }
+
     private edgeGroupAutoHideStates(): [DockviewGroupPanel, boolean][] {
         return Array.from(this._edgeGroupService?.entries() ?? [], ([, g]) => [
             g,
@@ -4374,12 +4399,8 @@ export class DockviewComponent
                 continue;
             }
             entry.group = group.toJSON();
-            // A pinned auto-hide group saves its strip's edge, not the pinned
-            // tab position, which a restore where it isn't auto-hide would keep.
-            const headerPosition = this.isEdgeGroupPinned(group)
-                ? position
-                : group.model.headerPosition;
-            if (headerPosition !== position) {
+            const headerPosition = this.savedHeaderPosition(group, position);
+            if (headerPosition) {
                 entry.headerPosition = headerPosition;
             }
             if (this._edgeGroupService.isAutoReveal(group)) {

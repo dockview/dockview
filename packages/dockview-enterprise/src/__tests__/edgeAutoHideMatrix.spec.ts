@@ -684,8 +684,8 @@ interface Operation {
     readonly name: string;
     /** Run with layout history on. */
     readonly history?: true;
-    /** The steps to run in `state`, or why the operation doesn't apply. */
-    readonly steps: (state: State) => Step[] | string;
+    /** The steps to run in `state`. */
+    readonly steps: (state: State) => Step[];
 }
 
 const peek =
@@ -694,6 +694,11 @@ const peek =
         ctx.d.peekEdgeGroup(ctx.state.position, open);
         expect(edge(ctx).api.isPeeking()).toBe(open);
     };
+
+const peekRefused: Step = (ctx) => {
+    ctx.d.peekEdgeGroup(ctx.state.position, true);
+    expect(edge(ctx).api.isPeeking()).toBe(false);
+};
 
 const pin: Step = (ctx) => {
     ctx.d.pinEdgeGroup(ctx.state.position);
@@ -765,7 +770,7 @@ const operations: Operation[] = [
         name: 'peek then close the peek',
         steps: (s) => {
             if (!s.autoHide) {
-                return 'peeking needs auto-hide';
+                return [peekRefused];
             }
             switch (s.mode) {
                 case 'peeking':
@@ -1126,10 +1131,6 @@ describe.each(
 
     for (const op of operations) {
         const steps = op.steps(state);
-        if (typeof steps === 'string') {
-            test.skip(`${op.name} (${steps})`, () => undefined);
-            continue;
-        }
         test(op.name, async () => {
             const ctx = await build(state, op.history);
             const problems: string[] = [];
