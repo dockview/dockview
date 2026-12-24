@@ -324,6 +324,53 @@ describe('pinned tab position of auto-hide edge groups', () => {
         }
     });
 
+    test.each(
+        EDGES
+    )('a pinned %s group restored into a new dock saves its edge before and after it docks', async (position) => {
+        const source = make();
+        addEdge(source, position);
+        source.pinEdgeGroup(position);
+        const json = source.toJSON();
+        source.dispose();
+        container.remove();
+
+        const dockview = make();
+        dockview.fromJSON(json);
+        const group = dockview.getEdgeGroupPanel(position);
+        // the controller docks a group added during the restore a microtask later
+        expect(group?.api.getHeaderPosition()).toBe(position);
+        expect(
+            dockview.toJSON().edgeGroups?.[position]?.headerPosition
+        ).toBeUndefined();
+
+        await flush();
+
+        expect(group?.api.isCollapsed()).toBe(false);
+        expect(group?.api.getHeaderPosition()).toBe('bottom');
+        expect(
+            dockview.toJSON().edgeGroups?.[position]?.headerPosition
+        ).toBeUndefined();
+        dockview.dispose();
+    });
+
+    test.each(
+        EDGES
+    )('a pinned %s group keeps its docked tabs when a layout without a header position restores onto it', async (position) => {
+        const dockview = make();
+        const group = addEdge(dockview, position);
+        dockview.pinEdgeGroup(position);
+        const json = dockview.toJSON();
+        delete json.edgeGroups?.[position]?.headerPosition;
+        for (const reuseExistingPanels of [false, true]) {
+            dockview.fromJSON(json, { reuseExistingPanels });
+            await flush();
+
+            expect(group?.api.isCollapsed()).toBe(false);
+            expect(group?.api.getHeaderPosition()).toBe('bottom');
+        }
+        dockview.dispose();
+    });
+
     test('other option changes leave a header position the app set', () => {
         const dockview = make();
         const group = addEdge(dockview, 'left');

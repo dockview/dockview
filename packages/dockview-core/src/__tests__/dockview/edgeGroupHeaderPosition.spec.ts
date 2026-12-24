@@ -131,10 +131,43 @@ describe("an edge group's header position in a saved layout", () => {
     });
 });
 
-describe('an auto-hide service without savedHeaderPosition', () => {
+describe('without an auto-hide service', () => {
+    test.each(
+        cases
+    )('an expanded %s auto-hide group with its header at %s saves and restores it', (position, header) => {
+        const source = createComponent();
+        const sourceApi = source.addEdgeGroup(position, {
+            id: 'edge',
+            autoHide: true,
+        });
+        source.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge' },
+        });
+        sourceApi.expand();
+        sourceApi.setHeaderPosition(header);
+        const json = source.toJSON();
+        source.dispose();
+        expect(json.edgeGroups?.[position]?.headerPosition).toBe(
+            header === position ? undefined : header
+        );
+
+        const dockview = createComponent();
+        dockview.fromJSON(json);
+
+        const api = dockview.getEdgeGroup(position);
+        expect(api?.isCollapsed()).toBe(false);
+        expect(api?.getHeaderPosition()).toBe(header);
+        dockview.dispose();
+    });
+});
+
+describe('an auto-hide service', () => {
     let modules: ReturnType<typeof getRegisteredModules>;
 
-    /** The service as a published release without `savedHeaderPosition` has it. */
+    /** A service that, like a released one, docks a pinned group by moving
+     *  its header and tells core nothing about it. */
     const StubAutoHideModule: DockviewModule<DockviewComponent> = {
         moduleName: 'StubAutoHide',
         services: {
@@ -173,5 +206,76 @@ describe('an auto-hide service without savedHeaderPosition', () => {
 
         expect(api.getHeaderPosition()).toBe(header);
         dockview.dispose();
+    });
+    /** A pinned auto-hide group, docked as a released service docks it. */
+    function addPinned(
+        dockview: DockviewComponent,
+        position: EdgeGroupPosition
+    ) {
+        const api = dockview.addEdgeGroup(position, {
+            id: 'edge',
+            autoHide: true,
+        });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge' },
+        });
+        api.expand();
+        api.setHeaderPosition('bottom');
+        return api;
+    }
+
+    test.each(
+        EDGES
+    )('a pinned %s auto-hide group saves its edge as its header position', (position) => {
+        const dockview = createComponent();
+        addPinned(dockview, position);
+
+        const entry = dockview.toJSON().edgeGroups?.[position];
+
+        expect(entry?.autoHide).toBe(true);
+        expect(entry?.headerPosition).toBeUndefined();
+        dockview.dispose();
+    });
+
+    test.each(
+        cases
+    )('a collapsed %s auto-hide group with its header at %s saves and restores it', (position, header) => {
+        const source = createComponent();
+        const sourceApi = addPinned(source, position);
+        sourceApi.collapse();
+        sourceApi.setHeaderPosition(header);
+        const json = source.toJSON();
+        source.dispose();
+        expect(json.edgeGroups?.[position]?.headerPosition).toBe(
+            header === position ? undefined : header
+        );
+
+        const dockview = createComponent();
+        const api = addPinned(dockview, position);
+
+        dockview.fromJSON(json);
+
+        expect(api.isCollapsed()).toBe(true);
+        expect(api.getHeaderPosition()).toBe(header);
+        dockview.dispose();
+    });
+
+    test.each(
+        EDGES
+    )('a layout without a header position restored onto a pinned %s auto-hide group keeps its docked tabs', (position) => {
+        for (const reuseExistingPanels of [false, true]) {
+            const dockview = createComponent();
+            const api = addPinned(dockview, position);
+            const json = dockview.toJSON();
+            delete json.edgeGroups?.[position]?.headerPosition;
+
+            dockview.fromJSON(json, { reuseExistingPanels });
+
+            expect(api.isCollapsed()).toBe(false);
+            expect(api.getHeaderPosition()).toBe('bottom');
+            dockview.dispose();
+        }
     });
 });

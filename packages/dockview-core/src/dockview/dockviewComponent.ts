@@ -4092,6 +4092,17 @@ export class DockviewComponent
         }
     }
 
+    /** Whether the auto-hide service shows `group` pinned: auto-hide and
+     *  expanded. It then owns the group's header, which holds the tabs at
+     *  the pinned tab position. */
+    private isEdgeGroupPinned(group: DockviewGroupPanel): boolean {
+        return (
+            !!this._moduleRegistry.services.autoHideEdgeGroupService &&
+            this.isEdgeGroupAutoHide(group) &&
+            !group.api.isCollapsed()
+        );
+    }
+
     /**
      * Resolve whether an edge group should behave as an auto-hide (pinnable)
      * tool window: the per-group flag when set, otherwise the per-edge
@@ -4342,10 +4353,9 @@ export class DockviewComponent
             entry.group = group.toJSON();
             // A pinned auto-hide group saves its strip's edge, not the pinned
             // tab position, which a restore where it isn't auto-hide would keep.
-            const headerPosition =
-                this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition?.(
-                    group
-                ) ?? group.model.headerPosition;
+            const headerPosition = this.isEdgeGroupPinned(group)
+                ? position
+                : group.model.headerPosition;
             if (headerPosition !== position) {
                 entry.headerPosition = headerPosition;
             }
@@ -5034,13 +5044,9 @@ export class DockviewComponent
                 // holds a pinned auto-hide group's docked tabs. A group pinned
                 // here keeps its tabs at the pinned tab position, restored
                 // above.
-                const pinned =
-                    this._moduleRegistry.services.autoHideEdgeGroupService?.savedHeaderPosition?.(
-                        edgeGroup
-                    ) !== undefined;
                 const headerPosition = edgeData?.headerPosition ?? position;
                 if (
-                    !pinned &&
+                    !this.isEdgeGroupPinned(edgeGroup) &&
                     edgeGroup.model.headerPosition !== headerPosition
                 ) {
                     edgeGroup.model.headerPosition = headerPosition;
