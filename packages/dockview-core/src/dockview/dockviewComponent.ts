@@ -2888,9 +2888,13 @@ export class DockviewComponent
             // No separate grid group to return to (e.g. restoring a popout
             // straight from JSON), so dock this group into the main grid.
             if (!this.gridview.element.contains(group.element)) {
-                this.movingLock(() =>
-                    this.addToMainGrid(group, behindMaximize)
-                );
+                this.movingLock(() => {
+                    if (behindMaximize) {
+                        this.dockBehindMaximizedGroup(group);
+                    } else {
+                        this.doAddGroup(group, [0]);
+                    }
+                });
                 group.model.location = { type: 'grid' };
             }
             this.showRestoredGroup(group, this.gridview, behindMaximize);
@@ -2931,7 +2935,12 @@ export class DockviewComponent
             );
             this.movingLock(() => {
                 blockedGridview.remove(member);
-                this.redockGroupToMainGrid(member, behindMaximize);
+                if (behindMaximize) {
+                    this.bindToMainGrid(member);
+                    this.dockBehindMaximizedGroup(member);
+                } else {
+                    this.redockGroupToMainGrid(member);
+                }
             });
             if (savedVisible) {
                 this.showRestoredGroup(member, this.gridview, behindMaximize);
@@ -3011,33 +3020,24 @@ export class DockviewComponent
      * gridview; the detach strategy differs between the window-teardown path
      * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
      */
-    private redockGroupToMainGrid(
-        group: DockviewGroupPanel,
-        behindMaximize = false
-    ): void {
+    private redockGroupToMainGrid(group: DockviewGroupPanel): void {
+        this.bindToMainGrid(group);
+        this.doAddGroup(group, [0]);
+    }
+
+    /** Points a group's render and drop-target containers at the main grid. */
+    private bindToMainGrid(group: DockviewGroupPanel): void {
         group.model.renderContainer = this.overlayRenderContainer;
         group.model.dropTargetContainer = this.rootDropTargetContainer;
         group.model.location = { type: 'grid' };
-        this.addToMainGrid(group, behindMaximize);
     }
 
     /**
-     * Dock `group` at the root of the main grid. With `behindMaximize` it is
-     * added hidden behind the maximised group, keeping the maximise.
+     * Docks `group` at the root of the main grid, hidden behind the
+     * maximised group, keeping the maximise.
      */
-    private addToMainGrid(
-        group: DockviewGroupPanel,
-        behindMaximize: boolean
-    ): void {
-        if (behindMaximize) {
-            this.gridview.addViewBehindMaximizedView(
-                group,
-                Sizing.Distribute,
-                [0]
-            );
-        } else {
-            this.doAddGroup(group, [0]);
-        }
+    private dockBehindMaximizedGroup(group: DockviewGroupPanel): void {
+        this.gridview.addViewBehindMaximizedView(group, Sizing.Distribute, [0]);
     }
 
     /**
