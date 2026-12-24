@@ -734,10 +734,71 @@ Middle-click close uses the `auxclick` event, which Safari supports from version
 
 ### Stopping a close from your own code
 
-Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's, so add it in the capture phase, on the tab element or one of its ancestors. The close button and middle-click need a capture-phase listener. A bubble-phase listener on the tab element itself works for close keys only, and a bubble-phase listener on `document` runs too late for any of them.
+Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's. A capture-phase listener on the tab element, or on one of its ancestors such as the element that holds dockview, always does. The tab element is the `.dv-tab` element dockview renders around each tab component. A bubble-phase listener on the tab element works for close keys only, and a bubble-phase listener on `document` runs too late for any of them.
 
+<FrameworkSpecific framework='React'>
+```tsx
+<div
+    onKeyDownCapture={(event) => {
+        if (event.key === 'Delete' && hasUnsavedChanges()) {
+            event.preventDefault();
+        }
+    }}
+>
+    <DockviewReact components={components} />
+</div>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```html
+<template>
+    <div @keydown.capture="onKeyDown">
+        <dockview-vue @ready="onReady" />
+    </div>
+</template>
+
+<script setup lang="ts">
+function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Delete' && hasUnsavedChanges()) {
+        event.preventDefault();
+    }
+}
+</script>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
 ```ts
-element.addEventListener(
+@Component({
+    selector: 'app-root',
+    template: `
+        <div #host>
+            <dv-dockview (ready)="onReady($event)"></dv-dockview>
+        </div>
+    `,
+})
+export class AppComponent implements AfterViewInit {
+    @ViewChild('host') host!: ElementRef<HTMLElement>;
+
+    ngAfterViewInit(): void {
+        this.host.nativeElement.addEventListener(
+            'keydown',
+            (event) => {
+                if (event.key === 'Delete' && hasUnsavedChanges()) {
+                    event.preventDefault();
+                }
+            },
+            { capture: true }
+        );
+    }
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
+```ts
+parentElement.addEventListener(
     'keydown',
     (event) => {
         if (event.key === 'Delete' && hasUnsavedChanges()) {
@@ -747,6 +808,7 @@ element.addEventListener(
     { capture: true }
 );
 ```
+</FrameworkSpecific>
 
 The same applies to dockview's other pointer and mouse handlers. Each of these does nothing when the event's default has already been prevented:
 

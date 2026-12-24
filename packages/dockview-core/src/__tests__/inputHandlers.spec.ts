@@ -411,8 +411,9 @@ function headerSpaceActivatesRow(handle: DragHandle, role: WindowRole): Row {
 }
 
 /**
- * The header space redocks its group with an HTML5 drag. Only the window's
- * move handle needs Shift, so a plain drag still moves the window.
+ * The header space redocks its group with an HTML5 drag. When the header
+ * space is the window's move handle, a plain drag on it moves the window, so
+ * redocking from it needs Shift.
  */
 function headerSpaceRedockRow(handle: DragHandle, role: WindowRole): Row {
     const shiftKey = handle === 'tabbar' && role === 'anchor';

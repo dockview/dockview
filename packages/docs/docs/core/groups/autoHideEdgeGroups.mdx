@@ -78,7 +78,7 @@ The title bar has no close button: close a panel from its tab.
 
 A tab click that your own code has already default-prevented does not peek. The strip listens in the capture phase, so call `preventDefault()` from a capture-phase listener on an ancestor of the dock; a listener inside a tab component runs too late. Enter and Space on a focused tab work the same way.
 
-A click on the pin button, in the peek or in a docked group's title bar, does nothing when its default has been prevented.
+A click on the pin button, in the peek or in a docked group's title bar, does nothing when its default has been prevented. Dockview listens on the button itself, so call `preventDefault()` from a capture-phase `click` listener on an ancestor of the dock.
 
 Escape typed in a text field inside the peek closes the peek. A field that uses Escape itself (to cancel an edit or close its own dropdown, for example) can call `preventDefault()` on the `keydown` event, from a listener on the field or anywhere inside the peek, and the peek stays open.
 
