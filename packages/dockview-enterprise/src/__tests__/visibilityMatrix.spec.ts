@@ -960,8 +960,8 @@ describe.each(
 
     for (const op of operations) {
         const steps = op.steps(state);
+        // the reason the operation doesn't apply to this state
         if (typeof steps === 'string') {
-            test.skip(`${op.name} (${steps})`, () => undefined);
             continue;
         }
         test(op.name, async () => {
