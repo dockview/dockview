@@ -207,6 +207,43 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   **Reviews follow `REVIEW.md`** at the repository root: what counts as an
     Important finding, the cases to check and when review is done.
 
+### Screenshots for PR descriptions
+
+`REVIEW.md` asks for inline before and after screenshots of any change to what
+users see, taken at the PR's head. `scripts/screenshot.mjs` takes them in one
+command.
+
+1.  **Build each tree**: the branch, and master in a separate worktree (e.g.
+    `git worktree add --detach ../dockview-master origin/master`, with
+    `node_modules` symlinked from the main checkout). In each, run
+    `yarn nx run-many -t build:bundle -p dockview-core dockview-enterprise`.
+2.  **Write a setup module** that builds the layout: an ES module whose
+    default export receives `(dock, dockview)` and may be async; an
+    `options` export is merged into the constructor options. See
+    `scripts/screenshot.example.mjs`.
+3.  **Run it**:
+
+        node scripts/screenshot.mjs --setup my-setup.mjs \
+          --before ../dockview-master --after . \
+          --themes abyss,light --out /tmp/shots --name edge-left
+
+    It writes `<name>-<theme>-<before|after>.png` (2x) and prints a markdown
+    table to paste. `--viewport`, `--base-url` and `--wait` are optional. It
+    uses the repo's Playwright: run `yarn playwright install chromium` once,
+    or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a Chromium binary.
+4.  **Push the PNGs** to an orphan branch `claude/<ticket>-screenshots`, under
+    `<ticket>/` (e.g. `claude/dv-162-screenshots`, `dv-162/`), and embed them by raw.githubusercontent.com URL pinned to
+    that branch's commit SHA (pass it as `--base-url`). Never commit them to
+    the PR branch.
+
+Take one shot per theme, edge and position the change affects.
+
+> **The worktree trap.** In a worktree, `packages/dockview`'s bundle takes
+> `dockview-core` from the main checkout through the `node_modules` symlink,
+> so a "branch" shot built from it silently shows other code. The page
+> (`e2e/fixtures/screenshot.html`) avoids this by loading each tree's own
+> `dockview-core` bundle.
+
 ### Public Documentation
 
 -   **Refrain from mentioning `dockview-core` in public-facing documentation.** It is

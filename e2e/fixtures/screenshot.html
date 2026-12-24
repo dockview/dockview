@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>dockview screenshot</title>
+        <style>
+            html,
+            body,
+            #app {
+                margin: 0;
+                height: 100%;
+                width: 100%;
+                font-family: system-ui, sans-serif;
+            }
+            .dv-shot-panel {
+                height: 100%;
+                box-sizing: border-box;
+                padding: 12px;
+                font-size: 13px;
+                color: var(--dv-activegroup-visiblepanel-tab-color, #888);
+            }
+        </style>
+    </head>
+    <body>
+        <div id="app"></div>
+        <!--
+            Page for scripts/screenshot.mjs (see AGENTS.md, "Screenshots for
+            PR descriptions"). Query params:
+              root   URL prefix of the tree whose bundles load (default: the
+                     server root, i.e. the repo when served from it)
+              theme  a theme's `name`, e.g. `abyss` (default: no theme option)
+              setup  URL of an ES module whose default export builds the
+                     layout: (dock, dockview) => void | Promise<void>. An
+                     optional `options` export is merged into the
+                     constructor options.
+            It loads the tree's own dockview-core UMD rather than the
+            `dockview` bundle: in a git worktree, `dockview` bundles
+            dockview-core from the main checkout through the node_modules
+            symlink, so it would show the wrong code.
+        -->
+        <script>
+            (async function () {
+                const params = new URLSearchParams(location.search);
+                const root = (params.get('root') || '').replace(/\/$/, '');
+                const shot = (window.__shot = { ready: false });
+
+                const load = (src) =>
+                    new Promise((resolve, reject) => {
+                        const s = document.createElement('script');
+                        s.src = src;
+                        s.onload = resolve;
+                        s.onerror = () => reject(new Error(`failed to load ${src}`));
+                        document.head.appendChild(s);
+                    });
+
+                try {
+                    const css = document.createElement('link');
+                    css.rel = 'stylesheet';
+                    css.href = `${root}/packages/dockview-core/dist/styles/dockview.css`;
+                    document.head.appendChild(css);
+
+                    await load(`${root}/packages/dockview-core/dist/dockview-core.js`);
+                    // `dockview` is `export * from 'dockview-core'`, and the
+                    // enterprise UMD reads the `dockview` global.
+                    window.dockview = window['dockview-core'];
+                    try {
+                        await load(
+                            `${root}/packages/dockview-enterprise/dist/dockview-enterprise.js`
+                        );
+                        // Same far-future test key as the e2e fixture, so no
+                        // watermark.
+                        window['dockview-enterprise'].LicenseManager.setLicenseKey(
+                            '[KeyId:TEST]_[Company:Tests]_[Plan:team]_[AppName:Tests]_[Email:test@test]_[ValidFrom:01_Jan_2020]_[ValidUntil:01_Jan_2999]__8d12a26c8376cc3b'
+                        );
+                        shot.enterprise = true;
+                    } catch {
+                        shot.enterprise = false;
+                    }
+
+                    const dockview = window.dockview;
+                    const setupUrl = params.get('setup');
+                    const mod = setupUrl ? await import(setupUrl) : {};
+
+                    const themeName = params.get('theme');
+                    let theme;
+                    if (themeName) {
+                        theme = Object.values(dockview).find(
+                            (v) =>
+                                v &&
+                                typeof v === 'object' &&
+                                typeof v.className === 'string' &&
+                                v.name === themeName
+                        );
+                        if (!theme) {
+                            throw new Error(`no theme named "${themeName}"`);
+                        }
+                    }
+
+                    const dock = new dockview.DockviewComponent(
+                        document.getElementById('app'),
+                        {
+                            createComponent: (options) => {
+                                const element = document.createElement('div');
+                                element.className = 'dv-shot-panel';
+                                return {
+                                    element,
+                                    init: (p) => {
+                                        element.textContent =
+                                            p.params?.text ?? p.title ?? options.id;
+                                    },
+                                };
+                            },
+                            ...(theme ? { theme } : {}),
+                            ...mod.options,
+                        }
+                    );
+                    shot.dock = dock;
+                    shot.dockview = dockview;
+
+                    if (mod.default) {
+                        await mod.default(dock, dockview);
+                    }
+                    await document.fonts.ready;
+                    for (let i = 0; i < 2; i++) {
+                        await new Promise(requestAnimationFrame);
+                    }
+                    shot.ready = true;
+                } catch (err) {
+                    shot.error = String(err?.message ?? err);
+                }
+            })();
+        </script>
+    </body>
+</html>
