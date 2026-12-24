@@ -85,6 +85,19 @@ async function savedMultiGroupLayout(): Promise<SerializedDockview> {
     return json;
 }
 
+/** Marks the group of panel `id` hidden in the first popout window's grid. */
+function hideInPopout(json: SerializedDockview, id: string): void {
+    const leaves = (json.popoutGroups?.[0].grid?.root.data ?? []) as {
+        data: { views: string[] };
+        visible?: boolean;
+    }[];
+    const leaf = leaves.find((candidate) => candidate.data.views.includes(id));
+    if (!leaf) {
+        throw new Error(`${id} is not in the popout grid`);
+    }
+    leaf.visible = false;
+}
+
 /** Restore `json`, recording p2's visibility events from the moment it is added. */
 function restore(json: SerializedDockview) {
     const dockview = createComponent();
@@ -147,16 +160,7 @@ describe('fromJSON with a popout group', () => {
 
     test('a group saved hidden in a multi-group popout stays hidden', async () => {
         const json = await savedMultiGroupLayout();
-        // hide p3's group inside the popout's grid
-        const leaves = (json.popoutGroups?.[0].grid?.root.data ?? []) as {
-            data: { views: string[] };
-            visible?: boolean;
-        }[];
-        const p3Leaf = leaves.find((leaf) => leaf.data.views.includes('p3'));
-        if (!p3Leaf) {
-            throw new Error('p3 is not in the popout grid');
-        }
-        p3Leaf.visible = false;
+        hideInPopout(json, 'p3');
 
         const { dockview, p2: restoredP2 } = restore(json);
         jest.runAllTimers();
@@ -189,6 +193,70 @@ describe('fromJSON with a popout group', () => {
         } finally {
             error.mockRestore();
         }
+    });
+
+    test('a blocked multi-group popout keeps a group saved hidden hidden', async () => {
+        const json = await savedMultiGroupLayout();
+        hideInPopout(json, 'p3');
+        window.open = () => null;
+        const error = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            const { dockview, p2 } = restore(json);
+            const p3 = dockview.getGroupPanel('p3');
+
+            jest.runAllTimers();
+            await dockview.popoutRestorationPromise;
+
+            expect(p2.api.isVisible).toBe(true);
+            expect(isLaidOutShown(p2.group)).toBe(true);
+            expect(p3?.api.location.type).toBe('grid');
+            expect(p3?.group.api.isVisible).toBe(false);
+            expect(p3 && isLaidOutShown(p3.group)).toBe(false);
+            dockview.dispose();
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    test('a popout window left holding one hidden group saves it hidden', async () => {
+        window.open = () => setupMockWindow();
+        const source = createComponent();
+        source.addPanel({ id: 'p1', component: 'default' });
+        const p2 = source.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const p3 = source.addPanel({
+            id: 'p3',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        await source.addPopoutGroup(p2.group);
+        p3.group.api.setVisible(false);
+        source.moveGroupOrPanel({
+            from: { groupId: p3.group.id },
+            to: { group: p2.group, position: 'right' },
+        });
+        source.moveGroupOrPanel({
+            from: { groupId: p2.group.id },
+            to: {
+                group: source.getGroupPanel('p1')!.group,
+                position: 'bottom',
+            },
+        });
+        expect(p3.api.location.type).toBe('popout');
+        const json = source.toJSON();
+        source.dispose();
+
+        const { dockview } = restore(json);
+        jest.runAllTimers();
+        await dockview.popoutRestorationPromise;
+
+        const restored = dockview.getGroupPanel('p3');
+        expect(restored?.api.location.type).toBe('popout');
+        expect(restored?.group.api.isVisible).toBe(false);
+        dockview.dispose();
     });
 
     test('a popout taken from a grid group is hidden until its window opens', async () => {

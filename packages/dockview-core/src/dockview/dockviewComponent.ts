@@ -2867,11 +2867,17 @@ export class DockviewComponent
                 blockedGridview.element.contains(candidate.element)
             );
             for (const member of members) {
+                // a member saved hidden in the window stays hidden
+                const savedVisible = blockedGridview.isViewVisible(
+                    getGridLocation(member.element)
+                );
                 this.movingLock(() => {
                     blockedGridview.remove(member);
                     this.redockGroupToMainGrid(member);
                 });
-                this.showRestoredGroup(member, this.gridview);
+                if (savedVisible) {
+                    this.showRestoredGroup(member, this.gridview);
+                }
             }
             blockedGridview.dispose();
 

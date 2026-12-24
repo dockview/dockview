@@ -216,6 +216,8 @@ interface State {
     readonly targetIsG1?: boolean;
     /** A panel of the other group in the target's floating or popout window. */
     readonly windowMate?: string;
+    /** Popout windows open during setup; every later `window.open` fails. */
+    readonly blocked?: true;
 }
 
 const states: State[] = [
@@ -296,6 +298,20 @@ const states: State[] = [
         windowMate: 'p',
     },
     {
+        name: 'a popout window of a hidden group',
+        kinds: ['popout'],
+        setup: async (d) => {
+            await popout(d);
+            hideBeside(d, 'p');
+            d.moveGroupOrPanel({
+                from: { groupId: group(d, 'p').id },
+                to: { group: group(d, 'a'), position: 'bottom' },
+            });
+            expect(group(d, 'm').api.location.type).toBe('popout');
+        },
+        target: (d) => group(d, 'm'),
+    },
+    {
         name: 'edge group collapsed',
         kinds: ['edge'],
         setup: (d) => {
@@ -365,6 +381,18 @@ const states: State[] = [
         targetIsG1: true,
     },
 ];
+
+// the popout states again, with popout windows blocked once set up, so a
+// reload or undo restores their groups to the grid
+states.push(
+    ...states
+        .filter((s) => s.kinds.includes('popout'))
+        .map((s) => ({
+            ...s,
+            name: `${s.name}, popouts blocked`,
+            blocked: true as const,
+        }))
+);
 
 type Step = ((d: DockviewComponent) => void | Promise<void>) & {
     /**
@@ -444,6 +472,39 @@ function activeId(g: DockviewGroupPanel): string {
         throw new Error(`no active panel in group ${g.id}`);
     }
     return active.id;
+}
+
+/** `api.isVisible` of each panel by id. */
+const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
+    Object.fromEntries(d.panels.map((p) => [p.id, p.api.isVisible]));
+
+/**
+ * Save, then `restore` the saved layout, then check that every panel is shown
+ * or hidden as it was saved, popout windows included, also when one cannot
+ * open and its groups return to the grid. That last check is left out for an
+ * open peek, which is not saved, and when a floating or popout window is
+ * restored beside a maximised group: the restore ends the maximise there.
+ */
+function restoreSteps(
+    s: State,
+    restore: (d: DockviewComponent, saved: SerializedDockview) => void,
+    /** `Step.reopensPopouts` for the restore. */
+    reopens = false
+): Step[] {
+    let saved: SerializedDockview;
+    let shown: Record<string, boolean>;
+    const save: Step = (d) => {
+        saved = d.toJSON();
+        shown = panelsShown(d);
+    };
+    const load: Step = (d) => restore(d, saved);
+    const run = reopens ? reopensPopouts(load) : load;
+    const keepsShown: Step = (d) => expect(panelsShown(d)).toEqual(shown);
+    const endsMaximise =
+        has(s, 'maximised') && (has(s, 'floating') || has(s, 'popout'));
+    return endsMaximise || s.name === 'edge group peeking'
+        ? [save, run]
+        : [save, run, keepsShown];
 }
 
 const operations: Operation[] = [
@@ -615,39 +676,27 @@ const operations: Operation[] = [
     },
     {
         name: 'fromJSON',
-        steps: () => {
-            let saved: SerializedDockview;
-            return [
-                (d) => {
-                    saved = d.toJSON();
-                },
-                (d) => {
-                    const before = d.panels;
-                    d.fromJSON(saved);
-                    expect(d.panels.some((p) => before.includes(p))).toBe(
-                        false
-                    );
-                },
-            ];
-        },
+        steps: (s) =>
+            restoreSteps(s, (d, saved) => {
+                const before = d.panels;
+                d.fromJSON(saved);
+                expect(d.panels.some((p) => before.includes(p))).toBe(false);
+            }),
     },
     {
         name: 'fromJSON with reuseExistingPanels',
-        steps: () => {
-            let saved: SerializedDockview;
-            return [
-                (d) => {
-                    saved = d.toJSON();
-                },
-                reopensPopouts((d) => {
+        steps: (s) =>
+            restoreSteps(
+                s,
+                (d, saved) => {
                     const before = d.panels;
                     d.fromJSON(saved, { reuseExistingPanels: true });
                     expect(d.panels.every((p) => before.includes(p))).toBe(
                         true
                     );
-                }),
-            ];
-        },
+                },
+                true
+            ),
     },
     {
         name: 'undo then redo',
@@ -1058,6 +1107,10 @@ async function build(
     addTabs(d, ['m', 'n'], { referencePanel: 'a', direction: 'right' });
     await state.setup(d);
     await settle(d);
+    if (state.blocked) {
+        jest.spyOn(console, 'error').mockImplementation();
+        window.open = () => null;
+    }
     return d;
 }
 
