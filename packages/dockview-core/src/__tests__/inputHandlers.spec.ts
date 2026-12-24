@@ -1251,7 +1251,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented dblclick still evens the neighbours; sashes are not in the documented list',
+            byDesign:
+                "a double-click or double tap on a sash evens the groups whatever the event's default (sizing.mdx)",
         },
         editable: NOT_KEYBOARD,
         locked: 'blocks',
@@ -1288,7 +1289,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented pointerdown still evens the neighbours, as a prevented dblclick does',
+            byDesign:
+                "a double-click or double tap on a sash evens the groups whatever the event's default (sizing.mdx)",
         },
         editable: NOT_KEYBOARD,
         locked: 'blocks',
@@ -1570,7 +1572,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented pointerdown outside still closes the popover',
+            byDesign:
+                'editors, canvases and drag libraries prevent pointerdown to keep focus, and a press into them still closes the popover (tabs.mdx)',
         },
         editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,

@@ -344,7 +344,8 @@ const ROWS: Row[] = [
             };
         },
         veto: {
-            open: 'a prevented pointerdown outside still closes the peek, as for the popover',
+            byDesign:
+                'editors, canvases and drag libraries prevent pointerdown to keep focus, and a press into them still closes the peek (autoHideEdgeGroups.mdx)',
         },
         editable: NOT_KEYBOARD,
         locked: PEEK_NOT_CLOSE,
