@@ -156,9 +156,10 @@ function leaves(gridview: Gridview, views: MockGridview[]): Leaf[] {
 
 export interface GridviewFuzzOptions {
     /**
-     * Also drag sashes (released, cancelled, across frames) and double-click
-     * them, and give views minimums up to 120px. These draw from their own
-     * random stream, so every seed's other operations are unchanged.
+     * Also drag sashes (released, cancelled, across frames, cancelled after
+     * a container resize) and double-click them, and give views minimums up
+     * to 120px. These draw from their own random streams, so every seed's
+     * other operations are unchanged.
      */
     sizing?: boolean;
 }
@@ -189,6 +190,8 @@ export function runGridviewFuzz(
     const requestRandom = mulberry32(seed ^ 0x5123);
     // and the sizing operations and minimums
     const sizingRandom = mulberry32(seed ^ 0x51e3);
+    // and the container resizes during a sash drag
+    const resizeRandom = mulberry32(seed ^ 0x2e51);
     const frames = options.sizing ? mockAnimationFrames() : undefined;
     const layouts = trackBranchLayouts();
 
@@ -609,6 +612,118 @@ export function runGridviewFuzz(
         ]);
     };
 
+    /**
+     * A sash drag that is cancelled after the container is resized across
+     * the drag's axis: the same layout as the resize alone, held sizes
+     * included. The views inside the views the drag resized are laid out
+     * at new sizes, and a size held for them may apply. Left out: resizing
+     * along the axis, and a drag in a branch that holds a size. The branch
+     * dragged is then put back from its start sizes rather than laid out
+     * by `layout`, which would apply the held sizes.
+     */
+    const resizeMidDrag = (step: number): void => {
+        const enabled = sashBranches().flatMap(({ branch, snapshot, sashes }) =>
+            sashes
+                .map((sash, sashIndex) => ({
+                    branch,
+                    snapshot,
+                    sash,
+                    sashIndex,
+                }))
+                .filter(
+                    ({ sash }) =>
+                        !sash.classList.contains('dv-disabled') &&
+                        branch.children.every(
+                            (_, i) =>
+                                branch.getChildPendingSize(i) === undefined
+                        )
+                )
+        );
+        if (enabled.length === 0 || !frames) {
+            return;
+        }
+        const { branch, snapshot, sash, sashIndex } =
+            enabled[Math.floor(resizeRandom() * enabled.length)];
+        const axis =
+            branch.orientation === Orientation.HORIZONTAL
+                ? 'clientX'
+                : 'clientY';
+        const pointer = (type: string, position: number) =>
+            new MouseEvent(type, { [axis]: position });
+        const between = (min: number, max: number): number =>
+            min + Math.floor(resizeRandom() * (max - min + 1));
+        const { width: wasWidth, height: wasHeight } = gridview.serialize();
+        const across = (size: number): [number, number] =>
+            branch.orientation === Orientation.HORIZONTAL
+                ? [wasWidth, size]
+                : [size, wasHeight];
+
+        // now and then too short across the axis for the views inside the
+        // views the drag resizes, with a size held for one of them
+        if (resizeRandom() < 0.5) {
+            const [shortWidth, shortHeight] = across(between(1, 200));
+            gridview.layout(shortWidth, shortHeight);
+            log.push(`resize ${shortWidth}x${shortHeight}`);
+            const candidates = leaves(gridview, views).filter(
+                (leaf) =>
+                    leaf.visible &&
+                    parentOf(gridview, leaf.location).parent.orientation !==
+                        branch.orientation
+            );
+            if (candidates.length > 0) {
+                const target =
+                    candidates[Math.floor(resizeRandom() * candidates.length)];
+                const along =
+                    branch.orientation === Orientation.HORIZONTAL
+                        ? 'height'
+                        : 'width';
+                const size = between(50, 300);
+                log.push(`request ${along} ${size} for [${target.location}]`);
+                target.view.requestSize({ [along]: size });
+            }
+        }
+
+        const restoreStart = captureSizing(gridview);
+        fireEvent(sash, pointer('pointerdown', 0));
+        const moves: number[] = [];
+        const frameCount = between(1, 2);
+        for (let frame = 0; frame < frameCount; frame++) {
+            const position = between(-400, 400);
+            moves.push(position);
+            fireEvent(document, pointer('pointermove', position));
+            frames.flush();
+        }
+        const [width, height] = across(between(600, 1400));
+        gridview.layout(width, height);
+        const end = resizeRandom() < 0.5 ? 'Escape' : 'pointercancel';
+        log.push(
+            `drag sash ${sashIndex} of branch [${snapshot.location}] through [${moves}], resize ${width}x${height}, then ${end}`
+        );
+        if (end === 'Escape') {
+            fireEvent.keyDown(document, { key: 'Escape' });
+        } else {
+            fireEvent(
+                document,
+                pointer('pointercancel', moves[moves.length - 1])
+            );
+        }
+        const after = sizingState(gridview, views);
+
+        restoreStart();
+        gridview.layout(width, height);
+        const reference = sizingState(gridview, views);
+        report(
+            `after the drag cancelled across a resize at step ${step}`,
+            after === reference
+                ? []
+                : [`left ${after}, the resize alone gives ${reference}`]
+        );
+        // still undersized along the drag's axis if it was
+        if (!undersized) {
+            requested.clear();
+        }
+    };
+
     try {
         for (let step = 0; step < OPERATIONS; step++) {
             before = JSON.stringify(gridview.serialize().root);
@@ -752,6 +867,11 @@ export function runGridviewFuzz(
                 sizingOperation(step);
             }
 
+            // with sizes held or not, which the resize may apply
+            if (options.sizing && resizeRandom() < 0.15) {
+                resizeMidDrag(step);
+            }
+
             // more often while undersized, where the sizes asked for are held
             if (requestRandom() < (undersized ? 0.6 : 0.2)) {
                 requestSize(step);
@@ -786,6 +906,72 @@ function hasHeldSizes(gridview: Gridview): boolean {
         }
     }
     return false;
+}
+
+interface SplitviewInternals {
+    viewItems: { _size: number; _cachedVisibleSize: number | undefined }[];
+    _size: number;
+    _orthogonalSize: number;
+    _contentSize: number;
+    _proportions: (number | undefined)[] | undefined;
+    _hiddenProportions: (number | undefined)[] | undefined;
+    _pendingSizes: Map<unknown, number>;
+}
+
+/**
+ * Captures what every branch's splitview lays out from, and returns a
+ * function that writes it back, for a reference laid out as if what came
+ * between had not happened.
+ */
+function captureSizing(gridview: Gridview): () => void {
+    const restores = [...snapshotTree(gridview).keys()].map((branch) => {
+        const splitview = (
+            branch as unknown as { splitview: SplitviewInternals }
+        ).splitview;
+        const items = splitview.viewItems.map((item) => ({
+            item,
+            size: item._size,
+            cached: item._cachedVisibleSize,
+        }));
+        const { _size, _orthogonalSize, _contentSize } = splitview;
+        const { _proportions, _hiddenProportions } = splitview;
+        const pending = new Map(splitview._pendingSizes);
+        return () => {
+            for (const { item, size, cached } of items) {
+                item._size = size;
+                item._cachedVisibleSize = cached;
+            }
+            Object.assign(splitview, {
+                _size,
+                _orthogonalSize,
+                _contentSize,
+                _proportions,
+                _hiddenProportions,
+            });
+            splitview._pendingSizes.clear();
+            for (const [item, size] of pending) {
+                splitview._pendingSizes.set(item, size);
+            }
+        };
+    });
+    return () => {
+        for (const restore of restores) {
+            restore();
+        }
+    };
+}
+
+/** The tree, the views' sizes and the sizes held, to compare two layouts. */
+function sizingState(gridview: Gridview, views: MockGridview[]): string {
+    const held = [...snapshotTree(gridview)].map(([branch, snapshot]) => [
+        snapshot.location,
+        snapshot.children.map((_, i) => branch.getChildPendingSize(i)),
+    ]);
+    return JSON.stringify({
+        tree: gridview.serialize().root,
+        views: views.map((v) => `${v.id} ${v.width}x${v.height}`),
+        held,
+    });
 }
 
 function sashesOf(branch: BranchNode): HTMLElement[] {
