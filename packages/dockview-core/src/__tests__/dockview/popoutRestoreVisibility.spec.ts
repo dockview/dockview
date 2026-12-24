@@ -449,7 +449,9 @@ describe('fromJSON with a blocked popout beside a maximised group', () => {
             'with no grid reference',
             savedLayout,
             (json: SerializedDockview) => {
-                delete json.popoutGroups![0].gridReferenceGroup;
+                for (const popout of json.popoutGroups ?? []) {
+                    delete popout.gridReferenceGroup;
+                }
             },
         ],
         ['of several groups', savedMultiGroupLayout, () => undefined],
