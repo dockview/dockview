@@ -597,7 +597,8 @@ export class Gridview implements IDisposable {
             return;
         }
 
-        const { leaf: maximized, path } = this._maximizedNode;
+        const ending = this._maximizedNode;
+        const { leaf: maximized, path } = ending;
 
         // the layouts first, so each view is told once, of where it is; the
         // views are told last to first while the maximise still holds, so
@@ -607,6 +608,11 @@ export class Gridview implements IDisposable {
         }
         for (const { leaf, visible } of this.leaves().reverse()) {
             leaf.setDisplay(undefined, visible);
+            if (this._maximizedNode !== ending) {
+                // a listener ended this maximise or maximised another view,
+                // which has told every view where it is
+                return;
+            }
         }
 
         this._maximizedNode = undefined;
@@ -833,10 +839,12 @@ export class Gridview implements IDisposable {
 
     private set root(root: BranchNode) {
         const oldRoot = this._root;
+        // a new tree ends the maximise with the old one
+        const maximized = this._maximizedNode;
+        this._maximizedNode = undefined;
 
         if (oldRoot) {
             oldRoot.dispose();
-            this._maximizedNode = undefined;
             oldRoot.element.remove();
         }
 
@@ -845,6 +853,13 @@ export class Gridview implements IDisposable {
         this.disposable.value = this._root.onDidChange((e) => {
             this._onDidChange.fire(e);
         });
+
+        if (maximized) {
+            this._onDidMaximizedNodeChange.fire({
+                view: maximized.leaf.view,
+                isMaximized: false,
+            });
+        }
     }
 
     normalize(): void {
