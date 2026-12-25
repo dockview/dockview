@@ -12651,6 +12651,56 @@ describe('dockviewComponent', () => {
             });
         });
 
+        test('a listener that maximises another group while it ends leaves that maximise', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(900, 500);
+            const add = (id: string) =>
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+            const [a, b, c] = [add('a'), add('b'), add('c')];
+            a.api.maximize();
+            const changes: [string, boolean][] = [];
+            dockview.onDidMaximizedGroupChange(({ group, isMaximized }) =>
+                changes.push([group.id, isMaximized])
+            );
+            const listener = c.group.api.onDidVisibilityChange(
+                ({ isVisible }) => {
+                    if (isVisible) {
+                        listener.dispose();
+                        b.api.maximize();
+                    }
+                }
+            );
+
+            dockview.exitMaximizedGroup();
+
+            expect(changes).toEqual([
+                [a.group.id, false],
+                [b.group.id, true],
+            ]);
+            expect(b.group.api.isMaximized()).toBe(true);
+            expect([a, c].map((panel) => panel.group.api.isVisible)).toEqual([
+                false,
+                false,
+            ]);
+
+            dockview.exitMaximizedGroup();
+
+            expect(dockview.hasMaximizedGroup()).toBe(false);
+            expect([a, b, c].map((panel) => panel.group.api.isVisible)).toEqual(
+                [true, true, true]
+            );
+            expect(
+                container.querySelectorAll('.dv-splitview-maximized')
+            ).toHaveLength(0);
+        });
+
         test('ending it tells the groups behind it while it still holds', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent: (options) =>

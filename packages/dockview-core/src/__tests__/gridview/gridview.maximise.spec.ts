@@ -262,6 +262,41 @@ describe('the views of a maximised layout', () => {
         expect(a.visible).toBe(true);
     });
 
+    test.each([
+        ['clearing the grid', (gridview: Gridview) => gridview.clear()],
+        [
+            'loading a layout',
+            (gridview: Gridview) =>
+                gridview.deserialize(
+                    {
+                        root: {
+                            type: 'branch',
+                            data: [{ type: 'leaf', data: {}, size: 1000 }],
+                            size: 1000,
+                        },
+                        width: 1000,
+                        height: 1000,
+                        orientation: Orientation.HORIZONTAL,
+                    },
+                    { fromJSON: () => new TrackedView('loaded') }
+                ),
+        ],
+    ])('%s ends the maximise with its event', (_, replace) => {
+        const { gridview, c } = layout();
+        gridview.setViewVisible([1, 1], true);
+        gridview.maximizeView(c);
+        const events: boolean[] = [];
+        gridview.onDidMaximizedNodeChange(({ view, isMaximized }) => {
+            expect(view).toBe(c);
+            expect(gridview.hasMaximizedView()).toBe(false);
+            events.push(isMaximized);
+        });
+
+        replace(gridview);
+
+        expect(events).toEqual([false]);
+    });
+
     test('maximising another view moves the maximise to it', () => {
         const { gridview, a, b } = layout();
         gridview.maximizeView(b);
