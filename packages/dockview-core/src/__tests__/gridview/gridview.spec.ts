@@ -2603,9 +2603,10 @@ describe('gridview', () => {
 
             gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [0]);
             gridview.showViewBehindMaximizedView([0]);
+            gridview.showViewBehindMaximizedView([0]);
 
-            // shown in the layout, but neither told nor laid out until the
-            // maximise ends
+            // shown in the layout once, but neither told nor laid out until
+            // the maximise ends
             expect(gridview.maximizedView()).toBe(b);
             expect(gridview.isViewVisible([0])).toBe(true);
             expect(visibilityChanges).toHaveBeenCalledTimes(1);
