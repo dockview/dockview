@@ -478,8 +478,9 @@ const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
  * Save, then `restore` the saved layout, then check that every panel is shown
  * or hidden as it was saved, popout windows included, also when one cannot
  * open and its groups return to the grid. That last check is left out for an
- * open peek, which is not saved, and when a floating or popout window is
- * restored beside a maximised group: the restore ends the maximise there.
+ * open peek, which is not saved. A window that cannot open beside a
+ * maximised group returns its groups behind it: its panels are hidden, and
+ * shown as saved once the maximise ends.
  */
 function restoreSteps(
     s: State,
@@ -489,18 +490,35 @@ function restoreSteps(
 ): Step[] {
     let saved: SerializedDockview;
     let shown: Record<string, boolean>;
+    let inPopouts: string[];
     const save: Step = (d) => {
         saved = d.toJSON();
         shown = panelsShown(d);
+        inPopouts = d.panels
+            .filter((p) => p.api.location.type === 'popout')
+            .map((p) => p.id);
     };
     const load: Step = (d) => restore(d, saved);
     const run = reopens ? reopensPopouts(load) : load;
     const keepsShown: Step = (d) => expect(panelsShown(d)).toEqual(shown);
-    const endsMaximise =
-        has(s, 'maximised') && (has(s, 'floating') || has(s, 'popout'));
-    return endsMaximise || s.name === 'edge group peeking'
-        ? [save, run]
-        : [save, run, keepsShown];
+    const returnsBehindMaximise: Step = (d) => {
+        expect(d.hasMaximizedGroup()).toBe(true);
+        expect(panelsShown(d)).toEqual({
+            ...shown,
+            ...Object.fromEntries(inPopouts.map((id) => [id, false])),
+        });
+        d.exitMaximizedGroup();
+        for (const id of inPopouts) {
+            expect(panel(d, id).api.isVisible).toBe(shown[id]);
+        }
+    };
+    if (s.name === 'edge group peeking') {
+        return [save, run];
+    }
+    if (s.blocked && has(s, 'maximised') && has(s, 'popout')) {
+        return [save, run, returnsBehindMaximise];
+    }
+    return [save, run, keepsShown];
 }
 
 const operations: Operation[] = [

@@ -101,6 +101,22 @@ function hideInPopout(json: SerializedDockview, id: string): void {
     leaf.visible = false;
 }
 
+/**
+ * Marks the grid group of panel `id` maximised and active in the saved
+ * layout, as maximising it would.
+ */
+function maximiseInGrid(json: SerializedDockview, id: string): void {
+    const leaves = json.grid.root.data as {
+        data: { id: string; views: string[] };
+    }[];
+    const index = leaves.findIndex((leaf) => leaf.data.views.includes(id));
+    if (index === -1) {
+        throw new Error(`${id} is not in the grid`);
+    }
+    json.grid.maximizedNode = { location: [index] };
+    json.activeGroup = leaves[index].data.id;
+}
+
 /** Restore `json`, recording p2's visibility events from the moment it is added. */
 function restore(json: SerializedDockview) {
     const dockview = createComponent();
@@ -404,6 +420,155 @@ describe('fromJSON with a popout group', () => {
         const { dockview } = restore(json);
 
         expect(dockview.getGroupPanel('p1')?.api.isVisible).toBe(true);
+        dockview.dispose();
+    });
+});
+
+describe('fromJSON with a blocked popout beside a maximised group', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    async function restoreBlocked(json: SerializedDockview) {
+        maximiseInGrid(json, 'p1');
+        window.open = () => null;
+        const error = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            const restored = restore(json);
+            jest.runAllTimers();
+            await restored.dockview.popoutRestorationPromise;
+            expect(error.mock.calls).toEqual([[BLOCKED_POPOUT_ERROR]]);
+            return restored;
+        } finally {
+            error.mockRestore();
+        }
+    }
+
+    test.each([
+        ['back to its grid group', savedLayout, () => undefined],
+        [
+            'with no grid reference',
+            savedLayout,
+            (json: SerializedDockview) => {
+                for (const popout of json.popoutGroups ?? []) {
+                    delete popout.gridReferenceGroup;
+                }
+            },
+        ],
+        ['of several groups', savedMultiGroupLayout, () => undefined],
+    ])('a window %s returns its panels behind the maximise', async (_, save, edit) => {
+        const json = await save();
+        edit(json);
+        const { dockview, p2, seen } = await restoreBlocked(json);
+
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        expect(p2.api.location.type).toBe('grid');
+        expect(p2.api.isVisible).toBe(false);
+        expect(dockview.isBehindMaximizedGroup(p2.group)).toBe(true);
+        expect(seen).toEqual([]);
+
+        dockview.exitMaximizedGroup();
+
+        expect(p2.api.isVisible).toBe(true);
+        expect(isLaidOutShown(p2.group)).toBe(true);
+        expect(seen).toEqual([true]);
+        dockview.dispose();
+    });
+
+    /** The grid group a blocked window returns to, hidden until then. */
+    function hiddenReferenceGroup(dockview: DockviewComponent) {
+        const reference = dockview.groups.find(
+            (group) =>
+                group.api.location.type === 'grid' &&
+                !group.api.isVisible &&
+                !group.api.isMaximized()
+        );
+        if (!reference) {
+            throw new Error('no hidden grid group to return to');
+        }
+        return reference;
+    }
+
+    function panelGroup(dockview: DockviewComponent, id: string) {
+        const panel = dockview.getGroupPanel(id);
+        if (!panel) {
+            throw new Error(`no panel ${id}`);
+        }
+        return panel.group;
+    }
+
+    // A size requested while the window opens is the size the group gets,
+    // with or without the maximise. (Where the space it frees lands among
+    // the other groups of a window can differ, so only the target is read.)
+    test.each([
+        [
+            'the group a single-group window returns to',
+            savedLayout,
+            () => undefined,
+            hiddenReferenceGroup,
+        ],
+        [
+            'the group a window of several groups returns to',
+            savedMultiGroupLayout,
+            () => undefined,
+            hiddenReferenceGroup,
+        ],
+        [
+            'a group of a window of several groups',
+            savedMultiGroupLayout,
+            () => undefined,
+            (dockview: DockviewComponent) => panelGroup(dockview, 'p3'),
+        ],
+        [
+            'a group saved hidden in a window of several groups',
+            savedMultiGroupLayout,
+            (json: SerializedDockview) => hideInPopout(json, 'p3'),
+            (dockview: DockviewComponent) => panelGroup(dockview, 'p3'),
+        ],
+    ])('a size requested for %s applies as without the maximise', async (_, save, edit, target) => {
+        const run = async (maximise: boolean) => {
+            const json = await save();
+            edit(json);
+            if (maximise) {
+                maximiseInGrid(json, 'p1');
+            }
+            window.open = () => null;
+            const error = jest.spyOn(console, 'error').mockImplementation();
+            try {
+                const dockview = createComponent();
+                dockview.fromJSON(json);
+                const group = target(dockview);
+                group.api.setSize({ width: 200 });
+                jest.runAllTimers();
+                await dockview.popoutRestorationPromise;
+                dockview.exitMaximizedGroup();
+                const shownAfterRestore = group.api.isVisible;
+                group.api.setVisible(true);
+                const result = [shownAfterRestore, group.api.width];
+                dockview.dispose();
+                return result;
+            } finally {
+                error.mockRestore();
+            }
+        };
+
+        const control = await run(false);
+        expect(control[1]).toBe(200);
+        expect(await run(true)).toEqual(control);
+    });
+
+    test('a group saved hidden in the window stays hidden once the maximise ends', async () => {
+        const json = await savedMultiGroupLayout();
+        hideInPopout(json, 'p3');
+        const { dockview, p2 } = await restoreBlocked(json);
+        const p3 = dockview.getGroupPanel('p3');
+
+        expect(dockview.hasMaximizedGroup()).toBe(true);
+        dockview.exitMaximizedGroup();
+
+        expect(p2.api.isVisible).toBe(true);
+        expect(p3?.api.location.type).toBe('grid');
+        expect(p3?.group.api.isVisible).toBe(false);
+        expect(p3 && isLaidOutShown(p3.group)).toBe(false);
         dockview.dispose();
     });
 });
