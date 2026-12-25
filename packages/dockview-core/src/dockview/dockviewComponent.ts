@@ -3054,9 +3054,7 @@ export class DockviewComponent
     /**
      * Wire a group that has been displaced from a floating / popout window back
      * to the main grid's render & drop-target containers and dock it at the
-     * root. The caller is responsible for first detaching it from its old
-     * gridview; the detach strategy differs between the window-teardown path
-     * (`doRemoveGroup`) and the blocked-window path (`gridview.remove`).
+     * root. The caller detaches it from its old gridview first.
      */
     private redockGroupToMainGrid(group: DockviewGroupPanel): void {
         this.bindToMainGrid(group);
