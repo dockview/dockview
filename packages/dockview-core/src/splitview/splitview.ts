@@ -251,6 +251,8 @@ export class Splitview {
     private _sashDrag: { end: () => void; stop: () => void } | undefined =
         undefined;
     private _margin = 0;
+    /** The view laid out over the whole splitview while it is maximised. */
+    private _maximizedItem: ViewItem | undefined;
 
     private readonly _onDidSashEnd = new Emitter<void>();
     readonly onDidSashEnd = this._onDidSashEnd.event;
@@ -554,6 +556,27 @@ export class Splitview {
 
         const viewItem = this.viewItems[index];
         return viewItem.visible;
+    }
+
+    /**
+     * Shows the view at `index` over the whole splitview, with the other
+     * views and the sashes hidden, or with `undefined` shows them all again.
+     * Every view keeps its size, which layouts go on changing as before.
+     */
+    setMaximizedView(index: number | undefined): void {
+        const item = index === undefined ? undefined : this.viewItems[index];
+        if (index !== undefined && !item) {
+            throw new Error(`dockview: no view at index ${index}`);
+        }
+        if (item === this._maximizedItem) {
+            return;
+        }
+        this._maximizedItem?.container.classList.remove('dv-view-maximized');
+        this._maximizedItem = item;
+        item?.container.classList.add('dv-view-maximized');
+        this.element.classList.toggle('dv-splitview-maximized', !!item);
+        // only the containers move: no view changes size
+        this.layoutViews(this.viewItems.map(shownSize));
     }
 
     setViewVisible(index: number, visible: boolean): void {
@@ -1405,6 +1428,10 @@ export class Splitview {
         const viewItem = this.viewItems.splice(index, 1)[0];
         viewItem.dispose();
         this.detachPendingSize(viewItem, skipLayout);
+        if (viewItem === this._maximizedItem) {
+            this._maximizedItem = undefined;
+            this.element.classList.remove('dv-splitview-maximized');
+        }
 
         if (this.viewItems.length >= 1) {
             const sashIndex = Math.max(index - 1, 0);
@@ -2086,20 +2113,7 @@ export class Splitview {
                 }
             }
 
-            // calculate view position (diffed against the last write — most
-            // views don't move on a given frame)
-            if (this._orientation === Orientation.HORIZONTAL) {
-                view.setContainerGeometry('width', `${size}px`);
-                view.setContainerGeometry('left', `${offset}px`);
-                view.setContainerGeometry('top', '');
-                view.setContainerGeometry('height', '');
-            }
-            if (this._orientation === Orientation.VERTICAL) {
-                view.setContainerGeometry('height', `${size}px`);
-                view.setContainerGeometry('top', `${offset}px`);
-                view.setContainerGeometry('width', '');
-                view.setContainerGeometry('left', '');
-            }
+            this.positionContainer(view, size, offset);
 
             const previousSize = previousSizes?.[i];
             if (previousSize !== size || shift !== 0) {
@@ -2114,6 +2128,32 @@ export class Splitview {
                 visibleViewsBefore++;
             }
         });
+    }
+
+    /**
+     * Places a view's container (diffed against the last write: most views
+     * don't move on a given frame). A maximised view covers the splitview
+     * whatever its size, unless it is hidden.
+     */
+    private positionContainer(
+        view: ViewItem,
+        size: number,
+        offset: number
+    ): void {
+        const maximized = view === this._maximizedItem && view.visible;
+        const extent = maximized ? '100%' : `${size}px`;
+        const start = maximized ? '0px' : `${offset}px`;
+        if (this._orientation === Orientation.HORIZONTAL) {
+            view.setContainerGeometry('width', extent);
+            view.setContainerGeometry('left', start);
+            view.setContainerGeometry('top', '');
+            view.setContainerGeometry('height', '');
+        } else {
+            view.setContainerGeometry('height', extent);
+            view.setContainerGeometry('top', start);
+            view.setContainerGeometry('width', '');
+            view.setContainerGeometry('left', '');
+        }
     }
 
     private findFirstSnapIndex(indexes: number[]): number | undefined {

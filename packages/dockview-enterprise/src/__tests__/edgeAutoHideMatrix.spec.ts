@@ -29,10 +29,8 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     and during the step it is laid out only at that size:
  *     exactly once if the box differs from its size before the step, at most
  *     once otherwise. A hidden panel laid out during the step is laid out at
- *     one size. Layouts inside `toJSON` (DV-159: it exits a maximise and
- *     enters it again) are not counted, layouts at 0x0 (a restored panel
- *     before it has room) are left out, and so are the known extra layouts
- *     `knownLayouts` describes;
+ *     one size. Layouts at 0x0 (a restored panel before it has room) are
+ *     left out, and so are the known extra layouts `knownLayouts` describes;
  * (c) an auto-hide group keeps its strip on its own edge, and while pinned
  *     its tabs at the bottom or, with `pinnedTabPosition: 'edge'`, on its
  *     edge (DV-119). It has one title bar while pinned or peeking and none
@@ -117,11 +115,9 @@ interface Layout {
     readonly width: number;
     readonly height: number;
     readonly step: number;
-    readonly inToJSON: boolean;
 }
 
 let step = 0;
-let serialising = 0;
 let parts: Map<DockviewPanelApi, Part>;
 
 class Part implements IContentRenderer {
@@ -133,12 +129,7 @@ class Part implements IContentRenderer {
     }
 
     layout(width: number, height: number): void {
-        this.layouts.push({
-            width,
-            height,
-            step,
-            inToJSON: serialising > 0,
-        });
+        this.layouts.push({ width, height, step });
     }
 }
 
@@ -177,15 +168,6 @@ function createDock(
         },
     });
     docks.add(d);
-    const toJSON = d.toJSON.bind(d);
-    d.toJSON = () => {
-        serialising++;
-        try {
-            return toJSON();
-        } finally {
-            serialising--;
-        }
-    };
     d.layout(ctx.width, ctx.height);
     return d;
 }
@@ -458,7 +440,7 @@ function checkLayouts(
         const all = (parts.get(p.api)?.layouts ?? []).filter(
             (l) => l.width > 0 || l.height > 0
         );
-        const layouts = all.filter((l) => l.step === current && !l.inToJSON);
+        const layouts = all.filter((l) => l.step === current);
         const box = p.api.isVisible ? contentBox(p.group) : undefined;
         if (box && !p.group.api.isPeeking()) {
             // the group's size less its title bar (jsdom lays the header
@@ -1040,7 +1022,6 @@ function mockGeometry(ctxs: () => Context | undefined): void {
 
 beforeEach(() => {
     step = 0;
-    serialising = 0;
     parts = new Map();
     docks = new Set();
     current = undefined;
