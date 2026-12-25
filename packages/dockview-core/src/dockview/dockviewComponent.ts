@@ -22,7 +22,7 @@ import {
     Position,
     PositionResolver,
 } from '../dnd/droptarget';
-import { compareSequences, tail, sequenceEquals } from '../array';
+import { tail, sequenceEquals } from '../array';
 import { DndCapabilities, resolveDndCapabilities } from './dndCapabilities';
 import { DockviewPanel, IDockviewPanel } from './dockviewPanel';
 import { activeLast } from './panelRemovalOrder';
@@ -2916,10 +2916,12 @@ export class DockviewComponent
 
     /**
      * Restoring a multi-group popout window whose window never opened: its
-     * nested gridview was built up-front but never attached to a window. Dock
-     * every member, in the window's order, where the grid group the window
-     * was taken from sits, then discard the detached gridview. That grid
-     * group is removed if it holds no panels, and shown otherwise.
+     * nested gridview was built up-front but never attached to a window.
+     * Move its groups, laid out as they are in it, into the room of the grid
+     * group the window was taken from. That group is removed if it holds no
+     * panels, and otherwise keeps half the room. A window that is its own
+     * anchor has no such group: its groups are docked at the start of the
+     * grid.
      */
     private redockBlockedPopoutGridview(
         blockedGridview: Gridview,
@@ -2930,47 +2932,46 @@ export class DockviewComponent
             .filter((candidate) =>
                 blockedGridview.element.contains(candidate.element)
             )
-            .map((group) => {
-                const location = getGridLocation(group.element);
-                return {
-                    group,
-                    location,
-                    // a member saved hidden in the window stays hidden
-                    savedVisible: blockedGridview.isViewVisible(location),
-                };
-            })
-            .sort((a, b) => compareSequences(a.location, b.location));
-
-        // no grid group to return to when the window is its own anchor
+            .map((group) => ({
+                group,
+                // a member saved hidden in the window stays hidden
+                savedVisible: blockedGridview.isViewVisible(
+                    getGridLocation(group.element)
+                ),
+            }));
         const inGrid =
             !members.some(({ group }) => group === referenceGroup) &&
             this.gridview.element.contains(referenceGroup.element);
-        const [parentLocation, index] = inGrid
-            ? tail(getGridLocation(referenceGroup.element))
-            : [[], 0];
 
-        members.forEach(({ group }, offset) => {
-            const gridLocation = inGrid
-                ? [...parentLocation, index + offset]
-                : [0];
-            this.movingLock(() => {
-                blockedGridview.remove(group);
+        if (inGrid) {
+            for (const { group } of members) {
                 this.bindToMainGrid(group);
-                if (behindMaximize) {
-                    this.dockBehindMaximizedGroup(group, gridLocation);
-                } else {
-                    this.doAddGroup(group, gridLocation);
-                }
-            });
-        });
-        blockedGridview.dispose();
-
-        if (inGrid && referenceGroup.panels.length === 0) {
-            this.doRemoveGroup(referenceGroup, {
-                behindMaximizedGroup: behindMaximize,
-            });
-        } else if (inGrid) {
-            this.showGroup(referenceGroup, behindMaximize);
+            }
+            const keepReference = referenceGroup.panels.length > 0;
+            this.gridview.moveTreeTo(
+                getGridLocation(referenceGroup.element),
+                blockedGridview,
+                keepReference
+            );
+            if (keepReference) {
+                this.showGroup(referenceGroup, behindMaximize);
+            } else {
+                // out of the grid now, so this only disposes it
+                this.doRemoveGroup(referenceGroup);
+            }
+        } else {
+            for (const { group } of members) {
+                this.movingLock(() => {
+                    blockedGridview.remove(group);
+                    this.bindToMainGrid(group);
+                    if (behindMaximize) {
+                        this.dockBehindMaximizedGroup(group);
+                    } else {
+                        this.doAddGroup(group, [0]);
+                    }
+                });
+            }
+            blockedGridview.dispose();
         }
 
         for (const { group, savedVisible } of members) {
@@ -3069,18 +3070,11 @@ export class DockviewComponent
     }
 
     /**
-     * Docks `group` at `location` in the main grid, hidden behind the
+     * Docks `group` at the root of the main grid, hidden behind the
      * maximised group, keeping the maximise.
      */
-    private dockBehindMaximizedGroup(
-        group: DockviewGroupPanel,
-        location: number[] = [0]
-    ): void {
-        this.gridview.addViewBehindMaximizedView(
-            group,
-            Sizing.Distribute,
-            location
-        );
+    private dockBehindMaximizedGroup(group: DockviewGroupPanel): void {
+        this.gridview.addViewBehindMaximizedView(group, Sizing.Distribute, [0]);
     }
 
     /**
@@ -6456,7 +6450,6 @@ export class DockviewComponent
                   skipDispose?: boolean;
                   skipPopoutAssociated?: boolean;
                   skipPopoutReturn?: boolean;
-                  behindMaximizedGroup?: boolean;
               }
             | undefined
     ): DockviewGroupPanel {

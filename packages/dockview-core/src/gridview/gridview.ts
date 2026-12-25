@@ -33,6 +33,45 @@ function findLeaf(candiateNode: Node, last: boolean): LeafNode {
     throw new Error('invalid node');
 }
 
+/** Every leaf under `node`, with whether it is shown in its branch. */
+function leavesOf(node: Node): { leaf: LeafNode; visible: boolean }[] {
+    if (node instanceof LeafNode) {
+        return [{ leaf: node, visible: true }];
+    }
+    return node.children.flatMap((child, index) =>
+        child instanceof LeafNode
+            ? [{ leaf: child, visible: node.isChildVisible(index) }]
+            : leavesOf(child)
+    );
+}
+
+/**
+ * Copies of the nodes of `root` to adopt into a branch of `orientation`,
+ * taking `room` along its axis between them: `root` itself if it splits the
+ * other way, or else its children, each keeping its share of the room.
+ */
+function adoptedTree(
+    root: BranchNode,
+    orientation: Orientation,
+    room: number
+): AdoptedChild[] {
+    if (root.orientation !== orientation) {
+        return [
+            {
+                node: cloneNode(root, root.size, root.orthogonalSize),
+                shownSize: room,
+                visible: root.children.some((_, i) => root.isChildVisible(i)),
+            },
+        ];
+    }
+    const scale = root.size > 0 ? room / root.size : 1;
+    return root.children.map((child, i) => ({
+        node: cloneNode(child, child.size, child.orthogonalSize),
+        shownSize: root.getChildShownSize(i) * scale,
+        visible: root.isChildVisible(i),
+    }));
+}
+
 function cloneNode<T extends Node>(
     node: T,
     size: number,
@@ -420,11 +459,10 @@ export class Gridview implements IDisposable {
      * The maximised leaf, whether it is shown in the layout behind the
      * maximise, and the branches from the root down to it. Every change to
      * the tree ends the maximise first, except adding a leaf to an existing
-     * branch behind it, showing a leaf behind it in the layout, and removing
-     * a leaf whose branch keeps two children or more
-     * (`addViewBehindMaximizedView`, `showViewBehindMaximizedView`,
-     * `removeViewBehindMaximizedView`), which leave the path as it is, so
-     * these hold until it ends.
+     * branch behind it, showing a leaf behind it in the layout, and moving a
+     * tree into the room of a leaf behind it (`addViewBehindMaximizedView`,
+     * `showViewBehindMaximizedView`, `moveTreeTo`), which leave the path as
+     * it is, so these hold until it ends.
      */
     private _maximizedNode:
         | { leaf: LeafNode; visible: boolean; path: BranchNode[] }
@@ -654,33 +692,51 @@ export class Gridview implements IDisposable {
     }
 
     /**
-     * Removes the view at `location` from behind the maximised view,
-     * keeping the maximise. Without a maximised view, for the maximised view
-     * itself, or where its branch would be left with one child, which the
-     * tree folds into its parent, this is `removeView`.
+     * Moves the views of `tree` into the room of the leaf at `location`,
+     * laid out as they are in `tree`, and disposes `tree`. The leaf's view
+     * is removed, or with `keepView` stays first and keeps half the room.
+     * Behind a maximised view the maximise holds: the views are told where
+     * they are when it ends.
      */
-    removeViewBehindMaximizedView(
-        location: number[],
-        sizing?: Sizing
-    ): IGridView {
+    moveTreeTo(location: number[], tree: Gridview, keepView = false): void {
         const [rest, index] = tail(location);
         const [, parent] = this.getNode(rest);
-        const node =
+        const leaf =
             parent instanceof BranchNode ? parent.children[index] : undefined;
 
-        if (
-            !this._maximizedNode ||
-            !(parent instanceof BranchNode) ||
-            !(node instanceof LeafNode) ||
-            node === this._maximizedNode.leaf ||
-            parent.children.length < 3
-        ) {
-            return this.removeView(location, sizing);
+        if (!(parent instanceof BranchNode) || !(leaf instanceof LeafNode)) {
+            throw new TypeError('Invalid location');
+        }
+        if (leaf === this._maximizedNode?.leaf) {
+            this.exitMaximizedView();
         }
 
-        parent.removeChild(index, sizing);
-        node.dispose();
-        return node.view;
+        const room = parent.getChildShownSize(index);
+        const treeRoom = keepView ? (room - this.margin) / 2 : room;
+        const nodes = adoptedTree(tree.root, parent.orientation, treeRoom);
+        if (keepView) {
+            nodes.unshift({
+                node: new LeafNode(
+                    leaf.view,
+                    leaf.orientation,
+                    parent.orthogonalSize
+                ),
+                shownSize: room - this.margin - treeRoom,
+                visible: parent.isChildVisible(index),
+            });
+        }
+        if (this._maximizedNode) {
+            // hidden from their views first, so the layout below tells them
+            // nothing
+            for (const { node } of nodes) {
+                for (const { leaf: moved } of leavesOf(node)) {
+                    moved.setDisplay('hidden', false);
+                }
+            }
+        }
+
+        parent.replaceChildWith(index, nodes).dispose();
+        tree.dispose();
     }
 
     /**
@@ -729,11 +785,7 @@ export class Gridview implements IDisposable {
     private leaves(
         branch: BranchNode = this.root
     ): { leaf: LeafNode; visible: boolean }[] {
-        return branch.children.flatMap((child, index) =>
-            child instanceof LeafNode
-                ? [{ leaf: child, visible: branch.isChildVisible(index) }]
-                : this.leaves(child)
-        );
+        return leavesOf(branch);
     }
 
     public dispose(): void {

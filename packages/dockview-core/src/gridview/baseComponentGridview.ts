@@ -331,8 +331,6 @@ export abstract class BaseGrid<T extends IGridPanelView>
             skipActive?: boolean;
             skipDispose?: boolean;
             sizing?: Sizing;
-            /** keep a maximised group maximised where the grid can */
-            behindMaximizedGroup?: boolean;
         }
     ): T {
         if (!this._groups.has(group.id)) {
@@ -340,14 +338,11 @@ export abstract class BaseGrid<T extends IGridPanelView>
         }
 
         const item = this._groups.get(group.id);
-        const sizing = options?.sizing ?? Sizing.Distribute;
 
-        const view = options?.behindMaximizedGroup
-            ? this.gridview.removeViewBehindMaximizedView(
-                  getGridLocation(group.element),
-                  sizing
-              )
-            : this.gridview.remove(group, sizing);
+        const view = this.gridview.remove(
+            group,
+            options?.sizing ?? Sizing.Distribute
+        );
 
         if (item && !options?.skipDispose) {
             item.disposable.dispose();
