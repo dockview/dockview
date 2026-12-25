@@ -234,6 +234,8 @@ api.addPanel({
 
 You can define an `initialWidth` and `initialHeight`. Dockview will make a best attempt to obey these inputs but it may not always be possible due to the constraints of the grid.
 
+The new group takes its space from the group it is placed beside first, then from the other groups in that row or column, nearest first, within their minimum and maximum sizes. Added relative to the container, it takes the space from the group at that edge first.
+
 ```ts
 api.addPanel({
     id: 'panel_1',

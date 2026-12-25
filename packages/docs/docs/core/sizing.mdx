@@ -95,6 +95,8 @@ export class AppComponent {
 You can read the current dimensions at any time via `api.width` and `api.height`.
 :::
 
+When the container's width or height drops to zero, for example because it is inside a hidden tab, Dockview keeps its last real size. `api.width`, `api.height` and the group sizes don't change, and `toJSON()` saves the layout at that size, so don't check for a zero width to detect a hidden dock.
+
 ## Proportional layout
 
 When the container is resized, Dockview shares the extra (or missing) space out
@@ -206,6 +208,9 @@ The option applies to the nested layouts inside floating and popout windows
 too, and can be changed after initialization with
 `api.updateOptions({ visibilityDistribution })`; passing `undefined` restores
 the default.
+
+A hidden group stays hidden when it is moved within the grid or into a floating
+window, and takes no room there until `setVisible(true)` shows it.
 
 ## Gaps between groups
 

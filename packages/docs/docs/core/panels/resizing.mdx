@@ -28,6 +28,10 @@ props.api.setSize({
 });
 ```
 
+The space comes from, or goes to, the next group in the row or column first, then the other groups, nearest first, within their minimum and maximum sizes. The last group in a row or column uses the group before it first.
+
+A size set before Dockview has been laid out, for example inside a hidden container, is kept and applied at the first layout with room for it.
+
 ## Resizing a group
 
 You can also resize a group directly by setting its height, width, or both. Because every panel lives inside a group, this is the same operation the panel API delegates to. Reaching for the group from a panel is possible but not recommended due to the clunky syntax.
