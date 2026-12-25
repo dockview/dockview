@@ -370,6 +370,9 @@ return <DockviewDefaultTab onContextMenu={onContextMenu} hideClose={true} {...pr
 };
 
 ````
+
+`hideClose` only hides the close button. A middle-click or a close key still closes the tab, and neither calls `closeActionOverride`, which runs only for the close button. To turn those off as well, see [Closing tabs with keys and middle-click](#closing-tabs-with-keys-and-middle-click).
+
 </FrameworkSpecific>
 
 <FrameworkSpecific framework='Vue'>

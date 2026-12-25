@@ -18,7 +18,7 @@ Only use this to store small amounts of static view data.
 
 ## Methods
 
-<DocRef declaration="DockviewPanelApi" methods={['updateParameters']} />
+<DocRef declaration="DockviewPanelApi" methods={['updateParameters', 'getParameters']} />
 
 ## Updating parameters
 
@@ -42,6 +42,10 @@ panel.api.updateParameters({
     keyA: undefined,
 });
 ```
+
+## Reading parameters
+
+`panel.api.getParameters()` returns all of the panel's current parameters: those it was added or restored with, merged with every later update. To read only what an update changed, listen to `panel.api.onDidParametersChange`.
 
 ## See also
 
