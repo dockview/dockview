@@ -2549,6 +2549,15 @@ describe('gridview', () => {
     });
 
     describe('views behind a maximised view', () => {
+        /** A view that records each visibility it is told. */
+        class RecordingView extends MockGridview {
+            readonly told: boolean[] = [];
+
+            setVisible(visible: boolean): void {
+                this.told.push(visible);
+            }
+        }
+
         /** Views a, b and c in a row, laid out 900 wide, with b maximised. */
         function maximisedRow() {
             const gridview = new Gridview(
@@ -2588,18 +2597,24 @@ describe('gridview', () => {
 
         test('an added view that is then shown appears when the maximise ends', () => {
             const { gridview, a, b, c } = maximisedRow();
-            const added = new MockGridview('added');
+            const added = new RecordingView('added');
+            const visibilityChanges = jest.fn();
+            gridview.onDidViewVisibilityChange(visibilityChanges);
 
             gridview.addViewBehindMaximizedView(added, Sizing.Distribute, [0]);
             gridview.showViewBehindMaximizedView([0]);
 
-            // shown in the layout, but not laid out until the maximise ends
+            // shown in the layout, but neither told nor laid out until the
+            // maximise ends
             expect(gridview.maximizedView()).toBe(b);
             expect(gridview.isViewVisible([0])).toBe(true);
+            expect(visibilityChanges).toHaveBeenCalledTimes(1);
+            expect(added.told).toEqual([]);
             expect(added.width).toBe(0);
 
             gridview.exitMaximizedView();
 
+            expect(added.told).toEqual([true]);
             expect(gridview.isViewVisible([0])).toBe(true);
             expect(added.width).toBeGreaterThan(0);
             expect(added.width + a.width + b.width + c.width).toBe(900);
@@ -2613,18 +2628,21 @@ describe('gridview', () => {
                 Orientation.HORIZONTAL
             );
             gridview.layout(900, 600);
-            const [a, b] = [new MockGridview('a'), new MockGridview('b')];
+            const [a, b] = [new RecordingView('a'), new MockGridview('b')];
             gridview.addView(a, Sizing.Distribute, [0]);
             gridview.addView(b, Sizing.Distribute, [1]);
             gridview.setViewVisible([0], false);
             gridview.maximizeView(b);
             const hiddenWidth = a.width;
+            a.told.length = 0;
 
             gridview.showViewBehindMaximizedView([0]);
 
-            // shown in the layout, but not laid out until the maximise ends
+            // shown in the layout, but neither told nor laid out until the
+            // maximise ends
             expect(gridview.maximizedView()).toBe(b);
             expect(gridview.isViewVisible([0])).toBe(true);
+            expect(a.told).toEqual([]);
             expect(a.width).toBe(hiddenWidth);
 
             gridview.exitMaximizedView();

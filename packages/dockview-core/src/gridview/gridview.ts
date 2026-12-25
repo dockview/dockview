@@ -670,6 +670,7 @@ export class Gridview implements IDisposable {
             return;
         }
 
+        this._onDidViewVisibilityChange.fire();
         parent.setChildVisible(index, true);
     }
 
