@@ -23,6 +23,16 @@ export function sequenceEquals<T>(arr1: T[], arr2: T[]): boolean {
     return true;
 }
 
+/** Orders number sequences element by element, a prefix first. */
+export function compareSequences(arr1: number[], arr2: number[]): number {
+    for (let i = 0; i < Math.min(arr1.length, arr2.length); i++) {
+        if (arr1[i] !== arr2[i]) {
+            return arr1[i] - arr2[i];
+        }
+    }
+    return arr1.length - arr2.length;
+}
+
 /**
  * Pushes an element to the start of the array, if found.
  */

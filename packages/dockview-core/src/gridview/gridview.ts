@@ -652,6 +652,36 @@ export class Gridview implements IDisposable {
     }
 
     /**
+     * Removes the view at `location` from behind the maximised view,
+     * keeping the maximise. Without a maximised view, for the maximised view
+     * itself, or where its branch would be left with one child, which the
+     * tree folds into its parent, this is `removeView`.
+     */
+    removeViewBehindMaximizedView(
+        location: number[],
+        sizing?: Sizing
+    ): IGridView {
+        const [rest, index] = tail(location);
+        const [, parent] = this.getNode(rest);
+        const node =
+            parent instanceof BranchNode ? parent.children[index] : undefined;
+
+        if (
+            !this._maximizedNode ||
+            !(parent instanceof BranchNode) ||
+            !(node instanceof LeafNode) ||
+            node === this._maximizedNode.leaf ||
+            parent.children.length < 3
+        ) {
+            return this.removeView(location, sizing);
+        }
+
+        parent.removeChild(index, sizing);
+        node.dispose();
+        return node.view;
+    }
+
+    /**
      * Shows the view at `location` in the layout behind the maximised view,
      * keeping the maximise: the view is told when the maximise ends. Without
      * a maximised view, or for the maximised view itself, this is

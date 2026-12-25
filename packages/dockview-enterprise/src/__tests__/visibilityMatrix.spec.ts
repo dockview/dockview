@@ -470,6 +470,10 @@ function activeId(g: DockviewGroupPanel): string {
     return active.id;
 }
 
+/** How many groups with no panels are shown. */
+const emptyGroupsShown = (d: DockviewComponent): number =>
+    d.groups.filter((g) => g.api.isVisible && g.panels.length === 0).length;
+
 /** `api.isVisible` of each panel by id. */
 const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
     Object.fromEntries(d.panels.map((p) => [p.id, p.api.isVisible]));
@@ -480,7 +484,8 @@ const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
  * open and its groups return to the grid. That last check is left out for an
  * open peek, which is not saved. A window that cannot open beside a
  * maximised group returns its groups behind it: its panels are hidden, and
- * shown as saved once the maximise ends.
+ * shown as saved once the maximise ends. No group without panels is shown
+ * that was not shown when saved.
  */
 function restoreSteps(
     s: State,
@@ -491,16 +496,21 @@ function restoreSteps(
     let saved: SerializedDockview;
     let shown: Record<string, boolean>;
     let inPopouts: string[];
+    let emptyShown: number;
     const save: Step = (d) => {
         saved = d.toJSON();
         shown = panelsShown(d);
+        emptyShown = emptyGroupsShown(d);
         inPopouts = d.panels
             .filter((p) => p.api.location.type === 'popout')
             .map((p) => p.id);
     };
     const load: Step = (d) => restore(d, saved);
     const run = reopens ? reopensPopouts(load) : load;
-    const keepsShown: Step = (d) => expect(panelsShown(d)).toEqual(shown);
+    const keepsShown: Step = (d) => {
+        expect(panelsShown(d)).toEqual(shown);
+        expect(emptyGroupsShown(d)).toBe(emptyShown);
+    };
     const returnsBehindMaximise: Step = (d) => {
         expect(d.hasMaximizedGroup()).toBe(true);
         expect(panelsShown(d)).toEqual({
@@ -511,6 +521,7 @@ function restoreSteps(
         for (const id of inPopouts) {
             expect(panel(d, id).api.isVisible).toBe(shown[id]);
         }
+        expect(emptyGroupsShown(d)).toBe(emptyShown);
     };
     if (s.name === 'edge group peeking') {
         return [save, run];
