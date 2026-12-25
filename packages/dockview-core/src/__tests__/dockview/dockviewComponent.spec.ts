@@ -7009,6 +7009,55 @@ describe('dockviewComponent', () => {
         expect(dockview.groups).toHaveLength(0);
     });
 
+    describe('watermark when the last grid group is floated', () => {
+        function create() {
+            const container = document.createElement('div');
+            const dockview = new DockviewComponent(container, {
+                createComponent(options) {
+                    switch (options.name) {
+                        case 'default':
+                            return new PanelContentPartTest(
+                                options.id,
+                                options.name
+                            );
+                        default:
+                            throw new Error(`unsupported`);
+                    }
+                },
+            });
+            dockview.layout(1000, 1000);
+            const panel = dockview.addPanel({
+                id: 'one',
+                component: 'default',
+            });
+            return { dockview, panel };
+        }
+
+        function watermarks(dockview: DockviewComponent) {
+            return dockview.element.querySelectorAll('.dv-watermark-container');
+        }
+
+        test('floating the last panel shows the watermark', () => {
+            const { dockview, panel } = create();
+            expect(watermarks(dockview)).toHaveLength(0);
+
+            dockview.addFloatingGroup(panel);
+
+            expect(panel.group.api.location.type).toBe('floating');
+            expect(watermarks(dockview)).toHaveLength(1);
+        });
+
+        test('floating the last group shows the watermark', () => {
+            const { dockview, panel } = create();
+            expect(watermarks(dockview)).toHaveLength(0);
+
+            dockview.addFloatingGroup(panel.group);
+
+            expect(panel.group.api.location.type).toBe('floating');
+            expect(watermarks(dockview)).toHaveLength(1);
+        });
+    });
+
     test('updateOptions({ createWatermarkComponent }) swaps live watermarks', () => {
         const container = document.createElement('div');
 
