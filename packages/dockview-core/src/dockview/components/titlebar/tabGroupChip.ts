@@ -9,7 +9,7 @@ import {
 import { ITabGroupChipRenderer } from '../../framework';
 import { DockviewApi } from '../../../api/component.api';
 import { LongPressDetector } from '../../../dnd/pointer/longPress';
-import { openContextMenuOnKey } from '../../contextMenuKeyboard';
+import { openContextMenuOnKey } from '../../../contextMenuKey';
 
 /**
  * Visual chip for a tab group. Owns the DOM element, label, click /

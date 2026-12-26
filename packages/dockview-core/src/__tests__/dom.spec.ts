@@ -5,6 +5,7 @@ import {
     disableIframePointEvents,
     disableTextSelection,
     findRelativeZIndexParent,
+    focusElement,
     getActiveElement,
     getOverlayParent,
     getDockviewTheme,
@@ -12,6 +13,7 @@ import {
     getHitTestRoot,
     isChildEntirelyVisibleWithinParent,
     isEventWithin,
+    isFocusLost,
     isInDocument,
     isShadowRoot,
     onDidWindowMoveEnd,
@@ -1177,5 +1179,57 @@ describe('DoubleTapTracker', () => {
 
         taps.reset();
         expect(taps.tap(a, down('touch'))).toBe(false);
+    });
+});
+
+describe('isFocusLost', () => {
+    test('in a document', () => {
+        const button = document.createElement('button');
+        document.body.appendChild(button);
+        expect(isFocusLost(document)).toBe(true);
+        button.focus();
+        expect(isFocusLost(document)).toBe(false);
+        button.remove();
+        expect(isFocusLost(document)).toBe(true);
+    });
+
+    test('in a shadow root, focus in it or in the page around it counts', () => {
+        const host = document.createElement('div');
+        const outside = document.createElement('button');
+        const inside = document.createElement('button');
+        document.body.append(host, outside);
+        const root = host.attachShadow({ mode: 'open' });
+        root.appendChild(inside);
+
+        expect(isFocusLost(root)).toBe(true);
+        inside.focus();
+        expect(isFocusLost(root)).toBe(false);
+        outside.focus();
+        expect(isFocusLost(root)).toBe(false);
+
+        host.remove();
+        outside.remove();
+    });
+});
+
+describe('focusElement', () => {
+    test.each([
+        ['div', null, '-1'],
+        ['div', '0', '0'],
+        ['button', null, null],
+    ])('%s with tabindex %s ends with %s', (tag, before, after) => {
+        const element = document.createElement(tag);
+        if (before !== null) {
+            element.setAttribute('tabindex', before);
+        }
+        document.body.appendChild(element);
+        const focus = jest.spyOn(element, 'focus');
+
+        focusElement(element);
+
+        expect(document.activeElement).toBe(element);
+        expect(element.getAttribute('tabindex')).toBe(after);
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+        element.remove();
     });
 });

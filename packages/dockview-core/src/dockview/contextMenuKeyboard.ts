@@ -1,3 +1,4 @@
+import { focusElement, isFocusLost } from '../dom';
 import { addDisposableListener } from '../events';
 import { CompositeDisposable, Disposable, IDisposable } from '../lifecycle';
 
@@ -50,16 +51,6 @@ function rowStops(
     });
 }
 
-function focusStop(stop: HTMLElement | undefined): void {
-    if (!stop) {
-        return;
-    }
-    if (stop.tabIndex < 0 && !stop.hasAttribute('tabindex')) {
-        stop.tabIndex = -1;
-    }
-    stop.focus({ preventScroll: true });
-}
-
 /** A field whose own use of `key` comes before the menu's. */
 function fieldKeeps(target: Element, key: string): boolean {
     if (target.matches('input')) {
@@ -107,7 +98,7 @@ function moveFocus(
         const swatches = stops.filter((stop) => picker.contains(stop));
         const step = key === 'ArrowRight' ? 1 : -1;
         const index = swatches.indexOf(current) + step + swatches.length;
-        focusStop(swatches[index % swatches.length]);
+        focusElement(swatches[index % swatches.length]);
         return true;
     }
 
@@ -120,7 +111,9 @@ function moveFocus(
     if (index === undefined) {
         return false;
     }
-    focusStop(rows[index]);
+    if (rows.length > 0) {
+        focusElement(rows[index]);
+    }
     return true;
 }
 
@@ -155,13 +148,6 @@ function handleKey(
     return !fieldKeeps(target, event.key) && moveFocus(menu, target, event.key);
 }
 
-/** Whether nothing in `root`'s document holds focus. */
-function isFocusLost(root: Document | ShadowRoot, doc: Document): boolean {
-    const isNone = (element: Element | null) =>
-        !element || element === doc.body;
-    return isNone(root.activeElement) && isNone(doc.activeElement);
-}
-
 export interface MenuKeyboardOptions {
     readonly close: () => void;
     /** Focus something nearby when the element that had focus is gone. */
@@ -186,6 +172,7 @@ export function attachMenuKeyboard(
 ): IDisposable {
     const doc = menu.ownerDocument;
     const win = doc.defaultView ?? globalThis.window;
+    // Read now: the menu has left it by the time focus goes back.
     const root = menu.getRootNode() as Document | ShadowRoot;
 
     // A click on its padding or a separator keeps focus in the menu.
@@ -200,7 +187,7 @@ export function attachMenuKeyboard(
             (stop) => options.focusFields || !stop.matches('input, textarea')
         );
         // The menu itself when it has no item to focus.
-        focusStop(first ?? menu);
+        focusElement(first ?? menu);
         if (first?.matches('input')) {
             (first as HTMLInputElement).select();
         }
@@ -231,48 +218,15 @@ export function attachMenuKeyboard(
         }),
         Disposable.from(() => {
             win.cancelAnimationFrame(frame);
-            if (!previous || previous === doc.body || !isFocusLost(root, doc)) {
+            if (!previous || previous === doc.body || !isFocusLost(root)) {
                 return;
             }
             if (previous.isConnected) {
                 (previous as HTMLElement).focus({ preventScroll: true });
             }
-            if (isFocusLost(root, doc)) {
+            if (isFocusLost(root)) {
                 options.focusFallback();
             }
         })
     );
-}
-
-/**
- * Open `element`'s context menu for Shift+F10 or the Menu key, by sending it
- * the `contextmenu` event a right-click would, placed at its bottom left.
- * Browsers differ in whether and where they send one of their own. Returns
- * whether `event` was one of those keys, pressed on `element` itself.
- */
-export function openContextMenuOnKey(
-    element: HTMLElement,
-    event: KeyboardEvent
-): boolean {
-    const isMenuKey =
-        event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
-    // A control inside the element handles its own keys.
-    if (!isMenuKey || event.target !== element) {
-        return false;
-    }
-    const { left, bottom } = element.getBoundingClientRect();
-    const shown = !element.dispatchEvent(
-        new MouseEvent('contextmenu', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            clientX: left,
-            clientY: bottom,
-        })
-    );
-    // With no menu to show, the browser's own still opens.
-    if (shown) {
-        event.preventDefault();
-    }
-    return true;
 }

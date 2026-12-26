@@ -2100,9 +2100,11 @@ const INVENTORY: Inventory = {
             out(
                 "only drops the browser's own menu for the key that opened this one (contextMenu.spec.ts)"
             ),
-            NOT_A_LISTENER,
         ],
         input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
+    },
+    'contextMenuKey.ts': {
+        contextmenu: [NOT_A_LISTENER],
     },
     'dnd/backend.ts': {
         dragstart: ['tab HTML5 dragstart'],

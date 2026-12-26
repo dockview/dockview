@@ -997,6 +997,29 @@ export function getActiveElement(node: Node): Element | null {
     return root.activeElement ?? null;
 }
 
+/**
+ * Whether nothing holds focus in `root` or, for a shadow root, in the document
+ * around it. A document whose focused element was removed or hidden reports its
+ * `body`.
+ */
+export function isFocusLost(root: Document | ShadowRoot): boolean {
+    const doc = isShadowRoot(root) ? root.ownerDocument : root;
+    const isNone = (element: Element | null) =>
+        !element || element === doc.body;
+    return isNone(root.activeElement) && isNone(doc.activeElement);
+}
+
+/**
+ * Focus `element` without scrolling to it, first making it focusable by script
+ * if it isn't focusable at all.
+ */
+export function focusElement(element: HTMLElement): void {
+    if (element.tabIndex < 0 && !element.hasAttribute('tabindex')) {
+        element.tabIndex = -1;
+    }
+    element.focus({ preventScroll: true });
+}
+
 /** Where to append a floating element (e.g. a drag ghost) for `node`: its
  *  shadow root when it lives in one, so styles scoped there still apply,
  *  otherwise the body of its own document (which may be a popout's). */
