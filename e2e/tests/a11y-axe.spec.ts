@@ -13,14 +13,8 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const THEMES = ['dark', 'light'] as const;
 type Theme = (typeof THEMES)[number];
 
-// `aria-level` on a floating group's dialog.
-const FLOATING_GROUP = [
-    'aria-allowed-attr .dv-resize-container',
-    'aria-valid-attr-value .dv-resize-container',
-];
 // The tab group chip, a button inside the tablist.
-const CHIP = ['aria-required-children .dv-tabs-container'];
-const LAYOUT = [...FLOATING_GROUP, ...CHIP];
+const LAYOUT = ['aria-required-children .dv-tabs-container'];
 
 /**
  * What each state is known to break, in both themes, as the axe rule and the

@@ -27,7 +27,9 @@ export interface OverlayDragContext {
     readonly modifiers: DragModifiers;
 }
 
-class AriaLevelTracker {
+/** Stacks floating windows, the last one raised on top. A panel rendered in
+ *  its own overlay reads its window's level to sit just above it. */
+class OverlayLevelTracker {
     private _orderedList: HTMLElement[] = [];
 
     push(element: HTMLElement): void {
@@ -48,14 +50,14 @@ class AriaLevelTracker {
 
     private update(): void {
         for (let i = 0; i < this._orderedList.length; i++) {
-            this._orderedList[i].setAttribute('aria-level', `${i}`);
+            this._orderedList[i].setAttribute('data-dv-overlay-level', `${i}`);
             this._orderedList[i].style.zIndex =
                 `calc(var(--dv-overlay-z-index, 999) + ${i * 2})`;
         }
     }
 }
 
-const arialLevelTracker = new AriaLevelTracker();
+const overlayLevelTracker = new OverlayLevelTracker();
 
 /**
  * A detached element, or one under a `display: none` ancestor, measures 0x0;
@@ -192,7 +194,7 @@ export class Overlay extends CompositeDisposable {
             ...('right' in this.options && { right: this.options.right }),
         });
 
-        arialLevelTracker.push(this._element);
+        overlayLevelTracker.push(this._element);
     }
 
     setVisible(isVisible: boolean): void {
@@ -206,7 +208,7 @@ export class Overlay extends CompositeDisposable {
     }
 
     bringToFront(): void {
-        arialLevelTracker.push(this._element);
+        overlayLevelTracker.push(this._element);
     }
 
     setBounds(bounds: Partial<AnchoredBox> = {}): void {
@@ -377,7 +379,7 @@ export class Overlay extends CompositeDisposable {
                 this.options.content,
                 'pointerdown',
                 () => {
-                    arialLevelTracker.push(this._element);
+                    overlayLevelTracker.push(this._element);
                 },
                 true
             )
@@ -842,7 +844,7 @@ export class Overlay extends CompositeDisposable {
     }
 
     override dispose(): void {
-        arialLevelTracker.destroy(this._element);
+        overlayLevelTracker.destroy(this._element);
         this._element.remove();
         super.dispose();
     }

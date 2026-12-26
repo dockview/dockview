@@ -515,7 +515,7 @@ function contentRaisesRow(handle: DragHandle, role: WindowRole): Row {
             );
             const other = present(dockview.getFloatingWindowForGroup(above));
             const level = (w: DockviewFloatingGroupPanel) =>
-                Number(w.overlay.element.getAttribute('aria-level'));
+                Number(w.overlay.element.getAttribute('data-dv-overlay-level'));
             return {
                 dockview,
                 group,
@@ -1624,7 +1624,7 @@ const ROWS: Row[] = [
             const below = overlay();
             const above = overlay();
             const level = (o: Overlay) =>
-                Number(o.element.getAttribute('aria-level'));
+                Number(o.element.getAttribute('data-dv-overlay-level'));
             return {
                 fire: () => fireEvent.pointerDown(below.content),
                 acted: () => level(below.cut) > level(above.cut),

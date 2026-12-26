@@ -113,6 +113,12 @@ off the close keys with `tabCloseGestures`, give them another way to close a tab
 - The `closeTab` and `closeTabPlain` messages are no longer used and are
   deprecated.
 
+## Floating groups no longer have `aria-level`
+
+Dockview kept the stacking order of floating groups in `aria-level`, which is not
+valid on a dialog. It now uses an internal attribute. To order floating groups
+yourself, read their `z-index`.
+
 ## The tab overflow button is a `<button>`
 
 The tab overflow button (`.dv-tabs-overflow-dropdown-default`) was a `<div>` and

@@ -583,7 +583,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 // When force-shown for an auto-hide peek, lift the overlay above
                 // the peek's own (opaque) backdrop so the content is visible.
                 // For a floating panel the stacking is owned by
-                // `correctLayerPosition()` (tracks the window's aria-level and
+                // `correctLayerPosition()` (tracks the window's data-dv-overlay-level and
                 // lifts the overlay above the floating window); leave it alone
                 // here so we don't clobber it back to the default and drop the
                 // content behind the window. Only reset to the default for a
@@ -725,7 +725,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
 
                     const update = () => {
                         const level = Number(
-                            element.getAttribute('aria-level')
+                            element.getAttribute('data-dv-overlay-level')
                         );
                         focusContainer.style.zIndex = `calc(var(--dv-overlay-z-index, 999) + ${
                             level * 2 + 1
@@ -741,7 +741,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     );
 
                     observer.observe(element, {
-                        attributeFilter: ['aria-level'],
+                        attributeFilter: ['data-dv-overlay-level'],
                         attributes: true,
                     });
 
