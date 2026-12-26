@@ -1,0 +1,291 @@
+.sales-desk {
+    --desk-series: #2a6be0;
+    --desk-before: #878d99;
+    --desk-selected: #2a6be014;
+    --desk-shade: #2a6be0;
+
+    [data-theme='dark'] & {
+        --desk-series: #5d94f4;
+        --desk-before: #6b7280;
+        --desk-selected: #5d94f41f;
+        --desk-shade: #3f7cf0;
+    }
+
+    .desk-bar {
+        gap: 6px;
+        padding: 0 14px 0 6px;
+    }
+
+    .desk-reset {
+        margin-left: 6px;
+    }
+
+    .desk-canvas {
+        // Leaves up and down for scrolling the page on touch screens.
+        touch-action: pan-y;
+    }
+
+    // Set by a filter somewhere else
+    .sales-off {
+        opacity: 0.45;
+    }
+
+    // ── Headline figures ─────────────────────────────────────────────────────
+
+    .sales-measure {
+        height: 100%;
+        padding: 0 10px;
+        text-align: left;
+
+        b {
+            display: block;
+            margin-top: 1px;
+            color: var(--desk-text);
+            font-size: 14px;
+        }
+
+        b span {
+            margin-left: 6px;
+            color: var(--desk-muted);
+            font-size: 11px;
+            font-weight: 400;
+        }
+
+        &:hover {
+            color: var(--desk-text);
+        }
+
+        &[aria-pressed='true'] {
+            color: var(--desk-text);
+            box-shadow: inset 0 -2px var(--desk-series);
+        }
+    }
+
+    // ── Filters ──────────────────────────────────────────────────────────────
+
+    .sales-filters {
+        padding: 10px 0;
+
+        fieldset {
+            margin: 0 0 14px;
+            padding: 0;
+            border: 0;
+        }
+
+        legend {
+            padding: 0 14px 3px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 25px;
+            padding: 0 14px;
+            cursor: pointer;
+
+            &:hover {
+                background: var(--desk-hover);
+            }
+        }
+
+        input {
+            width: 13px;
+            height: 13px;
+            margin: 0;
+            accent-color: var(--desk-series);
+        }
+
+        .muted {
+            margin-left: auto;
+        }
+    }
+
+    // ── Charts ───────────────────────────────────────────────────────────────
+
+    .sales-legend {
+        display: flex;
+        gap: 16px;
+        right: 14px;
+        white-space: nowrap;
+
+        b {
+            margin: 0 0 0 6px;
+            color: var(--desk-text);
+            font-weight: 500;
+        }
+    }
+
+    .sales-key::before {
+        content: '';
+        display: inline-block;
+        width: 14px;
+        height: 2px;
+        margin-right: 6px;
+        background: var(--desk-before);
+        vertical-align: middle;
+    }
+
+    .sales-key--now::before {
+        background: var(--desk-series);
+    }
+
+    .sales-hint {
+        margin-left: auto;
+    }
+
+    .sales-shops {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        align-content: start;
+        gap: 14px 18px;
+        padding: 12px 14px;
+
+        button {
+            display: grid;
+            gap: 1px;
+            text-align: left;
+        }
+
+        strong {
+            font-weight: 600;
+        }
+
+        .muted {
+            margin-left: 8px;
+        }
+    }
+
+    .sales-mini {
+        position: relative;
+        height: 72px;
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    // ── Products ─────────────────────────────────────────────────────────────
+
+    .sales-bar {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 72px 62px;
+        align-items: center;
+        width: 100%;
+        height: 25px;
+        padding: 0 14px;
+        text-align: right;
+
+        span {
+            position: relative;
+            white-space: nowrap;
+
+            &:first-of-type {
+                overflow: hidden;
+                text-align: left;
+                text-overflow: ellipsis;
+            }
+        }
+
+        i {
+            position: absolute;
+            inset: 2px auto 2px 0;
+            border-radius: 0 3px 3px 0;
+            background: color-mix(in srgb, var(--desk-shade) 15%, transparent);
+        }
+
+        // Enough contrast over the bars
+        .muted {
+            color: color-mix(in srgb, var(--desk-muted), var(--desk-text) 25%);
+        }
+
+        &:hover i,
+        &[aria-pressed='true'] i {
+            background: color-mix(in srgb, var(--desk-shade) 28%, transparent);
+        }
+    }
+
+    .sales-bar--head {
+        flex: none;
+        height: 28px;
+        color: var(--desk-muted);
+        font-size: 11px;
+    }
+
+    // ── By month ─────────────────────────────────────────────────────────────
+
+    .sales-scale {
+        margin-left: auto;
+        font-size: 11px;
+    }
+
+    .sales-months {
+        font-size: 11.5px;
+
+        // Row names stay in view beside a wide table, and the months above it.
+        tbody th {
+            top: auto;
+        }
+
+        thead th {
+            z-index: 2;
+        }
+
+        td {
+            background: color-mix(
+                in srgb,
+                var(--desk-shade) calc(var(--shade, 0%) * 0.3),
+                var(--desk-background)
+            );
+            box-shadow: inset 0 0 0 0.5px var(--desk-background);
+        }
+
+        tbody th,
+        tfoot th {
+            left: 0;
+            z-index: 1;
+            height: 25px;
+            color: var(--desk-text);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .sales-child th {
+            padding-left: 28px;
+            color: var(--desk-muted);
+            font-weight: 400;
+        }
+
+        th button::before {
+            content: '';
+            display: inline-block;
+            width: 5px;
+            height: 5px;
+            margin: 0 8px 2px 0;
+            border: solid var(--desk-muted);
+            border-width: 0 1.2px 1.2px 0;
+            transform: rotate(-45deg);
+        }
+
+        th button[aria-expanded='true']::before {
+            margin-bottom: 3px;
+            transform: rotate(45deg);
+        }
+
+        // Stays in view under a long list
+        tfoot :is(th, td) {
+            position: sticky;
+            top: auto;
+            bottom: 0;
+            background: var(--desk-background);
+            box-shadow: inset 0 1px var(--desk-border);
+            font-weight: 500;
+        }
+    }
+}

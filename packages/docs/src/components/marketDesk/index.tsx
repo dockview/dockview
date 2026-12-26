@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-    type DockviewApi,
-    DockviewReact,
-    type DockviewTheme,
-    type IDockviewPanelHeaderProps,
-    themeBase,
-} from 'dockview-react';
+import { type DockviewApi, DockviewReact } from 'dockview-react';
+import { DeskTab, deskTheme } from '../desk/theme';
 import { ChartPanel, DepthPanel } from './chart';
 import { format, MARKETS } from './markets';
 import {
@@ -17,14 +12,8 @@ import {
     TradesPanel,
 } from './panels';
 import { DeskContext, DeskStore, useDesk, useStore } from './store';
+import '../desk/desk.scss';
 import './marketDesk.scss';
-
-const theme: DockviewTheme = {
-    ...themeBase,
-    name: 'market-desk',
-    className: `${themeBase.className} market-desk-theme`,
-    gap: 4,
-};
 
 const components = {
     chart: ChartPanel,
@@ -36,10 +25,6 @@ const components = {
     orders: OrdersPanel,
     balances: BalancesPanel,
 };
-
-function Tab({ api }: IDockviewPanelHeaderProps) {
-    return <div className="desk-tab">{api.title}</div>;
-}
 
 function buildLayout(api: DockviewApi) {
     api.clear();
@@ -154,10 +139,18 @@ function MarketBar({ onReset }: { onReset: () => void }) {
  * The live layout on the landing page: a small trading desk made with the free
  * Dockview package. Shows made-up data until the visitor asks for live prices.
  */
-export default function MarketDesk() {
+export default function MarketDesk({ active }: { active: boolean }) {
     const [store] = React.useState(() => new DeskStore());
     const api = React.useRef<DockviewApi>(null);
     const root = React.useRef<HTMLDivElement>(null);
+
+    // Another layout may be showing in its place.
+    const activeRef = React.useRef(active);
+    const updateRef = React.useRef<() => void>(undefined);
+    React.useEffect(() => {
+        activeRef.current = active;
+        updateRef.current?.();
+    }, [active]);
 
     // Only run while someone can see it and is not dragging, and hold sample prices still for
     // visitors who prefer less motion.
@@ -168,10 +161,13 @@ export default function MarketDesk() {
         const update = () =>
             store.setRunning(
                 visible &&
+                    activeRef.current &&
                     !dragging &&
                     !document.hidden &&
                     (!calm.matches || store.state.source !== 'sample')
             );
+        updateRef.current = update;
+
         // Panels that redraw under the pointer can make the browser lose the
         // drop. The pointer sends no moves during a drag, so the next one also
         // means that it has ended.
@@ -216,16 +212,16 @@ export default function MarketDesk() {
         <DeskContext.Provider value={store}>
             <div
                 ref={root}
-                className="market-desk"
+                className="desk market-desk"
                 role="region"
                 aria-label="Example trading layout. Drag a tab to rearrange it."
             >
                 <MarketBar onReset={() => api.current && buildLayout(api.current)} />
                 <div className="desk-dock">
                     <DockviewReact
-                        theme={theme}
+                        theme={deskTheme}
                         components={components}
-                        defaultTabComponent={Tab}
+                        defaultTabComponent={DeskTab}
                         onReady={(event) => {
                             api.current = event.api;
                             buildLayout(event.api);

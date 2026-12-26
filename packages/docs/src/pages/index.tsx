@@ -319,26 +319,63 @@ function Hero() {
                     </div>
                     <HeroStats />
                 </div>
-                <HeroDesk />
+                <HeroDesks />
             </div>
         </section>
     );
 }
 
-// ─── Live layout ──────────────────────────────────────────────────────────────
+// ─── Live layouts ─────────────────────────────────────────────────────────────
 
-const MarketDesk = React.lazy(() => import('../components/marketDesk'));
+const DESKS = [
+    {
+        id: 'market',
+        label: 'Trading',
+        Desk: React.lazy(() => import('../components/marketDesk')),
+        alt: 'A trading layout built with Dockview. Opens the demo.',
+    },
+    {
+        id: 'sales',
+        label: 'Reporting',
+        Desk: React.lazy(() => import('../components/salesDesk')),
+        alt: 'A sales report built with Dockview. Opens the demo.',
+    },
+];
 
-// Too narrow for a trading desk below this. Matches the media query on
+// Too narrow for these layouts below this. Matches the media query on
 // .hero-desk in index.scss.
 const DESK_MIN_WIDTH = '(min-width: 997px)';
 
+function DeskPicture({ id, alt }: { id: string; alt: string }) {
+    return (
+        <Link to="/demo" className="hero-desk-picture">
+            <ThemedImage
+                alt={alt}
+                sources={{
+                    light: useBaseUrl(`/img/${id}-desk-light.webp`),
+                    dark: useBaseUrl(`/img/${id}-desk-dark.webp`),
+                }}
+                width={1256}
+                height={660}
+            />
+        </Link>
+    );
+}
+
 /**
- * A picture of the trading desk, swapped for the working one once the page has
- * loaded. Phones keep the picture, which links to the demo.
+ * Pictures of the layouts, swapped for working ones once the page has loaded.
+ * Phones keep the pictures, which link to the demo.
  */
-function HeroDesk() {
+function HeroDesks() {
     const [live, setLive] = React.useState(false);
+    const [active, setActive] = React.useState(0);
+    // Opened layouts stay in the page, so that they keep their changes.
+    const [opened, setOpened] = React.useState([0]);
+    const select = (index: number) => {
+        setActive(index);
+        setOpened((from) => (from.includes(index) ? from : [...from, index]));
+    };
+    const { tabs, onKeyDown } = useTabKeys(DESKS.length, active, select);
 
     React.useEffect(() => {
         const wide = window.matchMedia(DESK_MIN_WIDTH);
@@ -358,49 +395,86 @@ function HeroDesk() {
         };
     }, []);
 
-    const picture = (
-        <Link to="/demo" className="hero-desk-picture">
-            <ThemedImage
-                alt="A trading layout built with Dockview. Opens the demo."
-                sources={{
-                    light: useBaseUrl('/img/market-desk-light.webp'),
-                    dark: useBaseUrl('/img/market-desk-dark.webp'),
-                }}
-                width={1256}
-                height={660}
-            />
-        </Link>
-    );
-
     return (
-        <div className="hero-desk">
-            {live ? (
-                <React.Suspense fallback={picture}>
-                    <MarketDesk />
-                </React.Suspense>
-            ) : (
-                picture
-            )}
+        <div className="hero-desks">
+            <div
+                className="hero-desk-tabs"
+                role="tablist"
+                aria-label="Example layouts"
+                onKeyDown={onKeyDown}
+            >
+                {DESKS.map(({ id, label }, i) => (
+                    <button
+                        key={id}
+                        ref={(element) => {
+                            tabs.current[i] = element;
+                        }}
+                        type="button"
+                        role="tab"
+                        id={`hero-tab-${id}`}
+                        aria-selected={i === active}
+                        aria-controls={`hero-desk-${id}`}
+                        tabIndex={i === active ? 0 : -1}
+                        onClick={() => select(i)}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
+            <div className="hero-desk">
+                {DESKS.map(({ id, alt, Desk }, i) => (
+                    <div
+                        key={id}
+                        role="tabpanel"
+                        id={`hero-desk-${id}`}
+                        aria-labelledby={`hero-tab-${id}`}
+                        className={i === active ? undefined : 'hero-desk-away'}
+                    >
+                        {opened.includes(i) &&
+                            (live ? (
+                                <React.Suspense
+                                    fallback={<DeskPicture id={id} alt={alt} />}
+                                >
+                                    <Desk active={i === active} />
+                                </React.Suspense>
+                            ) : (
+                                <DeskPicture id={id} alt={alt} />
+                            ))}
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }
 
-function Quickstart() {
-    const [active, setActive] = React.useState(0);
+/** Arrow keys move between tabs, as the ARIA tabs pattern expects. */
+function useTabKeys(
+    count: number,
+    active: number,
+    select: (index: number) => void
+) {
     const tabs = React.useRef<(HTMLButtonElement | null)[]>([]);
-    const framework = FRAMEWORKS[active];
-
-    // Arrow keys move between tabs, as the ARIA tabs pattern expects.
     const onKeyDown = (event: React.KeyboardEvent) => {
         const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
         if (!step) {
             return;
         }
         event.preventDefault();
-        const next = (active + step + FRAMEWORKS.length) % FRAMEWORKS.length;
-        setActive(next);
+        const next = (active + step + count) % count;
+        select(next);
         tabs.current[next]?.focus();
     };
+    return { tabs, onKeyDown };
+}
+
+function Quickstart() {
+    const [active, setActive] = React.useState(0);
+    const framework = FRAMEWORKS[active];
+    const { tabs, onKeyDown } = useTabKeys(
+        FRAMEWORKS.length,
+        active,
+        setActive
+    );
 
     return (
         <section className="home-section">
