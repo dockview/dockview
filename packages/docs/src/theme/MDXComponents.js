@@ -3,7 +3,7 @@ import React from 'react';
 import MDXComponents from '@theme-original/MDXComponents';
 import { FrameworkSpecific } from '@site/src/components/frameworkSpecific';
 import { CodeRunner } from '../components/ui/codeRunner';
-import { EnterpriseIcon } from '../components/ui/enterprise/enterpriseIcon';
+import { EnterpriseBadge } from '../components/ui/enterprise/enterpriseBadge';
 import {
     BlogFeedback,
     BlogReaction,
@@ -16,7 +16,7 @@ export default {
     // `Highlight` will receive all props that were passed to `<Highlight>` in MDX
     FrameworkSpecific,
     CodeRunner,
-    EnterpriseIcon,
+    EnterpriseBadge,
     BlogFeedback,
     BlogReaction,
 };
