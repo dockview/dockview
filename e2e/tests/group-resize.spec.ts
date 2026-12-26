@@ -84,9 +84,11 @@ test.describe('group resize (main-window sash)', () => {
             const dragged = await setSizeThenDrag(page);
 
             await page.evaluate(() => (window as any).__dv.maximizeGroup('two'));
+            // a group behind a maximise keeps its size, so wait for the
+            // maximise itself rather than for a width of 0
             await expect
-                .poll(() => page.evaluate(() => (window as any).__dv.groupWidth('one')))
-                .toBe(0);
+                .poll(() => page.evaluate(() => (window as any).__dv.isMaximized('two')))
+                .toBe(true);
             await page.evaluate(() =>
                 (window as any).__dv.exitMaximizedGroup()
             );
