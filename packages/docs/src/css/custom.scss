@@ -339,6 +339,7 @@ h3,
 
     .dv-navbar .DocSearch-Button {
         width: 100%;
+        box-sizing: border-box;
     }
 }
 
@@ -456,12 +457,12 @@ div[class^='announcementBar_'] {
 }
 
 .button.button--primary {
-    background: var(--ifm-color-primary);
-    border: none;
+    background: var(--dv-accent-solid);
+    border-color: transparent;
     color: #ffffff;
 
     &:hover {
-        background: var(--ifm-color-primary-dark);
+        background: #164fb8;
         color: #ffffff;
         box-shadow: var(--dv-shadow-md);
     }
