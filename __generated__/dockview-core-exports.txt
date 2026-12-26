@@ -365,6 +365,7 @@ isEdgeGroupEnabled
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
+isInContextMenu
 isNestedControl
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel
