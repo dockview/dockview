@@ -234,7 +234,13 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             this._onDidPeekChange,
             this._onDidHeaderDirectionChange,
             this._onDidVisibilityChange.event((event) => {
-                if (event.isVisible && this._pendingSize) {
+                // a group behind a maximise was sized by the layout all
+                // along, so its request was applied, not held
+                if (
+                    event.isVisible &&
+                    this._pendingSize &&
+                    !this.isBehindMaximizedGroup
+                ) {
                     const pendingSize = this._pendingSize;
                     this._pendingSize = undefined;
                     super.setSize(pendingSize);
@@ -249,16 +255,29 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
                     height: event.height,
                 };
 
-                // A resize the layout reports while the group is visible,
-                // other than the one our own setSize call produces, makes the
-                // pending request stale: a sash drag, a window resize or a
-                // setSize on another group has moved this group since. A
-                // layout pass that reports the same size again is not a
-                // resize, so a request the layout clamped stays pending.
-                if (moved && this.isVisible && !this._isApplyingSize) {
+                // A resize the layout reports while the group is shown in
+                // it, other than the one our own setSize call produces,
+                // makes the pending request stale: a sash drag, a window
+                // resize or a setSize on another group has moved this group
+                // since. A group behind a maximise reports such resizes when
+                // the maximise ends. A layout pass that reports the same size
+                // again is not a resize, so a request the layout clamped
+                // stays pending.
+                if (
+                    moved &&
+                    (this.isVisible || this.isBehindMaximizedGroup) &&
+                    !this._isApplyingSize
+                ) {
                     this._pendingSize = undefined;
                 }
             })
+        );
+    }
+
+    private get isBehindMaximizedGroup(): boolean {
+        return (
+            this._group !== undefined &&
+            this.accessor.isBehindMaximizedGroup(this._group)
         );
     }
 

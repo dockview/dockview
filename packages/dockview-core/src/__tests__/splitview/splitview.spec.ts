@@ -1581,3 +1581,73 @@ describe('splitview', () => {
         ]);
     });
 });
+
+describe('a maximised splitview view', () => {
+    function splitview() {
+        const container = document.createElement('div');
+        const view = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: false,
+        });
+        view.layout(300, 100);
+        const views = [0, 1, 2].map(() => new Testview(0, 1000));
+        for (const v of views) {
+            view.addView(v, Sizing.Distribute);
+        }
+        return {
+            view,
+            views,
+            containers: () => [
+                ...view.element.querySelectorAll<HTMLElement>('.dv-view'),
+            ],
+        };
+    }
+
+    test('covers the splitview while the others keep their sizes', () => {
+        const { view, views, containers } = splitview();
+        const layouts = jest.fn();
+        for (const v of views) {
+            v.onLayoutCalled(layouts);
+        }
+
+        view.setMaximizedView(1);
+
+        expect(view.element.classList).toContain('dv-splitview-maximized');
+        expect(containers()[1].classList).toContain('dv-view-maximized');
+        expect([
+            containers()[1].style.left,
+            containers()[1].style.width,
+        ]).toEqual(['0px', '100%']);
+        expect([0, 1, 2].map((i) => view.getViewSize(i))).toEqual([
+            100, 100, 100,
+        ]);
+        expect(layouts).not.toHaveBeenCalled();
+
+        view.setMaximizedView(undefined);
+
+        expect(view.element.classList).not.toContain('dv-splitview-maximized');
+        expect([
+            containers()[1].style.left,
+            containers()[1].style.width,
+        ]).toEqual(['100px', '100px']);
+        expect(layouts).not.toHaveBeenCalled();
+    });
+
+    test('ends when the maximised view is removed', () => {
+        const { view } = splitview();
+        view.setMaximizedView(1);
+
+        view.removeView(1);
+
+        expect(view.element.classList).not.toContain('dv-splitview-maximized');
+        expect(view.element.querySelector('.dv-view-maximized')).toBeNull();
+    });
+
+    test('throws for an index with no view', () => {
+        const { view } = splitview();
+
+        expect(() => view.setMaximizedView(3)).toThrow(
+            'dockview: no view at index 3'
+        );
+    });
+});
