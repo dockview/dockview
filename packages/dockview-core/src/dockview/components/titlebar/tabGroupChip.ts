@@ -9,6 +9,10 @@ import {
 import { ITabGroupChipRenderer } from '../../framework';
 import { DockviewApi } from '../../../api/component.api';
 import { LongPressDetector } from '../../../dnd/pointer/longPress';
+import {
+    DEFAULT_MESSAGES,
+    DockviewMessages,
+} from '../../accessibilityMessages';
 import { openContextMenuOnKey } from '../contextMenu/contextMenuKey';
 
 /**
@@ -26,6 +30,7 @@ export class TabGroupChip
     private readonly _element: HTMLElement;
     private readonly _label: HTMLSpanElement;
     private _tabGroup: ITabGroup | undefined;
+    private _messages: DockviewMessages = DEFAULT_MESSAGES;
 
     private readonly _onClick = new Emitter<MouseEvent>();
     readonly onClick: Event<MouseEvent> = this._onClick.event;
@@ -44,6 +49,7 @@ export class TabGroupChip
         this._element = document.createElement('div');
         this._element.className = 'dv-tab-group-chip';
         this._element.tabIndex = 0;
+        this._element.setAttribute('role', 'button');
 
         this._label = document.createElement('span');
         this._label.className = 'dv-tab-group-chip-label';
@@ -68,14 +74,31 @@ export class TabGroupChip
             }),
             addDisposableListener(this._element, 'keydown', (event) => {
                 if (!event.defaultPrevented) {
-                    openContextMenuOnKey(this._element, event);
+                    this._onKeyDown(event);
                 }
             })
         );
     }
 
+    private _onKeyDown(event: KeyboardEvent): void {
+        const isActivation = event.key === 'Enter' || event.key === ' ';
+        if (!isActivation || event.target !== this._element) {
+            openContextMenuOnKey(this._element, event);
+            return;
+        }
+        if (event.key === ' ') {
+            // It would scroll the page.
+            event.preventDefault();
+        }
+        if (!event.repeat) {
+            // A real click, so an app that handles or vetoes clicks sees it.
+            this._element.click();
+        }
+    }
+
     init(params: { tabGroup: ITabGroup; api: DockviewApi }): void {
         this._tabGroup = params.tabGroup;
+        this._messages = params.api.messages ?? DEFAULT_MESSAGES;
         this.updateColor(params.tabGroup.color);
         this.updateLabel(params.tabGroup.label);
         this.updateCollapsed(params.tabGroup.collapsed);
@@ -115,9 +138,16 @@ export class TabGroupChip
     private updateLabel(label: string): void {
         this._label.textContent = label;
         toggleClass(this._label, 'dv-tab-group-chip-label--empty', !label);
+        this._element.setAttribute(
+            'aria-label',
+            label
+                ? this._messages.tabGroup(label)
+                : this._messages.tabGroupUnnamed()
+        );
     }
 
     private updateCollapsed(collapsed: boolean): void {
         toggleClass(this._element, 'dv-tab-group-chip--collapsed', collapsed);
+        this._element.setAttribute('aria-expanded', String(!collapsed));
     }
 }

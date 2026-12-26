@@ -410,6 +410,11 @@ Read `tabGroup.componentParams` inside `init` / `update` to access free-form
 data attached to the group, and listen on `tabGroup.onDidChange` to re-render
 when the value mutates.
 
+A custom chip replaces the default one's accessibility too. Give its element
+`role="button"`, `tabindex="0"`, an accessible name and `aria-expanded`, and call
+`tabGroup.toggle()` on a click and on `Enter` and `Space`. A `contextmenu` event
+on the element opens the chip's context menu.
+
 <FrameworkSpecific framework="JavaScript">
 ```ts
 class MyChipRenderer {

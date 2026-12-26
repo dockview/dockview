@@ -29,7 +29,11 @@ export interface DockviewMessages {
     /** Heading of the pinned tabs in the tab overflow list. */
     pinnedTabs(): string;
 
-    // --- tab group menu ---
+    // --- tab groups ---
+    /** Accessible name for the chip that collapses and expands a tab group. */
+    tabGroup(label: string): string;
+    /** Accessible name for the chip of a tab group with no label. */
+    tabGroupUnnamed(): string;
     /** Accessible name for the text field that renames a tab group. */
     renameTabGroup(): string;
     /** Accessible name for the set of colours a tab group can take. */
@@ -83,6 +87,8 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     pinnedTab: () => `Pinned`,
     pinnedTabs: () => `Pinned`,
 
+    tabGroup: (label) => `${label} tab group`,
+    tabGroupUnnamed: () => `Tab group`,
     renameTabGroup: () => `Tab group name`,
     tabGroupColor: () => `Tab group color`,
 

@@ -745,6 +745,13 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     background-color: var(--dv-tab-group-color);
     color: white;
 
+    // Offset, because the ring can be the colour of the chip.
+    &:focus-visible {
+        outline: #{dv.ref('focus-ring-width')} solid
+            #{dv.ref('focus-ring-color')};
+        outline-offset: 2px;
+    }
+
     &.dv-tab-group-chip--accent-off {
         background-color: transparent;
         color: inherit;

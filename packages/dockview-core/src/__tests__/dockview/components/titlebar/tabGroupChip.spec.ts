@@ -1,3 +1,4 @@
+import { resolveMessages } from '../../../../dockview/accessibilityMessages';
 import { fireEvent } from '@testing-library/dom';
 import { TabGroupChip } from '../../../../dockview/components/titlebar/tabGroupChip';
 import { TabGroup } from '../../../../dockview/tabGroup';
@@ -205,6 +206,43 @@ describe('TabGroupChip', () => {
 
         fireEvent.click(chip.element);
         expect(tabGroup.collapsed).toBe(false);
+    });
+
+    test('is a button named after the tab group, with its expanded state', () => {
+        const chip = new TabGroupChip(createPalette());
+        const tabGroup = new TabGroup('tg-1', { label: 'Test', color: 'grey' });
+        chip.init({
+            tabGroup,
+            api: fromPartial<DockviewApi>({
+                messages: resolveMessages({
+                    tabGroup: (label) => `Groupe ${label}`,
+                    tabGroupUnnamed: () => 'Groupe',
+                }),
+            }),
+        });
+        const attribute = (name: string) => chip.element.getAttribute(name);
+
+        expect(attribute('role')).toBe('button');
+        expect(attribute('aria-label')).toBe('Groupe Test');
+        expect(attribute('aria-expanded')).toBe('true');
+
+        tabGroup.collapse();
+        expect(attribute('aria-expanded')).toBe('false');
+        tabGroup.setLabel('');
+        expect(attribute('aria-label')).toBe('Groupe');
+    });
+
+    test.each(['Enter', ' '])('%p toggles it once per press', (key) => {
+        const chip = new TabGroupChip(createPalette());
+        const tabGroup = new TabGroup('tg-1', { label: 'Test', color: 'grey' });
+        chip.init({ tabGroup, api: fromPartial<DockviewApi>({}) });
+
+        // only Space has a default to prevent: it scrolls
+        expect(fireEvent.keyDown(chip.element, { key })).toBe(key !== ' ');
+        expect(tabGroup.collapsed).toBe(true);
+
+        fireEvent.keyDown(chip.element, { key, repeat: true });
+        expect(tabGroup.collapsed).toBe(true);
     });
 
     test('fires onContextMenu event on right-click', () => {

@@ -807,6 +807,28 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'tab group chip keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group, tabGroup } = tabGroupScene();
+            const chip = present(
+                group.element.querySelector<HTMLElement>('.dv-tab-group-chip')
+            );
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(chip, { key: 'Enter' }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(chip), { key: 'Enter' }),
+                acted: () => tabGroup.collapsed,
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'tab group chip Shift+F10 menu',
         event: 'keydown',
         setup(): Scene {
@@ -1994,7 +2016,7 @@ const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabGroupChip.ts': {
         click: ['tab group chip click'],
         contextmenu: ['tab group chip context menu'],
-        keydown: ['tab group chip Shift+F10 menu'],
+        keydown: [['tab group chip keys', 'tab group chip Shift+F10 menu']],
         'new LongPressDetector(': ['tab group chip touch long-press menu'],
     },
     'dockview/components/titlebar/tabGroups.ts': {

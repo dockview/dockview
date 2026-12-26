@@ -170,6 +170,22 @@ test.describe('context menu keyboard', () => {
         await expect(chip).toHaveText('Notes');
     });
 
+    test('Enter and Space collapse and expand the tab group from its chip', async ({
+        page,
+    }) => {
+        await open(page);
+        const chip = page.getByRole('button', { name: 'Drafts tab group' });
+        await chip.focus();
+        for (const [key, expanded] of [
+            ['Enter', 'false'],
+            ['Space', 'true'],
+        ]) {
+            await page.keyboard.press(key);
+            await expect(chip).toHaveAttribute('aria-expanded', expanded);
+            await expect(chip).toBeFocused();
+        }
+    });
+
     test('works in a popout window', async ({ page, context }) => {
         await open(page);
         const [popout] = await Promise.all([

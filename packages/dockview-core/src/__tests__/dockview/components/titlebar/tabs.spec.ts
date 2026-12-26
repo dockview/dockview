@@ -31,6 +31,7 @@ function createMockPanel(id: string): IDockviewPanel {
 
 function createTabsForDropTest() {
     const accessor = fromPartial<DockviewComponent>({
+        api: {},
         id: 'test-accessor-id',
         options: {}, // theme?.tabAnimation: undefined = default (no smooth animation)
         onDidOptionsChange: jest.fn().mockReturnValue({ dispose: jest.fn() }),
@@ -218,6 +219,7 @@ describe('tabs', () => {
 
         function makeAccessor(): DockviewComponent {
             return fromPartial<DockviewComponent>({
+                api: {},
                 options: {},
                 doSetGroupActive: jest.fn(),
                 onDidOptionsChange: jest
@@ -379,6 +381,7 @@ describe('tabs', () => {
          */
         test('dragover on tab strip calls preventDefault, enabling drop on empty space', () => {
             const accessor = fromPartial<DockviewComponent>({
+                api: {},
                 id: 'test-accessor-id',
                 options: {
                     theme: {
@@ -458,6 +461,7 @@ describe('tabs', () => {
         });
         test('dropping the source tab back at its own slot fires no drop', () => {
             const accessor = fromPartial<DockviewComponent>({
+                api: {},
                 id: 'test-accessor-id',
                 options: {
                     theme: {
@@ -1319,6 +1323,7 @@ describe('tabs', () => {
     describe('overflow re-evaluation on tab list changes', () => {
         function createOverflowTabs() {
             const accessor = fromPartial<DockviewComponent>({
+                api: {},
                 id: 'test-accessor-id',
                 options: {},
                 onDidOptionsChange: jest

@@ -27,7 +27,9 @@ describe('accessibilityMessages', () => {
             expect(DEFAULT_MESSAGES.pinnedTabs()).toBe('Pinned');
         });
 
-        test('tab group menu labels', () => {
+        test('tab group labels', () => {
+            expect(DEFAULT_MESSAGES.tabGroup('Docs')).toBe('Docs tab group');
+            expect(DEFAULT_MESSAGES.tabGroupUnnamed()).toBe('Tab group');
             expect(DEFAULT_MESSAGES.renameTabGroup()).toBe('Tab group name');
             expect(DEFAULT_MESSAGES.tabGroupColor()).toBe('Tab group color');
         });

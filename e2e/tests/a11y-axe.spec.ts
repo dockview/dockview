@@ -18,7 +18,7 @@ const FLOATING_GROUP = [
     'aria-allowed-attr .dv-resize-container',
     'aria-valid-attr-value .dv-resize-container',
 ];
-// The tab group chip, which has no role, inside the tablist.
+// The tab group chip, a button inside the tablist.
 const CHIP = ['aria-required-children .dv-tabs-container'];
 const LAYOUT = [...FLOATING_GROUP, ...CHIP];
 
