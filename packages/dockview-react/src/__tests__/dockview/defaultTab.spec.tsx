@@ -39,6 +39,33 @@ describe('defaultTab', () => {
         expect(element.querySelector('.dv-default-tab-action')).toBeTruthy();
     });
 
+    test('that the close button is for the pointer only', () => {
+        const api = fromPartial<DockviewPanelApi>({
+            onDidTitleChange: jest
+                .fn()
+                .mockImplementation(() => Disposable.NONE),
+            onDidChangePinned: jest
+                .fn()
+                .mockImplementation(() => Disposable.NONE),
+        });
+
+        render(
+            <DockviewDefaultTab
+                tabLocation="header"
+                api={api}
+                containerApi={fromPartial<DockviewApi>({})}
+                params={{}}
+            />
+        );
+
+        expect(screen.queryByRole('button', { hidden: true })).toBeNull();
+        const action = screen
+            .getByTestId('dockview-dv-default-tab')
+            .querySelector('.dv-default-tab-action')!;
+        expect(action.getAttribute('aria-hidden')).toBe('true');
+        expect(action.hasAttribute('tabindex')).toBe(false);
+    });
+
     test('that title is displayed', async () => {
         const api = fromPartial<DockviewPanelApi>({
             title: 'test_title',

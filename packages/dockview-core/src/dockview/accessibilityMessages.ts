@@ -20,9 +20,9 @@ export interface DockviewMessages {
     groupPoppedOut(title: string): string;
 
     // --- tab affordances ---
-    /** Accessible name for a tab's close button, qualified with the panel title. */
+    /** @deprecated Not used: the default tab's close button has no accessible name. */
     closeTab(title: string): string;
-    /** Accessible name for a tab's close button when the panel has no title. */
+    /** @deprecated Not used: the default tab's close button has no accessible name. */
     closeTabPlain(): string;
 
     // --- tab group menu ---

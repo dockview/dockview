@@ -98,6 +98,21 @@ and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
 middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
 the `auxclick` event.
 
+## The tab close button is hidden from assistive technology
+
+A button inside a `role="tab"` does not reach a screen reader, and in React it
+was also an extra `Tab` stop on every tab. In v9 the default tab's close button
+is an `aria-hidden` element for the pointer only. Keyboard and screen reader
+users close the focused tab with Delete, or with Close in a
+[context menu](/docs/core/panels/contextMenus) if you provide one. If you turn
+off the close keys with `tabCloseGestures`, give them another way to close a tab.
+
+- In React, `.dv-default-tab-action` is a `<div>` instead of a `<button>`. Tests
+  that find it with `getByRole('button', { name: 'Close tab' })` need the
+  class name instead, or can press Delete on the tab.
+- The `closeTab` and `closeTabPlain` messages are no longer used and are
+  deprecated.
+
 ## Double-clicking a sash
 
 Double-clicking a sash now evens out the two views beside it, and

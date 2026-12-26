@@ -859,7 +859,8 @@ export function isNestedControl(
         return false;
     }
     const control = target.closest(
-        'button, a[href], input, select, textarea, [role="button"]'
+        // The last is the default tab's close control, which has no role.
+        'button, a[href], input, select, textarea, [role="button"], .dv-default-tab-action'
     );
     if (!control || control === container || !container.contains(control)) {
         return false;

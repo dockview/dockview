@@ -2,18 +2,12 @@ import { CompositeDisposable } from '../../../lifecycle';
 import { ITabRenderer, GroupPanelPartInitParameters } from '../../types';
 import { addDisposableListener } from '../../../events';
 import { createCloseButton } from '../../../svg';
-import {
-    DEFAULT_MESSAGES,
-    DockviewMessages,
-} from '../../accessibilityMessages';
 
 export class DefaultTab extends CompositeDisposable implements ITabRenderer {
     private readonly _element: HTMLElement;
     private readonly _content: HTMLElement;
     private readonly action: HTMLElement;
     private _title: string | undefined;
-    /** English defaults until `init` supplies the app's resolved catalog. */
-    private _messages: DockviewMessages = DEFAULT_MESSAGES;
 
     get element(): HTMLElement {
         return this._element;
@@ -30,18 +24,11 @@ export class DefaultTab extends CompositeDisposable implements ITabRenderer {
 
         this.action = document.createElement('div');
         this.action.className = 'dv-default-tab-action';
-        // Expose the close affordance to assistive technology: a named button
-        // role so screen readers announce it, with the decorative glyph hidden.
-        // `tabindex=-1` keeps it out of the sequential tab order (the tab strip's
-        // roving tabindex owns that, and keyboard users close via its Delete
-        // binding) while still making it programmatically focusable, so the
-        // button role is honest and AT can activate it (a synthesized click,
-        // handled below).
-        this.action.setAttribute('role', 'button');
-        this.action.setAttribute('tabindex', '-1');
-        const closeIcon = createCloseButton();
-        closeIcon.setAttribute('aria-hidden', 'true');
-        this.action.appendChild(closeIcon);
+        // For the pointer only. A tab's children are presentational, so
+        // assistive technology never reaches a button in one: Delete on the
+        // focused tab closes it, as does Close in a context menu.
+        this.action.setAttribute('aria-hidden', 'true');
+        this.action.appendChild(createCloseButton());
 
         this._element.appendChild(this._content);
         this._element.appendChild(this.action);
@@ -51,8 +38,6 @@ export class DefaultTab extends CompositeDisposable implements ITabRenderer {
 
     init(params: GroupPanelPartInitParameters): void {
         this._title = params.title;
-        // Localise the close-button name via the app's resolved catalog.
-        this._messages = params.containerApi.messages ?? DEFAULT_MESSAGES;
 
         this.addDisposables(
             params.api.onDidTitleChange((event) => {
@@ -79,13 +64,5 @@ export class DefaultTab extends CompositeDisposable implements ITabRenderer {
         if (this._content.textContent !== this._title) {
             this._content.textContent = this._title ?? '';
         }
-        // Qualify the close button with the panel title when available so the
-        // announced name disambiguates it from sibling tabs' close buttons.
-        this.action.setAttribute(
-            'aria-label',
-            this._title
-                ? this._messages.closeTab(this._title)
-                : this._messages.closeTabPlain()
-        );
     }
 }

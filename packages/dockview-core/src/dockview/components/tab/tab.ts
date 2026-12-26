@@ -90,8 +90,8 @@ export class Tab extends CompositeDisposable {
         this._element.setAttribute('aria-selected', 'false');
         // Give the tab an explicit accessible name (the panel title) so its
         // WAI-ARIA name isn't computed from its subtree. Otherwise it would
-        // swallow the close button's "Close {title}" label, and the tabpanel
-        // (which is `aria-labelledby` this tab) would inherit that clutter.
+        // swallow whatever a custom tab holds, and the tabpanel (which is
+        // `aria-labelledby` this tab) would inherit that clutter.
         // Kept in sync with `onDidTitleChange` below.
         this._element.setAttribute(
             'aria-label',

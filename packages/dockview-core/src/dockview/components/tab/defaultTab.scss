@@ -30,8 +30,8 @@
     flex-shrink: 0;
 
     // Keyboard-only focus ring: :focus-visible suppresses it on mouse click,
-    // :has(:focus-visible) keeps it when a child (e.g. the close button) is
-    // keyboard-focused, the descendant case the old :focus-within covered.
+    // :has(:focus-visible) keeps it when a control in a custom tab is
+    // keyboard-focused.
     // An inset outline, not a pseudo-element, so it follows the corner radius
     // and leaves ::before/::after free for dividers and shoulders.
     &:focus-visible,
@@ -95,9 +95,8 @@
             align-items: center;
             justify-content: center;
             box-sizing: border-box;
-            // Reset native <button> defaults: the React renderer emits a
-            // <button> here (for keyboard/AT accessibility) while the vanilla
-            // renderer emits a <div>; these keep both looking identical.
+            // Reset native <button> defaults, for a custom tab that puts this
+            // class on one.
             border: none;
             background: none;
             color: inherit;

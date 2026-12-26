@@ -102,15 +102,16 @@ export const DockviewDefaultTab: React.FunctionComponent<
             )}
             <span className="dv-default-tab-content">{title}</span>
             {!hideClose && (
-                <button
-                    type="button"
+                // For the pointer only: a tab's children are presentational,
+                // and Delete on the focused tab closes it.
+                <div
                     className="dv-default-tab-action"
-                    aria-label="Close tab"
+                    aria-hidden="true"
                     onPointerDown={onBtnPointerDown}
                     onClick={onClose}
                 >
                     <CloseButton />
-                </button>
+                </div>
             )}
         </div>
     );

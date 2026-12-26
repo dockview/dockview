@@ -4,7 +4,6 @@ import { DefaultTab } from '../../../../dockview/components/tab/defaultTab';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { Emitter } from '../../../../events';
 import { fireEvent } from '@testing-library/dom';
-import { resolveMessages } from '../../../../dockview/accessibilityMessages';
 
 describe('defaultTab', () => {
     test('that title updates', () => {
@@ -115,68 +114,14 @@ describe('defaultTab', () => {
         expect(api.close).not.toHaveBeenCalled();
     });
 
-    test('that close button exposes an accessible name and hides the glyph', () => {
+    test('the close button is for the pointer only', () => {
         const cut = new DefaultTab();
+        const action = cut.element.querySelector('.dv-default-tab-action')!;
 
-        const onDidTitleChange = new Emitter<TitleEvent>();
-        const api = fromPartial<DockviewPanelApi>({
-            onDidTitleChange: onDidTitleChange.event,
-            close: jest.fn(),
-        });
-        const containerApi = fromPartial<DockviewApi>({});
-
-        const action = cut.element.querySelector(
-            '.dv-default-tab-action'
-        ) as HTMLElement;
-
-        // role is set at construction, before init
-        expect(action.getAttribute('role')).toBe('button');
-        // focusable programmatically / by AT, but kept out of the sequential
-        // tab order (the strip's roving tabindex owns that)
-        expect(action.getAttribute('tabindex')).toBe('-1');
-        // a plain accessible name before a title is known
-        expect(action.getAttribute('aria-label')).toBe('Close');
-        // the decorative glyph is hidden from assistive technology
-        expect(action.querySelector('svg')!.getAttribute('aria-hidden')).toBe(
-            'true'
-        );
-
-        cut.init({
-            api,
-            containerApi,
-            params: {},
-            title: 'title_abc',
-        });
-
-        // the accessible name is qualified with the panel title
-        expect(action.getAttribute('aria-label')).toBe('Close title_abc');
-
-        onDidTitleChange.fire({ title: 'title_def' });
-        expect(action.getAttribute('aria-label')).toBe('Close title_def');
-    });
-
-    test('that the close button name is localised via the messages catalog', () => {
-        const cut = new DefaultTab();
-
-        const api = fromPartial<DockviewPanelApi>({
-            onDidTitleChange: new Emitter<TitleEvent>().event,
-            close: jest.fn(),
-        });
-        // The app's resolved catalog is exposed on containerApi.messages; the
-        // tab must read its close-button name from there, not a hardcoded string.
-        const containerApi = fromPartial<DockviewApi>({
-            messages: resolveMessages({
-                closeTab: (title) => `Dismiss ${title}`,
-                closeTabPlain: () => 'Dismiss',
-            }),
-        });
-
-        const action = cut.element.querySelector(
-            '.dv-default-tab-action'
-        ) as HTMLElement;
-
-        cut.init({ api, containerApi, params: {}, title: 'report' });
-        expect(action.getAttribute('aria-label')).toBe('Dismiss report');
+        expect(action.getAttribute('aria-hidden')).toBe('true');
+        // nothing focusable may be in an `aria-hidden` element
+        expect(action.hasAttribute('tabindex')).toBe(false);
+        expect(action.hasAttribute('role')).toBe(false);
     });
 
     test('that close button is visible by default', () => {

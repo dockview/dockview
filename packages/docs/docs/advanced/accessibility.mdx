@@ -22,16 +22,18 @@ technology can describe the layout:
 - The tab strip is a `role="tablist"` (with `aria-orientation`), each tab a
   `role="tab"` carrying `aria-selected` and `aria-controls`. Each tab has an explicit
   accessible name set from its panel title (falling back to the panel id), kept in
-  sync with `setTitle`, so a screen reader reads the title cleanly rather than
-  absorbing the close button's label.
+  sync with `setTitle`, so a screen reader reads only the title, whatever a custom tab
+  holds.
 - Panel content is a `role="tabpanel"` labelled by its tab (`aria-labelledby`).
 - Each group is a `role="region"` labelled by its active panel's title.
 - A floating group is a non-modal `role="dialog"` named from its active panel,
   so the grid behind it stays reachable.
 - A context menu is a `role="menu"` of `role="menuitem"` entries, and the tab group
   colours in it are `role="menuitemradio"` with `aria-checked`.
-- Close buttons expose an accessible name that includes the panel title (e.g.
-  "Close Orders").
+- A tab's close button is for the pointer only and is hidden from assistive
+  technology, which does not see buttons inside a `role="tab"`. `Delete` closes
+  the focused tab. See
+  [closing tabs with keys](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
 
 These roles are reactive: activating a tab, floating a group or calling
 `setTitle` updates the relevant attributes.
@@ -66,8 +68,8 @@ const options = {
 Keyboard focus is drawn with a `:focus-visible` outline, so the focus ring
 appears when you tab to a control but is suppressed on plain mouse clicks. It is
 themeable through the theme's CSS custom properties, and honours `:has(:focus-visible)`
-so the ring still shows when a child control (such as a tab's close button) is
-focused by keyboard.
+so the ring still shows when a control inside a custom tab is focused by
+keyboard.
 
 ## Screen-reader announcements
 

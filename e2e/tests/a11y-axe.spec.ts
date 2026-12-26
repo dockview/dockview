@@ -18,11 +18,9 @@ const FLOATING_GROUP = [
     'aria-allowed-attr .dv-resize-container',
     'aria-valid-attr-value .dv-resize-container',
 ];
-// The close control inside each tab.
-const TAB = ['nested-interactive .dv-tab'];
 // The tab group chip, which has no role, inside the tablist.
 const CHIP = ['aria-required-children .dv-tabs-container'];
-const LAYOUT = [...FLOATING_GROUP, ...TAB, ...CHIP];
+const LAYOUT = [...FLOATING_GROUP, ...CHIP];
 
 /**
  * What each state is known to break, in both themes, as the axe rule and the
@@ -42,7 +40,7 @@ const KNOWN_VIOLATIONS = {
     ],
     'advanced overflow open': LAYOUT,
     'floating group focused': LAYOUT,
-    'popout window': TAB,
+    'popout window': [],
     'free: at rest': LAYOUT,
     'free: overflow list open': LAYOUT,
 } satisfies Record<string, string[]>;

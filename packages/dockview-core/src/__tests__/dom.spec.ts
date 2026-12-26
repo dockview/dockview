@@ -553,6 +553,15 @@ describe('isNestedControl', () => {
         ).toBe(false);
     });
 
+    test("the default tab's close control, which has no role, is nested", () => {
+        const container = tab(
+            '<div><span>Title</span><div class="dv-default-tab-action"><svg></svg></div></div>'
+        );
+        expect(isNestedControl(container.querySelector('svg'), container)).toBe(
+            true
+        );
+    });
+
     test('a button beside bare text is nested', () => {
         const container = tab('<div>Title <button></button></div>');
         expect(
