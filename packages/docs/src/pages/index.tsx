@@ -172,16 +172,29 @@ api.addPanel({
 // straight at the release notes rather than the /whats-new index so the pill
 // lands on the actual content in one click.
 const LATEST_VERSION = 'v9.0';
+// Short enough to fit beside the version on a phone.
+const LATEST_SUMMARY = 'Lazy rendering, new themes';
 const LATEST_RELEASE_NOTES = '/docs/releases/whats-new/whats-new-v9';
 
 function HeroRelease() {
     return (
         <Link to={LATEST_RELEASE_NOTES} className="hero-release">
-            <span className="hero-release-chip">{LATEST_VERSION}</span>
-            <span>What's new</span>
-            <span className="hero-release-arrow" aria-hidden="true">
-                →
-            </span>
+            <span className="hero-release-chip">New in {LATEST_VERSION}</span>
+            <span className="hero-release-text">{LATEST_SUMMARY}</span>
+            <svg
+                className="hero-release-arrow"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M9 6l6 6-6 6" />
+            </svg>
         </Link>
     );
 }
@@ -283,14 +296,23 @@ function Hero() {
                         drop, floating panels and popout windows. Touch and
                         mobile ready.
                     </p>
-                    <div className="hero-actions">
+                    <div className="hero-actions hero-actions--main">
                         <Link
                             to="/docs/overview/quickstart"
                             className="button button--primary"
                         >
                             Get started
                         </Link>
-                        <Link to="/demo" className="button button--secondary">
+                        <Link to="/demo" className="button hero-demo">
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                aria-hidden="true"
+                            >
+                                <path d="M8 5v14l11-7z" />
+                            </svg>
                             Live demo
                         </Link>
                     </div>

@@ -21,18 +21,20 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 13px 4px 4px;
+    max-width: 100%;
+    padding: 4px 10px 4px 4px;
+    border: 1px solid var(--dv-border-strong);
     border-radius: 999px;
-    // Borderless and shadowless, so it reads as a notice and not a button.
-    background: var(--dv-accent-soft);
-    color: var(--ifm-color-content-secondary);
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: color 0.15s;
+    background: var(--ifm-background-color);
+    color: var(--ifm-font-color-base);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.5;
+    transition: border-color 0.15s;
 
     &:hover {
-        color: var(--ifm-color-content);
+        border-color: var(--ifm-color-primary);
+        color: var(--ifm-font-color-base);
         text-decoration: none;
 
         .hero-release-arrow {
@@ -47,15 +49,25 @@
 }
 
 .hero-release-chip {
-    padding: 2px 9px;
+    flex: none;
+    padding: 2px 10px;
     border-radius: 999px;
-    background: var(--dv-accent-solid);
-    color: #fff;
-    font-size: 0.7rem;
-    font-weight: 700;
+    background: var(--dv-accent-soft);
+    color: var(--dv-accent-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.hero-release-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .hero-release-arrow {
+    flex: none;
+    margin-left: -3px;
+    color: var(--ifm-color-content-secondary);
     transition: transform 0.15s ease;
 }
 
@@ -191,6 +203,37 @@
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+}
+
+.hero-actions--main {
+    justify-content: center;
+    margin: 4px 0;
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 44px;
+        padding: 0 22px;
+        border-radius: 10px;
+        font-size: 0.95rem;
+    }
+}
+
+.hero-demo {
+    --ifm-button-background-color: var(--ifm-background-color);
+    --ifm-button-border-color: var(--dv-border-strong);
+    color: var(--ifm-heading-color);
+
+    svg {
+        margin-left: -4px;
+        color: var(--dv-accent-text);
+    }
+
+    &:hover {
+        --ifm-button-border-color: var(--ifm-color-primary);
+        color: var(--ifm-heading-color);
+    }
 }
 
 .hero-gif {
