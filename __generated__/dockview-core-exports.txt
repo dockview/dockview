@@ -236,6 +236,7 @@ OVERFLOW_WRAP_TABS_CAPPED_CLASS
 OVERFLOW_WRAP_TABS_CLASS
 OVERFLOW_WRAP_TABS_VERTICAL_TAB_HEIGHT_VARIABLE
 Orientation
+OverflowListbox
 PROPERTY_KEYS_DOCKVIEW
 PROPERTY_KEYS_GRIDVIEW
 PROPERTY_KEYS_PANEVIEW
@@ -365,7 +366,7 @@ isEdgeGroupEnabled
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
-isInContextMenu
+isInPopover
 isNestedControl
 isPanelOptionsWithGroup
 isPanelOptionsWithPanel

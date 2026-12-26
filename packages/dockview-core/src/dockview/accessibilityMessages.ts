@@ -29,6 +29,12 @@ export interface DockviewMessages {
     /** Heading of the pinned tabs in the tab overflow list. */
     pinnedTabs(): string;
 
+    // --- tab overflow ---
+    /** Accessible name for the button that lists the tabs with no room in the header. */
+    overflowTabs(count: number): string;
+    /** Accessible name for the list that button opens. */
+    overflowTabsList(): string;
+
     // --- tab groups ---
     /** Accessible name for the chip that collapses and expands a tab group. */
     tabGroup(label: string): string;
@@ -87,6 +93,9 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     pinnedTab: () => `Pinned`,
     pinnedTabs: () => `Pinned`,
 
+    overflowTabs: (count) =>
+        count === 1 ? `1 more tab` : `${count} more tabs`,
+    overflowTabsList: () => `More tabs`,
     tabGroup: (label) => `${label} tab group`,
     tabGroupUnnamed: () => `Tab group`,
     renameTabGroup: () => `Tab group name`,

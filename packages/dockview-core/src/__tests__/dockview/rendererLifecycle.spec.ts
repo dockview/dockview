@@ -313,8 +313,12 @@ describe('renderer lifecycle', () => {
                 expect(tracker.alive('tab')).toBe(3);
             }
 
-            // reopening replaces the open dropdown's rows
+            // a second click closes the open dropdown
             fireEvent.click(root);
+            fireEvent.click(root);
+            expect(tracker.alive('tab')).toBe(3);
+
+            // left open, its rows go with the dock
             fireEvent.click(root);
             expect(tracker.alive('tab')).toBe(5);
 

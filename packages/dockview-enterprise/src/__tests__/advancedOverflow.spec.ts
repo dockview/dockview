@@ -42,7 +42,6 @@ function makeFakeContext(activateSpy?: (id: string) => void) {
     const liveRows = new Set<HTMLElement>();
     const opened: { body?: HTMLElement } = {};
     const closed = { count: 0 };
-    const focused = { count: 0 };
     const context = {
         buildRow: (panelId: string) => {
             const element = document.createElement('div');
@@ -74,11 +73,9 @@ function makeFakeContext(activateSpy?: (id: string) => void) {
             closed.count++;
             opened.body?.remove();
         },
-        focusTrigger: () => {
-            focused.count++;
-        },
+        listLabel: 'More tabs',
     };
-    return { context, opened, closed, focused, liveRows };
+    return { context, opened, closed, liveRows };
 }
 
 function makeParams(
@@ -457,11 +454,10 @@ describe('OverflowListView: search filtering + keyboard', () => {
         view.dispose();
     });
 
-    test('Escape closes the popover and restores focus to the chevron', () => {
-        const { view, opened, closed, focused } = setup();
+    test('Escape closes the popover', () => {
+        const { view, opened, closed } = setup();
         fireEvent.keyDown(opened.body!, { key: 'Escape' });
         expect(closed.count).toBe(1);
-        expect(focused.count).toBe(1);
         view.dispose();
     });
 });

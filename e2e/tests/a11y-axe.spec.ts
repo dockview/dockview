@@ -33,11 +33,7 @@ const KNOWN_VIOLATIONS = {
     'tab menu open': LAYOUT,
     // The rename input, inside a `role="menu"`.
     'chip menu open': [...LAYOUT, 'aria-required-children .dv-context-menu'],
-    'overflow list open': [
-        ...LAYOUT,
-        'aria-input-field-name .dv-tabs-overflow-list',
-        'color-contrast .dv-default-tab-content',
-    ],
+    'overflow list open': LAYOUT,
     'advanced overflow open': LAYOUT,
     'floating group focused': LAYOUT,
     'popout window': [],

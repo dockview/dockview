@@ -4,15 +4,6 @@ import { PopupService } from '../popupService';
 import { tidySeparators } from './contextMenuItems';
 import { attachMenuKeyboard } from './contextMenuKeyboard';
 
-const CONTEXT_MENU_CLASS = 'dv-context-menu';
-
-/** Whether `node` is in an open context menu, which keeps its own keys. */
-export function isInContextMenu(node: Node): boolean {
-    // Not `instanceof`: a popout's nodes come from another window.
-    const element = node as Partial<Element>;
-    return !!element.closest?.(`.${CONTEXT_MENU_CLASS}`);
-}
-
 function isCoarsePrimaryInput(): boolean {
     if (globalThis.window === undefined || !globalThis.matchMedia) {
         return false;
@@ -41,7 +32,7 @@ export class ContextMenu implements IDisposable {
     readonly close = (): void => this._popupService.close();
 
     constructor(private readonly _popupService: PopupService) {
-        this._element.className = CONTEXT_MENU_CLASS;
+        this._element.className = 'dv-context-menu';
         this._element.setAttribute('role', 'menu');
         // A click on its padding or a separator keeps focus in the menu.
         this._element.tabIndex = -1;

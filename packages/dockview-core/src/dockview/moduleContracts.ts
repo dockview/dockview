@@ -765,12 +765,12 @@ export interface IAdvancedOverflowRenderContext {
     /** The overflow tab-group id a panel belongs to, or `undefined`. Used to
      *  interleave group headers against the filtered set (same rule as free). */
     overflowGroupIdForPanel(panelId: string): string | undefined;
-    /** Open `body` in the group's window-bound popover at the chevron anchor. */
+    /** Open `body` in the group's window-bound popover at the overflow button. */
     open(body: HTMLElement): void;
-    /** Close the popover. */
+    /** Close the popover. Focus in it goes back to the overflow button. */
     close(): void;
-    /** Restore focus to the chevron trigger (Esc). */
-    focusTrigger(): void;
+    /** Accessible name for the list. */
+    readonly listLabel: string;
 }
 
 /** The argument to {@link IAdvancedOverflowService.renderOverflow}. */

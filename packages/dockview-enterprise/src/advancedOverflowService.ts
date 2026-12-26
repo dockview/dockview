@@ -4,6 +4,8 @@ import {
     DockviewGroupPanel,
     DockviewOverflowOptions,
     DockviewActivePanelChangeEvent,
+    IOverflowRow,
+    OverflowListbox,
     AdvancedOverflowRenderParams,
     IAdvancedOverflowHost,
     IAdvancedOverflowService,
@@ -18,7 +20,6 @@ const CONTAINER_CLASS = 'dv-tabs-overflow-container';
 const ADVANCED_CLASS = 'dv-tabs-overflow-advanced';
 const SEARCH_CLASS = 'dv-tabs-overflow-search';
 const LIST_CLASS = 'dv-tabs-overflow-list';
-const OPTION_FOCUSED_CLASS = 'dv-tabs-overflow-option--focused';
 
 interface ResolvedSearch {
     readonly enabled: boolean;
@@ -58,16 +59,15 @@ export function matchesQuery(title: string, query: string): boolean {
 
 /**
  * One popover's worth of advanced overflow UI: a focused search input, a
- * `role="listbox"` of filtered / MRU-ordered rows (each row reusing the core
- * `buildRow` so its DOM + behaviour match the free dropdown), and a keyboard
- * controller. Constructed per popover-open and disposed on close.
+ * list of filtered / MRU-ordered rows. The rows (`buildRow`) and the list's
+ * semantics and keys (`OverflowListbox`) are core's, as in the free dropdown.
+ * Constructed per popover-open and disposed on close.
  */
 export class OverflowListView extends CompositeDisposable {
     private readonly _body: HTMLElement;
     private readonly _list: HTMLElement;
     private readonly _input: HTMLInputElement | undefined;
-    /** The element that holds DOM focus + `aria-activedescendant`. */
-    private readonly _focusTarget: HTMLElement;
+    private readonly _listbox: OverflowListbox;
     private readonly _search: ResolvedSearch;
 
     /** Candidate panel ids (pre-filter, pre-order): the search scope's set. */
@@ -79,13 +79,7 @@ export class OverflowListView extends CompositeDisposable {
     private readonly _titleOf = new Map<string, string>();
 
     /** The rendered rows in display order (group headers excluded). */
-    private _rows: {
-        id: string;
-        element: HTMLElement;
-        activate: () => void;
-        dispose: () => void;
-    }[] = [];
-    private _activeIndex = -1;
+    private _rows: IOverflowRow[] = [];
     private _debounce: { win: Window; handle: number } | undefined;
 
     constructor(
@@ -127,39 +121,25 @@ export class OverflowListView extends CompositeDisposable {
             this._input.setAttribute('aria-autocomplete', 'list');
             this._input.setAttribute('aria-expanded', 'true');
             this._body.appendChild(this._input);
-            this._focusTarget = this._input;
-        } else {
-            // No input: the listbox itself is the focus target so keyboard nav
-            // still works.
-            this._focusTarget = document.createElement('div');
         }
 
-        this._list = this._search.enabled
-            ? document.createElement('div')
-            : this._focusTarget;
+        this._list = document.createElement('div');
         this._list.className = LIST_CLASS;
-        this._list.setAttribute('role', 'listbox');
-        this._list.id = 'dv-tabs-overflow-listbox';
-        if (!this._search.enabled) {
-            this._list.tabIndex = 0;
-        }
         this._body.appendChild(this._list);
 
-        this._focusTarget.setAttribute('aria-controls', this._list.id);
-
-        // Keydown on the body (bubble phase) so it fires before PopupService's
-        // window-level Enter/Escape dismissal, so we can intercept Enter to
-        // activate the highlighted row before the popover closes.
-        const onKeyDown = (event: KeyboardEvent): void =>
-            this._onKeyDown(event);
-        this._body.addEventListener('keydown', onKeyDown);
+        this._listbox = new OverflowListbox({
+            body: this._body,
+            list: this._list,
+            focusTarget: this._input ?? this._list,
+            label: params.context.listLabel,
+            close: () => params.context.close(),
+        });
 
         const onInput = (): void => this._scheduleFilter();
         this._input?.addEventListener('input', onInput);
 
-        this.addDisposables({
+        this.addDisposables(this._listbox, {
             dispose: () => {
-                this._body.removeEventListener('keydown', onKeyDown);
                 this._input?.removeEventListener('input', onInput);
                 if (this._debounce) {
                     this._debounce.win.clearTimeout(this._debounce.handle);
@@ -173,17 +153,7 @@ export class OverflowListView extends CompositeDisposable {
     open(): void {
         this._renderList('');
         this.params.context.open(this._body);
-
-        const win = this._body.ownerDocument.defaultView;
-        const focus = (): void => {
-            this._focusTarget.focus();
-        };
-        // Focus on the next frame so the popover is mounted first.
-        if (win) {
-            win.requestAnimationFrame(focus);
-        } else {
-            focus();
-        }
+        this._listbox.focus();
     }
 
     private _scheduleFilter(): void {
@@ -227,23 +197,14 @@ export class OverflowListView extends CompositeDisposable {
         return result;
     }
 
-    /** Build a row for `id`, wire its listbox-option attributes, append it to
-     *  the list, and register it for keyboard navigation. */
+    /** Build a row for `id` and append it to the list. */
     private _appendRow(id: string): void {
         const row = this.params.context.buildRow(id);
         if (!row) {
             return;
         }
-        const index = this._rows.length;
-        row.element.setAttribute('role', 'option');
-        row.element.id = `dv-tabs-overflow-option-${index}`;
         this._list.appendChild(row.element);
-        this._rows.push({
-            id,
-            element: row.element,
-            activate: row.activate,
-            dispose: row.dispose,
-        });
+        this._rows.push(row);
     }
 
     private _renderList(query: string): void {
@@ -294,88 +255,7 @@ export class OverflowListView extends CompositeDisposable {
             this._appendRow(id);
         }
 
-        this._setActiveIndex(this._rows.length > 0 ? 0 : -1);
-    }
-
-    private _setActiveIndex(index: number): void {
-        if (this._activeIndex >= 0 && this._activeIndex < this._rows.length) {
-            this._rows[this._activeIndex].element.classList.remove(
-                OPTION_FOCUSED_CLASS
-            );
-            this._rows[this._activeIndex].element.setAttribute(
-                'aria-selected',
-                'false'
-            );
-        }
-        this._activeIndex = index;
-        if (index < 0 || index >= this._rows.length) {
-            this._focusTarget.removeAttribute('aria-activedescendant');
-            return;
-        }
-        const row = this._rows[index];
-        row.element.classList.add(OPTION_FOCUSED_CLASS);
-        row.element.setAttribute('aria-selected', 'true');
-        this._focusTarget.setAttribute('aria-activedescendant', row.element.id);
-        row.element.scrollIntoView?.({ block: 'nearest' });
-    }
-
-    private _move(delta: number): void {
-        if (this._rows.length === 0) {
-            return;
-        }
-        const next =
-            (this._activeIndex + delta + this._rows.length) % this._rows.length;
-        this._setActiveIndex(next);
-    }
-
-    private _onKeyDown(event: KeyboardEvent): void {
-        if (event.defaultPrevented) {
-            return;
-        }
-        const { context } = this.params;
-        switch (event.key) {
-            case 'ArrowDown':
-                event.preventDefault();
-                this._move(1);
-                break;
-            case 'ArrowUp':
-                event.preventDefault();
-                this._move(-1);
-                break;
-            case 'Home':
-                event.preventDefault();
-                this._setActiveIndex(this._rows.length > 0 ? 0 : -1);
-                break;
-            case 'End':
-                event.preventDefault();
-                this._setActiveIndex(this._rows.length - 1);
-                break;
-            case 'Enter': {
-                const active = this._rows[this._activeIndex];
-                if (active) {
-                    // Stop the event before PopupService's window-level Enter
-                    // dismissal sees it, or the popover would close *before* the
-                    // row activates.
-                    event.preventDefault();
-                    event.stopPropagation();
-                    active.activate();
-                }
-                break;
-            }
-            case 'Escape':
-                event.preventDefault();
-                event.stopPropagation();
-                context.close();
-                context.focusTrigger();
-                break;
-            case 'Tab':
-                // Trap focus within the popover. There's a single focus
-                // target (the search input or the listbox), so keep it there.
-                event.preventDefault();
-                break;
-            default:
-                break;
-        }
+        this._listbox.setOptions(this._rows);
     }
 }
 

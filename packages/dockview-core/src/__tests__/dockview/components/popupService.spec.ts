@@ -198,6 +198,25 @@ describe('PopupService', () => {
             nowSpy.mockRestore();
         });
 
+        test('a press on the trigger is left to the trigger', () => {
+            jest.spyOn(Date, 'now').mockReturnValue(1_000);
+            const trigger = document.createElement('button');
+            root.appendChild(trigger);
+            const el = document.createElement('div');
+            service.openPopover(el, { x: 0, y: 0 }, { trigger });
+            (Date.now as jest.Mock).mockReturnValue(2_000);
+
+            const press = (target: Element) =>
+                target.dispatchEvent(
+                    new MouseEvent('pointerdown', { bubbles: true })
+                );
+            press(trigger);
+            expect(el.isConnected).toBe(true);
+            press(document.body);
+            expect(el.isConnected).toBe(false);
+            jest.restoreAllMocks();
+        });
+
         test('ignores outside pointerdown within the open grace window', () => {
             const nowSpy = jest.spyOn(Date, 'now');
             nowSpy.mockReturnValue(0);

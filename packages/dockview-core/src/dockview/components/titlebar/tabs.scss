@@ -1007,6 +1007,18 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     .dv-tab.dv-tab--grouped {
         padding-left: 16px;
     }
+
+    // The list holds focus; the highlighted row shows it.
+    &:focus {
+        outline: none;
+    }
+
+    .dv-tab.dv-tabs-overflow-option--focused {
+        outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
+        outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
+        color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+        background-color: #{dv.ref('icon-hover-background-color')};
+    }
 }
 
 /*
@@ -1035,11 +1047,5 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         display: flex;
         flex-direction: column;
         outline: none;
-    }
-
-    .dv-tab.dv-tabs-overflow-option--focused {
-        outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
-        outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
-        background-color: #{dv.ref('icon-hover-background-color')};
     }
 }

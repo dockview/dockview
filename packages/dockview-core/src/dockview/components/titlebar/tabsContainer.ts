@@ -11,6 +11,8 @@ import { VoidContainer } from './voidContainer';
 import {
     addClasses,
     findRelativeZIndexParent,
+    focusElement,
+    isFocusLost,
     removeClasses,
     toggleClass,
 } from '../../../dom';
@@ -27,8 +29,10 @@ import { DockviewHeaderDirection } from '../../options';
 import { applyTabGroupAccent } from '../../tabGroupAccent';
 import {
     IAdvancedOverflowRenderContext,
+    IOverflowRow,
     TabDropResolution,
 } from '../../moduleContracts';
+import { OverflowListbox } from './overflowListbox';
 import { PopupService } from '../popupService';
 import { createPinButton } from '../../../svg';
 
@@ -510,13 +514,15 @@ export class TabsContainer
         const totalCount =
             this._overflowTabs.length + this._overflowPinnedTabs.length;
 
-        if (totalCount > 0 && this.dropdownPart) {
-            this.dropdownPart.update({ tabs: totalCount });
+        if (totalCount === 0) {
+            this._dropdownDisposable.dispose();
             return;
         }
 
-        if (totalCount === 0) {
-            this._dropdownDisposable.dispose();
+        const label = this.accessor.api.messages.overflowTabs(totalCount);
+
+        if (this.dropdownPart) {
+            this.dropdownPart.update({ tabs: totalCount, label });
             return;
         }
 
@@ -524,7 +530,7 @@ export class TabsContainer
         root.className = 'dv-tabs-overflow-dropdown-root';
 
         const part = createDropdownElementHandle();
-        part.update({ tabs: totalCount });
+        part.update({ tabs: totalCount, label });
 
         this.dropdownPart = part;
 
@@ -549,17 +555,22 @@ export class TabsContainer
                 if (event.defaultPrevented) {
                     return;
                 }
+                if (part.isExpanded) {
+                    this.accessor.getPopupServiceForGroup(this.group).close();
+                    return;
+                }
                 const relativeParent = findRelativeZIndexParent(root);
+                const { left, bottom } = part.element.getBoundingClientRect();
                 const anchor = {
-                    x: event.clientX,
-                    y: event.clientY,
+                    x: left,
+                    y: bottom,
                     zIndex: relativeParent?.style.zIndex
                         ? `calc(${relativeParent.style.zIndex} * 2)`
                         : undefined,
                 };
 
                 const { context, rowRenderers } =
-                    this.createOverflowRenderContext(root, anchor);
+                    this.createOverflowRenderContext(part, anchor);
 
                 // When the AdvancedOverflowModule is registered it upgrades the
                 // dropdown in place (search + MRU + keyboard), building and
@@ -576,7 +587,7 @@ export class TabsContainer
                             context,
                         });
                     } else {
-                        context.open(this.renderFreeOverflowList(context));
+                        this.openFreeOverflowList(context, rowRenderers);
                     }
                 } catch (err) {
                     rowRenderers.dispose();
@@ -595,7 +606,7 @@ export class TabsContainer
      * the wrong `window` for a popped-out group.
      */
     private createOverflowRenderContext(
-        root: HTMLElement,
+        trigger: DropdownElement,
         anchor: { x: number; y: number; zIndex?: string }
     ): {
         context: IAdvancedOverflowRenderContext;
@@ -620,6 +631,16 @@ export class TabsContainer
             this.accessor.getPopupServiceForGroup(this.group);
 
         const rowRenderers = new CompositeDisposable();
+
+        // Close the popover and activate a tab. Focus that was in the popover
+        // is back on the button by then, and goes on to the tab.
+        const closeAndActivate = (activate: () => void): void => {
+            popup().close();
+            activate();
+            if (trigger.element.matches(':focus')) {
+                this.focusActiveTab();
+            }
+        };
 
         const buildGroupHeader = (tg: OverflowTabGroup): HTMLElement => {
             const groupHeader = document.createElement('div');
@@ -650,20 +671,17 @@ export class TabsContainer
                 if (event.defaultPrevented) {
                     return;
                 }
-                popup().close();
-                if (tg.collapsed) {
-                    tg.expand();
-                }
-                // Activate the first panel in the group.
-                const firstPanelId = tg.panelIds[0];
-                if (firstPanelId) {
-                    const panel = this.group.panels.find(
-                        (p) => p.id === firstPanelId
+                closeAndActivate(() => {
+                    if (tg.collapsed) {
+                        tg.expand();
+                    }
+                    const firstPanel = this.group.panels.find(
+                        (p) => p.id === tg.panelIds[0]
                     );
                     this.accessor.withOrigin('user', () =>
-                        panel?.api.setActive()
+                        firstPanel?.api.setActive()
                     );
-                }
+                });
             });
 
             return groupHeader;
@@ -747,21 +765,18 @@ export class TabsContainer
                 };
 
                 wrapper.addEventListener('click', (event) => {
-                    popup().close();
                     if (event.defaultPrevented) {
+                        popup().close();
                         return;
                     }
-                    doActivate();
+                    closeAndActivate(doActivate);
                 });
                 wrapper.appendChild(child);
 
                 return {
                     element: wrapper,
                     panel,
-                    activate: () => {
-                        popup().close();
-                        doActivate();
-                    },
+                    activate: () => closeAndActivate(doActivate),
                     dispose: () => {
                         rowRenderers.removeDisposable(disposeRow);
                         disposeRow.dispose();
@@ -770,16 +785,28 @@ export class TabsContainer
             },
             open: (body) => {
                 popup().openPopover(body, anchor, {
-                    onClose: () => rowRenderers.dispose(),
+                    trigger: trigger.element,
+                    onClose: () => {
+                        const root = this.element.getRootNode() as
+                            | Document
+                            | ShadowRoot;
+                        rowRenderers.dispose();
+                        trigger.setExpanded(false);
+                        if (!isFocusLost(root)) {
+                            return;
+                        }
+                        if (trigger.element.isConnected) {
+                            focusElement(trigger.element);
+                        } else {
+                            // every tab fits by now
+                            this.focusActiveTab();
+                        }
+                    },
                 });
+                trigger.setExpanded(true);
             },
             close: () => popup().close(),
-            focusTrigger: () => {
-                // The chevron root isn't focusable by default; make it so the
-                // Esc-restores-focus behaviour lands somewhere sensible.
-                root.tabIndex = -1;
-                root.focus();
-            },
+            listLabel: this.accessor.api.messages.overflowTabsList(),
         };
         return { context, rowRenderers };
     }
@@ -787,15 +814,17 @@ export class TabsContainer
     /**
      * The free (module-absent) overflow list: the flat `.dv-tabs-overflow-container`
      * body with a group header before the first member tab of each overflow
-     * group, in tab (DOM) order. Reuses the shared row/header builders so it
+     * group, in tab (DOM) order, and the same keys as the advanced list. Reuses the shared row/header builders so it
      * stays identical to the advanced path's per-row DOM.
      */
-    private renderFreeOverflowList(
-        context: IAdvancedOverflowRenderContext
-    ): HTMLElement {
+    private openFreeOverflowList(
+        context: IAdvancedOverflowRenderContext,
+        disposables: CompositeDisposable
+    ): void {
         const el = document.createElement('div');
         el.style.overflow = 'auto';
         el.className = 'dv-tabs-overflow-container';
+        const rows: IOverflowRow[] = [];
 
         // Pinned tabs that clipped out of the strip render first, under a
         // dedicated "Pinned" header, so an overflowing pinned block stays
@@ -810,6 +839,7 @@ export class TabsContainer
             for (const row of pinnedRows) {
                 el.appendChild(row.element);
             }
+            rows.push(...pinnedRows);
         }
 
         const renderedGroups = new Set<string>();
@@ -831,11 +861,22 @@ export class TabsContainer
 
             const row = context.buildRow(tab.panel.id);
             if (row) {
+                rows.push(row);
                 el.appendChild(row.element);
             }
         }
 
-        return el;
+        const listbox = new OverflowListbox({
+            body: el,
+            list: el,
+            focusTarget: el,
+            label: context.listLabel,
+            close: () => context.close(),
+        });
+        disposables.addDisposables(listbox);
+        listbox.setOptions(rows);
+        context.open(el);
+        listbox.focus();
     }
 
     updateDragAndDropState(): void {

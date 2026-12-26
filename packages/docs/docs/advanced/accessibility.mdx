@@ -33,6 +33,8 @@ technology can describe the layout:
 - A [pinned](/docs/core/panels/pinnedTabs) tab carries an `aria-description` of
   "Pinned", also with a custom tab component.
 - Dockview's icons are `aria-hidden`; the control that holds one carries the name.
+- The tab overflow button has an accessible name with the number of hidden tabs
+  and `aria-expanded`. It opens a `role="listbox"` of `role="option"` rows.
 - A tab group chip is a `role="button"` named after its tab group, with
   `aria-expanded`. A custom chip renderer sets its own role, name and keys.
 - A tab's close button is for the pointer only and is hidden from assistive
@@ -51,6 +53,10 @@ stop, and the arrow keys move between tabs once the strip has focus. `Home` /
 tab. This within-strip navigation is always on. Dockview calls `preventDefault()`
 on `Space` (so the page does not scroll) but not on `Enter`, so an open popover
 still closes on `Enter`.
+
+The tab overflow button is a tab stop too. `Enter` or `Space` opens its list.
+The arrow keys, `Home` and `End` move in the list, `Enter` activates the tab and
+focuses it, and `Escape` closes the list and goes back to the button.
 
 A tab group chip is a tab stop of its own. `Enter` or `Space` collapses or
 expands its tab group.
@@ -74,7 +80,7 @@ const options = {
 ## Focus indicators
 
 Keyboard focus is drawn with a `:focus-visible` outline on tabs, tab group
-chips, context menu items and a panel's content area, so the focus ring
+chips, the tab overflow button, context menu items and a panel's content area, so the focus ring
 appears when you tab to a control but is suppressed on plain mouse clicks. It is
 themeable through the theme's CSS custom properties, and honours `:has(:focus-visible)`
 so the ring still shows when a control inside a custom tab is focused by

@@ -11,7 +11,7 @@ import {
     IKeyboardNavigationHost,
     IKeyboardDockingService,
     type DockviewModule,
-    isInContextMenu,
+    isInPopover,
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
@@ -160,7 +160,7 @@ export class KeyboardDockingService
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
             return;
         }
-        if (isInContextMenu(target)) {
+        if (isInPopover(target)) {
             return;
         }
         // Keys typed into a text field belong to the field.

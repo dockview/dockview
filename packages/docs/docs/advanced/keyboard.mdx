@@ -88,6 +88,11 @@ The dock cannot see into a closed shadow root, so a field inside one does not
 count: the key appears to come from the shadow host, and shortcuts fire as they
 would anywhere else.
 
+### Menus and lists keep their keys
+
+While a context menu or the tab overflow list has focus, no dock shortcut fires,
+`F6` included. `Escape` closes it and returns focus to where it was opened from.
+
 ### Stopping a shortcut from your own code
 
 To turn a shortcut off everywhere, set its binding to `false` in the keymap. To

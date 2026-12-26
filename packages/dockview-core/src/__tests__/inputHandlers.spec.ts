@@ -1118,6 +1118,27 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'tab overflow list keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            fireEvent.click(overflowButton(group, ['p2']));
+            const list = present(
+                document.querySelector<HTMLElement>('[role="listbox"]')
+            );
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(list, { key: 'Escape' }),
+                acted: () => !overflowOpen(),
+            };
+        },
+        veto: 'blocks',
+        editable: 'n/a: its own search field drives the list',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'tab overflow group header click',
         event: 'click',
         setup(): Scene {
@@ -1999,6 +2020,9 @@ const INVENTORY: Inventory = {
             'tab overflow row click',
         ],
         dragleave: [DND, DND],
+    },
+    'dockview/components/titlebar/overflowListbox.ts': {
+        keydown: ['tab overflow list keys'],
     },
     'dockview/components/titlebar/floatingTitleBar.ts': {
         pointerdown: [

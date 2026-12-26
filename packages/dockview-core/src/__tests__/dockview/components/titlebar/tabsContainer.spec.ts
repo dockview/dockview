@@ -1072,6 +1072,7 @@ describe('tabsContainer', () => {
             };
 
             const accessor = fromPartial<DockviewComponent>({
+                api: { messages: DEFAULT_MESSAGES },
                 withOrigin: (_origin: any, fn: () => any) => fn(),
                 onDidAddPanel: jest.fn(),
                 onDidRemovePanel: jest.fn(),
@@ -1205,6 +1206,7 @@ describe('tabsContainer', () => {
             };
 
             const accessor = fromPartial<DockviewComponent>({
+                api: { messages: DEFAULT_MESSAGES },
                 withOrigin: (_origin: any, fn: () => any) => fn(),
                 onDidAddPanel: jest.fn(),
                 onDidRemovePanel: jest.fn(),
@@ -1331,6 +1333,7 @@ describe('tabsContainer', () => {
             };
 
             const accessor = fromPartial<DockviewComponent>({
+                api: { messages: DEFAULT_MESSAGES },
                 withOrigin: (_origin: any, fn: () => any) => fn(),
                 onDidAddPanel: jest.fn(),
                 onDidRemovePanel: jest.fn(),
@@ -1453,6 +1456,7 @@ describe('tabsContainer', () => {
 
     test('direction setter toggles CSS classes', () => {
         const accessor = fromPartial<DockviewComponent>({
+            api: { messages: DEFAULT_MESSAGES },
             withOrigin: (_origin: any, fn: () => any) => fn(),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
@@ -1547,6 +1551,7 @@ describe('tabsContainer', () => {
             });
 
         const makeOverflowMockTabs = (tabs: any[]): any => ({
+            focusActiveTab: jest.fn(),
             tabs,
             onDrop: jest.fn(),
             onTabDragStart: jest.fn(),
@@ -1779,10 +1784,13 @@ describe('tabsContainer', () => {
                 reset: false,
             });
 
-            const root = cut.element.querySelector(
-                '.dv-tabs-overflow-dropdown-root'
-            );
-            expect(root).toBeTruthy();
+            const button = cut.element.querySelector(
+                '.dv-tabs-overflow-dropdown-root > button'
+            )!;
+            expect(button.getAttribute('type')).toBe('button');
+            expect(button.getAttribute('aria-label')).toBe('2 more tabs');
+            expect(button.getAttribute('aria-haspopup')).toBe('listbox');
+            expect(button.getAttribute('aria-expanded')).toBe('false');
         });
 
         test('option changes toggle the overflow control on the tabs', () => {
@@ -2081,7 +2089,7 @@ describe('tabsContainer', () => {
             fireEvent.click(row.element);
             expect(mockSetActive).toHaveBeenCalled();
 
-            // open/close/focusTrigger route through the popup service
+            // open/close route through the popup service
             const body = document.createElement('div');
             capturedContext.open(body);
             expect(mockPopupService.openPopover).toHaveBeenCalledWith(
@@ -2092,7 +2100,6 @@ describe('tabsContainer', () => {
             mockPopupService.close.mockClear();
             capturedContext.close();
             expect(mockPopupService.close).toHaveBeenCalled();
-            expect(() => capturedContext.focusTrigger()).not.toThrow();
         });
 
         test('overflow rows built after the popover closes are disposed', () => {

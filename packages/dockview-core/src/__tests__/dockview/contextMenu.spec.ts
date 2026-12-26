@@ -4,7 +4,7 @@ import {
     ContextMenuController,
     ContextMenuModule,
 } from '../../dockview/contextMenuService';
-import { isInContextMenu } from '../../dockview/components/contextMenu/contextMenu';
+import { isInPopover } from '../../dockview/components/popupService';
 import { DEFAULT_MESSAGES } from '../../dockview/accessibilityMessages';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
@@ -2902,12 +2902,12 @@ describe('context menu keyboard', () => {
         expect(renderer.dispose).toHaveBeenCalledTimes(1);
     });
 
-    test('isInContextMenu', async () => {
+    test('isInPopover', async () => {
         await openTabMenu();
-        expect(isInContextMenu(menu())).toBe(true);
-        expect(isInContextMenu(focused().firstChild!.parentNode!)).toBe(true);
-        expect(isInContextMenu(tab('p1'))).toBe(false);
-        expect(isInContextMenu(document)).toBe(false);
+        expect(isInPopover(menu())).toBe(true);
+        expect(isInPopover(focused().firstChild!.parentNode!)).toBe(true);
+        expect(isInPopover(tab('p1'))).toBe(false);
+        expect(isInPopover(document)).toBe(false);
     });
 
     test.each([

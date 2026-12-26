@@ -8,7 +8,7 @@ import {
     IKeyboardNavigationHost,
     IKeyboardNavigationService,
     type DockviewModule,
-    isInContextMenu,
+    isInPopover,
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
@@ -86,7 +86,7 @@ export class KeyboardNavigationService
             if (
                 t instanceof HTMLElement &&
                 this.host.ownsElement(t) &&
-                !isInContextMenu(t) &&
+                !isInPopover(t) &&
                 !t.closest('[role="dialog"]')
             ) {
                 this._lastNonFloatFocus = t;
@@ -315,7 +315,7 @@ export class KeyboardNavigationService
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
             return;
         }
-        if (isInContextMenu(target)) {
+        if (isInPopover(target)) {
             return;
         }
         const keymap = this._keymap;

@@ -113,6 +113,12 @@ off the close keys with `tabCloseGestures`, give them another way to close a tab
 - The `closeTab` and `closeTabPlain` messages are no longer used and are
   deprecated.
 
+## The tab overflow button is a `<button>`
+
+The tab overflow button (`.dv-tabs-overflow-dropdown-default`) was a `<div>` and
+is now a `<button>`. It keeps its class, so CSS that selects the class still
+works, but a global `button` style in your app now applies to it too.
+
 ## A focus ring around panel content
 
 A panel's content area now draws a focus ring when it has keyboard focus. In v8

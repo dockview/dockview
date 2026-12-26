@@ -6,6 +6,16 @@ import {
     MutableDisposable,
 } from '../../lifecycle';
 
+const POPOVER_ANCHOR_CLASS = 'dv-popover-anchor';
+
+/** Whether `node` is in an open popover (a context menu or the tab overflow
+ *  list), which keeps its own keys. */
+export function isInPopover(node: Node): boolean {
+    // Not `instanceof`: a popout's nodes come from another window.
+    const element = node as Partial<Element>;
+    return !!element.closest?.(`.${POPOVER_ANCHOR_CLASS}`);
+}
+
 export class PopupService extends CompositeDisposable {
     private readonly _element: HTMLElement;
     private _active: HTMLElement | null = null;
@@ -23,7 +33,7 @@ export class PopupService extends CompositeDisposable {
         this._root = root;
         this._window = win;
         this._element = win.document.createElement('div');
-        this._element.className = 'dv-popover-anchor';
+        this._element.className = POPOVER_ANCHOR_CLASS;
         this._element.style.position = 'relative';
 
         this._root.prepend(this._element);
@@ -52,6 +62,9 @@ export class PopupService extends CompositeDisposable {
         options?: {
             /** Called once `element` has left the DOM. */
             onClose?: () => void;
+            /** The control that opened it, for one that closes it again too:
+             *  a press on it is left to it. */
+            trigger?: HTMLElement;
         }
     ): void {
         this.close();
@@ -86,7 +99,10 @@ export class PopupService extends CompositeDisposable {
             createDismissableLayer({
                 window: this._window,
                 onDismiss: () => this.close(),
-                elements: () => (this._active ? [this._active] : []),
+                elements: () =>
+                    [this._active, options?.trigger].filter(
+                        (element) => !!element
+                    ),
                 keys: ['Enter'],
                 pointerDownGraceMs: POINTERDOWN_GRACE_MS,
                 resize: true,

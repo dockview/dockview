@@ -27,6 +27,12 @@ describe('accessibilityMessages', () => {
             expect(DEFAULT_MESSAGES.pinnedTabs()).toBe('Pinned');
         });
 
+        test('tab overflow labels', () => {
+            expect(DEFAULT_MESSAGES.overflowTabs(1)).toBe('1 more tab');
+            expect(DEFAULT_MESSAGES.overflowTabs(2)).toBe('2 more tabs');
+            expect(DEFAULT_MESSAGES.overflowTabsList()).toBe('More tabs');
+        });
+
         test('tab group labels', () => {
             expect(DEFAULT_MESSAGES.tabGroup('Docs')).toBe('Docs tab group');
             expect(DEFAULT_MESSAGES.tabGroupUnnamed()).toBe('Tab group');

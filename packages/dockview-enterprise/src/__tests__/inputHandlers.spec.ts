@@ -503,61 +503,6 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
-        id: 'advanced overflow menu keys',
-        event: 'keydown',
-        setup(): Scene {
-            const dockview = mount({ overflow: { search: true } });
-            dockview.addPanel({ id: 'p1', component: 'default' });
-            dockview.addPanel({ id: 'p2', component: 'default' });
-            const group = present(dockview.activeGroup);
-            (
-                group.model.header as unknown as {
-                    toggleDropdown(options: object): void;
-                }
-            ).toggleDropdown({
-                tabs: ['p2'],
-                tabGroups: [],
-                pinnedTabs: [],
-                reset: false,
-            });
-            fireEvent.click(
-                present(
-                    group.element.querySelector<HTMLElement>(
-                        '.dv-tabs-overflow-dropdown-root'
-                    )
-                )
-            );
-            const search = present(
-                document.querySelector<HTMLInputElement>(
-                    '.dv-tabs-overflow-search'
-                )
-            );
-            const focused = () =>
-                document.querySelector<HTMLElement>(
-                    '.dv-tabs-overflow-option--focused'
-                )?.id;
-            const initial = focused();
-            const listbox = present(
-                document.querySelector<HTMLElement>('[role="listbox"]')
-            );
-            return {
-                dockview,
-                group,
-                fire: () => fireEvent.keyDown(listbox, { key: 'ArrowDown' }),
-                fireFromEditable: () =>
-                    fireEvent.keyDown(search, { key: 'ArrowDown' }),
-                acted: () => focused() !== initial,
-            };
-        },
-        veto: 'blocks',
-        editable: {
-            byDesign:
-                'the search field drives the list: the menu keys work from it (advanced overflow docs)',
-        },
-        locked: NOT_CLOSE,
-        options: NOT_CLOSE_OPTION,
-    },
-    {
         id: 'keymap shortcut (nextTab)',
         event: 'keydown',
         setup(): Scene {
@@ -778,7 +723,6 @@ const INVENTORY: Inventory = {
         keydown: ['wrapped tab rows ArrowDown'],
     },
     'advancedOverflowService.ts': {
-        keydown: ['advanced overflow menu keys'],
         input: [out("typing in dockview's own field"), NOT_A_LISTENER],
     },
     'keyboardNavigationService.ts': {

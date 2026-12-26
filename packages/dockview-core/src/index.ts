@@ -291,7 +291,8 @@ export {
     ContextMenuController,
     ContextMenuModule,
 } from './dockview/contextMenuService';
-export { isInContextMenu } from './dockview/components/contextMenu/contextMenu';
+export { OverflowListbox } from './dockview/components/titlebar/overflowListbox';
+export { isInPopover } from './dockview/components/popupService';
 export { FloatingGroupModule } from './dockview/floatingGroupService';
 export { EdgeGroupModule } from './dockview/edgeGroupService';
 export { createCloseButton, createPinButton } from './svg';
