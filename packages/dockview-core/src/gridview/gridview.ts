@@ -419,7 +419,10 @@ export class Gridview implements IDisposable {
     /**
      * The maximised leaf, whether it is shown in the layout behind the
      * maximise, and the branches from the root down to it. Every change to
-     * the tree ends the maximise first, so these hold until it ends.
+     * the tree ends the maximise first, except adding a leaf to an existing
+     * branch behind it and showing a leaf behind it in the layout
+     * (`addViewBehindMaximizedView`, `showViewBehindMaximizedView`), which
+     * leave the path as it is, so these hold until it ends.
      */
     private _maximizedNode:
         | { leaf: LeafNode; visible: boolean; path: BranchNode[] }
@@ -617,6 +620,62 @@ export class Gridview implements IDisposable {
             view: maximized.view,
             isMaximized: false,
         });
+    }
+
+    /**
+     * Adds `view` hidden in the layout behind the maximised view, keeping
+     * the maximise. It stays hidden when the maximise ends unless
+     * `showViewBehindMaximizedView` is called for it. Without a maximised
+     * view, or where `location` would split a leaf, this is `addView`.
+     */
+    addViewBehindMaximizedView(
+        view: IGridView,
+        size: number | Sizing,
+        location: number[]
+    ): void {
+        const [rest, index] = tail(location);
+        const [, parent] = this.getNode(rest);
+
+        if (!this._maximizedNode || !(parent instanceof BranchNode)) {
+            this.addView(view, size, location);
+            return;
+        }
+
+        const node = new LeafNode(
+            view,
+            orthogonal(parent.orientation),
+            parent.orthogonalSize
+        );
+        // hidden from its view first, so the layout below tells it nothing
+        node.setDisplay('hidden', false);
+        parent.addHiddenChild(node, size, index);
+    }
+
+    /**
+     * Shows the view at `location` in the layout behind the maximised view,
+     * keeping the maximise: the view is told when the maximise ends. Without
+     * a maximised view, or for the maximised view itself, this is
+     * `setViewVisible`.
+     */
+    showViewBehindMaximizedView(location: number[]): void {
+        const [rest, index] = tail(location);
+        const [, parent] = this.getNode(rest);
+
+        if (
+            !this._maximizedNode ||
+            !(parent instanceof BranchNode) ||
+            parent.children[index] === this._maximizedNode.leaf
+        ) {
+            this.setViewVisible(location, true);
+            return;
+        }
+
+        if (parent.isChildVisible(index)) {
+            return;
+        }
+
+        this._onDidViewVisibilityChange.fire();
+        parent.setChildVisible(index, true);
     }
 
     public serialize(): SerializedGridview<any> {

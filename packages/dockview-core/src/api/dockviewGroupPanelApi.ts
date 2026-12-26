@@ -236,14 +236,8 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             this._onDidVisibilityChange.event((event) => {
                 // a group behind a maximise was sized by the layout all
                 // along, so its request was applied, not held
-                if (
-                    event.isVisible &&
-                    this._pendingSize &&
-                    !this.isBehindMaximizedGroup
-                ) {
-                    const pendingSize = this._pendingSize;
-                    this._pendingSize = undefined;
-                    super.setSize(pendingSize);
+                if (event.isVisible && !this.isBehindMaximizedGroup) {
+                    this.applyHeldSize();
                 }
             }),
             this.onDidDimensionsChange((event) => {
@@ -272,6 +266,18 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
                 }
             })
         );
+    }
+
+    /**
+     * Applies a size held while the group had no room in the layout. Called
+     * when it is shown, and when the layout gives it room behind a maximise.
+     */
+    applyHeldSize(): void {
+        const pendingSize = this._pendingSize;
+        if (pendingSize) {
+            this._pendingSize = undefined;
+            super.setSize(pendingSize);
+        }
     }
 
     private get isBehindMaximizedGroup(): boolean {
