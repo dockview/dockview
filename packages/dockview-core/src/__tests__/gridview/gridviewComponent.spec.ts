@@ -265,6 +265,32 @@ describe('gridview', () => {
             }
         });
 
+        test('a hidden panel moved stays hidden, with no room', () => {
+            const gridview = createRow();
+            const a = panelOf(gridview, 'a');
+            a.api.setVisible(false);
+            const events: boolean[] = [];
+            a.api.onDidVisibilityChange((e) => events.push(e.isVisible));
+
+            gridview.movePanel(a, { reference: 'c', direction: 'right' });
+
+            expect(a.api.isVisible).toBeFalsy();
+            expect(a.element.parentElement!.classList.contains('visible')).toBe(
+                false
+            );
+            expect(a.api.width).toBe(0);
+            expect(events).toEqual([]);
+
+            a.api.setVisible(true);
+
+            expect(a.element.parentElement!.classList.contains('visible')).toBe(
+                true
+            );
+            expect(a.api.width).toBeGreaterThan(0);
+            expect(events).toEqual([true]);
+            gridview.dispose();
+        });
+
         test('a move with a size takes its space from the reference panel', () => {
             const gridview = createRow();
 

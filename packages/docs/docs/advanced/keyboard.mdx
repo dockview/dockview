@@ -76,11 +76,17 @@ to match, case-insensitively, for example `'ctrl+]'`, `'shift+f6'`, `'ctrl+tab'`
 ### Text fields keep their keys
 
 While focus is in a field that takes typed text (a text-like `input`, a
-`textarea`, a `select` or a `contenteditable` region, including one inside a
-shadow root), the dock leaves every shortcut to the field except `F6` and
-`Shift+F6`. Those two still move focus to the next or previous group, so a user
-can always leave the field from the keyboard. Checkboxes, radio buttons and
-other inputs that take no text don't count as text fields.
+`textarea`, a `select` or a `contenteditable` region, including one inside an
+open shadow root), the dock leaves every shortcut to the field except
+`focusNextGroup` and `focusPrevGroup` (`F6` and `Shift+F6` by default). Those
+two still move focus to the next or previous group, whatever keys
+they are bound to, so a user can always leave the field from the keyboard.
+Checkboxes, radio buttons and other inputs that take no text don't count as
+text fields.
+
+The dock cannot see into a closed shadow root, so a field inside one does not
+count: the key appears to come from the shadow host, and shortcuts fire as they
+would anywhere else.
 
 ### Stopping a shortcut from your own code
 
@@ -105,6 +111,18 @@ The same check applies to the key that starts a keyboard move, to `ArrowUp` and
 `ArrowDown` between wrapped tab rows, and to the keys in the tab overflow menu.
 Keys pressed during a keyboard move are not vetoed, so a move can always finish.
 For a key pressed in a popout window, add the listener to that window.
+
+### Tab inside a floating group
+
+With the keymap on, `Tab` and `Shift+Tab` stay inside the floating group that
+has focus: from its last control `Tab` moves to the first, and from its first
+control `Shift+Tab` moves to the last. A control that uses `Tab` itself, such as
+a code editor that indents, keeps the key: call `preventDefault()` on the
+`keydown` in the control's own listener and the floating group leaves it alone.
+The floating group handles `Tab` once the event has bubbled to `document`, so a
+listener that calls `stopPropagation()` on it also opts out, and the browser
+then moves focus as it would anywhere else, possibly out of the floating group.
+`Esc` returns focus to the control that had it before the floating group.
 
 ## Moving between tabs and groups
 
@@ -144,7 +162,8 @@ again.
 
 `Esc` steps back a phase, or cancels the move entirely from the first phase.
 From the target phase, `Ctrl+Shift+F` floats the panel into a new floating group
-instead of docking it.
+instead of docking it. With floating groups disabled it announces that the move is
+not allowed and stays in move mode.
 
 While a move is armed, Dockview shows a visible on-screen hint mirroring the
 screen-reader narration, so sighted keyboard users can see how to proceed rather than

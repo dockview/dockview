@@ -370,6 +370,9 @@ return <DockviewDefaultTab onContextMenu={onContextMenu} hideClose={true} {...pr
 };
 
 ````
+
+`hideClose` only hides the close button. A middle-click or a close key still closes the tab, and neither calls `closeActionOverride`, which runs only for the close button. To turn those off as well, see [Closing tabs with keys and middle-click](#closing-tabs-with-keys-and-middle-click).
+
 </FrameworkSpecific>
 
 <FrameworkSpecific framework='Vue'>
@@ -668,6 +671,53 @@ Besides its close button, a tab can be closed in two ways:
 
 Configure both with the `tabCloseGestures` option. `keys` takes one binding or an array, in the same format as the [keyboard keymap](/docs/advanced/keyboard), and `false` turns keyboard close off. `middleClick: false` turns middle-click close off.
 
+<FrameworkSpecific framework='React'>
+```tsx
+const tabCloseGestures = {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+};
+
+return <DockviewReact tabCloseGestures={tabCloseGestures} />
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```vue
+<script setup lang="ts">
+const tabCloseGestures = {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+};
+</script>
+
+<template>
+    <dockview-vue :tabCloseGestures="tabCloseGestures" />
+</template>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
+```ts
+@Component({
+    template: `
+        <dv-dockview
+            [tabCloseGestures]="tabCloseGestures"
+            (ready)="onReady($event)">
+        </dv-dockview>
+    `,
+})
+export class AppComponent {
+    tabCloseGestures = {
+        keys: ['delete', 'meta+backspace', 'backspace'],
+        middleClick: false,
+    };
+    // ...
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
 ```ts
 const api = createDockview(parentElement, {
     // ...
@@ -677,8 +727,9 @@ const api = createDockview(parentElement, {
     },
 });
 ```
+</FrameworkSpecific>
 
-In React, Vue and Angular, pass `tabCloseGestures` as a prop or input. It can be changed later with `api.updateOptions`.
+It can be changed later with `api.updateOptions`. Middle-click closes a tab in the [pinned tabs](/docs/core/panels/pinnedTabs) row too, under the same setting.
 
 Neither gesture closes a tab when the layout or the tab's group is [locked](/docs/core/locked). The close button and the context menu still work there.
 
@@ -686,10 +737,71 @@ Middle-click close uses the `auxclick` event, which Safari supports from version
 
 ### Stopping a close from your own code
 
-Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's: add it to the tab element itself (for example inside a custom tab component), or to an ancestor in the capture phase. A bubble-phase listener on `document` runs too late.
+Call `preventDefault()` on the event to stop dockview acting on it. Your listener has to run before dockview's. A capture-phase listener on the tab element, or on one of its ancestors such as the element that holds dockview, runs first. A tab in a popout window lives in that window's document, so listen on the tab element or on the popout's document instead. The tab element is the `.dv-tab` element dockview renders around each tab component. A bubble-phase listener on the tab element works for close keys only, and a bubble-phase listener on `document` runs too late for any of them.
 
+<FrameworkSpecific framework='React'>
+```tsx
+<div
+    onKeyDownCapture={(event) => {
+        if (event.key === 'Delete' && hasUnsavedChanges()) {
+            event.preventDefault();
+        }
+    }}
+>
+    <DockviewReact components={components} />
+</div>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Vue'>
+```vue
+<template>
+    <div @keydown.capture="onKeyDown">
+        <dockview-vue @ready="onReady" />
+    </div>
+</template>
+
+<script setup lang="ts">
+function onKeyDown(event: KeyboardEvent) {
+    if (event.key === 'Delete' && hasUnsavedChanges()) {
+        event.preventDefault();
+    }
+}
+</script>
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='Angular'>
 ```ts
-element.addEventListener(
+@Component({
+    selector: 'app-root',
+    template: `
+        <div #host>
+            <dv-dockview (ready)="onReady($event)"></dv-dockview>
+        </div>
+    `,
+})
+export class AppComponent implements AfterViewInit {
+    @ViewChild('host') host!: ElementRef<HTMLElement>;
+
+    ngAfterViewInit(): void {
+        this.host.nativeElement.addEventListener(
+            'keydown',
+            (event) => {
+                if (event.key === 'Delete' && hasUnsavedChanges()) {
+                    event.preventDefault();
+                }
+            },
+            { capture: true }
+        );
+    }
+}
+```
+</FrameworkSpecific>
+
+<FrameworkSpecific framework='JavaScript'>
+```ts
+parentElement.addEventListener(
     'keydown',
     (event) => {
         if (event.key === 'Delete' && hasUnsavedChanges()) {
@@ -699,8 +811,26 @@ element.addEventListener(
     { capture: true }
 );
 ```
+</FrameworkSpecific>
 
-The same applies to dockview's other pointer and mouse handlers: a tab or tab group chip context menu, a tab group chip click, a pointerdown that activates a group on its empty header space, floating title bar or watermark, the tab overflow button and its group headers, and a paneview header click. Each one does nothing when the event's default has already been prevented.
+The same applies to dockview's other pointer and mouse handlers. Each of these does nothing when the event's default has already been prevented:
+
+- a click on the tab close button
+- a tab or tab group chip context menu
+- a click on a tab group colour swatch
+- a tab group chip click
+- a pointerdown that activates a group on its empty header space, floating title bar or watermark
+- the tab overflow button and its group headers
+- a paneview header click
+
+On touch, a long-press opens the same menus by dispatching a `contextmenu` event at the pressed element, so a `preventDefault()` on `contextmenu` stops those too. Where the browser supports it, that event is a `PointerEvent` whose `pointerType` is the press's (`'touch'` or `'pen'`), so your listener can tell it from a right-click.
+
+A few handlers act whatever the event's default, on purpose:
+
+- A click on a row in the tab overflow menu closes the menu. If its default has been prevented, the panel is not activated.
+- A click on a context menu item closes the menu. If its default has been prevented, the item's action does not run.
+- A press outside an open context menu or popover closes it. Editors, canvases and drag libraries often prevent `pointerdown` to keep focus, and a press into one of them should still close the menu.
+- A double-click or double tap on the handle between two groups evens their sizes. See [Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
 
 ## Tab groups
 

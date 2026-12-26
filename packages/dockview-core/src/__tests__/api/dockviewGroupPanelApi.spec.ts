@@ -950,6 +950,53 @@ describe('DockviewGroupPanelApiImpl', () => {
             expect(cut.isAutoHide()).toBe(true);
             expect(accessor.isEdgeGroupAutoHide).toHaveBeenCalledWith(group);
         });
+
+        test('pinned tab position is a no-op before initialisation', () => {
+            const accessor = fromPartial<DockviewComponent>({
+                setEdgeGroupPinnedTabPosition: jest.fn(),
+                getEdgeGroupPinnedTabPosition: jest.fn(),
+            });
+            const cut = new DockviewGroupPanelApiImpl(
+                'test-id',
+                accessor as unknown as DockviewComponent
+            );
+
+            cut.setPinnedTabPosition('edge');
+
+            expect(cut.getPinnedTabPosition()).toBe('bottom');
+            expect(
+                accessor.setEdgeGroupPinnedTabPosition
+            ).not.toHaveBeenCalled();
+            expect(
+                accessor.getEdgeGroupPinnedTabPosition
+            ).not.toHaveBeenCalled();
+        });
+
+        test('pinned tab position delegates to the accessor', () => {
+            const accessor = fromPartial<DockviewComponent>({
+                setEdgeGroupPinnedTabPosition: jest.fn(),
+                getEdgeGroupPinnedTabPosition: jest
+                    .fn()
+                    .mockReturnValue('edge'),
+            });
+            const cut = new DockviewGroupPanelApiImpl(
+                'test-id',
+                accessor as unknown as DockviewComponent
+            );
+            const group = fromPartial<DockviewGroupPanel>({});
+            cut.initialize(group);
+
+            cut.setPinnedTabPosition('edge');
+
+            expect(accessor.setEdgeGroupPinnedTabPosition).toHaveBeenCalledWith(
+                group,
+                'edge'
+            );
+            expect(cut.getPinnedTabPosition()).toBe('edge');
+            expect(accessor.getEdgeGroupPinnedTabPosition).toHaveBeenCalledWith(
+                group
+            );
+        });
     });
 
     describe('event passthrough', () => {

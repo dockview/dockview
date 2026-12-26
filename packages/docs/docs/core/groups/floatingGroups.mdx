@@ -68,7 +68,7 @@ Floating groups that already exist are kept and can still be moved and resized. 
 `floatingGroupDragHandle` selects which element moves a floating group when dragged:
 
 - `'titlebar'` (default): a dedicated, blank drag-handle bar is rendered above the group's tab bar. Dragging it moves the floating window; shift+drag (mouse) or long-press (touch) redocks the group back into the grid. Style it with the `--dv-floating-titlebar-*` theme variables.
-- `'tabbar'`: the legacy behaviour, where the empty space in the tab bar (the "void container") doubles as the move handle, with no dedicated bar rendered.
+- `'tabbar'`: the legacy behaviour, where the empty space in the tab bar (the "void container") doubles as the move handle, with no dedicated bar rendered. In a window that holds several groups, only the tab bar of the window's anchor moves the window. The anchor is the group the window was created from until that group leaves the window, when another group in the window takes its place. Dragging the tab bar of any other group in the window moves that group, as it would in the grid, and a group that has left the window no longer moves it.
 
 ```ts
 const api = createDockview(element, {

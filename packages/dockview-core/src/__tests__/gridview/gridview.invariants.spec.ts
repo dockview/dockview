@@ -230,5 +230,43 @@ describe('gridview invariants', () => {
             expect(findOverConstrainedBranches(gridview)).toEqual([]);
             expectSound(gridview, margin);
         });
+
+        // splitting a hidden view inside a branch squeezed to its minimum
+        // gives the new view room
+        test('splitting a hidden view inside a branch that is squeezed to its minimum', () => {
+            gridview.dispose();
+            gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.VERTICAL
+            );
+            gridview.margin = 0;
+            gridview.layout(1000, 1000);
+            const rows = ['a', 'b', 'c'].map((id) => new MockGridview(id, 1));
+            rows.forEach((view, index) => {
+                gridview.addView(view, Sizing.Distribute, [index]);
+            });
+            // the middle row holds b over a hidden g, beside d
+            gridview.addView(
+                new MockGridview('d', 1),
+                Sizing.Distribute,
+                [1, 1]
+            );
+            gridview.addView(
+                new MockGridview('g', 1),
+                Sizing.Distribute,
+                [1, 0, 1]
+            );
+            gridview.setViewVisible([1, 0, 1], false);
+            // a tall view squeezes the rows above it to their minimum
+            gridview.addView(new MockGridview('e', 1), 998, [3]);
+
+            const h = new MockGridview('h', 1);
+            gridview.addView(h, Sizing.Distribute, [1, 0, 1, 1]);
+
+            expect(findOverConstrainedBranches(gridview)).toEqual([]);
+            expect(h.height).toBeGreaterThanOrEqual(1);
+            expectSound(gridview, 0);
+        });
     });
 });

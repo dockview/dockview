@@ -2468,4 +2468,83 @@ describe('gridview', () => {
             gridview.dispose();
         });
     });
+
+    describe('a view that reports itself hidden is added hidden', () => {
+        function hiddenView(): MockGridview {
+            const view = new MockGridview();
+            view.isVisible = false;
+            return view;
+        }
+
+        test('into a branch, keeping the room a shown add would give it', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const [a, b] = [new MockGridview(), new MockGridview()];
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+
+            const added = hiddenView();
+            gridview.addView(added, Sizing.Distribute, [0]);
+
+            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(added.width).toBe(0);
+            expect(a.width + b.width).toBe(900);
+
+            gridview.setViewVisible([0], true);
+
+            expect(added.width).toBe(300);
+            expect(added.width + a.width + b.width).toBe(900);
+            gridview.dispose();
+        });
+
+        test('beside a leaf, which keeps all the room', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const [a, b] = [new MockGridview(), new MockGridview()];
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+
+            const added = hiddenView();
+            gridview.addView(added, Sizing.Split(0), [0, 1]);
+
+            expect(gridview.isViewVisible([0])).toBe(true);
+            expect(gridview.isViewVisible([0, 1])).toBe(false);
+            expect(added.height).toBe(0);
+            expect(a.height).toBe(600);
+
+            gridview.setViewVisible([0, 1], true);
+
+            expect(added.height).toBe(300);
+            expect(a.height).toBe(300);
+            gridview.dispose();
+        });
+
+        test('beside a hidden leaf, the branch holding both is hidden', () => {
+            const gridview = new Gridview(
+                false,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(900, 600);
+            const [a, b] = [new MockGridview(), new MockGridview()];
+            gridview.addView(a, Sizing.Distribute, [0]);
+            gridview.addView(b, Sizing.Distribute, [1]);
+            gridview.setViewVisible([0], false);
+
+            gridview.addView(hiddenView(), Sizing.Distribute, [0, 1]);
+
+            expect(gridview.isViewVisible([0])).toBe(false);
+            expect(a.width).toBe(0);
+            expect(b.width).toBe(900);
+            gridview.dispose();
+        });
+    });
 });

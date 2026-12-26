@@ -12,6 +12,7 @@ import { ContentContainer } from '../../dockview/components/panel/content';
 describe('dockviewGroupPanel', () => {
     test('default minimum/maximium width/height', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidActivePanelChange: jest.fn(),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
@@ -29,6 +30,7 @@ describe('dockviewGroupPanel', () => {
 
     test('that onDidActivePanelChange is configured at inline', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidActivePanelChange: jest.fn(),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
@@ -75,6 +77,7 @@ describe('dockviewGroupPanel', () => {
 
     test('group constraints', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidActivePanelChange: jest.fn(),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
@@ -189,6 +192,7 @@ describe('dockviewGroupPanel', () => {
 
     test('setConstraints notifies the grid once, with the new constraints', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidActivePanelChange: jest.fn(),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),

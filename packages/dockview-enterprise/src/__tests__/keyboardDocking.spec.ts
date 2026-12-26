@@ -343,7 +343,7 @@ describe('accessibility: keyboard docking', () => {
         // the move stays coherent: committing docks into that live group and
         // tears down cleanly (attribute cleared, no dangling overlay).
         fireEvent.keyDown(dockview.element, { key: 'Enter' });
-        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
         expect(container.querySelector('.dv-drop-target')).toBeNull();
     });
 
@@ -382,8 +382,14 @@ describe('accessibility: keyboard docking', () => {
         });
 
         expect(region().textContent).toBe('That move is not allowed.');
+        expect(
+            container.querySelector('.dv-keyboard-docking-hint')?.textContent
+        ).toBe('That move is not allowed.');
         expect(dockview.floatingGroups).toHaveLength(0);
-        expect(dockview.element.hasAttribute('data-dv-kbd-moving')).toBeFalsy();
+        // the move goes on, so another target can be picked
+        expect(container.querySelector('[data-dv-kbd-moving]')).not.toBeNull();
+        fireEvent.keyDown(dockview.element, { key: 'Escape' });
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
     });
 
     test('float is rebindable', () => {
@@ -1192,6 +1198,63 @@ describe('accessibility: floating group Tab containment', () => {
 
         fireEvent.keyDown(content, { key: 'Tab', bubbles: true });
         expect(document.activeElement).toBe(tabbables()[0]); // not the grid
+    });
+
+    const floatContent = (): Element => {
+        const content = container.querySelector(
+            '[role="dialog"] .dv-content-container'
+        );
+        if (!content) {
+            throw new Error('expected a floating content container');
+        }
+        return content;
+    };
+
+    test('Tab that the field itself handles stays with it', () => {
+        // a code editor that indents on Tab prevents it in its own listener,
+        // which runs after the document capture phase
+        make(true);
+        const content = floatContent();
+        const editor = document.createElement('textarea');
+        editor.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+            }
+        });
+        content.appendChild(editor);
+
+        editor.focus();
+        fireEvent.keyDown(editor, { key: 'Tab', bubbles: true });
+        expect(document.activeElement).toBe(editor);
+    });
+
+    test('Tab whose propagation content stops is left alone', () => {
+        make(true);
+        const editor = document.createElement('textarea');
+        editor.addEventListener('keydown', (e) => e.stopPropagation());
+        floatContent().appendChild(editor);
+
+        editor.focus();
+        const notCancelled = fireEvent.keyDown(editor, {
+            key: 'Tab',
+            bubbles: true,
+            cancelable: true,
+        });
+        expect(notCancelled).toBe(true);
+        expect(document.activeElement).toBe(editor);
+    });
+
+    test('Tab from a text input that does not handle it still cycles', () => {
+        make(true);
+        const content = floatContent();
+        const input = document.createElement('input');
+        content.appendChild(input);
+        const t = tabbables();
+        expect(t[t.length - 1]).toBe(input);
+
+        input.focus();
+        fireEvent.keyDown(input, { key: 'Tab', bubbles: true });
+        expect(document.activeElement).toBe(t[0]);
     });
 
     test('off when keyboardNavigation is disabled', () => {

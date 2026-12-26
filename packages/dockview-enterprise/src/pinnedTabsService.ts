@@ -16,14 +16,17 @@ import {
 
 /**
  * The pinned second row's window into its owner (the `PinnedTabsService`): the
- * component id a within-component drag payload carries, plus a way to flag a
- * drag as originating in the row so the pin-boundary resolver unpins a drag-out
- * regardless of the clamp/flip option.
+ * component id a within-component drag payload carries, a way to flag a drag
+ * as originating in the row so the pin-boundary resolver unpins a drag-out
+ * regardless of the clamp/flip option, and the middle-click close rule.
  */
-interface IPinnedRowDragHost {
+interface IPinnedRowHost {
     readonly viewId: string;
     beginRowDrag(panelId: string): void;
     endRowDrag(): void;
+    /** Whether a middle-click closes a row tab in `group`, as it would the
+     *  same tab in the main strip. */
+    middleClickCloses(group: DockviewGroupPanel): boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ class SecondRowController extends CompositeDisposable {
 
     constructor(
         private readonly group: DockviewGroupPanel,
-        private readonly _dragHost: IPinnedRowDragHost
+        private readonly _host: IPinnedRowHost
     ) {
         super();
 
@@ -73,15 +76,7 @@ class SecondRowController extends CompositeDisposable {
             if (event.defaultPrevented) {
                 return;
             }
-            const tabEl = (event.target as HTMLElement).closest(
-                '.dv-pinned-tab'
-            ) as HTMLElement | null;
-            if (!tabEl) {
-                return;
-            }
-            const panel = this.group.model.panels.find(
-                (p) => p.id === tabEl.dataset.panelId
-            );
+            const panel = this._tabPanel(event);
             if (!panel) {
                 return;
             }
@@ -92,6 +87,35 @@ class SecondRowController extends CompositeDisposable {
             }
         };
         this._row.addEventListener('click', onClick);
+
+        // Middle-click closes a row tab, as `Tab` does in the main strip. The
+        // mousedown is prevented to stop the browser's autoscroll cursor.
+        const onMouseDown = (event: MouseEvent) => {
+            if (
+                event.button === 1 &&
+                this._tabPanel(event) &&
+                this._host.middleClickCloses(this.group)
+            ) {
+                event.preventDefault();
+            }
+        };
+        const onAuxClick = (event: MouseEvent) => {
+            if (
+                event.button !== 1 ||
+                event.defaultPrevented ||
+                !this._host.middleClickCloses(this.group)
+            ) {
+                return;
+            }
+            const panel = this._tabPanel(event);
+            if (!panel) {
+                return;
+            }
+            event.preventDefault();
+            panel.api.close();
+        };
+        this._row.addEventListener('mousedown', onMouseDown);
+        this._row.addEventListener('auxclick', onAuxClick);
 
         const onDragStart = (event: DragEvent) => this._onDragStart(event);
         const onDragOver = (event: DragEvent) => this._onDragOver(event);
@@ -109,6 +133,8 @@ class SecondRowController extends CompositeDisposable {
             {
                 dispose: () => {
                     this._row.removeEventListener('click', onClick);
+                    this._row.removeEventListener('mousedown', onMouseDown);
+                    this._row.removeEventListener('auxclick', onAuxClick);
                     this._row.removeEventListener('dragstart', onDragStart);
                     this._row.removeEventListener('dragover', onDragOver);
                     this._row.removeEventListener('dragleave', onDragLeave);
@@ -172,6 +198,19 @@ class SecondRowController extends CompositeDisposable {
         } else {
             this._unmount();
         }
+    }
+
+    /** The panel of the row tab `event` landed on, if any. */
+    private _tabPanel(event: Event): IDockviewPanel | undefined {
+        const tabEl = (event.target as HTMLElement).closest<HTMLElement>(
+            '.dv-pinned-tab'
+        );
+        if (!tabEl) {
+            return undefined;
+        }
+        return this.group.model.panels.find(
+            (p) => p.id === tabEl.dataset.panelId
+        );
     }
 
     private _buildTab(panel: IDockviewPanel): HTMLElement {
@@ -249,10 +288,10 @@ class SecondRowController extends CompositeDisposable {
         // the main strip's drop targets accept a drag out of the row; a drop in
         // the unpinned region then unpins the panel via `resolveDropIndex`.
         LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
-            [new PanelTransfer(this._dragHost.viewId, this.group.id, panelId)],
+            [new PanelTransfer(this._host.viewId, this.group.id, panelId)],
             PanelTransfer.prototype
         );
-        this._dragHost.beginRowDrag(panelId);
+        this._host.beginRowDrag(panelId);
     }
 
     private _onDragOver(event: DragEvent): void {
@@ -354,7 +393,7 @@ class SecondRowController extends CompositeDisposable {
         // dockview may share a local group and panel id.
         if (
             data?.panelId == null ||
-            data.viewId !== this._dragHost.viewId ||
+            data.viewId !== this._host.viewId ||
             data.groupId !== this.group.id
         ) {
             return undefined;
@@ -421,7 +460,7 @@ class SecondRowController extends CompositeDisposable {
         LocalSelectionTransfer.getInstance<PanelTransfer>().clearData(
             PanelTransfer.prototype
         );
-        this._dragHost.endRowDrag();
+        this._host.endRowDrag();
         this._dragPanelId = undefined;
         // A move issued on drop reorders the strip (which may have requested a
         // render mid-drag); rebuild now so the row mirrors the new order.
@@ -524,9 +563,7 @@ export function computePinnedFirstOrder(
  * boundary), the pinned second row in `separate-row` mode, and inline sticky
  * scrolling.
  */
-export class PinnedTabsService
-    implements IPinnedTabsService, IPinnedRowDragHost
-{
+export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
     private readonly _host: IPinnedTabsHost;
     private readonly _disposable: CompositeDisposable;
 
@@ -569,6 +606,10 @@ export class PinnedTabsService
      *  carries so the main strip's drop targets accept a drag out of the row. */
     get viewId(): string {
         return this._host.id;
+    }
+
+    middleClickCloses(group: DockviewGroupPanel): boolean {
+        return this._host.middleClickClosesTab(group);
     }
 
     beginRowDrag(panelId: string): void {

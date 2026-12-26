@@ -109,6 +109,32 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
+    test('fromJSON docks or undocks an edge group added before the restore', () => {
+        const d = make(false);
+        d.addEdgeGroup('left', { id: 'edge-left', initialSize: 200 });
+        d.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge-left', direction: 'within' },
+        });
+        const edge = d.getEdgeGroup('left');
+        edge?.setAutoHide(true);
+        const docked = d.toJSON();
+        edge?.setAutoHide(false);
+        const plain = d.toJSON();
+        const isToolWindow = () =>
+            strip(d).classList.contains('dv-edge-tool-window');
+        expect(isToolWindow()).toBe(false);
+
+        d.fromJSON(docked);
+        expect(isToolWindow()).toBe(true);
+
+        d.fromJSON(plain);
+        expect(isToolWindow()).toBe(false);
+
+        d.dispose();
+    });
+
     test('a vetoed click does not peek', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);
@@ -307,6 +333,7 @@ describe('auto-hide edge groups', () => {
 
             expect(onClick).toHaveBeenCalledTimes(1);
             expect(peek()).toBeNull();
+            expect(d.getEdgeGroupPanel('left')?.api.isCollapsed()).toBe(true);
 
             d.dispose();
         });
@@ -672,6 +699,35 @@ describe('auto-hide edge groups', () => {
 
             fireEvent.keyDown(tab, { key: 'Enter' });
             expect(peek()).toBeNull();
+
+            d.dispose();
+        });
+
+        test('Enter on a tab closes a context menu opened on it, and peeks', () => {
+            const d = make(true, { getTabContextMenuItems: () => ['close'] });
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+            fireEvent.contextMenu(tab);
+            expect(document.querySelector('.dv-context-menu')).not.toBeNull();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: 'Enter' });
+            expect(notCancelled).toBe(true);
+            expect(document.querySelector('.dv-context-menu')).toBeNull();
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
+
+        test('Space on a tab is default-prevented and peeks', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+
+            const notCancelled = fireEvent.keyDown(tab, { key: ' ' });
+            expect(notCancelled).toBe(false);
+            expect(peek()).toBeTruthy();
 
             d.dispose();
         });

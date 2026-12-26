@@ -44,7 +44,8 @@ import {
 import { IWatermarkRenderer } from './types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
-import { TabDropResolution } from './moduleContracts';
+import { activeLast } from './panelRemovalOrder';
+import { EdgeGroupTitleBar, TabDropResolution } from './moduleContracts';
 import {
     DockviewDndOverlayEvent,
     DockviewUnhandledDragOverEvent,
@@ -339,6 +340,7 @@ export class DockviewGroupPanelModel
     private _locked: DockviewGroupPanelLocked = false;
     private _headerPosition: DockviewHeaderPosition | undefined;
     private _headerDirection: DockviewHeaderDirection | undefined;
+    private _titleBar: EdgeGroupTitleBar | undefined;
     private _location: DockviewGroupLocation = { type: 'grid' };
     /**
      * The header (`dv-tabs-and-actions-container`) extent along its occupied
@@ -1771,9 +1773,7 @@ export class DockviewGroupPanelModel
 
     public closeAllPanels(): void {
         if (this.panels.length > 0) {
-            // take a copy since we will be edting the array as we iterate through
-            const arrPanelCpy = [...this.panels];
-            for (const panel of arrPanelCpy) {
+            for (const panel of activeLast(this.panels)) {
                 this.doClose(panel);
             }
         } else {
@@ -1842,10 +1842,10 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * Apply the current content box (group box minus header extent, or the
-     * content size override while one is set) to the content container and
-     * the active panel. Every path that can change that box goes through here
-     * so the container's recorded dimensions, which size overlay-rendered
+     * Apply the current content box (group box minus header and title bar,
+     * or the content size override while one is set) to the content container
+     * and the active panel. Every path that can change that box goes through
+     * here so the container's recorded dimensions, which size overlay-rendered
      * panels, never lag the active panel's. Callers other
      * than `layout()` skip it for a group with no panels: there is nothing to
      * size, and measuring the header of a group that is not in the document
@@ -1857,7 +1857,12 @@ export class DockviewGroupPanelModel
 
         this.contentContainer.layout(width, height);
 
-        if (this._activePanel?.layout) {
+        // a removed active panel stays `_activePanel` until the next one
+        // opens, and a listener of the removal can lay the group out
+        if (
+            this._activePanel?.layout &&
+            this._panels.includes(this._activePanel)
+        ) {
             this._activePanel.layout(width, height);
         }
     }
@@ -1876,13 +1881,6 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * The dimensions available to the content/panel: the group box minus the
-     * header along its axis. The header (`dv-tabs-and-actions-container`) is
-     * laid out top/bottom (subtract its height) or left/right (subtract its
-     * width); a hidden header has `display:none` so its `offset*` is 0 and
-     * nothing is subtracted.
-     */
-    /**
      * Measure the header's extent along its occupied axis. This is the single
      * forced-reflow read; it now runs only on a cache miss (first layout after
      * a header change) and inside the header's ResizeObserver — not on every
@@ -1893,6 +1891,38 @@ export class DockviewGroupPanelModel
         const horizontal =
             this.headerPosition === 'top' || this.headerPosition === 'bottom';
         return horizontal ? headerEl.offsetHeight : headerEl.offsetWidth;
+    }
+
+    /**
+     * Mount a title bar `height` px tall above the content (the pinned
+     * auto-hide tool window's), or remove it with `undefined`. The group is
+     * laid out as a grid with the bar above the content, spanning a side rail
+     * of tabs, and panels and `always` overlays get the content box below it.
+     * `skipLayout` leaves the content unsized, for a caller that lays the
+     * group out next.
+     * @internal
+     */
+    setTitleBar(
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
+    ): void {
+        if (bar?.element === this._titleBar?.element) {
+            return;
+        }
+        if (this._titleBar) {
+            this._titleBar.element.classList.remove('dv-groupview-title-bar');
+            this._titleBar.element.remove();
+        }
+        this._titleBar = bar;
+        this.container.classList.toggle('dv-edge-tool-window', !!bar);
+        if (bar) {
+            bar.element.classList.add('dv-groupview-title-bar');
+            bar.element.style.height = `${bar.height}px`;
+            this.container.appendChild(bar.element);
+        }
+        if (this.panels.length > 0 && !options?.skipLayout) {
+            this.layoutContent();
+        }
     }
 
     /**
@@ -1923,6 +1953,13 @@ export class DockviewGroupPanelModel
         this._cachedHeaderSize = undefined;
     }
 
+    /**
+     * The dimensions available to the content/panel: the group box minus the
+     * header along its axis and minus the title bar height. The header
+     * (`dv-tabs-and-actions-container`) is laid out top/bottom (subtract its
+     * height) or left/right (subtract its width); a hidden header has
+     * `display:none` so its `offset*` is 0 and nothing is subtracted.
+     */
     private contentDimensions(): { width: number; height: number } {
         const horizontal =
             this.headerPosition === 'top' || this.headerPosition === 'bottom';
@@ -1934,9 +1971,12 @@ export class DockviewGroupPanelModel
             width: horizontal
                 ? this._width
                 : Math.max(0, this._width - headerSize),
-            height: horizontal
-                ? Math.max(0, this._height - headerSize)
-                : this._height,
+            height: Math.max(
+                0,
+                this._height -
+                    (horizontal ? headerSize : 0) -
+                    (this._titleBar?.height ?? 0)
+            ),
         };
     }
 
@@ -2013,7 +2053,7 @@ export class DockviewGroupPanelModel
             this._applyStrip();
         }
 
-        // The active panel is always one of the group's panels: clear it
+        // A group emptied by this removal has no active panel: clear it
         // before announcing the removal so listeners see the emptied group.
         if (this._activePanel === panel && this._panels.length === 0) {
             this.doSetActivePanel(undefined);
@@ -2046,7 +2086,7 @@ export class DockviewGroupPanelModel
             // no tab and no content: the panel is parked until shown again
         } else if (!options?.skipSetActive) {
             this.contentContainer.openPanel(panel);
-        } else if (panel.api.renderer === 'always') {
+        } else if (panel.api.renderer !== 'onlyWhenVisible') {
             this.contentContainer.renderPanel(panel, { asActive: false });
         }
 

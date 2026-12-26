@@ -670,6 +670,7 @@ describe('tabsContainer', () => {
             onDidRemovePanel: jest.fn(),
             element: document.createElement('div'),
             addFloatingGroup: jest.fn(),
+            getFloatingWindowForGroup: () => undefined,
             doSetGroupActive: jest.fn(),
             onDidOptionsChange: jest
                 .fn()

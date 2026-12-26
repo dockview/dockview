@@ -8,6 +8,7 @@ import { Emitter } from '../../events';
 describe('groupPanelApi', () => {
     test('title', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -27,6 +28,7 @@ describe('groupPanelApi', () => {
         const panel = new panelMock();
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -53,6 +55,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -89,6 +92,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -188,6 +192,7 @@ describe('groupPanelApi', () => {
         }
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -511,6 +516,7 @@ describe('groupPanelApi', () => {
             id: 'next_group',
             isActive: true,
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -547,6 +553,7 @@ describe('groupPanelApi', () => {
                 id: 'next_group',
                 isActive,
                 api: {
+                    location: { type: 'grid' },
                     onDidVisibilityChange: jest.fn(),
                     onDidPeekChange: jest.fn(),
                     onDidLocationChange: jest.fn(),

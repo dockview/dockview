@@ -1198,13 +1198,15 @@ describe('pinned tabs: separate-row mode', () => {
     let container: HTMLElement;
 
     const make = (
-        pinnedTabs: DockviewComponent['options']['pinnedTabs']
+        pinnedTabs: DockviewComponent['options']['pinnedTabs'],
+        options: Partial<DockviewComponent['options']> = {}
     ): DockviewComponent => {
         container = document.createElement('div');
         document.body.appendChild(container);
         const dockview = new DockviewComponent(container, {
             createComponent: () => new TestPanel(),
             pinnedTabs,
+            ...options,
         });
         dockview.layout(1000, 1000);
         return dockview;
@@ -1274,6 +1276,81 @@ describe('pinned tabs: separate-row mode', () => {
             fireEvent.click(rowTabs()[0]);
         });
         expect(a.api.isActive).toBe(false);
+    });
+
+    describe('middle-click (tabCloseGestures.middleClick)', () => {
+        const middleClick = (el: Element): boolean => {
+            fireEvent.mouseDown(el, { button: 1 });
+            return fireEvent(
+                el,
+                new MouseEvent('auxclick', {
+                    button: 1,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        };
+        const ids = (dockview: DockviewComponent) =>
+            dockview.panels.map((p) => p.id);
+
+        test('closes the row tab by default', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['b']);
+        });
+
+        test('prevents the middle-button mousedown (no autoscroll) only when it closes', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(
+                false
+            );
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 0 })).toBe(true);
+
+            dockview.updateOptions({
+                tabCloseGestures: { middleClick: false },
+            });
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(true);
+        });
+
+        test('middleClick: false leaves it open', () => {
+            const dockview = make(
+                { enabled: true, mode: 'separate-row' },
+                { tabCloseGestures: { middleClick: false } }
+            );
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
+
+        test('a locked layout leaves it open', () => {
+            const dockview = make(
+                { enabled: true, mode: 'separate-row' },
+                { locked: true }
+            );
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
+
+        test('a vetoed auxclick leaves it open', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            withHostVeto('auxclick', () => {
+                middleClick(rowTabs()[0]);
+            });
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
     });
 
     test('clicking the unpin glyph unpins the panel and clears the row', () => {

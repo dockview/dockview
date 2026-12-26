@@ -17,7 +17,9 @@ describe('voidContainer', () => {
             doSetGroupActive: jest.fn(),
             options: {},
         });
-        const group = fromPartial<DockviewGroupPanel>({});
+        const group = fromPartial<DockviewGroupPanel>({
+            api: { location: { type: 'grid' } },
+        });
         const cut = new VoidContainer(accessor, group);
 
         expect(accessor.doSetGroupActive).not.toHaveBeenCalled();
@@ -216,6 +218,8 @@ describe('voidContainer', () => {
         test('floating group: dragstart is prevented when shiftKey is not held', () => {
             const accessor = fromPartial<DockviewComponent>({
                 options: {},
+                getFloatingWindowForGroup: (group: DockviewGroupPanel) =>
+                    fromPartial({ group }),
             });
             const group = fromPartial<DockviewGroupPanel>({
                 api: { location: { type: 'floating' } },
@@ -368,6 +372,8 @@ describe('voidContainer', () => {
             jest.useFakeTimers();
             const accessor = fromPartial<DockviewComponent>({
                 doSetGroupActive: jest.fn(),
+                getFloatingWindowForGroup: (group: DockviewGroupPanel) =>
+                    fromPartial({ group }),
                 id: 'componentId',
                 options: {},
             });
@@ -413,6 +419,8 @@ describe('voidContainer', () => {
             jest.useFakeTimers();
             const accessor = fromPartial<DockviewComponent>({
                 doSetGroupActive: jest.fn(),
+                getFloatingWindowForGroup: (group: DockviewGroupPanel) =>
+                    fromPartial({ group }),
                 id: 'componentId',
                 options: {},
             });
