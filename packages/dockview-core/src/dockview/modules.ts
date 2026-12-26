@@ -17,6 +17,7 @@ import { IEdgeGroupService } from './edgeGroupService';
 import { IRootDropTargetService } from './rootDropTargetService';
 import { IHeaderActionsService } from './headerActionsService';
 import { ILiveRegionService } from './liveRegionService';
+import { IFocusRestoreService } from './focusRestoreService';
 import {
     IKeyboardNavigationService,
     IAdvancedDnDService,
@@ -45,6 +46,7 @@ export interface ServiceCollection {
     headerActionsService?: IHeaderActionsService;
     advancedDnDService?: IAdvancedDnDService;
     liveRegionService?: ILiveRegionService;
+    focusRestoreService?: IFocusRestoreService;
     keyboardNavigationService?: IKeyboardNavigationService;
     keyboardDockingService?: IKeyboardDockingService;
     layoutHistoryService?: ILayoutHistoryService;

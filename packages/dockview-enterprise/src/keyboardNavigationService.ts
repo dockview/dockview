@@ -47,9 +47,6 @@ const DEFAULT_KEYMAP: DockviewKeybindings = {
  *   the active group's tab strip (the strip's roving-tabindex takes over).
  * - **Toggle pin** (`Ctrl+Shift+Enter`): pin / unpin the active panel's tab.
  *   Inert unless the pinned-tabs feature is enabled.
- * - **Focus restore on close**: when removing a panel/group pulls focus out of
- *   the dock, focus returns to the neighbour the layout just activated instead
- *   of being stranded on `<body>`.
  * - **Floating `Esc`**: `Esc` inside a floating group returns focus to the
  *   control that had it before entering the float (polite: bubble phase,
  *   respects `defaultPrevented`, so panel content keeps `Esc`).
@@ -64,7 +61,6 @@ export class KeyboardNavigationService
     extends CompositeDisposable
     implements IKeyboardNavigationService
 {
-    private _focusWasInside = false;
     private _lastNonFloatFocus: HTMLElement | undefined;
 
     constructor(private readonly host: IKeyboardNavigationHost) {
@@ -125,70 +121,12 @@ export class KeyboardNavigationService
                 { type: 'focusin', handler: onDocumentFocusIn, capture: true },
                 { type: 'keydown', handler: onEscape, capture: false },
                 { type: 'keydown', handler: onTab, capture: false },
-            ]),
-            // When a structural change pulls focus out of the dock, return it to
-            // the neighbour the component just activated rather than leaving it
-            // stranded on <body>. Snapshot before the change (focus still on the
-            // affected panel), restore after.
-            //
-            // - `remove`: closing the focused panel/group.
-            // - `maximize`: maximizing a *different* group hides the focused
-            //   one, blurring it to <body>. (Maximizing the focused group keeps
-            //   its DOM in place, so focus stays inside and we no-op, which is
-            //   exactly what the was-inside / not-inside guard checks, so we
-            //   never steal focus from a mouse user who maximized in place.)
-            host.onWillMutateLayout((e) => {
-                if (this._restoresFocus(e) && this._nav) {
-                    this._focusWasInside = this._isFocusInside();
-                }
-            }),
-            host.onDidMutateLayout((e) => {
-                if (
-                    this._restoresFocus(e) &&
-                    this._nav &&
-                    this._focusWasInside &&
-                    !this._isFocusInside()
-                ) {
-                    this._restoreFocus();
-                }
-            })
+            ])
         );
     }
 
     private get _moveActive(): boolean {
         return this.host.rootElement.hasAttribute(KEYBOARD_MOVE_ATTRIBUTE);
-    }
-
-    /** Mutations that can strand focus on `<body>` and so warrant a restore. */
-    private _restoresFocus(e: { kind: string }): boolean {
-        return e.kind === 'remove' || e.kind === 'maximize';
-    }
-
-    /**
-     * The element that actually has focus, across windows: the `activeElement`
-     * of whichever document currently holds focus (a popout, else the main
-     * document). Each document tracks its own `activeElement` even when blurred,
-     * so we must pick the focused one rather than trust the main document.
-     * In the main document, read the dock's own root node so a dock mounted in
-     * a shadow root sees the focused element rather than the shadow host.
-     */
-    private _activeElement(): Element | null {
-        const mainDoc = this.host.rootElement.ownerDocument;
-        for (const win of this.host.getPopoutWindows()) {
-            try {
-                if (win.document !== mainDoc && win.document.hasFocus()) {
-                    return win.document.activeElement;
-                }
-            } catch {
-                // A closing / cross-origin window can throw on access, so ignore it.
-            }
-        }
-        return getActiveElement(this.host.rootElement);
-    }
-
-    private _isFocusInside(): boolean {
-        const active = this._activeElement();
-        return active instanceof Node && this.host.ownsElement(active);
     }
 
     private _onFloatingEscape(e: KeyboardEvent): void {
@@ -374,9 +312,8 @@ export class KeyboardNavigationService
         }
         panel.api.setPinned(!panel.api.isPinned);
         // Pinning re-orders the strip (pinned-first), which can strand focus on
-        // <body>; return it to the active content the same way the other
-        // actions do.
-        this._restoreFocus();
+        // <body>; return it to the active content.
+        this.host.activeGroup?.model.focusContent();
     }
 
     private _switchTab(reverse: boolean): void {
@@ -409,11 +346,6 @@ export class KeyboardNavigationService
         }
         target.api.setActive();
         target.model.focusContent();
-    }
-
-    /** Return DOM focus to the active group's content, keeping it in the dock. */
-    private _restoreFocus(): void {
-        this.host.activeGroup?.model.focusContent();
     }
 
     private _consume(e: KeyboardEvent): void {

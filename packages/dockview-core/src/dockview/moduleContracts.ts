@@ -116,6 +116,22 @@ export interface ITabGroupChipsService extends IDisposable {
     attachToGroup(group: DockviewGroupPanel): IDisposable;
 }
 
+// --- FocusRestore ---
+
+/** @internal */
+export interface IFocusRestoreHost {
+    /** The outermost dockview element (the shell). */
+    readonly rootElement: HTMLElement;
+    readonly activeGroup: DockviewGroupPanel | undefined;
+    readonly groups: DockviewGroupPanel[];
+    doSetGroupActive(group: DockviewGroupPanel): void;
+    getPopoutWindows(): Window[];
+    /** Whether `node` is in the dock, in any of its windows. */
+    ownsElement(node: Node): boolean;
+    readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
+    readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
+}
+
 // --- KeyboardNavigation ---
 
 /** @internal */
@@ -159,9 +175,6 @@ export interface IKeyboardNavigationHost {
         group: DockviewGroupPanel,
         direction: GroupNavigationDirection
     ): DockviewGroupPanel | undefined;
-    /** Fires before / after a structural layout change; used to restore focus on close. */
-    readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
-    readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
     showDropPreview(group: DockviewGroupPanel, position: Position): IDisposable;
     announce(message: string): void;
     dockPanel(

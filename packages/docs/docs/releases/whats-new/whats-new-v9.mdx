@@ -64,6 +64,13 @@ opens under the button instead of at the mouse pointer. See
 `Tab`, screen readers and the dock's keyboard shortcuts no longer reach a group
 hidden with `setVisible(false)` or by a maximized group.
 
+### Focus stays in the dock
+
+Focus is no longer lost when you close the focused panel, switch to another tab,
+hide or collapse its group, or maximize a group over it. This needed the `keyboardNavigation` option before and is now always on. Focus
+also stays where it was when you add, move or float a panel or group. See
+[Focus management](/docs/advanced/accessibility#focus-management).
+
 ### Accessible tabs and tab group chips
 
 `Enter` or `Space` on a tab group chip collapses or expands its tab group, and a

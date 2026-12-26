@@ -58,6 +58,234 @@ test.describe('keyboard navigation (F6)', () => {
         expect(focusInActiveGroup).toBe(true);
     });
 
+    for (const query of ['?free=1', '']) {
+        for (const renderer of ['onlyWhenVisible', 'always']) {
+            test(`focus stays in the dock when it loses the focused element (a11y.html${query}, ${renderer})`, async ({
+                page,
+            }) => {
+                await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate((value) => {
+                    for (const panel of (window as any).__a11y.api.panels) {
+                        panel.api.setRenderer(value);
+                    }
+                }, renderer);
+                const act = (id: string, action: 'close' | 'maximize') =>
+                    page.evaluate(
+                        ([id, action]) =>
+                            (window as any).__a11y.api
+                                .getPanel(id)
+                                .api[action](),
+                        [id, action]
+                    );
+                const activeContent = page.locator(
+                    '.dv-active-group .dv-content-container'
+                );
+                const button = (name: string) =>
+                    page.getByRole('button', { name, exact: true });
+
+                await button('Action in search').focus();
+                await act('search', 'close');
+                await expect(activeContent).toBeFocused();
+
+                // hides the group with focus
+                await button('Action in editor-1').focus();
+                await act('problems', 'maximize');
+                await expect(activeContent).toBeFocused();
+                await expect(page.locator('.dv-active-group')).toContainText(
+                    'Problems'
+                );
+            });
+        }
+
+        for (const renderer of ['onlyWhenVisible', 'always']) {
+            test(`adding, moving and floating keep focus where it was (a11y.html${query}, ${renderer})`, async ({
+                page,
+            }) => {
+                await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate((value) => {
+                    for (const panel of (window as any).__a11y.api.panels) {
+                        panel.api.setRenderer(value);
+                    }
+                }, renderer);
+                const act = (
+                    action: 'add' | 'move' | 'moveGroup' | 'float'
+                ) =>
+                    page.evaluate((action) => {
+                        const { api } = (window as any).__a11y;
+                        const panel = api.getPanel('search');
+                        const { group } = api.getPanel('problems');
+                        if (action === 'add') {
+                            api.addGroup({ referencePanel: panel });
+                        } else if (action === 'move') {
+                            panel.api.moveTo({ group });
+                        } else if (action === 'moveGroup') {
+                            panel.group.api.moveTo({ position: 'left' });
+                        } else {
+                            api.addFloatingGroup(panel);
+                        }
+                    }, action);
+                const targets = [
+                    page.getByRole('button', { name: 'Action in search' }),
+                    page.getByRole('tab', { name: 'Search', exact: true }),
+                ];
+                for (const target of targets) {
+                    await target.focus();
+                    for (const action of [
+                        'add',
+                        'move',
+                        'moveGroup',
+                        'float',
+                    ] as const) {
+                        await act(action);
+                        // a hidden element loses focus at the next frame
+                        await page.evaluate(
+                            () =>
+                                new Promise((done) =>
+                                    requestAnimationFrame(() =>
+                                        requestAnimationFrame(done)
+                                    )
+                                )
+                        );
+                        await expect(target, action).toBeFocused();
+                    }
+                }
+            });
+        }
+
+        for (const renderer of ['onlyWhenVisible', 'always']) {
+            test(`switching tabs, hiding and collapsing keep focus in the dock (a11y.html${query}, ${renderer})`, async ({
+                page,
+            }) => {
+                await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate((value) => {
+                    for (const panel of (window as any).__a11y.api.panels) {
+                        panel.api.setRenderer(value);
+                    }
+                }, renderer);
+                const run = (action: string) =>
+                    page.evaluate((action) => {
+                        const { api } = (window as any).__a11y;
+                        const search = api.getPanel('search');
+                        const other =
+                            search.api.renderer === 'always'
+                                ? 'onlyWhenVisible'
+                                : 'always';
+                        const actions: Record<string, () => void> = {
+                            renderer: () => search.api.setRenderer(other),
+                            switch: () =>
+                                api.getPanel('explorer').api.setActive(),
+                            back: () => search.api.setActive(),
+                            hide: () => search.group.api.setVisible(false),
+                            show: () => search.group.api.setVisible(true),
+                            toEdge: () => {
+                                api.addEdgeGroup('left', {
+                                    id: 'edge',
+                                    initialSize: 200,
+                                });
+                                const group = api.groups.find(
+                                    (g: any) => g.id === 'edge'
+                                );
+                                search.api.moveTo({ group });
+                                group.api.expand();
+                            },
+                            collapse: () => search.group.api.collapse(),
+                            expand: () => search.group.api.expand(),
+                            hideEdge: () =>
+                                api.setEdgeGroupVisible('left', false),
+                        };
+                        actions[action]();
+                    }, action);
+                const settle = () =>
+                    page.evaluate(
+                        () =>
+                            new Promise((done) =>
+                                requestAnimationFrame(() =>
+                                    requestAnimationFrame(done)
+                                )
+                            )
+                    );
+                const button = page.getByRole('button', {
+                    name: 'Action in search',
+                });
+                const activeContent = page.locator(
+                    '.dv-active-group .dv-content-container'
+                );
+
+                // an overlay is hidden until it is placed, so the content of a
+                // panel changed to `always` can't take focus back
+                const toAlways = activeContent;
+                const toOnlyWhenVisible = button;
+                for (const target of renderer === 'always'
+                    ? [toOnlyWhenVisible, toAlways]
+                    : [toAlways, toOnlyWhenVisible]) {
+                    await button.focus();
+                    await run('renderer');
+                    await settle();
+                    await expect(target).toBeFocused();
+                }
+
+                await run('switch');
+                await settle();
+                await expect(activeContent).toBeFocused();
+                await run('back');
+
+                await button.focus();
+                await run('hide');
+                await settle();
+                await expect(activeContent).toBeFocused();
+                await expect(activeContent).toBeVisible();
+                await run('show');
+
+                await run('toEdge');
+                await button.focus();
+                await run('collapse');
+                await settle();
+                await expect(
+                    page.getByRole('tab', { name: 'Search', exact: true })
+                ).toBeFocused();
+                await run('expand');
+                await button.focus();
+                await run('hideEdge');
+                await settle();
+                await expect(activeContent).toBeFocused();
+                await expect(activeContent).toBeVisible();
+            });
+        }
+
+        test(`closing a panel in a popout window keeps focus there (a11y.html${query})`, async ({
+            page,
+            context,
+        }) => {
+            await page.goto(`/e2e/fixtures/a11y.html${query}`);
+            await page.waitForFunction(() => (window as any).__ready === true);
+            const [popout] = await Promise.all([
+                context.waitForEvent('page'),
+                page.evaluate(() => {
+                    const { api } = (window as any).__a11y;
+                    api.addPopoutGroup(api.getPanel('problems').group);
+                }),
+            ]);
+            await popout.waitForLoadState();
+            await popout.bringToFront();
+            await popout
+                .getByRole('button', { name: 'Action in problems' })
+                .focus();
+            await page.evaluate(() =>
+                (window as any).__a11y.api.getPanel('problems').api.close()
+            );
+            await expect(popout.locator('.dv-content-container')).toBeFocused();
+        });
+    }
+
     for (const renderer of ['onlyWhenVisible', 'always']) {
         test(`F6 draws a focus ring around ${renderer} content; a click does not`, async ({
             page,

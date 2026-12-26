@@ -1813,6 +1813,12 @@ export class DockviewComponent
         return this._moduleRegistry.services.contextMenuService;
     }
 
+    /** See {@link IFocusRestoreService.keepFocus}. */
+    keepFocus<T>(change: () => T): T {
+        const service = this._moduleRegistry.services.focusRestoreService;
+        return service ? service.keepFocus(change) : change();
+    }
+
     /** Whether a middle-click closes a tab in `group` (see
      *  `tabCloseGestures.middleClick`). */
     middleClickClosesTab(group: DockviewGroupPanel): boolean {
@@ -2187,6 +2193,10 @@ export class DockviewComponent
     }
 
     override setVisible(panel: DockviewGroupPanel, visible: boolean): void {
+        this.keepFocus(() => this._doSetVisible(panel, visible));
+    }
+
+    private _doSetVisible(panel: DockviewGroupPanel, visible: boolean): void {
         switch (panel.api.location.type) {
             case 'grid':
                 super.setVisible(panel, visible);
@@ -4159,6 +4169,13 @@ export class DockviewComponent
     }
 
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
+        this.keepFocus(() => this._doSetEdgeGroupVisible(position, visible));
+    }
+
+    private _doSetEdgeGroupVisible(
+        position: EdgeGroupPosition,
+        visible: boolean
+    ): void {
         if (!visible) {
             // a peek is anchored to the edge's strip, so it goes with it
             this._moduleRegistry.services.autoHideEdgeGroupService?.peek(
@@ -4255,9 +4272,11 @@ export class DockviewComponent
             // size without a layout of its own.
             group.model.setContentSizeOverride(undefined, { skipLayout: true });
         }
-        this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
-        this.syncEdgeGroupVisibility(group);
-        group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        this.keepFocus(() => {
+            this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
+            this.syncEdgeGroupVisibility(group);
+            group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        });
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {

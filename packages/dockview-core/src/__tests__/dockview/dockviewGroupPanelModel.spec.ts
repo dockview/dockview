@@ -270,6 +270,7 @@ describe('dockviewGroupPanelModel', () => {
         });
 
         dockview = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             api: {},
             options: {},
             createWatermarkComponent: () => new Watermark(),
@@ -977,6 +978,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that should not show drop target is external event', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1041,6 +1043,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that the .locked behaviour is as', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1136,6 +1139,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that should show drop target if dropping on self', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1203,6 +1207,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that should allow drop when dropping on self for same component id', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1281,6 +1286,7 @@ describe('dockviewGroupPanelModel', () => {
     // which silently swallowed tab-group chip drops on the same group.
     test('that tab group chip drop on self at edge fires onMove with tabGroupId', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1385,6 +1391,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that a lone panel dropped on its own edge does not fire onMove by default', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1485,6 +1492,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that a lone panel dropped on its own edge fires onMove with closeEmptyGroups false', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: { closeEmptyGroups: false },
             getPanel: jest.fn(),
@@ -1589,6 +1597,7 @@ describe('dockviewGroupPanelModel', () => {
     // must still be a no-op so we don't regress the original behavior.
     test('that full group drop on self at edge does not fire onMove', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1683,6 +1692,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('an external drop on the tab bar reports the tab index it landed at', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),
@@ -1754,6 +1764,7 @@ describe('dockviewGroupPanelModel', () => {
 
     test('that should not allow drop when not dropping for different component id', () => {
         const accessor = fromPartial<DockviewComponent>({
+            keepFocus: (change) => change(),
             id: 'testcomponentid',
             options: {},
             getPanel: jest.fn(),

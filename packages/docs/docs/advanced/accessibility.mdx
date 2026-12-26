@@ -92,6 +92,25 @@ takes no focus itself, and the browser then shows the ring at the next key
 press. If your panel handles keys itself, such as a canvas, make an element of
 your own focusable and draw your own focus style on it.
 
+## Focus management
+
+When a layout change takes away the element with keyboard focus, Dockview keeps
+focus in the dock instead of losing it to the page:
+
+| Change                                                           | Where focus goes        |
+| ---------------------------------------------------------------- | ----------------------- |
+| Add, move or float a panel or group                              | Stays where it was      |
+| Close the panel or group with focus, or maximize a group over it | The active group        |
+| Switch to another tab                                            | The new panel's content |
+| Change the panel's renderer                                      | Stays in the panel      |
+| Hide the group with focus                                        | Another group           |
+| Collapse the edge group with focus                               | That group's active tab |
+
+In a group, focus goes to the active tab if a tab had focus, or else to the
+content area. Dockview leaves focus alone if it was outside the dock, or if your
+app has moved it. `fromJSON` builds a new layout, so after it your app decides
+where focus goes.
+
 ## Screen-reader announcements
 
 Dockview narrates layout changes (panels opening/closing, groups floating,

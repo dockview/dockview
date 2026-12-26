@@ -47,6 +47,7 @@ import { IDockviewPanel } from './dockviewPanel';
 import { activeLast } from './panelRemovalOrder';
 import { EdgeGroupTitleBar, TabDropResolution } from './moduleContracts';
 import {
+    DockviewPanelPlacement,
     DockviewDndOverlayEvent,
     DockviewUnhandledDragOverEvent,
     DockviewHeaderDirection,
@@ -1474,7 +1475,9 @@ export class DockviewGroupPanelModel
     }
 
     rerender(panel: IDockviewPanel): void {
-        this.contentContainer.renderPanel(panel, { asActive: false });
+        this.accessor.keepFocus(() =>
+            this.contentContainer.renderPanel(panel, { asActive: false })
+        );
     }
 
     public indexOf(panel: IDockviewPanel): number {
@@ -1581,6 +1584,16 @@ export class DockviewGroupPanelModel
             skipSetActive?: boolean;
             skipSetGroupActive?: boolean;
         } = {}
+    ): number {
+        return this.accessor.keepFocus(() => this._openPanel(panel, options));
+    }
+
+    private _openPanel(
+        panel: IDockviewPanel,
+        options: DockviewPanelPlacement & {
+            skipSetActive?: boolean;
+            skipSetGroupActive?: boolean;
+        }
     ): number {
         const at = resolvePanelPlacement(options);
         // Clamp before any mutation: the panel may already have left its
@@ -2066,7 +2079,10 @@ export class DockviewGroupPanelModel
         if (this._activePanel === panel) {
             return;
         }
+        this.accessor.keepFocus(() => this._doSetActivePanel(panel));
+    }
 
+    private _doSetActivePanel(panel: IDockviewPanel | undefined): void {
         this._activePanel = panel;
 
         if (panel) {
