@@ -20,7 +20,7 @@ import {
     type DockviewModule,
     type Size,
 } from 'dockview';
-import { isTabKeyTarget } from './keyboardShared';
+import { isInContextMenu, isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
  *  so nothing paints under the bar. The title bar's own height is set inline to
@@ -755,7 +755,9 @@ class EdgeGroupController extends CompositeDisposable {
                 // peek closes it (the VS "slide back on focus loss").
                 resize: true,
                 focusOut: true,
-                isFocusInside: withinCentre,
+                // A menu opened from the strip takes focus without the user
+                // leaving the peek.
+                isFocusInside: (el) => isInContextMenu(el) || withinCentre(el),
                 // The peek decides inside/outside by geometry, so it has no
                 // `elements` to locate its shadow roots from. Without this a
                 // focus move within a shadow-hosted dock never reaches the

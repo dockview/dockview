@@ -4,6 +4,7 @@ import {
     ContextMenuController,
     ContextMenuModule,
 } from '../../dockview/contextMenuService';
+import { DEFAULT_MESSAGES } from '../../dockview/accessibilityMessages';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
 import { IDockviewPanel } from '../../dockview/dockviewPanel';
@@ -13,7 +14,10 @@ import {
     TabGroupColorPalette,
 } from '../../dockview/tabGroupAccent';
 import { ITabGroup } from '../../dockview/tabGroup';
-import { DockviewComponentOptions } from '../../dockview/options';
+import {
+    ContextMenuItem,
+    DockviewComponentOptions,
+} from '../../dockview/options';
 
 function makeAccessor(
     overrides: {
@@ -42,7 +46,7 @@ function makeAccessor(
             disableFloatingGroups: overrides.disableFloatingGroups,
         },
         pinnedTabsService: overrides.pinningActive ? ({} as any) : undefined,
-        api: overrides.api ?? ({} as any),
+        api: overrides.api ?? ({ messages: DEFAULT_MESSAGES } as any),
         popupService,
         getPopupServiceForGroup: () => popupService,
     });
@@ -77,7 +81,10 @@ function makeRichPanel(
 }
 
 function makeGroup(panels: IDockviewPanel[] = []) {
-    const group = fromPartial<DockviewGroupPanel>({ panels });
+    const group = fromPartial<DockviewGroupPanel>({
+        panels,
+        element: document.createElement('div'),
+    });
     for (const panel of panels) {
         Object.assign(panel, { group });
     }
@@ -372,6 +379,7 @@ describe('ContextMenuController', () => {
         const peekingGroup = () =>
             fromPartial<DockviewGroupPanel>({
                 panels: [],
+                element: document.createElement('div'),
                 api: { isPeeking: () => true },
             });
 
@@ -1352,7 +1360,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue(['colorPicker']),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
                 tabGroupColorPalette: palette,
@@ -1583,7 +1591,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue(items),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
             });
@@ -1814,7 +1822,7 @@ describe('ContextMenuController', () => {
                     pinnedTabs: overrides.pinnedTabs,
                     getTabContextMenuItems: overrides.getTabContextMenuItems,
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
                 pinnedTabsService:
@@ -1990,7 +1998,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue(['colorPicker']),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
                 tabGroupColorPalette: palette,
@@ -2082,7 +2090,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue([{ componentProps: { foo: 'bar' } }]),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
             });
@@ -2160,7 +2168,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue(items),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
             });
@@ -2365,7 +2373,7 @@ describe('ContextMenuController', () => {
                         .fn()
                         .mockReturnValue(items),
                 },
-                api: {} as any,
+                api: { messages: DEFAULT_MESSAGES } as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
             });
@@ -2428,42 +2436,6 @@ describe('ContextMenuController', () => {
 
             fireEvent.input(input, { target: { value: 'New Name' } });
             expect(setLabel).toHaveBeenCalledWith('New Name');
-        });
-
-        test('stops propagation of non Escape/Enter keydowns', () => {
-            const tabGroup = fromPartial<ITabGroup>({
-                label: 'Group',
-                setLabel: jest.fn(),
-            });
-            const input = renderRename(tabGroup);
-
-            const letter = new KeyboardEvent('keydown', {
-                key: 'a',
-                bubbles: true,
-                cancelable: true,
-            });
-            const letterSpy = jest.spyOn(letter, 'stopPropagation');
-            input.dispatchEvent(letter);
-            expect(letterSpy).toHaveBeenCalled();
-        });
-
-        test('lets Escape and Enter propagate (does not stop them)', () => {
-            const tabGroup = fromPartial<ITabGroup>({
-                label: 'Group',
-                setLabel: jest.fn(),
-            });
-            const input = renderRename(tabGroup);
-
-            for (const key of ['Escape', 'Enter']) {
-                const event = new KeyboardEvent('keydown', {
-                    key,
-                    bubbles: true,
-                    cancelable: true,
-                });
-                const spy = jest.spyOn(event, 'stopPropagation');
-                input.dispatchEvent(event);
-                expect(spy).not.toHaveBeenCalled();
-            }
         });
 
         test('stops propagation of clicks on the input', () => {
@@ -2795,5 +2767,291 @@ describe('tab context menu and Enter on the focused tab', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+});
+
+describe('context menu keyboard', () => {
+    class TestPanel {
+        readonly element = document.createElement('div');
+        init(): void {
+            // noop
+        }
+    }
+
+    let container: HTMLElement;
+    let dockview: DockviewComponent;
+
+    const nextFrame = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+    const query = <T extends HTMLElement = HTMLElement>(selector: string) =>
+        container.querySelector<T>(selector)!;
+    const tab = (id: string) => query(`.dv-tab[aria-label="${id}"]`);
+    const menu = () => query('.dv-context-menu');
+    const focused = () => document.activeElement as HTMLElement;
+    const press = (key: string, init: KeyboardEventInit = {}) =>
+        fireEvent.keyDown(focused(), { key, ...init });
+
+    function create(options: Partial<DockviewComponentOptions>): void {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+            ...options,
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+    }
+
+    async function openTabMenu(
+        items: ContextMenuItem[] = ['close', 'closeOthers', 'closeAll']
+    ): Promise<void> {
+        create({ getTabContextMenuItems: () => items });
+        tab('p1').focus();
+        press('F10', { shiftKey: true });
+        await nextFrame();
+    }
+
+    async function openChipMenu(
+        options: Partial<DockviewComponentOptions> = {}
+    ): Promise<ITabGroup> {
+        create({
+            getTabGroupChipContextMenuItems: () => [
+                'rename',
+                'colorPicker',
+                'collapse',
+            ],
+            ...options,
+        });
+        const groupId = dockview.groups[0].id;
+        const tabGroup = dockview.api.createTabGroup({
+            groupId,
+            label: 'Drafts',
+            color: 'blue',
+        });
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            tabGroupId: tabGroup.id,
+            panelId: 'p1',
+        });
+        await nextFrame();
+        query('.dv-tab-group-chip').focus();
+        press('ContextMenu');
+        await nextFrame();
+        return tabGroup;
+    }
+
+    afterEach(() => {
+        dockview.dispose();
+        container.remove();
+    });
+
+    test.each([
+        { key: 'F10', shiftKey: true },
+        { key: 'ContextMenu', shiftKey: false },
+    ])('$key opens the menu under the tab', ({ key, shiftKey }) => {
+        const getTabContextMenuItems = jest.fn(() => ['close' as const]);
+        create({ getTabContextMenuItems });
+        jest.spyOn(tab('p1'), 'getBoundingClientRect').mockReturnValue(
+            fromPartial<DOMRect>({ left: 30, bottom: 35 })
+        );
+        tab('p1').focus();
+
+        // `false`: the browser is kept from sending its own `contextmenu`
+        expect(press(key, { shiftKey })).toBe(false);
+
+        expect(menu()).not.toBeNull();
+        expect(getTabContextMenuItems).toHaveBeenCalledWith(
+            expect.objectContaining({
+                event: expect.objectContaining({ clientX: 30, clientY: 35 }),
+            })
+        );
+    });
+
+    test('F10 alone, and a tab with no menu, leave the key to the browser', () => {
+        create({ getTabContextMenuItems: () => ['close'] });
+        tab('p1').focus();
+        expect(press('F10')).toBe(true);
+        expect(menu()).toBeNull();
+
+        dockview.updateOptions({ getTabContextMenuItems: () => [] });
+        expect(press('F10', { shiftKey: true })).toBe(true);
+    });
+
+    test('arrows, Home and End move between enabled items and wrap', async () => {
+        const item = (label: string, disabled = false) => ({ label, disabled });
+        await openTabMenu([
+            item('off', true),
+            item('one'),
+            'separator',
+            item('off too', true),
+            item('two'),
+            item('three'),
+        ]);
+        expect(focused().textContent).toBe('one');
+
+        const visited = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp'].map(
+            (key) => {
+                press(key);
+                return focused().textContent;
+            }
+        );
+        expect(visited).toEqual(['two', 'three', 'one', 'three']);
+
+        press('Home');
+        expect(focused().textContent).toBe('one');
+        press('End');
+        expect(focused().textContent).toBe('three');
+    });
+
+    test.each(['Enter', ' '])('"%s" runs the item once', async (key) => {
+        const action = jest.fn();
+        await openTabMenu([{ label: 'Run', action }]);
+
+        press(key);
+
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(tab('p1'));
+    });
+
+    test('no key pressed in the menu reaches the dock or the app', async () => {
+        await openTabMenu();
+        const onKeyDown = jest.fn();
+        window.addEventListener('keydown', onKeyDown);
+        try {
+            press('j');
+            press('ArrowDown');
+            press('s', { ctrlKey: true });
+            press('Escape');
+        } finally {
+            window.removeEventListener('keydown', onKeyDown);
+        }
+        expect(onKeyDown).not.toHaveBeenCalled();
+        expect(menu()).toBeNull();
+    });
+
+    test('Escape closes the menu and focuses the tab again', async () => {
+        await openTabMenu();
+        expect(press('Escape')).toBe(false);
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(tab('p1'));
+    });
+
+    test('Tab closes the menu and lets the browser move on from the tab', async () => {
+        await openTabMenu();
+        expect(press('Tab')).toBe(true);
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(tab('p1'));
+    });
+
+    test('closing the tab focuses the active tab', async () => {
+        await openTabMenu(['close']);
+        press('Enter');
+        expect(tab('p1')).toBeNull();
+        expect(focused()).toBe(tab('p2'));
+    });
+
+    test('focus an action moved elsewhere stays there', async () => {
+        const field = document.createElement('input');
+        await openTabMenu([{ label: 'Edit', action: () => field.focus() }]);
+        container.appendChild(field);
+
+        press('Enter');
+
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(field);
+    });
+
+    test("an app's own items are reached and chosen like the others", async () => {
+        const row = document.createElement('div');
+        row.className = 'dv-context-menu-item';
+        const onRow = jest.fn();
+        row.addEventListener('click', onRow);
+        const button = document.createElement('button');
+        await openTabMenu(['close', { element: row }, { element: button }]);
+
+        press('ArrowDown');
+        expect(focused()).toBe(row);
+        press('Enter');
+        expect(onRow).toHaveBeenCalledTimes(1);
+
+        press('ArrowDown');
+        expect(focused()).toBe(button);
+        // left to the browser, which clicks the button
+        expect(press('Enter')).toBe(true);
+        expect(menu()).not.toBeNull();
+    });
+
+    test('the late contextmenu of the opening key is dropped, a right-click is not', async () => {
+        await openTabMenu();
+        expect(fireEvent.contextMenu(focused(), { button: 0 })).toBe(false);
+        expect(fireEvent.contextMenu(focused(), { button: 2 })).toBe(true);
+    });
+
+    test('a menu closed before it takes focus leaves focus alone', async () => {
+        create({ getTabContextMenuItems: () => ['close'] });
+        tab('p2').focus();
+        fireEvent.contextMenu(tab('p1'));
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await nextFrame();
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(tab('p2'));
+    });
+
+    test('the rename field is focused first, and Up and Down leave it', async () => {
+        await openChipMenu();
+        const input = query<HTMLInputElement>('.dv-context-menu-rename-input');
+        expect(focused()).toBe(input);
+        expect(input.getAttribute('aria-label')).toBe('Tab group name');
+        expect(input.selectionEnd).toBe('Drafts'.length);
+
+        // typing and caret keys stay with the field
+        expect(press('Home')).toBe(true);
+        expect(press(' ')).toBe(true);
+        expect(focused()).toBe(input);
+
+        press('ArrowUp');
+        expect(focused().textContent).toBe('Collapse');
+        press('ArrowDown');
+        expect(focused()).toBe(input);
+
+        press('Enter');
+        expect(menu()).toBeNull();
+        expect(focused()).toBe(query('.dv-tab-group-chip'));
+    });
+
+    test('the swatches are one stop, with Left and Right inside', async () => {
+        const tabGroup = await openChipMenu({
+            messages: { tabGroupColor: () => 'Couleur' },
+        });
+        const picker = query('.dv-context-menu-color-picker');
+        const checked = () =>
+            Array.from(picker.querySelectorAll('[aria-checked="true"]')).map(
+                (swatch) => swatch.getAttribute('aria-label')
+            );
+        expect(picker.getAttribute('role')).toBe('group');
+        expect(picker.getAttribute('aria-label')).toBe('Couleur');
+
+        press('ArrowDown');
+        expect(focused().getAttribute('aria-label')).toBe('Blue');
+        expect(focused().getAttribute('role')).toBe('menuitemradio');
+
+        press('ArrowRight');
+        expect(focused().getAttribute('aria-label')).toBe('Red');
+        expect(checked()).toEqual(['Blue']);
+
+        press('Enter');
+        expect(tabGroup.color).toBe('red');
+        expect(checked()).toEqual(['Red']);
+        expect(menu()).not.toBeNull();
+
+        for (let i = 0; i < 3; i++) {
+            press('ArrowLeft');
+        }
+        expect(focused()).toBe(picker.lastElementChild);
+
+        press('ArrowDown');
+        expect(focused().textContent).toBe('Collapse');
     });
 });

@@ -25,6 +25,13 @@ export function readKeyboardNavigation(
     return opt === true ? {} : opt;
 }
 
+/** Whether `node` is in an open context menu, which keeps its own keys. */
+export function isInContextMenu(node: Node): boolean {
+    // Not `instanceof`: a popout's nodes come from another window.
+    const element = node as Partial<Element>;
+    return !!element.closest?.('.dv-context-menu');
+}
+
 /** Input types that take no typed text, so their keys stay free for the dock. */
 const NON_TEXT_INPUT_TYPES = new Set([
     'button',

@@ -783,6 +783,83 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'tab Shift+F10 menu',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs(TAB_MENU);
+            const element = tab(dockview, 'p1');
+            const key = { key: 'F10', shiftKey: true };
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(element, key),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(element), key),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'tab group chip Shift+F10 menu',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = tabGroupScene({
+                getTabGroupChipContextMenuItems: () => ['collapse'],
+            });
+            const element = present(
+                group.element.querySelector<HTMLElement>('.dv-tab-group-chip')
+            );
+            const key = { key: 'F10', shiftKey: true };
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(element, key),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(element), key),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: {
+            byDesign:
+                'the context menu is an explicit control (tabs.mdx, locked.mdx)',
+        },
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'context menu keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs(TAB_MENU);
+            fireEvent.contextMenu(tab(dockview, 'p1'));
+            const menu = present(
+                document.querySelector<HTMLElement>('.dv-context-menu')
+            );
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(menu, { key: 'Escape' }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(menu), { key: 'Escape' }),
+                acted: () => !menuOpen(),
+            };
+        },
+        veto: 'blocks',
+        editable: {
+            byDesign: 'Escape in a text field in the menu closes the menu',
+        },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'tab touch long-press menu',
         event: 'pointerdown',
         vetoEvent: 'contextmenu',
@@ -1629,7 +1706,7 @@ const ROWS: Row[] = [
         veto: 'blocks',
         editable: {
             byDesign:
-                'popovers hold text fields of their own (tab group rename, overflow search) that close on Escape; the rename input lets Escape and Enter through (contextMenuService.ts)',
+                'popovers hold text fields of their own (tab group rename, overflow search) that close on Escape',
         },
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
@@ -1838,7 +1915,9 @@ function windowRowIds(suffix: string): string[] {
 
 const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabs.ts': {
-        keydown: [['tab strip arrow keys', 'tab close keys']],
+        keydown: [
+            ['tab strip arrow keys', 'tab close keys', 'tab Shift+F10 menu'],
+        ],
         pointerdown: ['tab strip pointerdown activates the group'],
         wheel: ['tab strip wheel'],
         'new Scrollbar(': [
@@ -1915,6 +1994,7 @@ const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabGroupChip.ts': {
         click: ['tab group chip click'],
         contextmenu: ['tab group chip context menu'],
+        keydown: ['tab group chip Shift+F10 menu'],
         'new LongPressDetector(': ['tab group chip touch long-press menu'],
     },
     'dockview/components/titlebar/tabGroups.ts': {
@@ -2013,7 +2093,16 @@ const INVENTORY: Inventory = {
             STOPS_PROPAGATION,
         ],
         input: [out("typing in dockview's own field"), NOT_A_LISTENER],
-        keydown: [STOPS_PROPAGATION],
+    },
+    'dockview/contextMenuKeyboard.ts': {
+        keydown: ['context menu keys'],
+        contextmenu: [
+            out(
+                "only drops the browser's own menu for the key that opened this one (contextMenu.spec.ts)"
+            ),
+            NOT_A_LISTENER,
+        ],
+        input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
     },
     'dnd/backend.ts': {
         dragstart: ['tab HTML5 dragstart'],

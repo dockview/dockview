@@ -168,3 +168,46 @@ describe('keyboard shortcuts in editable fields', () => {
         expect(group.activePanel?.id).toBe('p1');
     });
 });
+
+describe('dock shortcuts and an open context menu', () => {
+    test.each([
+        ['focusNextGroup', { key: 'F6' }] as [string, KeyboardEventInit],
+        ...SHORTCUTS,
+    ])('%s does nothing from the menu', (_name, init) => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const dockview = new DockviewComponent(container, {
+            createComponent: () => new FieldPanel(),
+            keyboardNavigation: true,
+            pinnedTabs: { enabled: true },
+            getTabContextMenuItems: () => ['close'],
+        });
+        dockview.layout(1000, 600);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+        dockview.addPanel({
+            id: 'p3',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const tab = container.querySelector<HTMLElement>(
+            '.dv-tab[aria-label="p2"]'
+        )!;
+        tab.focus();
+        fireEvent.contextMenu(tab);
+        const item = container.querySelector<HTMLElement>(
+            '.dv-context-menu-item'
+        )!;
+        item.focus();
+        const before = JSON.stringify(dockview.toJSON());
+
+        // `true`: nothing prevented it, so nothing acted on it
+        expect(fireEvent.keyDown(item, init)).toBe(true);
+
+        expect(JSON.stringify(dockview.toJSON())).toBe(before);
+        expect(document.activeElement).toBe(item);
+
+        dockview.dispose();
+        container.remove();
+    });
+});

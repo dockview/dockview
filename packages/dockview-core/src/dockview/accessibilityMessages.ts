@@ -25,6 +25,12 @@ export interface DockviewMessages {
     /** Accessible name for a tab's close button when the panel has no title. */
     closeTabPlain(): string;
 
+    // --- tab group menu ---
+    /** Accessible name for the text field that renames a tab group. */
+    renameTabGroup(): string;
+    /** Accessible name for the set of colours a tab group can take. */
+    tabGroupColor(): string;
+
     // --- keyboard-docking narration ---
     /** Target phase: which group is highlighted, and how to proceed. */
     movePickTarget(
@@ -70,6 +76,9 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
 
     closeTab: (title) => `Close ${title}`,
     closeTabPlain: () => `Close`,
+
+    renameTabGroup: () => `Tab group name`,
+    tabGroupColor: () => `Tab group color`,
 
     movePickTarget: (source, target, current, total) =>
         `Moving ${source}. Target ${target}, ${current} of ${total}. Enter to choose where, Escape to cancel.`,

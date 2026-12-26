@@ -719,6 +719,34 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
+        test('a menu opened on the tab takes focus and the peek stays open', () => {
+            const d = make(true, { getTabContextMenuItems: () => ['close'] });
+            collapsedEdgeWithPanel(d);
+            const tab = tabs(d)[0];
+            tab.focus();
+            fireEvent.keyDown(tab, { key: 'Enter' });
+            expect(peek()).toBeTruthy();
+
+            tab.focus();
+            fireEvent.contextMenu(tab);
+            const item = document.querySelector<HTMLElement>(
+                '.dv-context-menu-item'
+            )!;
+            // jsdom boxes are all empty, so place the item outside the peek
+            jest.spyOn(item, 'getBoundingClientRect').mockReturnValue({
+                left: 500,
+                top: 500,
+                width: 100,
+                height: 20,
+            } as DOMRect);
+            item.focus();
+
+            expect(document.activeElement).toBe(item);
+            expect(peek()).toBeTruthy();
+
+            d.dispose();
+        });
+
         test('Space on a tab is default-prevented and peeks', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);

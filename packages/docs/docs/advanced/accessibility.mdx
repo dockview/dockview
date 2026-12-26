@@ -28,6 +28,8 @@ technology can describe the layout:
 - Each group is a `role="region"` labelled by its active panel's title.
 - A floating group is a non-modal `role="dialog"` named from its active panel,
   so the grid behind it stays reachable.
+- A context menu is a `role="menu"` of `role="menuitem"` entries, and the tab group
+  colours in it are `role="menuitemradio"` with `aria-checked`.
 - Close buttons expose an accessible name that includes the panel title (e.g.
   "Close Orders").
 
@@ -40,8 +42,13 @@ Within the tab strip, Dockview uses a roving tabindex: only one tab is a tab
 stop, and the arrow keys move between tabs once the strip has focus. `Home` /
 `End` jump to the first / last tab, and `Enter` / `Space` activate the focused
 tab. This within-strip navigation is always on. Dockview calls `preventDefault()`
-on `Space` (so the page does not scroll) but not on `Enter`, so an open menu or
-popover still closes on `Enter`.
+on `Space` (so the page does not scroll) but not on `Enter`, so an open popover
+still closes on `Enter`.
+
+`Shift+F10` or the Menu key opens the context menu of the focused tab or tab
+group chip, when the app has provided one. The menu takes focus and is used with
+the arrow keys, `Enter` and `Escape`. See
+[Context menus](/docs/core/panels/contextMenus#keyboard).
 
 Broader keyboard operability (switching tabs, cycling groups with `F6`, jumping
 focus to the tab strip, and keyboard-driven docking) is enabled with the

@@ -3,6 +3,7 @@ import {
     canGestureCloseTab,
     DEFAULT_TAB_CLOSE_KEYS,
 } from '../tab/tabCloseGestures';
+import { openContextMenuOnKey } from '../../contextMenuKeyboard';
 import { themeSettingsOf } from '../../themeSettings';
 import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {
@@ -789,7 +790,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 // Manual activation of the focused tab. Only Space is
                 // default-prevented (it would scroll the page): Enter has no
                 // default on a tab, and leaving it unprevented lets an open
-                // popover, such as this tab's context menu, close on it.
+                // popover close on it.
                 if (event.key === ' ') {
                     event.preventDefault();
                 }
@@ -798,6 +799,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 );
                 break;
             default:
+                if (
+                    openContextMenuOnKey(this._tabs[index].value.element, event)
+                ) {
+                    break;
+                }
                 if (
                     matchesBinding(event, this._closeKeys) &&
                     canGestureCloseTab(this.accessor, this.group)

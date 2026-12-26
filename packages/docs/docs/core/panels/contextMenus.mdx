@@ -7,7 +7,8 @@ sidebar_position: 14
 import { CodeRunner } from '@site/src/components/ui/codeRunner';
 import { DocRef } from '@site/src/components/ui/reference/docRef';
 
-Dockview can show a context menu when you right-click a tab or a tab group chip.
+Dockview can show a context menu when you right-click a tab or a tab group chip,
+or press `Shift+F10` or the Menu key while one has focus.
 Menus are opt-in: nothing is shown unless you supply a builder function. Each
 builder returns a list mixing built-in string shortcuts with your own custom
 items.
@@ -122,6 +123,7 @@ dismiss the menu.
 const FloatMenuItem = ({ panel, api, close }: IContextMenuItemComponentProps) => (
     <div
         className="dv-context-menu-item"
+        role="menuitem"
         onClick={() => {
             api.addFloatingGroup(panel);
             close();
@@ -156,7 +158,7 @@ const FloatMenuItem = defineComponent({
             this.params.close();
         },
     },
-    template: `<div class="dv-context-menu-item" @click="onClick">Float tab</div>`,
+    template: `<div class="dv-context-menu-item" role="menuitem" @click="onClick">Float tab</div>`,
 });
 
 // reference the registered component by name
@@ -209,6 +211,7 @@ with the `element` field. Dockview embeds it as-is:
 ```ts
 const el = document.createElement('div');
 el.className = 'dv-context-menu-item';
+el.setAttribute('role', 'menuitem');
 el.textContent = 'Custom item';
 
 getTabContextMenuItems: (params) => ['close', 'separator', { element: el }];
@@ -288,9 +291,38 @@ as described above for tabs.
 See [Tab groups](/docs/core/panels/tabGroups#chip-context-menu) for the full
 chip API.
 
+## Keyboard
+
+`Shift+F10` or the Menu key opens the menu of the focused tab or chip. Focus
+moves into the menu, and goes back to the tab or chip when the menu closes. If
+that tab was closed, focus moves to a tab in the same group, or in the active
+group if that one is gone.
+
+| Key                         | Action                                                 |
+| --------------------------- | ------------------------------------------------------ |
+| `ArrowDown` / `ArrowUp`     | Move to the next / previous item, wrapping at the ends |
+| `Home` / `End`              | Move to the first / last item                          |
+| `ArrowLeft` / `ArrowRight`  | Move between colour swatches                           |
+| `Enter` / `Space`           | Choose the item                                        |
+| `Escape` / `Tab`            | Close the menu                                         |
+
+Disabled items are skipped. In the `'rename'` field, `Enter` closes the menu,
+and the other keys type and move the caret, except `ArrowUp` and `ArrowDown`,
+which leave the field.
+
+While the menu has focus it handles every key pressed in it, so dockview's own
+[shortcuts](/docs/advanced/keyboard) and `keydown` listeners you add in the
+bubble phase do not run.
+
+Your own component and element items are included when they have the
+`dv-context-menu-item` class, a `role="menuitem"`, or a control that can take
+focus, such as a button. `Enter` and `Space` send an item a `click`, so a click
+handler is all it needs. Give it `role="menuitem"` too, so a screen reader reads
+it as part of the menu.
+
 ## Suppressing the menu
 
-Both builders are called on every right-click. Return an empty array to skip the
+Both builders are called every time a menu is requested. Return an empty array to skip the
 menu in specific cases while keeping it for the rest:
 
 ```ts

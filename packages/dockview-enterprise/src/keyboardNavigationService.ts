@@ -12,6 +12,7 @@ import {
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
     isEditableEvent,
+    isInContextMenu,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
@@ -85,6 +86,7 @@ export class KeyboardNavigationService
             if (
                 t instanceof HTMLElement &&
                 this.host.ownsElement(t) &&
+                !isInContextMenu(t) &&
                 !t.closest('[role="dialog"]')
             ) {
                 this._lastNonFloatFocus = t;
@@ -311,6 +313,9 @@ export class KeyboardNavigationService
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
         if (!(target instanceof Node) || !this.host.ownsElement(target)) {
+            return;
+        }
+        if (isInContextMenu(target)) {
             return;
         }
         const keymap = this._keymap;

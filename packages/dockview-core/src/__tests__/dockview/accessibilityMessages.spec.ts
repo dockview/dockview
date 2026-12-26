@@ -22,6 +22,11 @@ describe('accessibilityMessages', () => {
             expect(DEFAULT_MESSAGES.closeTabPlain()).toBe('Close');
         });
 
+        test('tab group menu labels', () => {
+            expect(DEFAULT_MESSAGES.renameTabGroup()).toBe('Tab group name');
+            expect(DEFAULT_MESSAGES.tabGroupColor()).toBe('Tab group color');
+        });
+
         test('move: target-phase prompt includes position and progress', () => {
             expect(DEFAULT_MESSAGES.movePickTarget('Src', 'Dst', 2, 5)).toBe(
                 'Moving Src. Target Dst, 2 of 5. Enter to choose where, Escape to cancel.'

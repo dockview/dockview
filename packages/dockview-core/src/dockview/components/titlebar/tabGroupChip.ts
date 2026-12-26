@@ -9,6 +9,7 @@ import {
 import { ITabGroupChipRenderer } from '../../framework';
 import { DockviewApi } from '../../../api/component.api';
 import { LongPressDetector } from '../../../dnd/pointer/longPress';
+import { openContextMenuOnKey } from '../../contextMenuKeyboard';
 
 /**
  * Visual chip for a tab group. Owns the DOM element, label, click /
@@ -30,7 +31,7 @@ export class TabGroupChip
     readonly onClick: Event<MouseEvent> = this._onClick.event;
 
     private readonly _onContextMenu = new Emitter<MouseEvent>();
-    /** Fires on right-click and on touch long-press. */
+    /** Fires on right-click, touch long-press, Shift+F10 and the Menu key. */
     readonly onContextMenu: Event<MouseEvent> = this._onContextMenu.event;
 
     get element(): HTMLElement {
@@ -64,6 +65,11 @@ export class TabGroupChip
                     return;
                 }
                 this._onContextMenu.fire(event);
+            }),
+            addDisposableListener(this._element, 'keydown', (event) => {
+                if (!event.defaultPrevented) {
+                    openContextMenuOnKey(this._element, event);
+                }
             })
         );
     }

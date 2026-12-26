@@ -1,5 +1,10 @@
-import { findRelativeZIndexParent } from '../dom';
+import {
+    findRelativeZIndexParent,
+    getActiveElement,
+    toggleClass,
+} from '../dom';
 import { CompositeDisposable } from '../lifecycle';
+import { attachMenuKeyboard } from './contextMenuKeyboard';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
 import { activeLast } from './panelRemovalOrder';
@@ -62,6 +67,7 @@ function buildItem(
     const el = document.createElement('div');
     el.className = 'dv-context-menu-item';
     el.setAttribute('role', 'menuitem');
+    el.tabIndex = -1;
     if (disabled) {
         el.classList.add('dv-context-menu-item--disabled');
         el.setAttribute('aria-disabled', 'true');
@@ -125,7 +131,7 @@ function isCoarsePrimaryInput(): boolean {
     return coarse && !fine;
 }
 
-function buildRenameInput(tabGroup: ITabGroup): HTMLElement {
+function buildRenameInput(tabGroup: ITabGroup, label: string): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'dv-context-menu-rename';
 
@@ -134,13 +140,9 @@ function buildRenameInput(tabGroup: ITabGroup): HTMLElement {
     input.type = 'text';
     input.placeholder = 'Name This Group';
     input.value = tabGroup.label;
+    input.setAttribute('aria-label', label);
     input.addEventListener('input', () => {
         tabGroup.setLabel(input.value);
-    });
-    input.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' && e.key !== 'Enter') {
-            e.stopPropagation();
-        }
     });
     input.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -148,24 +150,13 @@ function buildRenameInput(tabGroup: ITabGroup): HTMLElement {
 
     wrapper.appendChild(input);
 
-    // Skip auto-focus on touch-primary devices: focusing the input pops the
-    // on-screen keyboard, which fires `window resize`, which `PopupService`
-    // listens to and uses to dismiss the popover, so the menu opens, the
-    // keyboard appears, and the menu immediately closes before the user can
-    // type. The user can still tap the input to focus it intentionally.
-    if (!isCoarsePrimaryInput()) {
-        requestAnimationFrame(() => {
-            input.focus();
-            input.select();
-        });
-    }
-
     return wrapper;
 }
 
 function buildColorPicker(
     tabGroup: ITabGroup,
-    palette: TabGroupColorPalette
+    palette: TabGroupColorPalette,
+    label: string
 ): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'dv-context-menu-color-picker';
@@ -176,9 +167,28 @@ function buildColorPicker(
         return wrapper;
     }
 
+    wrapper.setAttribute('role', 'group');
+    wrapper.setAttribute('aria-label', label);
+
+    const swatches = new Map<string, HTMLElement>();
+    const showSelected = () => {
+        for (const [id, swatch] of swatches) {
+            const isSelected = tabGroup.color === id;
+            swatch.setAttribute('aria-checked', String(isSelected));
+            toggleClass(
+                swatch,
+                'dv-context-menu-color-swatch--selected',
+                isSelected
+            );
+        }
+    };
+
     for (const entry of palette.entries()) {
         const swatch = document.createElement('div');
         swatch.className = 'dv-context-menu-color-swatch';
+        swatch.setAttribute('role', 'menuitemradio');
+        swatch.setAttribute('aria-label', entry.label ?? entry.id);
+        swatch.tabIndex = -1;
         // Use a CSS custom property rather than setting `backgroundColor`
         // directly: the IDL setter validates the value against a color
         // grammar and rejects `var(...)` references in some environments
@@ -188,17 +198,17 @@ function buildColorPicker(
         if (entry.label) {
             swatch.title = entry.label;
         }
-        if (tabGroup.color === entry.id) {
-            swatch.classList.add('dv-context-menu-color-swatch--selected');
-        }
         swatch.addEventListener('click', (event) => {
             if (event.defaultPrevented) {
                 return;
             }
             tabGroup.setColor(entry.id);
+            showSelected();
         });
+        swatches.set(entry.id, swatch);
         wrapper.appendChild(swatch);
     }
+    showSelected();
 
     return wrapper;
 }
@@ -485,7 +495,7 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
 
-        this.openMenu(menuEl, group, event, renderers);
+        this.openMenu(menuEl, group, event, renderers, panel);
     }
 
     /**
@@ -496,14 +506,20 @@ export class ContextMenuController implements IContextMenuService {
         menuEl: HTMLElement,
         group: DockviewGroupPanel,
         event: MouseEvent,
-        renderers: CompositeDisposable
+        renderers: CompositeDisposable,
+        panel?: IDockviewPanel
     ): void {
         if (!tidySeparators(menuEl)) {
             renderers.dispose();
             return;
         }
         event.preventDefault();
-        this.accessor.getPopupServiceForGroup(group).openPopover(
+        const popupService = this.accessor.getPopupServiceForGroup(group);
+        // Closes any menu already open, which puts focus back, so the element
+        // read here is never one inside that menu.
+        popupService.close();
+        const previous = getActiveElement(group.element);
+        popupService.openPopover(
             menuEl,
             {
                 x: event.clientX,
@@ -512,6 +528,32 @@ export class ContextMenuController implements IContextMenuService {
             },
             { onClose: () => renderers.dispose() }
         );
+        renderers.addDisposables(
+            attachMenuKeyboard(menuEl, previous, {
+                close: () => popupService.close(),
+                focusFallback: () => this.focusTabNear(group, panel),
+                // On touch, focusing a field brings up the on-screen keyboard
+                // over a menu the user may only want to tap.
+                focusFields: !isCoarsePrimaryInput(),
+            })
+        );
+    }
+
+    /**
+     * Focus the active tab of the group the menu's panel is now in, else of
+     * the menu's own group, else of the active group.
+     */
+    private focusTabNear(
+        group: DockviewGroupPanel,
+        panel: IDockviewPanel | undefined
+    ): void {
+        [panel?.group, group, this.accessor.api.activeGroup]
+            .find(
+                (candidate) =>
+                    candidate?.element.isConnected &&
+                    candidate.panels.length > 0
+            )
+            ?.model.focusActiveTab();
     }
 
     showForChip(
@@ -546,12 +588,18 @@ export class ContextMenuController implements IContextMenuService {
                 if (item === 'separator') {
                     menuEl.appendChild(buildSeparator());
                 } else if (item === 'rename') {
-                    menuEl.appendChild(buildRenameInput(tabGroup));
+                    menuEl.appendChild(
+                        buildRenameInput(
+                            tabGroup,
+                            this.accessor.api.messages.renameTabGroup()
+                        )
+                    );
                 } else if (item === 'colorPicker') {
                     menuEl.appendChild(
                         buildColorPicker(
                             tabGroup,
-                            this.accessor.tabGroupColorPalette
+                            this.accessor.tabGroupColorPalette,
+                            this.accessor.api.messages.tabGroupColor()
                         )
                     );
                 } else if (item === 'collapse') {
