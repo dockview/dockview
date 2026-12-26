@@ -121,6 +121,15 @@ function moveFocus(
     return true;
 }
 
+/** Whether Enter and Space already mean something to `target`. */
+function hasOwnAction(target: HTMLElement): boolean {
+    return (
+        target.matches(
+            'a[href], button, input, select, textarea, [role="button"]'
+        ) || target.isContentEditable
+    );
+}
+
 /** Act on a key pressed in the menu. Returns whether the menu used it. */
 function handleKey(
     menu: HTMLElement,
@@ -140,14 +149,15 @@ function handleKey(
         close();
         return false;
     }
-    if (
-        (event.key === 'Enter' || event.key === ' ') &&
-        !target.matches('input, select, textarea')
-    ) {
-        // A button or link outside any item is left to the browser.
+    if (event.key === 'Enter' || event.key === ' ') {
+        // A control of the app's own, in or outside an item, is left to the
+        // browser.
         const item = target.closest<HTMLElement>(MENU_ITEM);
-        item?.click();
-        return !!item;
+        if (!item || (target !== item && hasOwnAction(target))) {
+            return false;
+        }
+        item.click();
+        return true;
     }
     return !fieldKeeps(target, event.key) && moveFocus(menu, target, event.key);
 }
@@ -168,6 +178,7 @@ export interface MenuKeyboardOptions {
  * unless something else has taken it.
  *
  * `previous` is the element that had focus before the menu opened.
+ * `menu` itself must be focusable, for when it has no item to focus.
  */
 export function attachMenuKeyboard(
     menu: HTMLElement,
@@ -178,9 +189,6 @@ export function attachMenuKeyboard(
     const win = doc.defaultView ?? globalThis.window;
     // Read now: the menu has left it by the time focus goes back.
     const root = menu.getRootNode() as Document | ShadowRoot;
-
-    // A click on its padding or a separator keeps focus in the menu.
-    menu.tabIndex = -1;
 
     // The next frame, so an item rendered by a framework is there to focus.
     const frame = win.requestAnimationFrame(() => {

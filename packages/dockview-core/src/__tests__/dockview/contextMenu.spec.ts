@@ -4,6 +4,7 @@ import {
     ContextMenuController,
     ContextMenuModule,
 } from '../../dockview/contextMenuService';
+import { isInContextMenu } from '../../dockview/components/contextMenu/contextMenu';
 import { DEFAULT_MESSAGES } from '../../dockview/accessibilityMessages';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewGroupPanel } from '../../dockview/dockviewGroupPanel';
@@ -2844,6 +2845,69 @@ describe('context menu keyboard', () => {
     afterEach(() => {
         dockview.dispose();
         container.remove();
+    });
+
+    test.each([
+        'button',
+        'link',
+        'role=button',
+    ])("Enter and Space on a %s in an app's item are left to it", async (kind) => {
+        const onItem = jest.fn();
+        const row = document.createElement('div');
+        row.className = 'dv-context-menu-item';
+        row.addEventListener('click', onItem);
+        const control = document.createElement(
+            kind === 'button' ? 'button' : kind === 'link' ? 'a' : 'div'
+        );
+        if (kind === 'link') {
+            control.setAttribute('href', '#');
+        } else if (kind === 'role=button') {
+            control.setAttribute('role', 'button');
+            control.tabIndex = 0;
+        }
+        row.append('Row ', control);
+        await openTabMenu([{ element: row }, 'close']);
+        expect(focused()).toBe(row);
+
+        control.focus();
+        // `true`: not prevented, so the browser clicks the control
+        expect(press('Enter')).toBe(true);
+        expect(press(' ')).toBe(true);
+        expect(onItem).not.toHaveBeenCalled();
+
+        row.focus();
+        expect(press('Enter')).toBe(false);
+        expect(onItem).toHaveBeenCalledTimes(1);
+    });
+
+    test('a component item may create its element in init', async () => {
+        const renderer = {
+            element: undefined as unknown as HTMLElement,
+            init() {
+                this.element = document.createElement('div');
+                this.element.className = 'dv-context-menu-item late';
+            },
+            dispose: jest.fn(),
+        };
+        create({
+            getTabContextMenuItems: () => [{ component: 'custom' }],
+            createContextMenuItemComponent: () => renderer,
+        });
+        tab('p1').focus();
+        press('F10', { shiftKey: true });
+        await nextFrame();
+        expect(focused()).toBe(query('.late'));
+
+        press('Escape');
+        expect(renderer.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    test('isInContextMenu', async () => {
+        await openTabMenu();
+        expect(isInContextMenu(menu())).toBe(true);
+        expect(isInContextMenu(focused().firstChild!.parentNode!)).toBe(true);
+        expect(isInContextMenu(tab('p1'))).toBe(false);
+        expect(isInContextMenu(document)).toBe(false);
     });
 
     test.each([

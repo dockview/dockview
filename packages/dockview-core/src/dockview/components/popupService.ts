@@ -49,7 +49,10 @@ export class PopupService extends CompositeDisposable {
     openPopover(
         element: HTMLElement,
         position: { x: number; y: number; zIndex?: string },
-        options?: { onClose?: () => void }
+        options?: {
+            /** Called once `element` has left the DOM. */
+            onClose?: () => void;
+        }
     ): void {
         this.close();
 

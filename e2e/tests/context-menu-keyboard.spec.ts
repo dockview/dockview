@@ -114,6 +114,37 @@ test.describe('context menu keyboard', () => {
         await expect(item(page, 'Close')).toBeFocused();
     });
 
+    for (const key of ['Enter', 'Space']) {
+        test(`${key} on a button in an app's item presses that button`, async ({
+            page,
+        }) => {
+            await open(page);
+            await page.evaluate(() => {
+                const w = window as any;
+                w.clicks = [];
+                const row = document.createElement('div');
+                row.className = 'dv-context-menu-item';
+                row.addEventListener('click', () => w.clicks.push('item'));
+                const button = document.createElement('button');
+                button.textContent = 'Inner';
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    w.clicks.push('button');
+                });
+                row.append(button);
+                w.__a11y.api.updateOptions({
+                    getTabContextMenuItems: () => [{ element: row }],
+                });
+            });
+            await tab(page, 'Problems').click({ button: 'right' });
+            await page.getByRole('button', { name: 'Inner' }).focus();
+            await page.keyboard.press(key);
+            expect(await page.evaluate(() => (window as any).clicks)).toEqual([
+                'button',
+            ]);
+        });
+    }
+
     test('the chip menu renames, recolours and returns to the chip', async ({
         page,
     }) => {

@@ -1,13 +1,11 @@
-import { findRelativeZIndexParent, getActiveElement } from '../dom';
-import { CompositeDisposable } from '../lifecycle';
+import { findRelativeZIndexParent } from '../dom';
+import { ContextMenu } from './components/contextMenu/contextMenu';
 import {
     buildColorPicker,
     buildItem,
     buildRenameInput,
     buildSeparator,
-    tidySeparators,
 } from './components/contextMenu/contextMenuItems';
-import { attachMenuKeyboard } from './components/contextMenu/contextMenuKeyboard';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
 import { activeLast } from './panelRemovalOrder';
@@ -65,15 +63,6 @@ function closeEach(panels: readonly IDockviewPanel[]): void {
     for (const panel of activeLast(panels)) {
         panel.api.close();
     }
-}
-
-function isCoarsePrimaryInput(): boolean {
-    if (globalThis.window === undefined || !globalThis.matchMedia) {
-        return false;
-    }
-    const coarse = globalThis.matchMedia('(pointer: coarse)').matches;
-    const fine = globalThis.matchMedia('(pointer: fine)').matches;
-    return coarse && !fine;
 }
 
 export class ContextMenuController implements IContextMenuService {
@@ -157,7 +146,7 @@ export class ContextMenuController implements IContextMenuService {
     }
 
     /**
-     * Render a custom `component` menu item and append it to `menuEl`. Builds
+     * Render a custom `component` menu item and append it to `menu`. Builds
      * the framework renderer via the host's `createContextMenuItemComponent`
      * factory and initialises it. Shared by the tab menu and the chip menu,
      * which differ only in `identity`: the tab menu passes the `panel`, the chip
@@ -165,14 +154,12 @@ export class ContextMenuController implements IContextMenuService {
      * factory configured, or the factory declined the component).
      */
     private appendComponentItem(
-        menuEl: HTMLElement,
+        menu: ContextMenu,
         item: ContextMenuItemConfig,
         identity:
             | Pick<IContextMenuItemComponentProps, 'panel'>
             | Pick<IChipContextMenuItemComponentProps, 'tabGroup'>,
-        group: DockviewGroupPanel,
-        close: () => void,
-        renderers: CompositeDisposable
+        group: DockviewGroupPanel
     ): void {
         const renderer = this.accessor.options.createContextMenuItemComponent?.(
             {
@@ -183,17 +170,18 @@ export class ContextMenuController implements IContextMenuService {
         if (!renderer) {
             return;
         }
-        renderers.addDisposables(renderer);
+        menu.own(renderer);
         renderer.init({
             ...identity,
             group,
             api: this.accessor.api,
-            close,
+            close: menu.close,
             componentProps: item.componentProps,
         } as
             | IContextMenuItemComponentProps
             | IChipContextMenuItemComponentProps);
-        menuEl.appendChild(renderer.element);
+        // Read after `init`, which may be where it is created.
+        menu.append(renderer.element);
     }
 
     /**
@@ -281,31 +269,22 @@ export class ContextMenuController implements IContextMenuService {
      * by both menus, which differ only in `identity`.
      */
     private appendConfigItem(
-        menuEl: HTMLElement,
+        menu: ContextMenu,
         item: ContextMenuItemConfig,
         identity:
             | Pick<IContextMenuItemComponentProps, 'panel'>
             | Pick<IChipContextMenuItemComponentProps, 'tabGroup'>,
-        group: DockviewGroupPanel,
-        close: () => void,
-        renderers: CompositeDisposable
+        group: DockviewGroupPanel
     ): void {
         if (item.element) {
-            menuEl.appendChild(item.element);
+            menu.append(item.element);
         } else if (item.component) {
-            this.appendComponentItem(
-                menuEl,
-                item,
-                identity,
-                group,
-                close,
-                renderers
-            );
+            this.appendComponentItem(menu, item, identity, group);
         } else if (item.label) {
-            menuEl.appendChild(
+            menu.append(
                 buildItem(
                     item.label,
-                    close,
+                    menu.close,
                     () => item.action?.(),
                     item.disabled
                 )
@@ -328,78 +307,50 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
-        const popupService = this.accessor.getPopupServiceForGroup(group);
-        const close = () => popupService.close();
-        const renderers = new CompositeDisposable();
-        const menuEl = document.createElement('div');
-        menuEl.className = 'dv-context-menu';
-        menuEl.setAttribute('role', 'menu');
-
-        try {
-            for (const item of items) {
-                if (isItemConfig(item)) {
-                    this.appendConfigItem(
-                        menuEl,
+        this.openMenu(
+            group,
+            event,
+            (menu) => {
+                for (const item of items) {
+                    if (isItemConfig(item)) {
+                        this.appendConfigItem(menu, item, { panel }, group);
+                        continue;
+                    }
+                    const el = this.buildBuiltInTabItem(
                         item,
-                        { panel },
+                        panel,
                         group,
-                        close,
-                        renderers
+                        menu.close
                     );
-                    continue;
+                    if (el) {
+                        menu.append(el);
+                    }
                 }
-                const el = this.buildBuiltInTabItem(item, panel, group, close);
-                if (el) {
-                    menuEl.appendChild(el);
-                }
-            }
-        } catch (err) {
-            renderers.dispose();
-            throw err;
-        }
-
-        this.openMenu(menuEl, group, event, renderers, panel);
+            },
+            panel
+        );
     }
 
-    /**
-     * Open `menuEl` at the pointer, or leave the browser's own menu if no item
-     * is left to show.
-     */
     private openMenu(
-        menuEl: HTMLElement,
         group: DockviewGroupPanel,
         event: MouseEvent,
-        renderers: CompositeDisposable,
+        addItems: (menu: ContextMenu) => void,
         panel?: IDockviewPanel
     ): void {
-        if (!tidySeparators(menuEl)) {
-            renderers.dispose();
-            return;
+        const menu = new ContextMenu(
+            this.accessor.getPopupServiceForGroup(group)
+        );
+        try {
+            addItems(menu);
+        } catch (err) {
+            menu.dispose();
+            throw err;
         }
-        event.preventDefault();
-        const popupService = this.accessor.getPopupServiceForGroup(group);
-        // Closes any menu already open, which puts focus back, so the element
-        // read here is never one inside that menu.
-        popupService.close();
-        const previous = getActiveElement(group.element);
-        popupService.openPopover(
-            menuEl,
-            {
-                x: event.clientX,
-                y: event.clientY,
-                zIndex: popoverZIndexFor(event.target, group),
-            },
-            { onClose: () => renderers.dispose() }
-        );
-        renderers.addDisposables(
-            attachMenuKeyboard(menuEl, previous, {
-                close: () => popupService.close(),
-                focusFallback: () => this.focusTabNear(group, panel),
-                // On touch, focusing a field brings up the on-screen keyboard
-                // over a menu the user may only want to tap.
-                focusFields: !isCoarsePrimaryInput(),
-            })
-        );
+        menu.open(event, {
+            zIndex: popoverZIndexFor(event.target, group),
+            focusScope: group.element,
+            focusFallback: () => this.focusTabNear(group, panel),
+        });
     }
 
     /**
@@ -439,26 +390,19 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
-        const popupService = this.accessor.getPopupServiceForGroup(group);
-        const close = () => popupService.close();
-        const renderers = new CompositeDisposable();
-        const menuEl = document.createElement('div');
-        menuEl.className = 'dv-context-menu';
-        menuEl.setAttribute('role', 'menu');
-
-        try {
+        this.openMenu(group, event, (menu) => {
             for (const item of items) {
                 if (item === 'separator') {
-                    menuEl.appendChild(buildSeparator());
+                    menu.append(buildSeparator());
                 } else if (item === 'rename') {
-                    menuEl.appendChild(
+                    menu.append(
                         buildRenameInput(
                             tabGroup,
                             this.accessor.api.messages.renameTabGroup()
                         )
                     );
                 } else if (item === 'colorPicker') {
-                    menuEl.appendChild(
+                    menu.append(
                         buildColorPicker(
                             tabGroup,
                             this.accessor.tabGroupColorPalette,
@@ -466,10 +410,10 @@ export class ContextMenuController implements IContextMenuService {
                         )
                     );
                 } else if (item === 'collapse') {
-                    menuEl.appendChild(this.buildCollapseItem(tabGroup, close));
+                    menu.append(this.buildCollapseItem(tabGroup, menu.close));
                 } else if (item === 'close') {
-                    menuEl.appendChild(
-                        buildItem('Close All', close, () =>
+                    menu.append(
+                        buildItem('Close All', menu.close, () =>
                             closeEach(
                                 group.panels.filter((p) =>
                                     tabGroup.containsPanel(p.id)
@@ -478,22 +422,10 @@ export class ContextMenuController implements IContextMenuService {
                         )
                     );
                 } else if (isItemConfig(item)) {
-                    this.appendConfigItem(
-                        menuEl,
-                        item,
-                        { tabGroup },
-                        group,
-                        close,
-                        renderers
-                    );
+                    this.appendConfigItem(menu, item, { tabGroup }, group);
                 }
             }
-        } catch (err) {
-            renderers.dispose();
-            throw err;
-        }
-
-        this.openMenu(menuEl, group, event, renderers);
+        });
     }
 }
 

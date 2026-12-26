@@ -19,8 +19,9 @@ import {
     type Box,
     type DockviewModule,
     type Size,
+    isInContextMenu,
 } from 'dockview';
-import { isInContextMenu, isTabKeyTarget } from './keyboardShared';
+import { isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
  *  so nothing paints under the bar. The title bar's own height is set inline to

@@ -11,11 +11,11 @@ import {
     IKeyboardNavigationHost,
     IKeyboardDockingService,
     type DockviewModule,
+    isInContextMenu,
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
     isEditableEvent,
-    isInContextMenu,
     matchesBinding,
     readKeyboardNavigation,
 } from './keyboardShared';
