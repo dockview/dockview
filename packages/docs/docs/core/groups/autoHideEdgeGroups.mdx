@@ -37,7 +37,7 @@ Enable it with the `autoHideEdgeGroups` option: pass `true` for all four edges, 
 
 <FrameworkSpecific framework="Angular">
 ```html
-<dockview-angular [autoHideEdgeGroups]="true" (ready)="onReady($event)"></dockview-angular>
+<dv-dockview [autoHideEdgeGroups]="true" (ready)="onReady($event)"></dv-dockview>
 ```
 </FrameworkSpecific>
 
@@ -119,11 +119,11 @@ A pinned group puts its tabs at the bottom by default. Set `edgeGroupPeek.pinned
 
 <FrameworkSpecific framework="Angular">
 ```html
-<dockview-angular
+<dv-dockview
     [autoHideEdgeGroups]="true"
     [edgeGroupPeek]="{ pinnedTabPosition: 'edge' }"
     (ready)="onReady($event)"
-></dockview-angular>
+></dv-dockview>
 ```
 </FrameworkSpecific>
 
