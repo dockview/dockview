@@ -22,8 +22,7 @@ import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/
  *     while the group itself reports `false`;
  * (b) `onDidVisibilityChange` never repeats a value, and its last value
  *     (or the value tracking started with) equals `api.isVisible`;
- * (c) nothing reports `true` and then `false` within one step, leaving out
- *     events fired inside `toJSON` (DV-159, see `Track.inToJSON`);
+ * (c) nothing reports `true` and then `false` within one step;
  * (d) `isWindowVisible` follows the window the panel's group is in, and
  *     `onDidWindowVisibilityChange` never repeats a value, fires nothing for
  *     a panel whose window didn't change (but see `Step.reopensPopouts` for
@@ -53,15 +52,6 @@ interface Track {
     readonly isVisible: () => boolean;
     /** The value tracking started with, then each event with its step. */
     readonly values: [step: number, isVisible: boolean][];
-    /**
-     * Indexes in `values` of events fired inside `toJSON`, which exits a
-     * maximise and enters it again while it serialises (DV-159), so the
-     * groups behind it and their active panels report `true` then `false`.
-     * (c) leaves these out; (a) and (b) still hold. This lets through the
-     * maximised states' fromJSON and reuseExistingPanels cells (their save
-     * step) and undo then redo (history serialises on each change).
-     */
-    readonly inToJSON: Set<number>;
 }
 
 interface PanelTrack extends Track {
@@ -70,22 +60,10 @@ interface PanelTrack extends Track {
 }
 
 let step = 0;
-let serialising = 0;
 let popoutDoc: Document;
 let panelTracks: Map<DockviewPanelApi, PanelTrack>;
 let groupTracks: Map<DockviewGroupPanel, Track>;
 let contents: Map<DockviewPanelApi, HTMLElement>;
-
-function record(
-    track: Track,
-    values: [number, boolean][],
-    value: boolean
-): void {
-    if (serialising > 0 && values === track.values) {
-        track.inToJSON.add(values.length);
-    }
-    values.push([step, value]);
-}
 
 class Part implements IContentRenderer {
     readonly element = document.createElement('div');
@@ -97,16 +75,15 @@ class Part implements IContentRenderer {
             api,
             isVisible: () => api.isVisible,
             values: [[step, api.isVisible]],
-            inToJSON: new Set(),
             windowValues: [[step, api.isWindowVisible]],
         };
         panelTracks.set(api, track);
         contents.set(api, this.element);
         api.onDidVisibilityChange((e) =>
-            record(track, track.values, e.isVisible)
+            track.values.push([step, e.isVisible])
         );
         api.onDidWindowVisibilityChange((e) =>
-            record(track, track.windowValues, e.isWindowVisible)
+            track.windowValues.push([step, e.isWindowVisible])
         );
     }
 }
@@ -119,11 +96,10 @@ function trackGroup(group: DockviewGroupPanel): void {
         label: `group ${group.id}`,
         isVisible: () => group.api.isVisible,
         values: [[step, group.api.isVisible]],
-        inToJSON: new Set(),
     };
     groupTracks.set(group, track);
     group.api.onDidVisibilityChange((e) =>
-        record(track, track.values, e.isVisible)
+        track.values.push([step, e.isVisible])
     );
 }
 
@@ -502,8 +478,9 @@ const panelsShown = (d: DockviewComponent): Record<string, boolean> =>
  * Save, then `restore` the saved layout, then check that every panel is shown
  * or hidden as it was saved, popout windows included, also when one cannot
  * open and its groups return to the grid. That last check is left out for an
- * open peek, which is not saved, and when a floating or popout window is
- * restored beside a maximised group: the restore ends the maximise there.
+ * open peek, which is not saved. A window that cannot open beside a
+ * maximised group returns its groups behind it: its panels are hidden, and
+ * shown as saved once the maximise ends.
  */
 function restoreSteps(
     s: State,
@@ -513,18 +490,35 @@ function restoreSteps(
 ): Step[] {
     let saved: SerializedDockview;
     let shown: Record<string, boolean>;
+    let inPopouts: string[];
     const save: Step = (d) => {
         saved = d.toJSON();
         shown = panelsShown(d);
+        inPopouts = d.panels
+            .filter((p) => p.api.location.type === 'popout')
+            .map((p) => p.id);
     };
     const load: Step = (d) => restore(d, saved);
     const run = reopens ? reopensPopouts(load) : load;
     const keepsShown: Step = (d) => expect(panelsShown(d)).toEqual(shown);
-    const endsMaximise =
-        has(s, 'maximised') && (has(s, 'floating') || has(s, 'popout'));
-    return endsMaximise || s.name === 'edge group peeking'
-        ? [save, run]
-        : [save, run, keepsShown];
+    const returnsBehindMaximise: Step = (d) => {
+        expect(d.hasMaximizedGroup()).toBe(true);
+        expect(panelsShown(d)).toEqual({
+            ...shown,
+            ...Object.fromEntries(inPopouts.map((id) => [id, false])),
+        });
+        d.exitMaximizedGroup();
+        for (const id of inPopouts) {
+            expect(panel(d, id).api.isVisible).toBe(shown[id]);
+        }
+    };
+    if (s.name === 'edge group peeking') {
+        return [save, run];
+    }
+    if (s.blocked && has(s, 'maximised') && has(s, 'popout')) {
+        return [save, run, returnsBehindMaximise];
+    }
+    return [save, run, keepsShown];
 }
 
 const operations: Operation[] = [
@@ -885,6 +879,24 @@ const operations: Operation[] = [
     },
 ];
 
+/**
+ * Whether a splitview view is hidden: hidden in its splitview's layout, or
+ * behind another view maximised in that splitview.
+ */
+function isHiddenView(node: HTMLElement): boolean {
+    if (!node.classList.contains('dv-view')) {
+        return false;
+    }
+    if (!node.classList.contains('visible')) {
+        return true;
+    }
+    const splitview = node.closest('.dv-split-view-container');
+    return (
+        !!splitview?.classList.contains('dv-splitview-maximized') &&
+        !node.classList.contains('dv-view-maximized')
+    );
+}
+
 /** Whether `element` is under no hidden splitview view or floating overlay. */
 function isShownInTree(element: HTMLElement): boolean {
     for (
@@ -892,10 +904,7 @@ function isShownInTree(element: HTMLElement): boolean {
         node;
         node = node.parentElement
     ) {
-        if (
-            node.classList.contains('dv-view') &&
-            !node.classList.contains('visible')
-        ) {
+        if (isHiddenView(node)) {
             return false;
         }
         if (
@@ -1034,9 +1043,7 @@ function check(
         if (!before) {
             continue;
         }
-        const during = track.values.filter(
-            ([s], i) => s === current && !track.inToJSON.has(i)
-        );
+        const during = track.values.filter(([s]) => s === current);
         const flicker = during.some(
             ([, v], i) => v && during.slice(i + 1).some(([, w]) => !w)
         );
@@ -1130,15 +1137,6 @@ async function build(
         },
     });
     d.onDidAddGroup(trackGroup);
-    const toJSON = d.toJSON.bind(d);
-    d.toJSON = () => {
-        serialising++;
-        try {
-            return toJSON();
-        } finally {
-            serialising--;
-        }
-    };
     d.layout(1000, 800);
     addTabs(d, ['a', 'b', 'c'], undefined);
     addTabs(d, ['m', 'n'], { referencePanel: 'a', direction: 'right' });
@@ -1154,7 +1152,6 @@ async function build(
 beforeEach(() => {
     step = 0;
     unexpectedErrors = [];
-    serialising = 0;
     panelTracks = new Map();
     groupTracks = new Map();
     contents = new Map();

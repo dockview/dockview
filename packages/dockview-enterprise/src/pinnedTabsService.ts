@@ -286,7 +286,7 @@ class SecondRowController extends CompositeDisposable {
         }
         // Mirror the main tab's payload (same `viewId`/`groupId`/`panelId`) so
         // the main strip's drop targets accept a drag out of the row; a drop in
-        // the unpinned region then unpins the panel via `resolveDropIndex`.
+        // the unpinned region then unpins the panel via `resolveDrop`.
         LocalSelectionTransfer.getInstance<PanelTransfer>().setData(
             [new PanelTransfer(this._host.viewId, this.group.id, panelId)],
             PanelTransfer.prototype
@@ -569,7 +569,7 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
 
     /** Panel id of an in-flight drag that originated in a pinned second row, so
      *  the pin-boundary resolver treats a drop-out as an unpin (see
-     *  `resolveDropIndex`). `undefined` when no row drag is active. */
+     *  `resolveDrop`). `undefined` when no row drag is active. */
     private _rowDragPanelId: string | undefined;
 
     /** Live groups, tracked to re-render their second rows. */
@@ -692,19 +692,6 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
         group.model.header.refreshOverflow();
     }
 
-    /** @deprecated Use `panel.api.isPinned`: core keeps pinned tabs out of
-     *  overflow. Always `false`; removed in the next major. */
-    readonly isExcludedFromOverflow = (_panelId: string): boolean => false;
-
-    /** @deprecated Use `resolveDrop`. Removed in the next major. */
-    resolveDropIndex(
-        group: DockviewGroupPanel,
-        panelId: string,
-        index: number
-    ): number {
-        return this.resolveDrop(group, panelId, index).index;
-    }
-
     /**
      * Keep a header drop on the correct side of the pin boundary. By default a
      * cross-boundary drop is **clamped** back (Chrome-style). Opt in to
@@ -762,12 +749,6 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
             return { index };
         }
         return flip ? { index, pinned: true } : { index: boundary };
-    }
-
-    /** @deprecated No replacement needed: core re-sorts the strip when pin
-     *  state changes. A no-op; removed in the next major. */
-    enforceOrder(_group: DockviewGroupPanel): void {
-        // core re-sorts the strip itself
     }
 
     dispose(): void {

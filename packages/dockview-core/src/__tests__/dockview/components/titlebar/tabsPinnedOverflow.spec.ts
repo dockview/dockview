@@ -65,6 +65,17 @@ function giveWidth(tabs: Tabs, id: string, width: number): void {
         }) as DOMRect;
 }
 
+/** Pin the tabs `pinned` picks, as `panel.api.isPinned` reports them. */
+function pinTabs(tabs: Tabs, pinned: (id: string) => boolean): void {
+    for (const tab of tabs.tabs) {
+        (tab.panel as any).api = {
+            ...tab.panel.api,
+            isPinned: pinned(tab.panel.id),
+        };
+    }
+    tabs.refreshOverflow();
+}
+
 describe('tabs: pinned-among-themselves overflow', () => {
     const lastEvent = (
         tabs: Tabs
@@ -83,7 +94,7 @@ describe('tabs: pinned-among-themselves overflow', () => {
         tabs.openPanel(createMockPanel('c'));
 
         // a + b are pinned (excluded from the normal overflow set).
-        tabs.setOverflowExclude((id) => id === 'a' || id === 'b');
+        pinTabs(tabs, (id) => id === 'a' || id === 'b');
         giveWidth(tabs, 'a', 100);
         giveWidth(tabs, 'b', 100);
 
@@ -100,7 +111,7 @@ describe('tabs: pinned-among-themselves overflow', () => {
         tabs.openPanel(createMockPanel('a'));
         tabs.openPanel(createMockPanel('b'));
 
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
         // 'a' keeps jsdom's zero-size box (a display:none main-strip copy).
 
         const event = lastEvent(tabs);
@@ -125,7 +136,7 @@ describe('tabs: pinned-among-themselves overflow', () => {
     test('a reset clears the pinned bucket', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
-        tabs.setOverflowExclude((id) => id === 'a');
+        pinTabs(tabs, (id) => id === 'a');
         giveWidth(tabs, 'a', 100);
 
         const events: { pinnedTabs: string[]; reset: boolean }[] = [];

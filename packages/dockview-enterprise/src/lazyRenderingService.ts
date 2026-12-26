@@ -235,8 +235,7 @@ export class LazyRenderingService implements IContentLifecycleService {
 
     /**
      * A grid panel shows while another grid group is maximised only while
-     * the maximise is ending, or while `toJSON` ends it and maximises again
-     * without firing `onDidMaximizedGroupChange`.
+     * the maximise is ending, before `onDidMaximizedGroupChange` fires.
      */
     private isLeavingMaximise(panel: IDockviewPanel): boolean {
         return (
@@ -248,8 +247,7 @@ export class LazyRenderingService implements IContentLifecycleService {
      * A tab switch, a restore or a peek reports the panel leaving before the
      * one arriving, so a panel being shown can still read as hidden while
      * the hides are reported. Counting once those reports are done sees
-     * where the panels ended up, and stops the `releaseAfterMs` of a panel
-     * hidden while `toJSON` ended and restored a maximise.
+     * where the panels ended up.
      */
     private scheduleEnforceMaxCached(): void {
         if (this.enforceScheduled) {
@@ -260,11 +258,6 @@ export class LazyRenderingService implements IContentLifecycleService {
             this.enforceScheduled = false;
             if (this.isDisposed) {
                 return;
-            }
-            for (const entry of this.entries.values()) {
-                if (this.isHeld(entry.panel)) {
-                    this.clearTimer(entry);
-                }
             }
             try {
                 this.enforceMaxCached();

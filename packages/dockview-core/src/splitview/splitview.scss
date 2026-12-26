@@ -27,6 +27,13 @@
     height: 100%;
     width: 100%;
 
+    &.dv-splitview-maximized {
+        & > .dv-sash-container,
+        & > .dv-view-container > .dv-view:not(.dv-view-maximized) {
+            display: none;
+        }
+    }
+
     &.dv-splitview-disabled {
         & > .dv-sash-container > .dv-sash {
             pointer-events: none;

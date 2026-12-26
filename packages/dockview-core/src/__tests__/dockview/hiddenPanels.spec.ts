@@ -253,8 +253,8 @@ describe('hidden panels', () => {
 
             // Grouping p3 with p1 rebuilds the whole strip from `_panels`.
             const tabGroup = group.model.createTabGroup({ label: 'tg' });
-            tabGroup.addPanel('p3');
-            tabGroup.addPanel('p1');
+            group.model.addPanelToTabGroup(tabGroup.id, 'p3');
+            group.model.addPanelToTabGroup(tabGroup.id, 'p1');
 
             expect(group.panels.map((p) => p.id)).toContain('p2');
             expect(tabIds(dockview, group.id).sort()).toEqual(['p1', 'p3']);

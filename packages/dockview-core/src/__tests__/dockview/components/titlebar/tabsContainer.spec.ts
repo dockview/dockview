@@ -1594,7 +1594,6 @@ describe('tabsContainer', () => {
                 getPanelForTab: jest.fn().mockReturnValue(sentinelPanel),
                 focusActiveTab: jest.fn(),
                 setActivePanel: jest.fn(),
-                setOverflowExclude: jest.fn(),
                 setForcedOverflow: jest.fn(),
                 setPinnedSticky: jest.fn(),
                 refreshOverflow: jest.fn(),
@@ -1627,10 +1626,6 @@ describe('tabsContainer', () => {
             const activePanel = fromPartial<IDockviewPanel>({ id: 'x' });
             cut.setActivePanel(activePanel);
             expect(mockTabs.setActivePanel).toHaveBeenCalledWith(activePanel);
-
-            const excludeFn = (_: string) => true;
-            cut.setOverflowExclude(excludeFn);
-            expect(mockTabs.setOverflowExclude).toHaveBeenCalledWith(excludeFn);
 
             const forcedFn = (_: string) => true;
             cut.setForcedOverflow(forcedFn);
