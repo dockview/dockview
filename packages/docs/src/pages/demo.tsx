@@ -423,7 +423,7 @@ export default function Demo() {
     }, []);
 
     return (
-        <Layout noFooter={true}>
+        <Layout title="Demo" noFooter={true}>
             <div
                 style={{
                     flexGrow: 1,
