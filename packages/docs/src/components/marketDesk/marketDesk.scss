@@ -1,0 +1,655 @@
+.market-desk {
+    --desk-gap: #dfe2e7;
+    --desk-background: #fff;
+    --desk-text: #16181d;
+    --desk-muted: #6b707b;
+    --desk-border: #e6e8ec;
+    --desk-grid: #f0f1f4;
+    --desk-field: #f3f4f6;
+    --desk-hover: #f6f7f8;
+    --desk-crosshair: #4a4f5a;
+    --desk-up: #087659;
+    --desk-down: #c4283e;
+    --desk-up-bar: #0876591f;
+    --desk-down-bar: #c4283e1a;
+    // Under white text.
+    --desk-up-solid: #087659;
+    --desk-down-solid: #c4283e;
+
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+    background: var(--desk-gap);
+    color: var(--desk-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    text-align: left;
+
+    [data-theme='dark'] & {
+        --desk-gap: #000;
+        --desk-background: #101215;
+        --desk-text: #e4e6ea;
+        --desk-muted: #8b909a;
+        --desk-border: #23262c;
+        --desk-grid: #1a1d21;
+        --desk-field: #1b1e23;
+        --desk-hover: #171a1e;
+        --desk-crosshair: #3b404a;
+        --desk-up: #22a884;
+        --desk-down: #ee5b69;
+        --desk-up-bar: #22a88426;
+        --desk-down-bar: #ee5b6926;
+        --desk-up-solid: #12805f;
+        --desk-down-solid: #cf3b4c;
+    }
+
+    button,
+    input,
+    select {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-variant-numeric: inherit;
+    }
+
+    button {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ifm-color-primary);
+        outline-offset: 1px;
+    }
+
+    b {
+        font-weight: 500;
+    }
+
+    .up {
+        color: var(--desk-up);
+    }
+
+    .down {
+        color: var(--desk-down);
+    }
+
+    .muted {
+        color: var(--desk-muted);
+    }
+
+    // ── Bar across the top ───────────────────────────────────────────────────
+
+    .desk-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 24px;
+        height: 50px;
+        padding: 0 14px;
+        overflow: hidden;
+        background: var(--desk-background);
+        color: var(--desk-muted);
+        font-size: 11px;
+        white-space: nowrap;
+
+        strong {
+            color: var(--desk-text);
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        div b {
+            display: block;
+            margin-top: 1px;
+            font-size: 12px;
+
+            &:not(.up, .down) {
+                color: var(--desk-text);
+            }
+        }
+    }
+
+    .desk-last {
+        // Holds still as the digits change.
+        min-width: 80px;
+        margin-left: -8px;
+        font-size: 16px;
+    }
+
+    .desk-note {
+        margin-left: auto;
+    }
+
+    .desk-switch {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-left: -10px;
+        color: var(--desk-text);
+
+        i {
+            position: relative;
+            width: 26px;
+            height: 15px;
+            border-radius: 8px;
+            background: var(--desk-muted);
+            transition: background 0.15s;
+
+            &::after {
+                content: '';
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                width: 11px;
+                height: 11px;
+                border-radius: 50%;
+                background: #fff;
+                transition: transform 0.15s;
+            }
+        }
+
+        &[aria-checked='true'] i {
+            background: var(--desk-up-solid);
+
+            &::after {
+                transform: translateX(11px);
+            }
+        }
+    }
+
+    .desk-reset {
+        margin-left: -8px;
+        padding: 5px 10px;
+        border: 1px solid var(--desk-border);
+        border-radius: 4px;
+        color: var(--desk-text);
+
+        &:hover {
+            background: var(--desk-hover);
+        }
+    }
+
+    // ── Dockview ─────────────────────────────────────────────────────────────
+
+    .desk-dock {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .market-desk-theme {
+        --dv-background-color: var(--desk-gap);
+        --dv-foreground-color: var(--desk-text);
+        --dv-accent-color: var(--ifm-color-primary);
+        --dv-border-radius: 0px;
+        --dv-group-view-background-color: var(--desk-background);
+        --dv-tabs-and-actions-container-background-color: var(--desk-background);
+        --dv-tabs-and-actions-container-height: 34px;
+        --dv-separator-border: transparent;
+        --dv-tab-divider-color: transparent;
+        --dv-activegroup-visiblepanel-tab-background-color: transparent;
+        --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+        --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+        --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+
+        // Shows through as the gutters.
+        .dv-grid-view {
+            background: var(--desk-gap);
+        }
+
+        .dv-groupview {
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .dv-tabs-and-actions-container {
+            padding: 0 6px;
+            border: 0;
+            background: var(--desk-background);
+            box-shadow: inset 0 -1px var(--desk-border);
+        }
+
+        .dv-tabs-and-actions-container .dv-tab {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            box-shadow: none;
+            outline-offset: -3px;
+
+            &::before,
+            &::after {
+                display: none;
+            }
+        }
+    }
+
+    .desk-tab {
+        height: 34px;
+        margin: 0 8px;
+        padding: 0 1px;
+        color: var(--desk-muted);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 34px;
+        white-space: nowrap;
+
+        &:hover {
+            color: var(--desk-text);
+        }
+    }
+
+    .dv-active-tab .desk-tab {
+        color: var(--desk-text);
+        box-shadow: inset 0 -2px var(--desk-text);
+    }
+
+    // ── Panels ───────────────────────────────────────────────────────────────
+
+    .desk-panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--desk-background);
+    }
+
+    .desk-scroll {
+        height: 100%;
+        overflow: auto;
+        background: var(--desk-background);
+        scrollbar-width: thin;
+        scrollbar-color: var(--desk-border) transparent;
+
+        > p {
+            margin: 0;
+            padding: 8px 14px;
+            color: var(--desk-muted);
+        }
+    }
+
+    .desk-panel > .desk-scroll {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .desk-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 14px;
+        height: 30px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--desk-border);
+
+        button {
+            color: var(--desk-muted);
+
+            &:hover {
+                color: var(--desk-text);
+            }
+
+            &[aria-pressed='true'] {
+                color: var(--desk-text);
+                font-weight: 600;
+            }
+        }
+    }
+
+    .desk-canvas {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        container-type: inline-size;
+        cursor: crosshair;
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    .desk-summary {
+        position: absolute;
+        top: 8px;
+        left: 14px;
+        color: var(--desk-muted);
+        line-height: 1.6;
+        pointer-events: none;
+
+        b {
+            margin: 0 7px 0 3px;
+            font-weight: 400;
+        }
+    }
+
+    .desk-ohlc {
+        margin-left: 10px;
+
+        @container (max-width: 480px) {
+            display: none;
+        }
+    }
+
+    // ── Order book and trades ────────────────────────────────────────────────
+
+    .desk-level {
+        position: relative;
+        display: grid;
+        flex: none;
+        grid-template-columns: 1fr 1fr 1fr;
+        align-items: center;
+        height: 20px;
+        padding: 0 12px;
+        font-size: 11.5px;
+
+        &.up,
+        &.down {
+            color: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background: var(--desk-hover);
+            }
+        }
+
+        span {
+            position: relative;
+            text-align: right;
+            white-space: nowrap;
+
+            &:first-of-type {
+                text-align: left;
+            }
+        }
+
+        // Size so far, as a bar behind the row
+        i {
+            position: absolute;
+            inset: 1px 0 1px auto;
+            background: var(--desk-down-bar);
+        }
+
+        &.up i {
+            background: var(--desk-up-bar);
+        }
+
+        // Marks a price where the visitor has an order
+        em {
+            position: absolute;
+            top: 5px;
+            left: -8px;
+            width: 3px;
+            height: 6px;
+            background: currentColor;
+        }
+    }
+
+    .desk-level--head {
+        height: 28px;
+        color: var(--desk-muted);
+        font-size: 11px;
+
+        select {
+            max-width: 62px;
+            margin-left: 4px;
+            color: var(--desk-text);
+            cursor: pointer;
+        }
+
+        option {
+            background: var(--desk-background);
+        }
+    }
+
+    .desk-ladder {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .desk-middle {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        height: 32px;
+        padding: 0 12px;
+        color: var(--desk-muted);
+        font-size: 11px;
+
+        b {
+            font-size: 15px;
+            font-weight: 600;
+        }
+    }
+
+    // ── Tables ───────────────────────────────────────────────────────────────
+
+    table {
+        display: table;
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    thead,
+    tr,
+    tr:nth-child(2n) {
+        border: 0;
+        background: none;
+    }
+
+    th,
+    td {
+        height: 25px;
+        padding: 0 6px;
+        border: 0;
+        text-align: right;
+        white-space: nowrap;
+
+        &:first-child {
+            padding-left: 14px;
+            text-align: left;
+        }
+
+        &:last-child {
+            padding-right: 14px;
+        }
+    }
+
+    th {
+        position: sticky;
+        top: 0;
+        height: 28px;
+        background: var(--desk-background);
+        color: var(--desk-muted);
+        font-size: 11px;
+        font-weight: 400;
+    }
+
+    .desk-wide :is(th, td):nth-child(-n + 4) {
+        text-align: left;
+    }
+
+    .desk-balances {
+        max-width: 420px;
+    }
+
+    tbody tr:hover,
+    tbody tr[aria-selected='true'] {
+        background: var(--desk-hover);
+    }
+
+    .desk-pick {
+        cursor: pointer;
+    }
+
+    .desk-cancel {
+        color: var(--desk-muted);
+
+        &:hover {
+            color: var(--desk-text);
+            text-decoration: underline;
+        }
+    }
+
+    // ── Order form ───────────────────────────────────────────────────────────
+
+    .desk-form {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin: 0;
+        padding: 10px 12px;
+
+        > * {
+            flex-shrink: 0;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 32px;
+            padding: 0 10px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: var(--desk-field);
+            color: var(--desk-muted);
+
+            &:focus-within {
+                border-color: var(--desk-muted);
+            }
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            outline: 0;
+            color: var(--desk-text);
+            text-align: right;
+
+            &::placeholder {
+                color: var(--desk-muted);
+            }
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 3px 0;
+            margin: 1px 0;
+            font-size: 11.5px;
+        }
+
+        dt {
+            color: var(--desk-muted);
+            font-weight: 400;
+        }
+
+        dd {
+            margin: 0;
+            text-align: right;
+        }
+    }
+
+    .desk-sides {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-radius: 4px;
+        background: var(--desk-field);
+
+        button {
+            height: 28px;
+            border-radius: 4px;
+            color: var(--desk-muted);
+            font-weight: 500;
+
+            &[aria-pressed='true'] {
+                background: var(--desk-up-solid);
+                color: #fff;
+
+                &.down {
+                    background: var(--desk-down-solid);
+                }
+            }
+        }
+    }
+
+    .desk-types {
+        display: flex;
+        gap: 14px;
+
+        button {
+            height: 20px;
+            color: var(--desk-muted);
+
+            &[aria-pressed='true'] {
+                color: var(--desk-text);
+                font-weight: 500;
+            }
+        }
+    }
+
+    .desk-shares {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+
+        button {
+            height: 22px;
+            border: 1px solid var(--desk-border);
+            border-radius: 3px;
+            color: var(--desk-muted);
+            font-size: 11px;
+
+            &:hover,
+            &[aria-pressed='true'] {
+                border-color: var(--desk-muted);
+                color: var(--desk-text);
+            }
+        }
+    }
+
+    .desk-submit {
+        height: 32px;
+        border-radius: 4px;
+        background: var(--desk-up-solid);
+        color: #fff;
+        font-weight: 600;
+
+        &.down {
+            background: var(--desk-down-solid);
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+
+    @media (max-width: 1240px) {
+        .desk-volume {
+            display: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .desk-switch i,
+        .desk-switch i::after {
+            transition: none;
+        }
+    }
+}

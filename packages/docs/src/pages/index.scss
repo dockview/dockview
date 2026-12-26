@@ -114,46 +114,34 @@
 
 // ─── Hero preview ─────────────────────────────────────────────────────────────
 
-.hero-preview {
-    position: relative;
-    display: block;
+.hero-desk {
     margin-top: 36px;
-    border-radius: var(--dv-radius);
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
+    overflow: hidden;
+    border: 1px solid var(--dv-border-strong);
+    border-radius: 8px;
+    box-shadow: var(--dv-shadow-lg);
 
-    &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-
-        .hero-preview-badge {
-            opacity: 1;
-            transform: translate(-50%, 0);
-        }
+    // Matches DESK_MIN_WIDTH in index.tsx.
+    @media (min-width: 997px) {
+        height: 662px;
     }
 }
 
-.hero-preview-badge {
-    position: absolute;
-    left: 50%;
-    bottom: 16px;
-    transform: translate(-50%, 6px);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 16px;
-    border-radius: 999px;
-    background: var(--dv-accent-solid);
-    color: #fff;
-    font-size: 0.85rem;
-    font-weight: 600;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-    opacity: 0;
-    transition:
-        opacity 0.2s ease,
-        transform 0.2s ease;
-    pointer-events: none;
+.hero-desk-picture {
+    display: block;
+    height: 100%;
+
+    img {
+        display: block;
+        width: 100%;
+        height: auto;
+
+        @media (min-width: 997px) {
+            height: 100%;
+            object-fit: cover;
+            object-position: left top;
+        }
+    }
 }
 
 @keyframes framework-in {
@@ -234,14 +222,6 @@
         --ifm-button-border-color: var(--ifm-color-primary);
         color: var(--ifm-heading-color);
     }
-}
-
-.hero-gif {
-    width: 100%;
-    border-radius: var(--dv-radius);
-    border: 1px solid var(--dv-border-strong);
-    box-shadow: var(--dv-shadow-lg);
-    display: block;
 }
 
 // ─── Sections ─────────────────────────────────────────────────────────────────
@@ -542,14 +522,7 @@
         transform: none;
     }
 
-    .hero-preview,
-    .hero-preview-badge,
     .hero-stat-value {
         transition: none;
-    }
-
-    .hero-preview:hover {
-        transform: none;
-        box-shadow: none;
     }
 }

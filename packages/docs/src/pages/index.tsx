@@ -2,6 +2,7 @@ import React from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
+import ThemedImage from '@theme/ThemedImage';
 import CodeBlock from '@theme/CodeBlock';
 import './index.scss';
 
@@ -318,31 +319,69 @@ function Hero() {
                     </div>
                     <HeroStats />
                 </div>
-                <Link
-                    to="/demo"
-                    className="hero-preview"
-                    aria-label="Open the live demo"
-                >
-                    <img
-                        src={useBaseUrl('/img/demo-hero.webp')}
-                        alt="Dockview trading dashboard demo in the Abyss theme"
-                        className="hero-gif"
-                    />
-                    <span className="hero-preview-badge">
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                            aria-hidden="true"
-                        >
-                            <path d="M8 5v14l11-7z" />
-                        </svg>
-                        Try the live demo
-                    </span>
-                </Link>
+                <HeroDesk />
             </div>
         </section>
+    );
+}
+
+// ─── Live layout ──────────────────────────────────────────────────────────────
+
+const MarketDesk = React.lazy(() => import('../components/marketDesk'));
+
+// Too narrow for a trading desk below this. Matches the media query on
+// .hero-desk in index.scss.
+const DESK_MIN_WIDTH = '(min-width: 997px)';
+
+/**
+ * A picture of the trading desk, swapped for the working one once the page has
+ * loaded. Phones keep the picture, which links to the demo.
+ */
+function HeroDesk() {
+    const [live, setLive] = React.useState(false);
+
+    React.useEffect(() => {
+        const wide = window.matchMedia(DESK_MIN_WIDTH);
+        const update = () => setLive(wide.matches);
+        const start = () => {
+            update();
+            wide.addEventListener('change', update);
+        };
+        if (document.readyState === 'complete') {
+            start();
+        } else {
+            window.addEventListener('load', start, { once: true });
+        }
+        return () => {
+            window.removeEventListener('load', start);
+            wide.removeEventListener('change', update);
+        };
+    }, []);
+
+    const picture = (
+        <Link to="/demo" className="hero-desk-picture">
+            <ThemedImage
+                alt="A trading layout built with Dockview. Opens the demo."
+                sources={{
+                    light: useBaseUrl('/img/market-desk-light.webp'),
+                    dark: useBaseUrl('/img/market-desk-dark.webp'),
+                }}
+                width={1256}
+                height={660}
+            />
+        </Link>
+    );
+
+    return (
+        <div className="hero-desk">
+            {live ? (
+                <React.Suspense fallback={picture}>
+                    <MarketDesk />
+                </React.Suspense>
+            ) : (
+                picture
+            )}
+        </div>
     );
 }
 
