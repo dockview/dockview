@@ -126,7 +126,12 @@ example in a test double:
   argument is gone.
 - `IDockviewPanelModel` adds `isContentCreated`, `createContent()`,
   `releaseContent()` and an `options` argument to `init`.
-- `DockviewPanelApi` adds `isWindowVisible` and `onDidWindowVisibilityChange`.
+- `IDockviewPanel` also has a `hasStoredPin` member, which dockview reads.
+- `DockviewPanelApi` adds `isWindowVisible`, `onDidWindowVisibilityChange`,
+  `isContentCreated`, `onDidContentChange`, `onWillReleaseContent`,
+  `createContent()` and `releaseContent()`.
+- `DockviewGroupPanelApi` adds `setPinnedTabPosition()` and
+  `getPinnedTabPosition()`.
 
 ### New values in existing types
 
@@ -137,11 +142,15 @@ value:
   group's auto-hide or pinned tab position changes.
 - `DockviewPanelRenderer` adds `'lazy'`. See
   [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
+- `Sizing` adds `{ type: 'adjacent' }` (`Sizing.Adjacent`, for removals) and
+  `{ type: 'exact' }` (for adds), so code that switches on `sizing.type` needs
+  both.
 
 ### Panel content is created in `init`
 
-A panel's content component (`createComponent`) is created in `panel.init`,
-after its tab component, instead of when the panel is constructed. It is still
+A panel's content component (`createComponent`) is created in `panel.init`
+instead of when the panel is constructed. The tab component is still created
+with the panel. It is still
 synchronous. Two things follow only if you defer content with `deferContent`
 or use the lazy renderer:
 
@@ -232,8 +241,9 @@ See [Deferring and releasing content](/docs/core/panels/rendering#deferring-and-
 - After the dock is disposed, or `fromJSON` fails, every group that was in a
   floating window reports location `'grid'`.
 - `disableFloatingGroups` also hides the tab menu's Float item, makes
-  `api.addFloatingGroup` warn and do nothing, and stops keyboard moves into a
-  floating group.
+  `api.addFloatingGroup` warn and do nothing, makes `addPanel` with `floating`
+  warn and add the panel to the grid, and stops keyboard moves into a floating
+  group.
 
 ### Hidden groups
 
@@ -274,8 +284,20 @@ See [Deferring and releasing content](/docs/core/panels/rendering#deferring-and-
 - A panel moved out of its group is laid out once, in its new group.
 - `GridviewComponent.movePanel` and `moveGroup` fire a remove and then an add,
   as splitview and paneview do.
-- The error thrown when `Sizing.Split` or `Sizing.Invisible` is passed to
-  `removeView` has new wording; match it by substring.
+- `Splitview.removeView` and `GridviewComponent.removePanel` throw when given
+  `Sizing.Split`, `Sizing.Invisible` or an exact size, which apply only to
+  adding a view. v8 ignored them.
+- With a theme that has a `gap` (the spaced themes, for example), a group's
+  `api.width` and `api.height`, the size `setSize` gives it, and its minimum
+  and maximum sizes are its rendered size. In v8 they included a share of the
+  gaps, so `setSize` landed short. The room a shown, split or constrained group
+  needs for its gap comes from the group at the end of the row. Saved layouts
+  are unchanged. `Splitview.marginShare` is removed.
+- While the dock's container has no size, after it has had one, groups keep
+  reporting their last real size instead of their minimums, and `toJSON` saves
+  that layout. A layout loaded with `fromJSON` before the first layout keeps
+  its saved sizes until the container has a size. Code that looked for a zero
+  width to tell that the dock is hidden needs its own record of that.
 
 ### Auto-hide edge groups
 
@@ -323,7 +345,8 @@ dockview now honours `preventDefault()` from your own listeners:
 - When `fromJSON` with `reuseExistingPanels` throws, the reused panels it had
   not put back are removed and disposed, with `onDidRemovePanel`.
 - `panel.api.getParameters()` returns the panel's full current parameters. In
-  v8 it held only the last `updateParameters` argument.
+  v8 it returned `{}` until the first `updateParameters`, and then only that
+  call's argument.
 
 ## Saved layouts
 
@@ -331,6 +354,7 @@ Layouts saved by v8 load in v9 as they did in v8. v9 saves some things v8
 didn't:
 
 - the visibility of every group in a floating window;
-- an edge group's header position, as `edgeGroups.<edge>.headerPosition`;
+- an edge group's header position, as `edgeGroups.<edge>.headerPosition`, and
+  its pinned tab position, as `edgeGroups.<edge>.pinnedTabPosition`, when set;
 - a popout window without a `gridReferenceGroup` when it has no grid group to
   return to.

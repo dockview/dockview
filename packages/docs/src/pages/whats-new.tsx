@@ -19,7 +19,7 @@ const RELEASES: Release[] = [
         tag: 'v9',
         badge: 'Latest',
         summary:
-            'Lazy rendering, deferred panel content, window visibility, tab close gestures, sash double-click and cancel, and new themes. Hidden, maximised, floating and popout groups keep their state through every move, save and restore.',
+            'Lazy rendering, deferred panel content, window visibility, tab close gestures, sash double-click and cancel, popout window control and new themes. Removes the tab group and pinned tab API that 8.x deprecated.',
         notes: '/docs/releases/whats-new/whats-new-v9',
         migration: '/docs/releases/migrating/migrating-to-v9',
     },
