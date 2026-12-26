@@ -87,7 +87,7 @@ const ChevronDown = () => (
     </svg>
 );
 
-type SelectorPlacement = 'title' | 'toc';
+type SelectorPlacement = 'title' | 'sidebar';
 
 const FrameworkSelector1 = (props: { placement: SelectorPlacement }) => {
     const [activeFramework, setActiveFramework] = useActiveFramework();
@@ -112,7 +112,7 @@ const FrameworkSelector1 = (props: { placement: SelectorPlacement }) => {
             </div>
             <DropdownMenu.Content
                 side="bottom"
-                align={props.placement === 'toc' ? 'start' : 'end'}
+                align={props.placement === 'sidebar' ? 'start' : 'end'}
                 sideOffset={8}
                 className="DropdownMenuContent"
             >
@@ -140,9 +140,8 @@ const FrameworkSelector1 = (props: { placement: SelectorPlacement }) => {
 };
 
 /**
- * `title` sits beside the page title; `toc` sits at the top of the
- * "On this page" column. Doc pages render both and CSS shows one, depending
- * on whether that column is visible.
+ * `sidebar` sits above the docs menu; `title` sits beside the page title and
+ * is only shown on small screens, where the docs menu is in the slide-out.
  */
 export const FrameworkSelector = (props: { placement?: SelectorPlacement }) => {
     const placement = props.placement ?? 'title';

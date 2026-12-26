@@ -323,43 +323,44 @@ const config = {
                     src: 'img/brand/dockview-mark.svg',
                     srcDark: 'img/brand/dockview-mark.svg',
                 },
+                // Laid out by src/theme/Navbar/Content: 'left' items are the
+                // tabs in the second row, 'right' items the actions beside
+                // the search box.
                 items: [
-                    {
-                        type: 'search',
-                        position: 'right',
-                    },
                     {
                         type: 'doc',
                         docId: 'overview/introduction',
-                        position: 'right',
+                        position: 'left',
                         label: 'Docs',
                     },
                     {
                         type: 'docSidebar',
-                        position: 'right',
+                        position: 'left',
                         sidebarId: 'api',
                         label: 'API',
                     },
                     {
                         to: '/examples',
                         label: 'Examples',
-                        position: 'right',
+                        position: 'left',
                     },
-                    { to: '/demo', label: 'Demo', position: 'right' },
-                    { to: '/blog', label: 'Blog', position: 'right' },
+                    { to: '/demo', label: 'Demo', position: 'left' },
+                    { to: '/blog', label: 'Blog', position: 'left' },
+                    { to: '/whats-new', label: "What's new", position: 'left' },
+                    {
+                        href: 'https://github.com/dockview/dockview',
+                        position: 'right',
+                        className: 'header-github-link',
+                        label: 'GitHub',
+                    },
                     {
                         // The in-site licensing / edition-comparison page. Its
                         // "Purchase a licence" CTA links out to the separate
                         // marketing deployment at /enterprise.
                         to: '/docs/overview/licence',
-                        label: 'Licensing',
+                        label: 'Get a licence',
                         position: 'right',
-                    },
-                    {
-                        href: 'https://github.com/dockview/dockview',
-                        position: 'right',
-                        className: 'header-github-link',
-                        'aria-label': 'GitHub repository',
+                        className: 'header-licence-link',
                     },
                 ],
             },
@@ -475,6 +476,12 @@ const config = {
                 indexName: 'Documentation Website',
                 contextualSearch: true,
                 searchPagePath: 'search',
+                translations: {
+                    button: {
+                        buttonText: 'Search docs...',
+                        buttonAriaLabel: 'Search docs',
+                    },
+                },
             },
         }),
 };
