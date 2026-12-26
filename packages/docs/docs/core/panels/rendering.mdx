@@ -9,7 +9,7 @@ import { CodeRunner } from '@site/src/components/ui/codeRunner';
 Rendering type is an important consideration when creating your application and whether your panels should be destroyed when hidden.
 
 :::tip
-Hosting an **iframe** in a panel needs `renderer: 'always'`. See [iframes](#iframes) below.
+An **iframe** reloads whenever its element moves in the DOM, so the render mode decides when an iframe in a panel reloads. See [iframes](#iframes) below.
 :::
 
 When a panel is selected all other panels in that group are not visible. The API does expose methods to determine whether your panel is visible or not
@@ -740,9 +740,13 @@ If creating a lazy panel's component throws, for example because the component n
 
 ## iframes
 
-iframes need special attention because of how browsers render them: **re-parenting an iframe within the DOM reloads its contents.** Since docking moves a panel's element between groups, an iframe-hosting panel rendered the default way would reload every time it is moved. This is a documented browser behaviour. See the discussions [here](https://bugzilla.mozilla.org/show_bug.cgi?id=254144) and [here](https://github.com/whatwg/html/issues/5484).
+A browser reloads an iframe's page whenever the iframe element is moved to a new place in the DOM. This is long-standing browser behaviour; see the discussions [here](https://bugzilla.mozilla.org/show_bug.cgi?id=254144) and [here](https://github.com/whatwg/html/issues/5484). So the render mode decides when an iframe in a panel reloads:
 
-To keep an iframe alive, render its panel with `renderer: 'always'` so the element is never removed from the DOM (or set Dockview's `defaultRenderer` to `'always'`):
+- With `'onlyWhenVisible'`, the default, the panel's element is removed when another tab in its group is selected and put back when its tab is selected again, and it moves when the panel moves to another group. The iframe reloads each time.
+- With `'always'`, the element stays where it is for as long as the panel exists, so selecting tabs and moving the panel to another group or a floating group keep the page loaded. `'lazy'` behaves the same once the panel's content exists, until the content is released.
+- Moving a panel into or out of a popout window moves it to another document, which reloads the iframe whatever the render mode.
+
+The default is fine for a page that keeps no state and loads quickly. Use `'always'` for a page that must not reload, such as one holding a form, a video or a signed-in session, either on the panel or for every panel with `defaultRenderer: 'always'`:
 
 ```tsx title="A panel that hosts an iframe"
 api.addPanel({
