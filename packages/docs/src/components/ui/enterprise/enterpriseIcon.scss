@@ -1,0 +1,32 @@
+/* Inline Enterprise mark, in the colours of .enterprise-badge */
+.enterprise-icon {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    margin-left: 0.3em;
+    color: #8a6410;
+    line-height: 1;
+
+    svg {
+        width: 0.9em;
+        height: 0.9em;
+        fill: rgba(200, 150, 30, 0.18);
+        stroke: currentColor;
+        stroke-width: 1.2;
+        stroke-linejoin: round;
+    }
+}
+
+[data-theme='dark'] .enterprise-icon {
+    color: #e2b23c;
+
+    svg {
+        fill: rgba(226, 178, 60, 0.2);
+    }
+}
+
+/* in a list item, the mark leads the line */
+li > .enterprise-icon:first-child,
+li > p > .enterprise-icon:first-child {
+    margin-left: 0;
+}

@@ -13,15 +13,18 @@ and restored.
 For the upgrade steps, see
 [Migrating to v9](/docs/releases/migrating/migrating-to-v9).
 
+Items marked <EnterpriseIcon /> are part of `dockview-enterprise` and need a
+licence key. See [Licensing](/docs/overview/licence).
+
 ## Highlights
 
-### Lazy rendering
+### Lazy rendering <EnterpriseIcon /> {#lazy-rendering}
 
 The `'lazy'` renderer creates a panel's content the first time the panel is
 shown, and `lazyRendering` limits how much hidden content is kept:
 `maxCached` caps the number of hidden panels that keep their content, and
-`releaseAfterMs` releases a panel's content once it has been hidden that long. Part
-of `dockview-enterprise`. See
+`releaseAfterMs` releases a panel's content once it has been hidden that long.
+See
 [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
 
 ### Deferring and releasing content
@@ -84,12 +87,12 @@ every popout window, and `extraWindowFeatures` on `addPopoutGroup` adds them
 to one. See
 [Opening the window yourself](/docs/core/groups/popoutGroups#opening-the-window-yourself).
 
-### Pinned tab position for auto-hide edge groups
+### Pinned tab position for auto-hide edge groups <EnterpriseIcon /> {#pinned-tab-position-for-auto-hide-edge-groups}
 
 Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide
 group's tabs on its own edge. An auto-hide edge group added before `fromJSON`
 takes its auto-hide setting from the saved layout. The title bar no longer has
-a Close button, so a panel closes from its tab. Part of `dockview-enterprise`. See
+a Close button, so a panel closes from its tab. See
 [Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position).
 
 ### Hidden, maximised, floating and popout groups
@@ -114,7 +117,7 @@ v9 removes the tab group and pinned tab API that 8.x deprecated:
   tab strip, empty ones last. Its `order` option is removed.
 - Tab group membership changes through the `api` methods; `ITabGroup.addPanel`
   and `removePanel` are removed.
-- `panel.isPinned` agrees with `panel.api.isPinned`: both read `false` while
+- <EnterpriseIcon /> `panel.isPinned` agrees with `panel.api.isPinned`: both read `false` while
   pinning is off.
 
 ## Breaking changes

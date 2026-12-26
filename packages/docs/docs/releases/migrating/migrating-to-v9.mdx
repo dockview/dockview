@@ -14,6 +14,9 @@ first half of this page: search your code for the names in each heading. The
 second half lists the behaviour changes one line each, for code that follows
 events, sizes or visibility closely.
 
+Items marked <EnterpriseIcon /> are part of `dockview-enterprise` and need a
+licence key. See [Licensing](/docs/overview/licence).
+
 ## API changes
 
 ### `getTabGroups` lists tab groups in tab order
@@ -48,7 +51,7 @@ keeps the tab strip in order and fires the tab group events:
 To move a tab into a tab group in one step, use
 `panel.api.moveTo({ group, at: { tabGroup, index } })`.
 
-### `panel.isPinned` reads `false` while pinning is off
+### `panel.isPinned` reads `false` while pinning is off <EnterpriseIcon /> {#panelispinned-reads-false-while-pinning-is-off}
 
 In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
 was turned off, unlike `panel.api.isPinned`. In v9 the two always agree: both
@@ -63,7 +66,7 @@ The pin is still kept while pinning is off, saved with the layout, and comes
 back when pinning is turned on again. To find tabs that will be pinned again
 later, read `pinned` from the panel's entry in `api.toJSON()`.
 
-### Custom pinned tab services
+### Custom pinned tab services <EnterpriseIcon /> {#custom-pinned-tab-services}
 
 This only matters if you supply your own implementation of
 `IPinnedTabsService` or read `IPinnedTabsHost`:
@@ -109,7 +112,7 @@ dockview, gridview, splitview and paneview. Set `disableSashDoubleClick: true`
 to keep the v8 behaviour. See
 [Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
 
-### The auto-hide title bar has no Close button
+### The auto-hide title bar has no Close button <EnterpriseIcon /> {#the-auto-hide-title-bar-has-no-close-button}
 
 The title bar of an auto-hide edge group, on the peek and on a pinned group,
 no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
@@ -126,11 +129,11 @@ example in a test double:
   argument is gone.
 - `IDockviewPanelModel` adds `isContentCreated`, `createContent()`,
   `releaseContent()` and an `options` argument to `init`.
-- `IDockviewPanel` also has a `hasStoredPin` member, which dockview reads.
+- <EnterpriseIcon /> `IDockviewPanel` also has a `hasStoredPin` member, which dockview reads.
 - `DockviewPanelApi` adds `isWindowVisible`, `onDidWindowVisibilityChange`,
   `isContentCreated`, `onDidContentChange`, `onWillReleaseContent`,
   `createContent()` and `releaseContent()`.
-- `DockviewGroupPanelApi` adds `setPinnedTabPosition()` and
+- <EnterpriseIcon /> `DockviewGroupPanelApi` adds `setPinnedTabPosition()` and
   `getPinnedTabPosition()`.
 
 ### New values in existing types
@@ -140,7 +143,7 @@ value:
 
 - `LayoutChangeReason` adds `'edgeGroupSettings'`, reported when an edge
   group's auto-hide or pinned tab position changes.
-- `DockviewPanelRenderer` adds `'lazy'`. See
+- <EnterpriseIcon /> `DockviewPanelRenderer` adds `'lazy'`. See
   [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
 - `Sizing` adds `{ type: 'adjacent' }` (`Sizing.Adjacent`, for removals) and
   `{ type: 'exact' }` (for adds), so code that switches on `sizing.type` needs
@@ -234,7 +237,7 @@ See [Deferring and releasing content](/docs/core/panels/rendering#deferring-and-
 - With `floatingGroupDragHandle: 'tabbar'`, the current anchor's empty tab bar
   moves the window, and the empty tab bar of another group in it docks that
   group.
-- Smart guides and `transformFloatingGroupDrag` leave out floating windows
+- <EnterpriseIcon /> Smart guides and `transformFloatingGroupDrag` leave out floating windows
   whose groups are all hidden.
 - Closing the popout of a group that came from a floating window of several
   groups floats it back where the window was.
@@ -299,21 +302,24 @@ See [Deferring and releasing content](/docs/core/panels/rendering#deferring-and-
   its saved sizes until the container has a size. Code that looked for a zero
   width to tell that the dock is hidden needs its own record of that.
 
-### Auto-hide edge groups
+### Edge groups
+
+- `fromJSON` restores an edge group's header position, saved as
+  `edgeGroups.<edge>.headerPosition`.
+- Clicking a button, link or form field inside a tab of a collapsed edge group
+  leaves the group collapsed.
+
+### Auto-hide edge groups <EnterpriseIcon /> {#auto-hide-edge-groups}
 
 - Changing `autoHideEdgeGroups` at runtime acts on each edge group without its
   own `autoHide`, as `setAutoHide` would, and fires
   `onDidEdgeGroupAutoHideChange` for each.
 - After `fromJSON`, an edge group added before the restore takes its
   `autoHide` from the saved layout.
-- `fromJSON` restores an edge group's header position, saved as
-  `edgeGroups.<edge>.headerPosition`.
 - A peeking panel is laid out at the peek size, and `setSize` on a peeking
   group resizes the peek.
 - A pinned group's panels are 28px shorter, the height of the title bar.
 - Closing the peeked panel closes the peek.
-- Clicking a button, link or form field inside a tab of a collapsed edge group
-  leaves the group collapsed.
 
 ### Cancelled input
 
@@ -324,18 +330,18 @@ dockview now honours `preventDefault()` from your own listeners:
   default is prevented.
 - A popover, such as the context menu or tab overflow menu, stays open on an
   Escape or Enter whose default is prevented.
-- An Escape whose default is prevented inside an auto-hide peek leaves the
+- <EnterpriseIcon /> An Escape whose default is prevented inside an auto-hide peek leaves the
   peek open.
 - A touch long-press on a tab or tab group chip dispatches a `contextmenu`
   event at the pressed element. `preventDefault()` on it, or on the
   `pointerdown` before dockview's listener, stops the menu.
 - Enter on a focused tab is no longer default-prevented. Space still is.
-- With `keyboardNavigation` on, a Tab key press that panel content
+- <EnterpriseIcon /> With `keyboardNavigation` on, a Tab key press that panel content
   default-prevents inside a floating group is left to it.
 - Keyboard shortcuts, apart from F6 and Shift+F6, no longer fire while focus
   is in a text input, textarea, select or editable region.
 - A tab or chip menu with no items opens the browser's menu instead.
-- A middle-click on a tab in the separate pinned row closes it.
+- <EnterpriseIcon /> A middle-click on a tab in the separate pinned row closes it.
 
 ### Panels
 
