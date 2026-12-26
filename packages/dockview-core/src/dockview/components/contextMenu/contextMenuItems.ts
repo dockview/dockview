@@ -61,7 +61,8 @@ export function tidySeparators(menuEl: HTMLElement): boolean {
 
 export function buildRenameInput(
     tabGroup: ITabGroup,
-    label: string
+    label: string,
+    placeholder: string
 ): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'dv-context-menu-rename';
@@ -69,7 +70,7 @@ export function buildRenameInput(
     const input = document.createElement('input');
     input.className = 'dv-context-menu-rename-input';
     input.type = 'text';
-    input.placeholder = 'Name This Group';
+    input.placeholder = placeholder;
     input.value = tabGroup.label;
     input.setAttribute('aria-label', label);
     input.addEventListener('input', () => {

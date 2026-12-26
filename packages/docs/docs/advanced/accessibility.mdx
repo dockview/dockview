@@ -188,9 +188,14 @@ const options = {
         panelOpened: (title) => `${title} ouvert`,
         panelClosed: (title) => `${title} fermé`,
         groupMaximized: (title) => `${title} agrandi`,
+        menuClose: () => 'Fermer',
     },
 };
 ```
+
+The catalog also holds the text Dockview shows and the names it gives to its
+controls, such as the labels of the built-in context menu items, the tab overflow
+button and the tab group chips.
 
 ### Routing to your own announcer
 

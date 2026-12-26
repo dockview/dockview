@@ -79,8 +79,11 @@ export class ContextMenuController implements IContextMenuService {
         panel: IDockviewPanel,
         close: () => void
     ): HTMLElement {
+        const { messages } = this.accessor.api;
         const isMaximized = panel.api.isMaximized();
-        const label = isMaximized ? 'Restore' : 'Maximize';
+        const label = isMaximized
+            ? messages.menuRestore()
+            : messages.menuMaximize();
         const action = isMaximized
             ? () => panel.api.exitMaximized()
             : () => panel.api.maximize();
@@ -96,7 +99,10 @@ export class ContextMenuController implements IContextMenuService {
         tabGroup: ITabGroup,
         close: () => void
     ): HTMLElement {
-        const label = tabGroup.collapsed ? 'Expand' : 'Collapse';
+        const { messages } = this.accessor.api;
+        const label = tabGroup.collapsed
+            ? messages.menuExpand()
+            : messages.menuCollapse();
         return buildItem(label, close, () => tabGroup.toggle());
     }
 
@@ -195,23 +201,26 @@ export class ContextMenuController implements IContextMenuService {
         group: DockviewGroupPanel,
         close: () => void
     ): HTMLElement | undefined {
+        const { messages } = this.accessor.api;
         switch (item) {
             case 'separator':
                 return buildSeparator();
             case 'close':
-                return buildItem('Close', close, () => panel.api.close());
+                return buildItem(messages.menuClose(), close, () =>
+                    panel.api.close()
+                );
             case 'closeOthers':
-                return buildItem('Close Others', close, () => {
+                return buildItem(messages.menuCloseOthers(), close, () => {
                     closeEach(group.panels.filter((p) => p !== panel));
                 });
             case 'closeAll':
-                return buildItem('Close All', close, () => {
+                return buildItem(messages.menuCloseAll(), close, () => {
                     closeEach(group.panels);
                 });
             case 'closeLeft': {
                 const index = group.panels.indexOf(panel);
                 return buildItem(
-                    'Close to the Left',
+                    messages.menuCloseLeft(),
                     close,
                     () => closeEach(group.panels.filter((_, i) => i < index)),
                     index <= 0
@@ -220,7 +229,7 @@ export class ContextMenuController implements IContextMenuService {
             case 'closeRight': {
                 const index = group.panels.indexOf(panel);
                 return buildItem(
-                    'Close to the Right',
+                    messages.menuCloseRight(),
                     close,
                     () => closeEach(group.panels.filter((_, i) => i > index)),
                     index === -1 || index >= group.panels.length - 1
@@ -233,14 +242,14 @@ export class ContextMenuController implements IContextMenuService {
                     return undefined;
                 }
                 return buildItem(
-                    'Float',
+                    messages.menuFloat(),
                     close,
                     () => this.accessor.api.addFloatingGroup(panel),
                     panel.api.location.type === 'floating'
                 );
             case 'popout':
                 return buildItem(
-                    'Open in New Window',
+                    messages.menuPopout(),
                     close,
                     () => {
                         // errors are caught and logged inside addPopoutGroup
@@ -253,7 +262,9 @@ export class ContextMenuController implements IContextMenuService {
                     return undefined;
                 }
                 return buildItem(
-                    panel.api.isPinned ? 'Unpin tab' : 'Pin tab',
+                    panel.api.isPinned
+                        ? messages.menuUnpin()
+                        : messages.menuPin(),
                     close,
                     () => panel.api.setPinned(!panel.api.isPinned)
                 );
@@ -390,6 +401,7 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
+        const { messages } = this.accessor.api;
         this.openMenu(group, event, (menu) => {
             for (const item of items) {
                 if (item === 'separator') {
@@ -398,7 +410,8 @@ export class ContextMenuController implements IContextMenuService {
                     menu.append(
                         buildRenameInput(
                             tabGroup,
-                            this.accessor.api.messages.renameTabGroup()
+                            messages.renameTabGroup(),
+                            messages.renameTabGroupPlaceholder()
                         )
                     );
                 } else if (item === 'colorPicker') {
@@ -406,14 +419,14 @@ export class ContextMenuController implements IContextMenuService {
                         buildColorPicker(
                             tabGroup,
                             this.accessor.tabGroupColorPalette,
-                            this.accessor.api.messages.tabGroupColor()
+                            messages.tabGroupColor()
                         )
                     );
                 } else if (item === 'collapse') {
                     menu.append(this.buildCollapseItem(tabGroup, menu.close));
                 } else if (item === 'close') {
                     menu.append(
-                        buildItem('Close All', menu.close, () =>
+                        buildItem(messages.menuCloseAll(), menu.close, () =>
                             closeEach(
                                 group.panels.filter((p) =>
                                     tabGroup.containsPanel(p.id)

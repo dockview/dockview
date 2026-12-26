@@ -1,9 +1,8 @@
 import { Position } from '../dnd/droptarget';
 
 /**
- * The full set of localisable strings dockview speaks to assistive technology:
- * the LiveRegion announcements and the keyboard-docking narration. Each entry
- * returns the complete sentence so a translator owns wording *and* word order.
+ * The localisable strings of dockview: what it shows in its menus, and what it
+ * says to assistive technology. Each entry returns the complete text so a translator owns wording *and* word order.
  *
  * Override any subset via the `messages` option; unset entries keep the
  * English defaults below. For fine-grained, per-event announcement overrides
@@ -42,8 +41,38 @@ export interface DockviewMessages {
     tabGroupUnnamed(): string;
     /** Accessible name for the text field that renames a tab group. */
     renameTabGroup(): string;
+    /** Placeholder of that field. */
+    renameTabGroupPlaceholder(): string;
     /** Accessible name for the set of colours a tab group can take. */
     tabGroupColor(): string;
+
+    // --- labels of the built-in context menu items ---
+    /** `close` */
+    menuClose(): string;
+    /** `closeOthers` */
+    menuCloseOthers(): string;
+    /** `closeAll`, and a tab group's `close` */
+    menuCloseAll(): string;
+    /** `closeLeft` */
+    menuCloseLeft(): string;
+    /** `closeRight` */
+    menuCloseRight(): string;
+    /** `maximize` */
+    menuMaximize(): string;
+    /** `maximize`, of a maximized group */
+    menuRestore(): string;
+    /** `float` */
+    menuFloat(): string;
+    /** `popout` */
+    menuPopout(): string;
+    /** `pin` */
+    menuPin(): string;
+    /** `pin`, of a pinned tab */
+    menuUnpin(): string;
+    /** `collapse` */
+    menuCollapse(): string;
+    /** `collapse`, of a collapsed tab group */
+    menuExpand(): string;
 
     // --- keyboard-docking narration ---
     /** Target phase: which group is highlighted, and how to proceed. */
@@ -99,7 +128,22 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     tabGroup: (label) => `${label} tab group`,
     tabGroupUnnamed: () => `Tab group`,
     renameTabGroup: () => `Tab group name`,
+    renameTabGroupPlaceholder: () => `Name This Group`,
     tabGroupColor: () => `Tab group color`,
+
+    menuClose: () => `Close`,
+    menuCloseOthers: () => `Close Others`,
+    menuCloseAll: () => `Close All`,
+    menuCloseLeft: () => `Close to the Left`,
+    menuCloseRight: () => `Close to the Right`,
+    menuMaximize: () => `Maximize`,
+    menuRestore: () => `Restore`,
+    menuFloat: () => `Float`,
+    menuPopout: () => `Open in New Window`,
+    menuPin: () => `Pin tab`,
+    menuUnpin: () => `Unpin tab`,
+    menuCollapse: () => `Collapse`,
+    menuExpand: () => `Expand`,
 
     movePickTarget: (source, target, current, total) =>
         `Moving ${source}. Target ${target}, ${current} of ${total}. Enter to choose where, Escape to cancel.`,

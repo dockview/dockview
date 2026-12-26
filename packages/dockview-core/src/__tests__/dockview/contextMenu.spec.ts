@@ -47,7 +47,7 @@ function makeAccessor(
             disableFloatingGroups: overrides.disableFloatingGroups,
         },
         pinnedTabsService: overrides.pinningActive ? ({} as any) : undefined,
-        api: overrides.api ?? ({ messages: DEFAULT_MESSAGES } as any),
+        api: { messages: DEFAULT_MESSAGES, ...overrides.api } as any,
         popupService,
         getPopupServiceForGroup: () => popupService,
     });
@@ -93,6 +93,66 @@ function makeGroup(panels: IDockviewPanel[] = []) {
 }
 
 describe('ContextMenuController', () => {
+    test('built-in labels come from the messages option', () => {
+        const messages = Object.fromEntries(
+            Object.keys(DEFAULT_MESSAGES).map((key) => [key, () => `<${key}>`])
+        );
+        const labels = (
+            items: string[],
+            panel: Parameters<typeof makeRichPanel>[0]
+        ) => {
+            const { accessor, openPopover } = makeAccessor({
+                getTabContextMenuItems: jest.fn(() => items),
+                api: { messages },
+                pinningActive: true,
+            });
+            const target = makeRichPanel(panel);
+            new ContextMenuController(accessor).show(
+                target,
+                fromPartial<DockviewGroupPanel>({
+                    panels: [target],
+                    element: document.createElement('div'),
+                }),
+                new MouseEvent('contextmenu')
+            );
+            const menu: HTMLElement = openPopover.mock.calls[0][0];
+            return Array.from(
+                menu.querySelectorAll('[role="menuitem"]'),
+                (item) => item.textContent
+            );
+        };
+
+        expect(
+            labels(
+                [
+                    'close',
+                    'closeOthers',
+                    'closeAll',
+                    'closeLeft',
+                    'closeRight',
+                    'maximize',
+                    'float',
+                    'popout',
+                    'pin',
+                ],
+                {}
+            )
+        ).toEqual([
+            '<menuClose>',
+            '<menuCloseOthers>',
+            '<menuCloseAll>',
+            '<menuCloseLeft>',
+            '<menuCloseRight>',
+            '<menuMaximize>',
+            '<menuFloat>',
+            '<menuPopout>',
+            '<menuPin>',
+        ]);
+        expect(labels(['maximize'], { isMaximized: true })).toEqual([
+            '<menuRestore>',
+        ]);
+    });
+
     describe('show()', () => {
         test('calls event.preventDefault() when menu items are returned', () => {
             const { accessor } = makeAccessor({
@@ -2299,7 +2359,7 @@ describe('ContextMenuController', () => {
             const initMock = jest.fn();
             const stub = rendererStub(initMock);
             const factory = jest.fn().mockReturnValue(stub);
-            const api = {} as any;
+            const api = { messages: DEFAULT_MESSAGES } as any;
 
             const { menuEl, tabGroup, group } = showChipComponent(
                 { component: componentRef },

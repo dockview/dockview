@@ -33,6 +33,25 @@ describe('accessibilityMessages', () => {
             expect(DEFAULT_MESSAGES.overflowTabsList()).toBe('More tabs');
         });
 
+        test.each([
+            ['menuClose', 'Close'],
+            ['menuCloseOthers', 'Close Others'],
+            ['menuCloseAll', 'Close All'],
+            ['menuCloseLeft', 'Close to the Left'],
+            ['menuCloseRight', 'Close to the Right'],
+            ['menuMaximize', 'Maximize'],
+            ['menuRestore', 'Restore'],
+            ['menuFloat', 'Float'],
+            ['menuPopout', 'Open in New Window'],
+            ['menuPin', 'Pin tab'],
+            ['menuUnpin', 'Unpin tab'],
+            ['menuCollapse', 'Collapse'],
+            ['menuExpand', 'Expand'],
+            ['renameTabGroupPlaceholder', 'Name This Group'],
+        ] as const)('%s is %p', (key, text) => {
+            expect(DEFAULT_MESSAGES[key]()).toBe(text);
+        });
+
         test('tab group labels', () => {
             expect(DEFAULT_MESSAGES.tabGroup('Docs')).toBe('Docs tab group');
             expect(DEFAULT_MESSAGES.tabGroupUnnamed()).toBe('Tab group');
