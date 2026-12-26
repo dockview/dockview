@@ -1190,6 +1190,17 @@ html.dv-demo-route .main-wrapper {
     vertical-align: middle;
 }
 
+/* inside page content: after a heading or at the start of a list item */
+.enterprise-badge--inline {
+    margin-left: 0.5em;
+    font-size: 0.6rem;
+}
+
+li > .enterprise-badge--inline:first-child,
+li > p > .enterprise-badge--inline:first-child {
+    margin-left: 0;
+}
+
 /* on a sidebar item: directly after the label */
 .menu__link .enterprise-badge--sidebar {
     flex: none;
