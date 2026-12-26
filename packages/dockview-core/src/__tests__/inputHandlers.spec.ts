@@ -2086,7 +2086,7 @@ const INVENTORY: Inventory = {
         pointerdown: ['popover outside pointerdown closes'],
         focusin: [FOCUS_OUT, FOCUS_OUT],
     },
-    'dockview/contextMenuService.ts': {
+    'dockview/components/contextMenu/contextMenuItems.ts': {
         click: [
             'context menu item click',
             'tab group colour swatch click',
@@ -2094,7 +2094,7 @@ const INVENTORY: Inventory = {
         ],
         input: [out("typing in dockview's own field"), NOT_A_LISTENER],
     },
-    'dockview/contextMenuKeyboard.ts': {
+    'dockview/components/contextMenu/contextMenuKeyboard.ts': {
         keydown: ['context menu keys'],
         contextmenu: [
             out(
@@ -2103,7 +2103,7 @@ const INVENTORY: Inventory = {
         ],
         input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
     },
-    'contextMenuKey.ts': {
+    'dockview/components/contextMenu/contextMenuKey.ts': {
         contextmenu: [NOT_A_LISTENER],
     },
     'dnd/backend.ts': {

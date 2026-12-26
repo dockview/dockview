@@ -3,7 +3,7 @@ import {
     canGestureCloseTab,
     DEFAULT_TAB_CLOSE_KEYS,
 } from '../tab/tabCloseGestures';
-import { openContextMenuOnKey } from '../../../contextMenuKey';
+import { openContextMenuOnKey } from '../contextMenu/contextMenuKey';
 import { themeSettingsOf } from '../../themeSettings';
 import { getPanelData, PanelTransfer } from '../../../dnd/dataTransfer';
 import {

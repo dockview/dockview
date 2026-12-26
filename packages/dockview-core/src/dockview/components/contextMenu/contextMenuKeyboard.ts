@@ -1,6 +1,10 @@
-import { focusElement, isFocusLost } from '../dom';
-import { addDisposableListener } from '../events';
-import { CompositeDisposable, Disposable, IDisposable } from '../lifecycle';
+import { focusElement, isFocusLost } from '../../../dom';
+import { addDisposableListener } from '../../../events';
+import {
+    CompositeDisposable,
+    Disposable,
+    IDisposable,
+} from '../../../lifecycle';
 
 const COLOR_PICKER = '.dv-context-menu-color-picker';
 
