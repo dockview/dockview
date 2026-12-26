@@ -48,6 +48,7 @@
         "@angular/platform-browser": "^21.2.12",
         "@angular/platform-browser-dynamic": "^21.2.12",
         "@arethetypeswrong/cli": "^0.18.5",
+        "@axe-core/playwright": "^4.14.1",
         "@biomejs/biome": "^2.5.3",
         "@nx/js": "^22.7.1",
         "@playwright/test": "^1.61.0",

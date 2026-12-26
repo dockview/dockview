@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>dockview accessibility fixture</title>
+        <style>
+            body {
+                margin: 0;
+            }
+            /* Fixed size, so the same tabs overflow on every machine. */
+            #app {
+                width: 900px;
+                height: 600px;
+            }
+            /* The fixture's own content passes axe in both themes, so every
+               violation reported comes from dockview's chrome. */
+            .dv-test-panel {
+                height: 100%;
+                box-sizing: border-box;
+                padding: 8px;
+                background: #1e1e1e;
+                color: #ffffff;
+            }
+            .light .dv-test-panel {
+                background: #ffffff;
+                color: #1e1e1e;
+            }
+        </style>
+        <link
+            rel="stylesheet"
+            href="/packages/dockview-core/dist/styles/dockview.css"
+        />
+        <script src="/packages/dockview/dist/dockview.js"></script>
+        <script>
+            // Enterprise features register themselves as the script loads, so
+            // `?free=1` leaves it out.
+            if (new URLSearchParams(location.search).get('free') !== '1') {
+                document.write(
+                    '<script src="/packages/dockview-enterprise/dist/dockview-enterprise.js"><\/script>'
+                );
+            }
+        </script>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script>
+            /*
+             * One fixed layout holding each part of the chrome an
+             * accessibility check needs: three grid groups, an overflowing tab
+             * strip, pinned tabs, a tab group chip and a floating group.
+             *
+             *   ?theme=light        light theme (dark by default)
+             *   ?overflow=advanced  the searchable overflow popover
+             *   ?free=1             without dockview-enterprise (no pinned tabs)
+             */
+            (function () {
+                const lib = window['dockview'];
+                const params = new URLSearchParams(location.search);
+                const light = params.get('theme') === 'light';
+                document.body.className = light ? 'light' : 'dark';
+
+                window['dockview-enterprise']?.LicenseManager.setLicenseKey(
+                    '[KeyId:TEST]_[Company:Tests]_[Plan:team]_[AppName:Tests]_[Email:test@test]_[ValidFrom:01_Jan_2020]_[ValidUntil:01_Jan_2999]__8d12a26c8376cc3b'
+                );
+
+                const dockview = new lib.DockviewComponent(
+                    document.getElementById('app'),
+                    {
+                        theme: light ? lib.themeLight : lib.themeDark,
+                        keyboardNavigation: true,
+                        pinnedTabs: { enabled: true },
+                        overflow:
+                            params.get('overflow') === 'advanced'
+                                ? { search: true, mru: true }
+                                : undefined,
+                        popoutUrl: '/e2e/fixtures/popout.html',
+                        getTabContextMenuItems: () => [
+                            'close',
+                            'closeOthers',
+                            'separator',
+                            'maximize',
+                            'float',
+                            'popout',
+                        ],
+                        getTabGroupChipContextMenuItems: () => [
+                            'rename',
+                            'colorPicker',
+                            'separator',
+                            'collapse',
+                            'close',
+                        ],
+                        createComponent: (options) => {
+                            const element = document.createElement('div');
+                            element.className = 'dv-test-panel';
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.textContent = `Action in ${options.id}`;
+                            element.appendChild(button);
+                            return { element, init: () => {} };
+                        },
+                    }
+                );
+                const api = dockview.api;
+
+                const add = (id, title, options) =>
+                    api.addPanel({ id, title, component: 'default', ...options });
+
+                const editor = add('editor-1', 'Editor document 1');
+                for (let i = 2; i <= 12; i++) {
+                    add(`editor-${i}`, `Editor document ${i}`, {
+                        position: { referencePanel: 'editor-1' },
+                    });
+                }
+                add('explorer', 'Explorer', {
+                    position: {
+                        referencePanel: 'editor-1',
+                        direction: 'left',
+                    },
+                    initialWidth: 220,
+                });
+                add('search', 'Search', {
+                    position: { referencePanel: 'explorer' },
+                });
+                add('terminal', 'Terminal', {
+                    position: {
+                        referencePanel: 'editor-1',
+                        direction: 'below',
+                    },
+                });
+                add('problems', 'Problems', {
+                    position: { referencePanel: 'terminal' },
+                });
+                add('inspector', 'Inspector', {
+                    // Clear of the overflow popover, so neither hides the other.
+                    floating: { x: 600, y: 360, width: 260, height: 200 },
+                });
+
+                api.getPanel('editor-1').api.setPinned(true);
+                api.getPanel('editor-2').api.setPinned(true);
+
+                const groupId = editor.group.id;
+                const tabGroup = api.createTabGroup({
+                    groupId,
+                    label: 'Drafts',
+                    color: 'blue',
+                });
+                for (const panelId of ['editor-3', 'editor-4']) {
+                    api.addPanelToTabGroup({
+                        groupId,
+                        tabGroupId: tabGroup.id,
+                        panelId,
+                    });
+                }
+
+                editor.api.setActive();
+
+                window.__a11y = { api };
+                // Two frames, so overflow has been measured and drawn.
+                requestAnimationFrame(() =>
+                    requestAnimationFrame(() => {
+                        window.__ready = true;
+                    })
+                );
+            })();
+        </script>
+    </body>
+</html>

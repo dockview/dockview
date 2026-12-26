@@ -11,6 +11,8 @@ main document, so a popout there is not a genuine second window.)
 - `fixtures/index.html` — loads the built UMD bundles, creates a
   `DockviewComponent` with `keyboardNavigation` enabled, and exposes a small
   `window.__dv` handle (`addPanel`, `popoutActiveGroup`, `groupCount`).
+- `fixtures/a11y.html` — one fixed layout with every part of the chrome an
+  accessibility check needs (see "Accessibility checks" below).
 - `fixtures/popout.html` — the served target a popout window navigates to
   before dockview injects the group (avoids an `about:blank` 404).
 - `fixtures/screenshot.html` — not a test fixture: the page
@@ -40,3 +42,15 @@ The Playwright config starts a zero-dependency static server
 Drive the layout through `window.__dv` (or add to it), capture the popout with
 `context.waitForEvent('page')`, and assert against the popout `Page`. This is
 the harness the popout focus / live-region work builds on.
+
+## Accessibility checks
+
+`tests/a11y-axe.spec.ts` runs [axe](https://github.com/dequelabs/axe-core)
+against WCAG 2.2 A and AA over `fixtures/a11y.html`, in the light and dark
+themes, with and without `dockview-enterprise`. It also measures the contrast of
+tab text itself, because axe can't decide it next to a pseudo-element.
+
+What fails today is listed in `KNOWN_VIOLATIONS` and `KNOWN_LOW_CONTRAST`. Both
+are checked in each direction: a new violation fails the test, and so does an
+entry that has been fixed. When you fix one, remove its entry. Don't add an
+entry to get a change through.
