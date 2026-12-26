@@ -96,7 +96,6 @@ export interface ITabsContainer extends IDisposable {
     updateDragAndDropState(): void;
     updateTabGroups(): void;
     refreshTabGroupAccent(): void;
-    setOverflowExclude(fn: (panelId: string) => boolean): void;
     setForcedOverflow(fn: (panelId: string) => boolean): void;
     setPinnedSticky(enabled: boolean): void;
     refreshOverflow(): void;
@@ -447,10 +446,6 @@ export class TabsContainer
 
     closePanel(panel: IDockviewPanel): void {
         this.delete(panel.id);
-    }
-
-    setOverflowExclude(fn: (panelId: string) => boolean): void {
-        this.tabs.setOverflowExclude(fn);
     }
 
     setForcedOverflow(fn: (panelId: string) => boolean): void {
