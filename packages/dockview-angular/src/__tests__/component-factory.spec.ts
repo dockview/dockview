@@ -10,6 +10,12 @@ import { CreateComponentOptions } from 'dockview';
 })
 class TestDockviewComponent {
     data?: any;
+    api?: any;
+    apiOnInit: any = 'not-run';
+
+    ngOnInit(): void {
+        this.apiOnInit = this.api;
+    }
 }
 
 @Component({
@@ -115,6 +121,7 @@ describe('AngularFrameworkComponentFactory', () => {
             };
 
             const renderer = factory.createDockviewComponent(options);
+            renderer.init({ ...options, params: {}, api: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();
@@ -122,6 +129,22 @@ describe('AngularFrameworkComponentFactory', () => {
             expect(
                 renderer.element.querySelector('test-dockview-component')
             ).toBeTruthy();
+        });
+
+        it('should provide api to the component in ngOnInit', () => {
+            const options: CreateComponentOptions = {
+                id: 'test-id',
+                name: 'dockview-test',
+            };
+            const api = { id: 'test-id' };
+
+            const renderer = factory.createDockviewComponent(options);
+            renderer.init({ ...options, params: {}, api } as any);
+
+            const instance = (renderer as any).component as {
+                instance: TestDockviewComponent;
+            };
+            expect(instance.instance.apiOnInit).toBe(api);
         });
 
         it('should throw error for unknown component', () => {
@@ -345,6 +368,7 @@ describe('AngularFrameworkComponentFactory', () => {
             };
 
             const renderer = factory.createDockviewComponent(options);
+            renderer.init({ ...options, params: {}, api: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();
