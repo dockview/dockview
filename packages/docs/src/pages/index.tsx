@@ -340,6 +340,12 @@ const DESKS = [
         Desk: React.lazy(() => import('../components/salesDesk')),
         alt: 'A sales report built with Dockview. Opens the demo.',
     },
+    {
+        id: 'code',
+        label: 'Code editor',
+        Desk: React.lazy(() => import('../components/codeDesk')),
+        alt: 'A code editor built with Dockview. Opens the demo.',
+    },
 ];
 
 // Too narrow for these layouts below this. Matches the media query on
@@ -356,7 +362,7 @@ function DeskPicture({ id, alt }: { id: string; alt: string }) {
                     dark: useBaseUrl(`/img/${id}-desk-dark.webp`),
                 }}
                 width={1256}
-                height={660}
+                height={700}
             />
         </Link>
     );

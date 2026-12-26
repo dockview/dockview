@@ -1,6 +1,18 @@
 import React from 'react';
-import { type DockviewApi, DockviewReact } from 'dockview-react';
-import { DeskTab, deskTheme } from '../desk/theme';
+import {
+    type AddPanelOptions,
+    type DockviewApi,
+    DockviewReact,
+} from 'dockview-react';
+import {
+    clearLayout,
+    GroupActions,
+    inMiddle,
+    type Layout,
+    LayoutBar,
+    usePopoutTheme,
+} from '../desk/layouts';
+import { createDeskTheme, DeskTab } from '../desk/theme';
 import { ChartPanel, DepthPanel } from './chart';
 import { format, MARKETS } from './markets';
 import {
@@ -15,6 +27,8 @@ import { DeskContext, DeskStore, useDesk, useStore } from './store';
 import '../desk/desk.scss';
 import './marketDesk.scss';
 
+const theme = createDeskTheme('market-desk');
+
 const components = {
     chart: ChartPanel,
     depth: DepthPanel,
@@ -26,45 +40,121 @@ const components = {
     balances: BalancesPanel,
 };
 
-function buildLayout(api: DockviewApi) {
-    api.clear();
-    const add = (
-        id: keyof typeof components,
-        title: string,
-        options?: object
-    ) => api.addPanel({ id, component: id, title, ...options });
+type PanelId = keyof typeof components;
 
-    add('chart', 'Chart');
-    add('form', 'Order form', {
-        position: { referencePanel: 'chart', direction: 'right' },
-        initialWidth: 264,
+const TITLES: Record<PanelId, string> = {
+    chart: 'Chart',
+    depth: 'Depth',
+    book: 'Order book',
+    trades: 'Trades',
+    form: 'Order form',
+    markets: 'Markets',
+    orders: 'Orders',
+    balances: 'Balances',
+};
+
+const addTo =
+    (api: DockviewApi) =>
+    (id: PanelId, options?: Partial<AddPanelOptions>) =>
+        api.addPanel({
+            id,
+            component: id,
+            title: TITLES[id],
+            ...options,
+        } as AddPanelOptions);
+
+/** Markets down the left and orders along the bottom. Both can collapse. */
+function addEdges(api: DockviewApi, collapsed: boolean) {
+    const add = addTo(api);
+    api.addEdgeGroup('left', {
+        id: 'left',
+        initialSize: 296,
+        minimumSize: 220,
+        collapsed,
     });
-    add('orders', 'Orders', {
-        position: { referencePanel: 'chart', direction: 'below' },
-        initialHeight: 150,
+    const bottom = api.addEdgeGroup('bottom', {
+        id: 'bottom',
+        initialSize: 142,
+        minimumSize: 100,
+        collapsed,
     });
-    add('book', 'Order book', {
-        position: { referencePanel: 'chart', direction: 'right' },
-        initialWidth: 252,
-    });
-    add('markets', 'Markets', {
-        position: { referencePanel: 'form', direction: 'below' },
-        initialHeight: 248,
-    });
-    // Tabs behind the first panel in their group.
-    add('depth', 'Depth', {
-        position: { referencePanel: 'chart' },
-        inactive: true,
-    });
-    add('trades', 'Trades', {
-        position: { referencePanel: 'book' },
-        inactive: true,
-    });
-    add('balances', 'Balances', {
-        position: { referencePanel: 'orders' },
-        inactive: true,
-    });
+    bottom.setHeaderPosition('top');
+    add('markets', { position: { referenceGroup: 'left' } });
+    add('orders', { position: { referenceGroup: 'bottom' } });
+    add('balances', { position: { referenceGroup: 'bottom' }, inactive: true });
 }
+
+const LAYOUTS: Layout[] = [
+    {
+        name: 'Standard',
+        build: (api) => {
+            clearLayout(api);
+            const add = addTo(api);
+            addEdges(api, false);
+            add('chart', inMiddle);
+            add('book', {
+                position: { referencePanel: 'chart', direction: 'right' },
+                initialWidth: 252,
+            });
+            add('depth', { position: { referencePanel: 'chart' }, inactive: true });
+            add('trades', { position: { referencePanel: 'book' }, inactive: true });
+            add('form', { floating: { x: 14, y: 110, width: 236, height: 312 } });
+        },
+    },
+    {
+        name: 'Chart',
+        build: (api) => {
+            clearLayout(api);
+            const add = addTo(api);
+            addEdges(api, true);
+            add('chart', inMiddle);
+            add('depth', {
+                position: { referencePanel: 'chart', direction: 'right' },
+                initialWidth: 330,
+            });
+            add('trades', {
+                position: { referencePanel: 'depth', direction: 'below' },
+            });
+            add('book', { position: { referencePanel: 'trades' }, inactive: true });
+        },
+    },
+    {
+        name: 'Everything',
+        build: (api) => {
+            clearLayout(api);
+            const add = addTo(api);
+            add('chart');
+            add('form', {
+                position: { referencePanel: 'chart', direction: 'right' },
+                initialWidth: 252,
+            });
+            add('orders', {
+                position: { referencePanel: 'chart', direction: 'below' },
+                initialHeight: 160,
+            });
+            add('book', {
+                position: { referencePanel: 'chart', direction: 'right' },
+                initialWidth: 240,
+            });
+            add('depth', {
+                position: { referencePanel: 'chart', direction: 'below' },
+                initialHeight: 130,
+            });
+            add('trades', {
+                position: { referencePanel: 'orders', direction: 'right' },
+                initialWidth: 240,
+            });
+            add('balances', {
+                position: { referencePanel: 'orders' },
+                inactive: true,
+            });
+            add('markets', {
+                position: { referencePanel: 'form', direction: 'below' },
+                initialHeight: 190,
+            });
+        },
+    },
+];
 
 function DataSwitch() {
     const store = useStore();
@@ -95,7 +185,7 @@ function DataSwitch() {
     );
 }
 
-function MarketBar({ onReset }: { onReset: () => void }) {
+function MarketBar() {
     const { markets, selected } = useDesk();
     const market = markets[selected];
     const { priceDigits } = MARKETS[selected];
@@ -128,9 +218,6 @@ function MarketBar({ onReset }: { onReset: () => void }) {
                 </b>
             </div>
             <DataSwitch />
-            <button type="button" className="desk-reset" onClick={onReset}>
-                Reset layout
-            </button>
         </div>
     );
 }
@@ -141,8 +228,11 @@ function MarketBar({ onReset }: { onReset: () => void }) {
  */
 export default function MarketDesk({ active }: { active: boolean }) {
     const [store] = React.useState(() => new DeskStore());
-    const api = React.useRef<DockviewApi>(null);
+    const [api, setApi] = React.useState<DockviewApi>();
+    const apiRef = React.useRef<DockviewApi>(undefined);
     const root = React.useRef<HTMLDivElement>(null);
+
+    usePopoutTheme(api);
 
     // Another layout may be showing in its place.
     const activeRef = React.useRef(active);
@@ -160,10 +250,10 @@ export default function MarketDesk({ active }: { active: boolean }) {
         let dragging = false;
         const update = () =>
             store.setRunning(
-                visible &&
-                    activeRef.current &&
+                // A popout window can be in view when this page is not.
+                ((visible && activeRef.current && !document.hidden) ||
+                    apiRef.current?.getPopouts().length > 0) &&
                     !dragging &&
-                    !document.hidden &&
                     (!calm.matches || store.state.source !== 'sample')
             );
         updateRef.current = update;
@@ -212,19 +302,27 @@ export default function MarketDesk({ active }: { active: boolean }) {
         <DeskContext.Provider value={store}>
             <div
                 ref={root}
-                className="desk market-desk"
+                className="desk desk-frame market-desk"
                 role="region"
                 aria-label="Example trading layout. Drag a tab to rearrange it."
             >
-                <MarketBar onReset={() => api.current && buildLayout(api.current)} />
+                <LayoutBar
+                    api={api}
+                    layouts={LAYOUTS}
+                    storageKey="dockview-landing-trading"
+                />
+                <MarketBar />
                 <div className="desk-dock">
                     <DockviewReact
-                        theme={deskTheme}
+                        theme={theme}
                         components={components}
                         defaultTabComponent={DeskTab}
+                        rightHeaderActionsComponent={GroupActions}
+                        floatingGroupDragHandle="tabbar"
                         onReady={(event) => {
-                            api.current = event.api;
-                            buildLayout(event.api);
+                            apiRef.current = event.api;
+                            LAYOUTS[0].build(event.api);
+                            setApi(event.api);
                         }}
                     />
                 </div>

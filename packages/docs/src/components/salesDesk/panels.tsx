@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IDockviewPanelProps } from 'dockview-react';
 import { CATEGORIES, dateOf, PLACES, PRODUCTS, SHOPS } from './data';
 import {
     changeOf,
@@ -7,6 +8,7 @@ import {
     type ListFilter,
     useReport,
 } from './report';
+import { openProduct } from './product';
 
 function FilterGroup(props: {
     title: string;
@@ -49,7 +51,7 @@ export function FiltersPanel() {
     );
 }
 
-export function ProductsPanel() {
+export function ProductsPanel({ containerApi }: IDockviewPanelProps) {
     const { report, measure, filters, toggle } = useReport();
     const { now, before } = report.product;
     const rows = PRODUCTS.map((product, i) => ({ ...product, i, value: now[i] }))
@@ -66,25 +68,35 @@ export function ProductsPanel() {
             </div>
             <div className="desk-scroll">
                 {rows.map(({ name, i, value }) => (
-                    <button
+                    <div
                         key={name}
-                        type="button"
-                        aria-pressed={filters.product.includes(i)}
                         className={`sales-bar${
                             filters.product.length > 0 &&
                             !filters.product.includes(i)
                                 ? ' sales-off'
                                 : ''
                         }`}
-                        onClick={() => toggle('product', i)}
                     >
                         <i style={{ width: `${(value / max) * 100}%` }} />
-                        <span>{name}</span>
+                        <button
+                            type="button"
+                            aria-pressed={filters.product.includes(i)}
+                            onClick={() => toggle('product', i)}
+                        >
+                            {name}
+                        </button>
                         <span className="muted">
                             {changeOf(value, before[i]) ?? '–'}
                         </span>
                         <span>{formatShort(value, measure)}</span>
-                    </button>
+                        <button
+                            type="button"
+                            className="sales-open"
+                            onClick={() => openProduct(containerApi, i)}
+                        >
+                            Open
+                        </button>
+                    </div>
                 ))}
                 {rows.length === 0 && <p>Nothing sold</p>}
             </div>

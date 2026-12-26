@@ -53,6 +53,8 @@ export interface Report {
     weeks: Pair;
     /** One list of weeks after another, a list for each shop. */
     shopWeeks: Pair;
+    /** The same for each product. */
+    productWeeks: Pair;
     /** Product by month, and shop by month. Each row holds twelve months. */
     productMonths: Pair;
     shopMonths: Pair;
@@ -104,6 +106,7 @@ export function buildReport(
         product: pair(PRODUCTS.length),
         weeks: pair(WEEKS),
         shopWeeks: pair(WEEKS * SHOPS.length),
+        productWeeks: pair(WEEKS * PRODUCTS.length),
         productMonths: pair(12 * PRODUCTS.length),
         shopMonths: pair(12 * SHOPS.length),
         latest: [],
@@ -134,7 +137,7 @@ export function buildReport(
         const productOut = 1 - products[product];
         const weekOut = week >= from && week <= to ? 0 : 1;
         const out = shopOut + categoryOut + placeOut + productOut + weekOut;
-        if (out > 1 && !(out === 2 && shopOut && weekOut)) {
+        if (out > 1 && !(out === 2 && weekOut && (shopOut || productOut))) {
             continue;
         }
 
@@ -150,6 +153,9 @@ export function buildReport(
         // Each panel ignores the filter that it sets.
         if (out === shopOut + weekOut && week >= 0) {
             report.shopWeeks[when][shop * WEEKS + week] += value;
+        }
+        if (out === productOut + weekOut && week >= 0) {
+            report.productWeeks[when][product * WEEKS + week] += value;
         }
         if (out === weekOut && week >= 0) {
             report.weeks[when][week] += value;

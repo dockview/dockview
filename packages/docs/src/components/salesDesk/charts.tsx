@@ -42,7 +42,7 @@ function monthTicks(sales: Sales): { week: number; label: string }[] {
     return ticks;
 }
 
-function drawLine(
+export function drawLine(
     context: CanvasRenderingContext2D,
     values: ArrayLike<number>,
     toX: (week: number) => number,

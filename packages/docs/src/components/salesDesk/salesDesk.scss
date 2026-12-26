@@ -185,12 +185,6 @@
         span {
             position: relative;
             white-space: nowrap;
-
-            &:first-of-type {
-                overflow: hidden;
-                text-align: left;
-                text-overflow: ellipsis;
-            }
         }
 
         i {
@@ -205,8 +199,41 @@
             color: color-mix(in srgb, var(--desk-muted), var(--desk-text) 25%);
         }
 
+        // Covers the whole row, under the button that opens the product
+        > button:first-of-type {
+            overflow: hidden;
+            text-align: left;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+
+            &::after {
+                content: '';
+                position: absolute;
+                inset: 0;
+            }
+        }
+
+        .sales-open {
+            position: absolute;
+            right: 10px;
+            height: 19px;
+            padding: 0 8px;
+            border: 1px solid var(--desk-border);
+            border-radius: 3px;
+            background: var(--desk-background);
+            opacity: 0;
+
+            &:focus-visible {
+                opacity: 1;
+            }
+        }
+
+        &:hover .sales-open {
+            opacity: 1;
+        }
+
         &:hover i,
-        &[aria-pressed='true'] i {
+        &:has([aria-pressed='true']) i {
             background: color-mix(in srgb, var(--desk-shade) 28%, transparent);
         }
     }
@@ -216,6 +243,27 @@
         height: 28px;
         color: var(--desk-muted);
         font-size: 11px;
+
+        span:first-child {
+            text-align: left;
+        }
+    }
+
+    .sales-product {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: baseline;
+        gap: 0 10px;
+        padding: 10px 14px 4px;
+
+        strong {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        :last-child {
+            grid-column: 1 / -1;
+        }
     }
 
     // ── By month ─────────────────────────────────────────────────────────────

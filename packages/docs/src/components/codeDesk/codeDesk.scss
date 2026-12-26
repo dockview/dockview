@@ -1,0 +1,108 @@
+.code-desk {
+    .code-text {
+        margin: 0;
+        padding: 10px 0;
+        border-radius: 0;
+        // The site's code theme brings a background of its own.
+        background: var(--desk-background) !important;
+        font-size: 12px;
+        line-height: 1.6;
+
+        > div {
+            min-width: max-content;
+            padding-right: 14px;
+        }
+    }
+
+    // The site's code themes set these inline, too faint to read here.
+    .token.comment {
+        color: var(--desk-muted) !important;
+    }
+
+    [data-theme='light'] & .token:is(.number, .property) {
+        color: #1c7a78 !important;
+    }
+
+    .code-number {
+        display: inline-block;
+        width: 40px;
+        margin-right: 16px;
+        color: var(--desk-muted);
+        text-align: right;
+        user-select: none;
+    }
+
+    .code-files {
+        padding: 8px 0;
+
+        strong,
+        span,
+        button {
+            display: block;
+            width: 100%;
+            height: 24px;
+            padding: 0 14px;
+            line-height: 24px;
+            text-align: left;
+        }
+
+        strong {
+            font-weight: 600;
+        }
+
+        span {
+            padding-left: 24px;
+            color: var(--desk-muted);
+        }
+
+        button {
+            padding-left: 36px;
+
+            &:hover,
+            &[aria-current='true'] {
+                background: var(--desk-hover);
+            }
+
+            &[aria-current='true'] {
+                font-weight: 500;
+            }
+        }
+    }
+
+    .code-app {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .desk-tools {
+        gap: 8px;
+        color: var(--desk-muted);
+
+        select {
+            color: var(--desk-text);
+            cursor: pointer;
+        }
+
+        option {
+            background: var(--desk-background);
+        }
+    }
+
+    .code-events {
+        :is(th, td) {
+            text-align: left;
+        }
+
+        :last-child {
+            width: 60%;
+        }
+
+        code {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+            font-size: 11.5px;
+        }
+    }
+}

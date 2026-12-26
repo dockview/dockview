@@ -95,6 +95,11 @@ const config = {
             return {
                 name: 'custom-webpack',
                 configureWebpack: (config, isServer, utils) => {
+                    // `import text from './file.tsx?raw'` gives the source of a
+                    // file, so the usual loaders have to leave it alone.
+                    for (const rule of config.module.rules) {
+                        rule.resourceQuery ??= { not: [/raw/] };
+                    }
                     return {
                         // externals: ['react', 'react-dom'],
                         devtool: 'source-map',
@@ -105,6 +110,7 @@ const config = {
                                     enforce: 'pre',
                                     use: ['source-map-loader'],
                                 },
+                                { resourceQuery: /raw/, type: 'asset/source' },
                             ],
                         },
                         resolve: {
