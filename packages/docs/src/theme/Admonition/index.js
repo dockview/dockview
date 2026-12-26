@@ -14,5 +14,5 @@ function getAdmonitionTypeComponent(type) {
 export default function Admonition(unprocessedProps) {
   const props = processAdmonitionProps(unprocessedProps);
   const AdmonitionTypeComponent = getAdmonitionTypeComponent(props.type);
-  return <AdmonitionTypeComponent {...props} />;
+  return <AdmonitionTypeComponent {...props} hasTitle={Boolean(props.title)} />;
 }

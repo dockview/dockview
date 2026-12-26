@@ -945,12 +945,102 @@ html.dv-demo-route .main-wrapper {
 }
 
 .theme-admonition {
-    display: flex;
+    // Per type: icon colour, fill and border. Text stays neutral.
+    --dv-callout: #5b6175;
+    --dv-callout-bg: #f7f8fa;
+    --dv-callout-border: #e4e6ed;
     padding: 12px 16px;
-    border: 1px solid var(--dv-border);
-    border-left: 4px solid var(--ifm-alert-border-color);
-    border-radius: var(--dv-radius-sm);
-    box-shadow: var(--dv-shadow-sm);
+    border: 1px solid var(--dv-callout-border);
+    border-radius: 10px;
+    background: var(--dv-callout-bg);
+    box-shadow: none;
+    font-size: 0.9em;
+    line-height: 1.6;
+    color: var(--ifm-font-color-base);
+
+    > :first-child {
+        color: var(--dv-callout);
+    }
+
+    p,
+    li {
+        color: inherit;
+    }
+
+    p {
+        margin-bottom: 0.6rem;
+    }
+
+    a {
+        color: var(--ifm-link-color);
+        text-decoration: none;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    :not(pre) > code {
+        background: color-mix(in srgb, var(--dv-callout) 10%, transparent);
+    }
+}
+
+.theme-admonition-info {
+    --dv-callout: #2e74f0;
+    --dv-callout-bg: #f5f8fe;
+    --dv-callout-border: #d3e1fc;
+}
+
+.theme-admonition-tip {
+    --dv-callout: #15803d;
+    --dv-callout-bg: #f2fbf5;
+    --dv-callout-border: #c8ebd4;
+}
+
+.theme-admonition-warning,
+.theme-admonition-caution {
+    --dv-callout: #a16207;
+    --dv-callout-bg: #fefaec;
+    --dv-callout-border: #f5e4b0;
+}
+
+.theme-admonition-danger {
+    --dv-callout: #dc2626;
+    --dv-callout-bg: #fef5f5;
+    --dv-callout-border: #f9d2d2;
+}
+
+[data-theme='dark'] {
+    .theme-admonition {
+        --dv-callout: #a0a4b8;
+        --dv-callout-bg: #14141d;
+        --dv-callout-border: #282838;
+    }
+
+    .theme-admonition-info {
+        --dv-callout: #75a4f5;
+        --dv-callout-bg: #101a2e;
+        --dv-callout-border: #1f3357;
+    }
+
+    .theme-admonition-tip {
+        --dv-callout: #4ade80;
+        --dv-callout-bg: #0e1d17;
+        --dv-callout-border: #1b3a2a;
+    }
+
+    .theme-admonition-warning,
+    .theme-admonition-caution {
+        --dv-callout: #e9bd52;
+        --dv-callout-bg: #1e190e;
+        --dv-callout-border: #40351a;
+    }
+
+    .theme-admonition-danger {
+        --dv-callout: #f87171;
+        --dv-callout-bg: #221215;
+        --dv-callout-border: #47232a;
+    }
 }
 
 .blog-list-page .hero {
