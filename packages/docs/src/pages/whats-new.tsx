@@ -15,9 +15,17 @@ interface Release {
 // Newest first. On a new major: prepend an entry and move `badge: 'Latest'` to it.
 const RELEASES: Release[] = [
     {
+        version: 'Dockview 9.0',
+        tag: 'v9',
+        badge: 'Latest',
+        summary:
+            'Lazy rendering, deferred panel content, window visibility, tab close gestures, sash double-click and cancel, and new themes. Hidden, maximised, floating and popout groups keep their state through every move, save and restore.',
+        notes: '/docs/releases/whats-new/whats-new-v9',
+        migration: '/docs/releases/migrating/migrating-to-v9',
+    },
+    {
         version: 'Dockview 8.0',
         tag: 'v8',
-        badge: 'Latest',
         summary:
             'An additive release focused on the tab header and drag and drop: pinned and wrapping tabs, an aim-at-a-cell drop compass, floating-group snapping, layout history, auto-hide edge groups, and keyboard docking. Every capability is opt-in, so upgrading is safe by default.',
         notes: '/docs/releases/whats-new/whats-new-v8',

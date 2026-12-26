@@ -1,0 +1,336 @@
+---
+title: Migrating to v9
+sidebar_position: 1
+description: "How to upgrade from Dockview v8 to v9: removed tab group and pinned tab API, new defaults for closing tabs and sash double-click, and the behaviour changes to visibility, maximise, floating and popout windows, and sizing."
+---
+
+v9 removes the tab group and pinned tab API that v8 deprecated, changes the
+defaults for closing tabs and double-clicking a sash, and corrects how layouts
+behave in many places, mostly around hidden, maximised, floating and popout
+groups.
+
+Layouts saved by v8 load in v9. Most projects need only the changes in the
+first half of this page: search your code for the names in each heading. The
+second half lists the behaviour changes one line each, for code that follows
+events, sizes or visibility closely.
+
+## API changes
+
+### `getTabGroups` lists tab groups in tab order
+
+`api.getTabGroups({ groupId })` returns a group's tab groups in the order they
+appear in its tab strip, with empty tab groups last. In v8 it returned them in
+the order they were created, unless you passed `order: 'tab'`. The `order`
+option is removed.
+
+```diff
+- const tabGroups = api.getTabGroups({ groupId, order: 'tab' });
++ const tabGroups = api.getTabGroups({ groupId });
+```
+
+If you relied on creation order, for example to match a list you keep
+yourself, sort the result by your own record of it. Saved layouts are
+unchanged.
+
+### `ITabGroup.addPanel` and `removePanel` are removed
+
+Both were deprecated in v8. Change membership through the API instead, which
+keeps the tab strip in order and fires the tab group events:
+
+```diff
+- tabGroup.addPanel('panel-1', 0);
++ api.addPanelToTabGroup({ groupId, tabGroupId: tabGroup.id, panelId: 'panel-1', index: 0 });
+
+- tabGroup.removePanel('panel-1');
++ api.removePanelFromTabGroup({ groupId, panelId: 'panel-1' });
+```
+
+To move a tab into a tab group in one step, use
+`panel.api.moveTo({ group, at: { tabGroup, index } })`.
+
+### `panel.isPinned` reads `false` while pinning is off
+
+In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
+was turned off, unlike `panel.api.isPinned`. In v9 the two always agree: both
+say whether the tab is pinned now, so both read `false` while pinning is off.
+
+```diff
+- const pinnedNow = panel.isPinned && pinningEnabled;
++ const pinnedNow = panel.api.isPinned;
+```
+
+The pin is still kept while pinning is off, saved with the layout, and comes
+back when pinning is turned on again. To find tabs that will be pinned again
+later, read `pinned` from the panel's entry in `api.toJSON()`.
+
+### Custom pinned tab services
+
+This only matters if you supply your own implementation of
+`IPinnedTabsService` or read `IPinnedTabsHost`:
+
+- `IPinnedTabsService.resolveDropIndex` is removed. Implement `resolveDrop`,
+  which returns `{ index, pinned? }` and changes nothing itself.
+- `IPinnedTabsService.enforceOrder` and `isExcludedFromOverflow` are removed.
+  The tab strip keeps pinned tabs first and out of overflow itself.
+- `IPinnedTabsHost.onDidRemovePanel` and `onDidMovePanel` are removed. Use the
+  component's `onDidRemovePanel` and `onDidMovePanel`.
+- The tab header's `setOverflowExclude` hook is removed. Pinned tabs are the
+  only tabs kept out of the overflow dropdown; pin a tab to keep it there.
+
+### Closing tabs with keys and middle-click
+
+[`tabCloseGestures`](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click)
+decides which gestures close a tab, and its defaults differ from v8:
+
+- Plain Backspace no longer closes the focused tab. Delete and Cmd+Backspace
+  do.
+- Every tab closes on middle-click, in every framework and with custom tab
+  components. In v8 only React's `DockviewDefaultTab` did.
+- A locked layout or group stops keyboard and middle-click close.
+
+```ts
+// v8 behaviour: Backspace closes, middle-click does not
+tabCloseGestures: {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+},
+```
+
+In React, `hideClose` on `DockviewDefaultTab` now only hides the close button,
+and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
+middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
+the `auxclick` event.
+
+### Double-clicking a sash
+
+Double-clicking a sash now evens out the two views beside it, and
+Shift+double-click evens out the whole row or column. It is on by default in
+dockview, gridview, splitview and paneview. Set `disableSashDoubleClick: true`
+to keep the v8 behaviour. See
+[Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
+
+### The auto-hide title bar has no Close button
+
+The title bar of an auto-hide edge group, on the peek and on a pinned group,
+no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
+Close a panel from its tab or with `panel.api.close()`. CSS that hid
+`.dv-edge-peek-close` can be deleted.
+
+### Your own panel and panel API implementations
+
+These only matter if you implement dockview's panel interfaces yourself, for
+example in a test double:
+
+- `IDockviewPanel` adds `createContent()`, `releaseContent()` and
+  `updateVisibility()`. `updateParentGroup` takes only the group; its options
+  argument is gone.
+- `IDockviewPanelModel` adds `isContentCreated`, `createContent()`,
+  `releaseContent()` and an `options` argument to `init`.
+- `DockviewPanelApi` adds `isWindowVisible` and `onDidWindowVisibilityChange`.
+
+### New values in existing types
+
+Code that switches over these types exhaustively needs a case for the new
+value:
+
+- `LayoutChangeReason` adds `'edgeGroupSettings'`, reported when an edge
+  group's auto-hide or pinned tab position changes.
+- `DockviewPanelRenderer` adds `'lazy'`. See
+  [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
+
+### Panel content is created in `init`
+
+A panel's content component (`createComponent`) is created in `panel.init`,
+after its tab component, instead of when the panel is constructed. It is still
+synchronous. Two things follow only if you defer content with `deferContent`
+or use the lazy renderer:
+
+- `panel.view.content` is a placeholder until the content is created. Check
+  `panel.api.isContentCreated` before casting it to your own renderer type.
+- A renderer's `dispose()` can run while its panel stays open. Remove your
+  `panel.api` listeners in `dispose()`.
+
+See [Deferring and releasing content](/docs/core/panels/rendering#deferring-and-releasing-content).
+
+### Theme variables
+
+- `--dv-tab-margin-block` is removed. Use `--dv-tab-margin-outer` and
+  `--dv-tab-margin-inner`.
+- The `dndOverlayBorder` theme setting is deprecated.
+
+## Behaviour changes
+
+### Visibility
+
+- A panel's `api.isVisible` is `false` when its component is created
+  (`init`, or mount in React, Vue and Angular), including during `fromJSON`.
+  The panel that is shown then gets one `onDidVisibilityChange` with `true`;
+  panels that are not shown get no event.
+- A panel made active inside a hidden group reports `isVisible` `false` until
+  the group is shown.
+- A panel in a collapsed or hidden edge group reports `isVisible` `false`, and
+  a peeked panel `true` while the peek is open. An edge group's own
+  `api.isVisible` is `false` while it is collapsed.
+- The active panels of the groups behind a maximised group report `isVisible`
+  `false`, and get one `true` when the maximise ends.
+- Panels in a popout window that `fromJSON` hasn't reopened yet report
+  `isVisible` `false`.
+- Popping a group out or back fires no visibility events for its panels.
+- Floating a popped out group fires the group's `onDidVisibilityChange(true)`
+  once.
+- A group that `fromJSON` restores hidden reports `isVisible` `false` from
+  `onDidAddGroup` and fires no visibility event.
+- Moving the active panel to another group fires no `onDidActiveChange` for
+  it.
+- `setVisible` on a floating group with the value it already has fires no
+  event.
+
+### Maximised groups
+
+- Ending a maximise gives the groups the exact sizes they had. Resizing the
+  dock while a group is maximised resizes the groups behind it too.
+- `toJSON()` while a group is maximised fires no visibility, active or
+  dimension events, and lays nothing out.
+- `fromJSON` keeps a saved maximise, also with floating or popout groups, and
+  keeps the groups behind it hidden until it ends. The active group and panel
+  are the ones the layout saved.
+- `fromJSON` with `reuseExistingPanels`, and so undo and redo, no longer end a
+  maximise.
+- `clear()` and `fromJSON` while a group is maximised remove the panels behind
+  it without showing them first, so their `onDidRemovePanel` fires before the
+  first `onDidRemoveGroup`.
+- `group.api.setSize` on the maximised group changes its size in the layout.
+  On a group behind the maximise it applies at once, and the last call wins.
+- `onDidMaximizedGroupChange` fires `false` when the dock is cleared or loaded
+  while a group is maximised.
+- Groups behind a maximise keep the `visible` class on their `.dv-view`
+  container. The maximised row has `dv-splitview-maximized` and the maximised
+  group's container `dv-view-maximized`. CSS that found hidden groups by
+  `.dv-view:not(.visible)` must check these too.
+
+### Floating windows
+
+- `setVisible(false)` on a group in a floating window of several groups hides
+  only that group. The window is hidden when all its groups are hidden, and
+  shown when any is.
+- Hiding the group that anchors a floating window makes a shown group the
+  anchor. `floatingGroups[i].group`, the title bar, the tab bar drag handle
+  and the floating drag events follow it.
+- A hidden floating group takes no room in its window, so its `api.width` and
+  `api.height` are 0, and hiding or showing it fires `onDidLayoutChange`.
+- `toJSON` saves the visibility of every group in a floating window, so
+  `fromJSON` restores hidden ones hidden.
+- A group added or moved beside a hidden floating window shows the window and
+  becomes its anchor.
+- With `floatingGroupDragHandle: 'tabbar'`, the current anchor's empty tab bar
+  moves the window, and the empty tab bar of another group in it docks that
+  group.
+- Smart guides and `transformFloatingGroupDrag` leave out floating windows
+  whose groups are all hidden.
+- Closing the popout of a group that came from a floating window of several
+  groups floats it back where the window was.
+- After the dock is disposed, or `fromJSON` fails, every group that was in a
+  floating window reports location `'grid'`.
+- `disableFloatingGroups` also hides the tab menu's Float item, makes
+  `api.addFloatingGroup` warn and do nothing, and stops keyboard moves into a
+  floating group.
+
+### Hidden groups
+
+- A group hidden with `setVisible(false)` stays hidden when moved into the
+  grid, a floating window or a popout window. It takes no room, and
+  `setVisible(true)` shows it at the size the move would have given it.
+- `GridviewComponent.movePanel` keeps a hidden panel hidden in the same way.
+- `setVisible(true)` on a group in a popout window logs no warning.
+
+### Popout windows
+
+- A group saved hidden in a popout window stays hidden when the window is
+  blocked, and a window holding only a hidden group restores it hidden.
+- Restoring a popout window no longer makes its group the active group.
+- A blocked popout window restored beside a maximised group keeps the
+  maximise. Its groups show when the maximise ends.
+- A popout window with no grid group to return to docks every group in the
+  grid when it closes.
+
+### Sizing and sash drags
+
+- `setSize` and `Splitview.resizeView` take space from the neighbour after the
+  view, then the next, instead of from the last view in the row.
+- Groups added with `initialWidth` or `initialHeight` take their space from
+  the group beside them, and the other groups keep their sizes.
+- `GridviewComponent.movePanel` places the panel beside its reference, gives
+  the room it leaves to its old neighbour, and throws if the panel is its own
+  reference.
+- `setSize` called before the dock's first real layout applies at that layout.
+- Escape or a `pointercancel` during a sash drag cancels it: the sizes from
+  before the drag come back, including those of nested views, and neither
+  `onDidSashEnd` nor `onDidLayoutChange` fires. The Escape keydown is not
+  passed on to the page.
+- A sash press that moves nothing fires no `onDidSashEnd`.
+- A sash drag resizes the views once per animation frame, or at once on
+  `pointerup`, and only views whose size changed get `layout()` and
+  `onDidDimensionsChange`.
+- A panel moved out of its group is laid out once, in its new group.
+- `GridviewComponent.movePanel` and `moveGroup` fire a remove and then an add,
+  as splitview and paneview do.
+- The error thrown when `Sizing.Split` or `Sizing.Invisible` is passed to
+  `removeView` has new wording; match it by substring.
+
+### Auto-hide edge groups
+
+- Changing `autoHideEdgeGroups` at runtime acts on each edge group without its
+  own `autoHide`, as `setAutoHide` would, and fires
+  `onDidEdgeGroupAutoHideChange` for each.
+- After `fromJSON`, an edge group added before the restore takes its
+  `autoHide` from the saved layout.
+- `fromJSON` restores an edge group's header position, saved as
+  `edgeGroups.<edge>.headerPosition`.
+- A peeking panel is laid out at the peek size, and `setSize` on a peeking
+  group resizes the peek.
+- A pinned group's panels are 28px shorter, the height of the title bar.
+- Closing the peeked panel closes the peek.
+- Clicking a button, link or form field inside a tab of a collapsed edge group
+  leaves the group collapsed.
+
+### Cancelled input
+
+dockview now honours `preventDefault()` from your own listeners:
+
+- A click on a context menu item, a tab group colour swatch, the auto-hide pin
+  button or React's `DockviewDefaultTab` close button does nothing if its
+  default is prevented.
+- A popover, such as the context menu or tab overflow menu, stays open on an
+  Escape or Enter whose default is prevented.
+- An Escape whose default is prevented inside an auto-hide peek leaves the
+  peek open.
+- A touch long-press on a tab or tab group chip dispatches a `contextmenu`
+  event at the pressed element. `preventDefault()` on it, or on the
+  `pointerdown` before dockview's listener, stops the menu.
+- Enter on a focused tab is no longer default-prevented. Space still is.
+- With `keyboardNavigation` on, a Tab key press that panel content
+  default-prevents inside a floating group is left to it.
+- Keyboard shortcuts, apart from F6 and Shift+F6, no longer fire while focus
+  is in a text input, textarea, select or editable region.
+- A tab or chip menu with no items opens the browser's menu instead.
+- A middle-click on a tab in the separate pinned row closes it.
+
+### Panels
+
+- Closing several panels at once, removing a group and clearing close each
+  group's active panel last, so `onDidRemovePanel` fires for it last.
+- A panel whose `init` throws is disposed before the error is rethrown.
+- When `fromJSON` with `reuseExistingPanels` throws, the reused panels it had
+  not put back are removed and disposed, with `onDidRemovePanel`.
+- `panel.api.getParameters()` returns the panel's full current parameters. In
+  v8 it held only the last `updateParameters` argument.
+
+## Saved layouts
+
+Layouts saved by v8 load in v9 as they did in v8. v9 saves some things v8
+didn't:
+
+- the visibility of every group in a floating window;
+- an edge group's header position, as `edgeGroups.<edge>.headerPosition`;
+- a popout window without a `gridReferenceGroup` when it has no grid group to
+  return to.
