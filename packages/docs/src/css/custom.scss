@@ -56,7 +56,7 @@
     --ifm-heading-color: #12131a;
     --ifm-font-color-base: #33384a;
     --ifm-color-content: #33384a;
-    --ifm-color-content-secondary: #6b7186;
+    --ifm-color-content-secondary: #656b80;
 
     // ── Accent: brand blue (#2E74F0) ──────────────────────────────
     --ifm-color-primary: #2e74f0;
@@ -70,6 +70,10 @@
     --dv-accent: var(--ifm-color-primary);
     --dv-accent-strong: #3b7ef1;
     --dv-accent-contrast: #ffffff;
+    // Accent for small text, including on the tints below, and for solid
+    // buttons with white text. Meets 4.5:1 in each case.
+    --dv-accent-text: #1a5fdb;
+    --dv-accent-solid: #1a5fdb;
     // Solid block tints (no transparency) so they read as flat colour fields.
     --dv-accent-soft: #e7effd;
     --dv-accent-soft-hover: #d5e3fb;
@@ -131,6 +135,7 @@
     --dv-accent: var(--ifm-color-primary);
     --dv-accent-strong: #91b7f7;
     --dv-accent-contrast: #0b0b12;
+    --dv-accent-text: #75a4f5;
     // Solid block tints (no transparency) so they read as flat colour fields.
     --dv-accent-soft: #16233f;
     --dv-accent-soft-hover: #1d3054;
@@ -164,7 +169,6 @@
     --dv-docs-markdown-text-color: #a7abbd;
 
     --ifm-hover-overlay: rgba(93, 148, 244, 0.1);
-
 }
 
 // The navbar is two rows on desktop (see src/theme/Navbar/Content) and one on
@@ -246,10 +250,12 @@ h3,
     .dv-navbar__top {
         display: grid;
         grid-template-columns: 1fr minmax(0, 420px) 1fr;
+        gap: 1rem;
         padding: 0 1.5rem;
     }
 
-    .dv-navbar__search {
+    // Two classes, to beat the theme's own padding in the production build.
+    .dv-navbar .dv-navbar__search {
         padding: 0;
     }
 
@@ -316,15 +322,13 @@ h3,
         }
     }
 
-    // #2e74f0 in both themes: white text on the lighter dark-mode accent
-    // is too faint.
     .dv-navbar__actions .header-licence-link {
         color: #ffffff;
-        background: #2e74f0;
+        background: var(--dv-accent-solid);
 
         &:hover {
             color: #ffffff;
-            background: #1565ef;
+            background: #164fb8;
         }
     }
 
@@ -348,9 +352,13 @@ h3,
     color: var(--ifm-color-content-secondary);
     box-shadow: none;
 
-    &:hover,
-    &:focus-visible {
+    &:hover {
         border-color: var(--dv-border-strong);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ifm-color-primary);
+        outline-offset: 2px;
     }
 
     svg {
@@ -501,6 +509,13 @@ div[class^='announcementBar_'] {
     gap: 8px 16px;
 }
 
+.doc-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
 // Compact reading size for the docs; the blog keeps the site base size.
 .theme-doc-markdown {
     --ifm-paragraph-margin-bottom: 0.9rem;
@@ -514,7 +529,7 @@ div[class^='announcementBar_'] {
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.5;
-    color: var(--ifm-color-primary);
+    color: var(--dv-accent-text);
 }
 
 .markdown {
@@ -625,6 +640,11 @@ div[class^='announcementBar_'] {
     font-weight: 500;
 }
 
+// Linked code sits on a tint, where the plain link colour is too faint.
+a > code {
+    color: var(--dv-accent-text);
+}
+
 :root[data-theme='dark'] .markdown code .token {
     &.maybe-class-name {
         color: #c084fc;
@@ -721,7 +741,7 @@ html.dv-demo-route .main-wrapper {
     .menu__link--active {
         background: var(--dv-accent-soft);
         font-weight: 600;
-        color: var(--ifm-color-primary);
+        color: var(--dv-accent-text);
     }
 
     // A category that holds the current page: emphasised, but no pill.
@@ -922,7 +942,7 @@ html.dv-demo-route .main-wrapper {
     .table-of-contents__link--active {
         border-left-color: var(--ifm-color-primary);
         font-weight: 600;
-        color: var(--ifm-color-primary);
+        color: var(--dv-accent-text);
     }
 }
 
@@ -971,12 +991,16 @@ html.dv-demo-route .main-wrapper {
         margin-bottom: 0.6rem;
     }
 
+    // Infima points --ifm-link-color at the text colour inside alerts, so
+    // name the accent directly.
     a {
-        color: var(--ifm-link-color);
-        text-decoration: none;
+        color: var(--dv-accent-text);
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+        text-underline-offset: 2px;
 
         &:hover {
-            text-decoration: underline;
+            text-decoration-color: currentColor;
         }
     }
 
@@ -1183,7 +1207,6 @@ html.dv-demo-route .main-wrapper {
 
 /* next to a page title */
 .enterprise-badge--title {
-    margin-left: 12px;
     padding: 0 8px;
     font-size: 0.75rem;
     line-height: 22px;

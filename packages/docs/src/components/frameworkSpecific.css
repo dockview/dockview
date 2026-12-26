@@ -111,6 +111,7 @@
   padding: 0 8px 0 10px;
   border-radius: 6px;
   font-size: 0.875rem;
+  font-family: inherit;
   font-weight: 500;
   cursor: pointer;
   border: 1px solid var(--ifm-color-primary-light);

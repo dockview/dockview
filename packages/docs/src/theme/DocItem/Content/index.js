@@ -49,7 +49,7 @@ export default function DocItemContent({ children }) {
                     <Heading as="h1">
                         {
                             <div className="doc-title-row">
-                                <div>
+                                <div className="doc-title">
                                     {syntheticTitle}
                                     {isEnterprise && (
                                         <EnterpriseBadge variant="title" />

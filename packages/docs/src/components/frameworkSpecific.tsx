@@ -99,15 +99,20 @@ const FrameworkSelector1 = (props: { placement: SelectorPlacement }) => {
             >
                 <span className="framework-selector-label">Framework</span>
                 <DropdownMenu.Trigger asChild={true}>
-                    <div className="framework-menu-item-select">
+                    <button
+                        type="button"
+                        className="framework-menu-item-select"
+                        aria-label={`Framework: ${activeFramework.label}`}
+                    >
                         <img
                             width={16}
                             height={16}
+                            alt=""
                             src={useBaseUrl(activeFramework.icon)}
                         />
                         <span>{activeFramework.label}</span>
                         <ChevronDown />
-                    </div>
+                    </button>
                 </DropdownMenu.Trigger>
             </div>
             <DropdownMenu.Content
