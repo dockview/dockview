@@ -24,6 +24,10 @@ export interface DockviewMessages {
     closeTab(title: string): string;
     /** @deprecated Not used: the default tab's close button has no accessible name. */
     closeTabPlain(): string;
+    /** Description of a pinned tab, read after its name. */
+    pinnedTab(): string;
+    /** Heading of the pinned tabs in the tab overflow list. */
+    pinnedTabs(): string;
 
     // --- tab group menu ---
     /** Accessible name for the text field that renames a tab group. */
@@ -76,6 +80,8 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
 
     closeTab: (title) => `Close ${title}`,
     closeTabPlain: () => `Close`,
+    pinnedTab: () => `Pinned`,
+    pinnedTabs: () => `Pinned`,
 
     renameTabGroup: () => `Tab group name`,
     tabGroupColor: () => `Tab group color`,

@@ -45,6 +45,25 @@
         outline-color: HighlightText !important;
     }
 
+    // The swatches are only their colour.
+    .dv-context-menu-color-swatch {
+        forced-color-adjust: none;
+    }
+
+    .dv-context-menu-color-swatch--selected {
+        outline-color: CanvasText;
+    }
+
+    .dv-context-menu-item:focus-visible,
+    .dv-context-menu-color-swatch:focus-visible {
+        outline-color: Highlight !important;
+    }
+
+    .dv-content-container:focus-visible::after,
+    .dv-render-overlay--focus-visible::after {
+        outline-color: Highlight;
+    }
+
     .dv-drop-target-selection,
     .dv-drop-target-anchor,
     .dv-dnd-compass-edge-preview {

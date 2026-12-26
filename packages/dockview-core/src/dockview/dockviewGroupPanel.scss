@@ -98,9 +98,25 @@
 // A content area rounded on its own, inside the group's corners. Not scoped
 // to `.dv-groupview`: the auto-hide peek reparents the content container.
 .dv-content-container {
+    // Holds the focus ring below, and drop targets while dragging.
+    position: relative;
     background-color: var(--dv-content-background-color, transparent);
     border-radius: var(--dv-content-border-radius, 0px);
     overflow: var(--dv-content-overflow, visible);
+}
+
+// Drawn over the content, which would otherwise cover it. A panel rendered in
+// an overlay sits above its content container, so the overlay draws the ring.
+.dv-content-container:focus-visible::after,
+.dv-render-overlay--focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
+    outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
 }
 
 .dv-groupview.dv-groupview-edge.dv-edge-collapsed.dv-inactive-group

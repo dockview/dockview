@@ -113,6 +113,23 @@ off the close keys with `tabCloseGestures`, give them another way to close a tab
 - The `closeTab` and `closeTabPlain` messages are no longer used and are
   deprecated.
 
+## A focus ring around panel content
+
+A panel's content area now draws a focus ring when it has keyboard focus. In v8
+nothing was shown. To remove it, put this in your CSS, and mark focus in your
+own content instead:
+
+```css
+.dv-content-container:focus-visible::after,
+.dv-render-overlay--focus-visible::after {
+    outline: none;
+}
+```
+
+The content area (`.dv-content-container`) is now `position: relative` at all
+times, where before it was only while dragging. Panel content that is
+`position: absolute` is placed in it, not in the group.
+
 ## Double-clicking a sash
 
 Double-clicking a sash now evens out the two views beside it, and

@@ -1,3 +1,4 @@
+import { DEFAULT_MESSAGES } from '../../../../dockview/accessibilityMessages';
 import {
     LocalSelectionTransfer,
     PanelTransfer,
@@ -1519,6 +1520,7 @@ describe('tabsContainer', () => {
             overrides: Partial<DockviewComponent> = {}
         ): DockviewComponent =>
             fromPartial<DockviewComponent>({
+                api: { messages: DEFAULT_MESSAGES },
                 withOrigin: (_origin: any, fn: () => any) => fn(),
                 onDidAddPanel: jest.fn(),
                 onDidRemovePanel: jest.fn(),

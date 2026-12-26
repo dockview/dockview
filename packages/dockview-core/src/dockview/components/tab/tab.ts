@@ -347,6 +347,17 @@ export class Tab extends CompositeDisposable {
         toggleClass(this.element, 'dv-tab--pinned', pinned);
         toggleClass(this.element, 'dv-tab--pinned-compact', compact);
 
+        // The glyph is hidden from assistive technology, and a custom tab may
+        // not show one, so the tab itself says it is pinned.
+        if (pinned) {
+            this._element.setAttribute(
+                'aria-description',
+                this.accessor.api.messages.pinnedTab()
+            );
+        } else {
+            this._element.removeAttribute('aria-description');
+        }
+
         // A real inline pin glyph (inherits `currentColor` via `.dv-svg`),
         // more robust and themeable than a CSS mask, and the only visual
         // identity a compact pinned tab has. Only injected for the default tab

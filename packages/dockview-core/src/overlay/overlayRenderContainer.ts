@@ -9,7 +9,7 @@ import {
 } from '../lifecycle';
 import { IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
-import { Event } from '../events';
+import { addDisposableListener, Event } from '../events';
 import { Size } from '../types';
 
 class PositionCache {
@@ -656,6 +656,15 @@ export class OverlayRenderContainer extends CompositeDisposable {
             }
         };
 
+        // The overlay covers the content container, so it draws its focus ring.
+        const updateFocusRing = () => {
+            toggleClass(
+                focusContainer,
+                'dv-render-overlay--focus-visible',
+                referenceContainer.element.matches(':focus-visible')
+            );
+        };
+
         const visibilityChanged = () => {
             if (panel.api.isVisible) {
                 this.positionCache.invalidate();
@@ -793,7 +802,17 @@ export class OverlayRenderContainer extends CompositeDisposable {
             }),
             panel.api.onDidLocationChange(() => {
                 correctLayerPosition();
-            })
+            }),
+            addDisposableListener(
+                referenceContainer.element,
+                'focus',
+                updateFocusRing
+            ),
+            addDisposableListener(
+                referenceContainer.element,
+                'blur',
+                updateFocusRing
+            )
         );
 
         this.map[panel.api.id].destroy = Disposable.from(() => {
@@ -805,6 +824,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
         });
 
         correctLayerPosition();
+        updateFocusRing();
 
         queueMicrotask(() => {
             if (this.isDisposed) {

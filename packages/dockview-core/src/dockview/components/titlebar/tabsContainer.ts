@@ -689,7 +689,7 @@ export class TabsContainer
 
                 const labelSpan = document.createElement('span');
                 labelSpan.className = 'dv-tabs-overflow-group-label';
-                labelSpan.textContent = 'Pinned';
+                labelSpan.textContent = this.accessor.api.messages.pinnedTabs();
                 header.appendChild(labelSpan);
 
                 return header;

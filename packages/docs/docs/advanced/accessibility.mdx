@@ -30,6 +30,9 @@ technology can describe the layout:
   so the grid behind it stays reachable.
 - A context menu is a `role="menu"` of `role="menuitem"` entries, and the tab group
   colours in it are `role="menuitemradio"` with `aria-checked`.
+- A [pinned](/docs/core/panels/pinnedTabs) tab carries an `aria-description` of
+  "Pinned", also with a custom tab component.
+- Dockview's icons are `aria-hidden`; the control that holds one carries the name.
 - A tab's close button is for the pointer only and is hidden from assistive
   technology, which does not see buttons inside a `role="tab"`. `Delete` closes
   the focused tab. See
@@ -65,11 +68,18 @@ const options = {
 
 ## Focus indicators
 
-Keyboard focus is drawn with a `:focus-visible` outline, so the focus ring
+Keyboard focus is drawn with a `:focus-visible` outline on tabs, context menu
+items and a panel's content area, so the focus ring
 appears when you tab to a control but is suppressed on plain mouse clicks. It is
 themeable through the theme's CSS custom properties, and honours `:has(:focus-visible)`
 so the ring still shows when a control inside a custom tab is focused by
 keyboard.
+
+The content area is focused when focus moves to a panel rather than to a control
+in it, for example with `F6`. It is also focused by a click on content that
+takes no focus itself, and the browser then shows the ring at the next key
+press. If your panel handles keys itself, such as a canvas, make an element of
+your own focusable and draw your own focus style on it.
 
 ## Screen-reader announcements
 

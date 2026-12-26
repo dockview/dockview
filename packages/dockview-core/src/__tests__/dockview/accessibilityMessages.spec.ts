@@ -22,6 +22,11 @@ describe('accessibilityMessages', () => {
             expect(DEFAULT_MESSAGES.closeTabPlain()).toBe('Close');
         });
 
+        test('pinned tab labels', () => {
+            expect(DEFAULT_MESSAGES.pinnedTab()).toBe('Pinned');
+            expect(DEFAULT_MESSAGES.pinnedTabs()).toBe('Pinned');
+        });
+
         test('tab group menu labels', () => {
             expect(DEFAULT_MESSAGES.renameTabGroup()).toBe('Tab group name');
             expect(DEFAULT_MESSAGES.tabGroupColor()).toBe('Tab group color');

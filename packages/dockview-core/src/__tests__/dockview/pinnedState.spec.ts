@@ -55,6 +55,29 @@ describe('pinned state', () => {
         dockview.dispose();
     });
 
+    test('a pinned tab says so to assistive technology', () => {
+        const dockview = setup();
+        dockview.updateOptions({ messages: { pinnedTab: () => 'Épinglé' } });
+        const a = dockview.addPanel({
+            id: 'a',
+            component: 'default',
+            tabComponent: 'custom',
+        });
+        const description = () =>
+            dockview.element
+                .querySelector('.dv-tab')!
+                .getAttribute('aria-description');
+        expect(description()).toBeNull();
+
+        a.api.setPinned(true);
+        expect(description()).toBe('Épinglé');
+
+        a.api.setPinned(false);
+        expect(description()).toBeNull();
+
+        dockview.dispose();
+    });
+
     test('the switch re-sorts each group once', () => {
         const dockview = setup();
         const panels = ['a', 'b', 'c'].map((id) =>

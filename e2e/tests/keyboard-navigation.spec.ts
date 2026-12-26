@@ -57,4 +57,78 @@ test.describe('keyboard navigation (F6)', () => {
         });
         expect(focusInActiveGroup).toBe(true);
     });
+
+    for (const renderer of ['onlyWhenVisible', 'always']) {
+        test(`F6 draws a focus ring around ${renderer} content; a click does not`, async ({
+            page,
+        }) => {
+            await page.goto('/e2e/fixtures/a11y.html');
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.evaluate((value) => {
+                for (const panel of (window as any).__a11y.api.panels) {
+                    panel.api.setRenderer(value);
+                }
+            }, renderer);
+            const content = page.locator(
+                '.dv-active-group .dv-content-container'
+            );
+            // What draws the ring over the active group's content, if anything,
+            // and whether it fits that content.
+            const ring = () =>
+                content.evaluate((container) => {
+                    const box = container.getBoundingClientRect();
+                    const drawnBy = [
+                        container,
+                        ...document.querySelectorAll('.dv-render-overlay'),
+                    ].filter(
+                        (element) =>
+                            getComputedStyle(element, '::after')
+                                .outlineStyle === 'solid' &&
+                            getComputedStyle(element).visibility === 'visible'
+                    );
+                    return drawnBy.map((element) => {
+                        const style = getComputedStyle(element, '::after');
+                        return {
+                            isOverlay: element !== container,
+                            fits:
+                                Math.abs(parseFloat(style.width) - box.width) <
+                                    1 &&
+                                Math.abs(
+                                    parseFloat(style.height) - box.height
+                                ) < 1,
+                        };
+                    });
+                });
+
+            await page
+                .getByRole('tab', { name: 'Search', exact: true })
+                .focus();
+            await page.keyboard.press('F6');
+            await expect(content).toBeFocused();
+            await expect.poll(ring).toEqual(
+                renderer === 'always'
+                    ? [
+                          { isOverlay: false, fits: true },
+                          { isOverlay: true, fits: true },
+                      ]
+                    : [{ isOverlay: false, fits: true }]
+            );
+
+            // another group's content, by an empty part of it
+            const bounds = (await page
+                .locator('.dv-groupview', {
+                    has: page.getByRole('tab', { name: 'Explorer' }),
+                })
+                .locator('.dv-content-container')
+                .boundingBox())!;
+            await page.mouse.click(
+                bounds.x + bounds.width / 2,
+                bounds.y + bounds.height - 20
+            );
+            await expect(page.locator('.dv-active-group')).toContainText(
+                'Explorer'
+            );
+            await expect.poll(ring).toEqual([]);
+        });
+    }
 });

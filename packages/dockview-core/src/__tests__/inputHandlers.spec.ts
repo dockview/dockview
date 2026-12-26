@@ -2048,6 +2048,8 @@ const INVENTORY: Inventory = {
         'new DragAndDropObserver(': [DND],
     },
     'overlay/overlayRenderContainer.ts': {
+        focus: [out('only draws the focus ring')],
+        blur: [out('only draws the focus ring')],
         'new DragAndDropObserver(': [DND],
     },
     'paneview/defaultPaneviewHeader.ts': {

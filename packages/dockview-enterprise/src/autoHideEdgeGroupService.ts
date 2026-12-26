@@ -343,9 +343,7 @@ class EdgeGroupController extends CompositeDisposable {
         // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
         // tab close button. Cosmetics (incl. the hover background) are owned
         // by the stylesheet; inline styles here would beat its `:hover`.
-        const icon = createPinButton();
-        icon.setAttribute('aria-hidden', 'true');
-        pin.appendChild(icon);
+        pin.appendChild(createPinButton());
         pin.addEventListener('click', (event) => {
             if (event.defaultPrevented) {
                 return;

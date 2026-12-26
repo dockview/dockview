@@ -8,7 +8,8 @@ const createSvgElementFromPath = (params: {
     svg.setAttributeNS(null, 'height', params.height);
     svg.setAttributeNS(null, 'width', params.width);
     svg.setAttributeNS(null, 'viewBox', params.viewbox);
-    svg.setAttributeNS(null, 'aria-hidden', 'false');
+    // Decorative: the control that holds the icon carries the name.
+    svg.setAttributeNS(null, 'aria-hidden', 'true');
     svg.setAttributeNS(null, 'focusable', 'false');
     svg.classList.add('dv-svg');
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
