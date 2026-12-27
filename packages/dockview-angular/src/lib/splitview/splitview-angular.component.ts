@@ -67,6 +67,9 @@ export class SplitviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() debug?: boolean;
     @Input() disableAutoResizing?: boolean;
     @Input() disableSashDoubleClick?: boolean;
+    @Input() descriptor?: SplitviewOptions['descriptor'];
+    @Input() styles?: SplitviewOptions['styles'];
+    @Input() margin?: SplitviewOptions['margin'];
 
     @Output() ready = new EventEmitter<SplitviewAngularReadyEvent>();
 

@@ -2,6 +2,7 @@ import { fireEvent } from '@testing-library/dom';
 import { DockviewComponent } from 'dockview-core';
 import { IContentRenderer } from 'dockview-core';
 import { findVerticalNeighbour } from '../multiRowTabsService';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -851,6 +852,19 @@ describe('multi-row tabs: cross-row keyboard navigation', () => {
         expect(tabs[4].tabIndex).toBe(0);
         expect(tabs[1].tabIndex).toBe(-1);
 
+        dockview.dispose();
+    });
+
+    test('a vetoed ArrowDown does not change rows', () => {
+        const dockview = make({ mode: 'wrap' });
+        const tabs = sixTabsTwoRows(dockview);
+
+        tabs[1].focus();
+        withHostVeto('keydown', () => {
+            fireEvent.keyDown(tabs[1], { key: 'ArrowDown' });
+        });
+
+        expect(document.activeElement).toBe(tabs[1]);
         dockview.dispose();
     });
 

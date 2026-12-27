@@ -8,6 +8,7 @@ import { Emitter } from '../../events';
 describe('groupPanelApi', () => {
     test('title', () => {
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -27,6 +28,7 @@ describe('groupPanelApi', () => {
         const panel = new panelMock();
         const group = fromPartial<DockviewGroupPanel>({
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -53,6 +55,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -89,6 +92,7 @@ describe('groupPanelApi', () => {
         };
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -188,6 +192,7 @@ describe('groupPanelApi', () => {
         }
 
         const accessor = fromPartial<DockviewComponent>({
+            rootElement: document.createElement('div'),
             onDidAddPanel: jest.fn(),
             onDidRemovePanel: jest.fn(),
             options: {},
@@ -238,7 +243,7 @@ describe('groupPanelApi', () => {
 
     test('isPinned is the pin flag while pinning is on', () => {
         const { cut } = createFixture({
-            panel: { isPinned: true } as any,
+            panel: { hasStoredPin: true } as any,
             accessor: { isPinningActive: true },
         });
         expect(cut.isPinned).toBe(true);
@@ -246,7 +251,7 @@ describe('groupPanelApi', () => {
 
     test('isPinned reads false while pinning is off', () => {
         const { cut } = createFixture({
-            panel: { isPinned: true } as any,
+            panel: { hasStoredPin: true } as any,
             accessor: { isPinningActive: false },
         });
         expect(cut.isPinned).toBe(false);
@@ -511,6 +516,7 @@ describe('groupPanelApi', () => {
             id: 'next_group',
             isActive: true,
             api: {
+                location: { type: 'grid' },
                 onDidVisibilityChange: jest.fn(),
                 onDidPeekChange: jest.fn(),
                 onDidLocationChange: jest.fn(),
@@ -547,6 +553,7 @@ describe('groupPanelApi', () => {
                 id: 'next_group',
                 isActive,
                 api: {
+                    location: { type: 'grid' },
                     onDidVisibilityChange: jest.fn(),
                     onDidPeekChange: jest.fn(),
                     onDidLocationChange: jest.fn(),

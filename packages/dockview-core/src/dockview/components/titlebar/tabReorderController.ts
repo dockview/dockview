@@ -335,6 +335,15 @@ export class TabReorderController extends CompositeDisposable {
         return mainAxisCursor({ clientX, clientY }, this._direction);
     }
 
+    /** How far the strip is scrolled along the main axis. */
+    private _mainAxisScroll(): number {
+        const { scrollLeft, scrollTop } = this._tabsList;
+        return mainAxisStart(
+            { left: scrollLeft, top: scrollTop },
+            this._direction
+        );
+    }
+
     /** The margin that opens the insertion gap. It must run along the main
      *  axis, so a vertical header pushes tabs down rather than sideways. */
     private get _gapMarginProperty(): 'margin-left' | 'margin-top' {
@@ -929,7 +938,7 @@ export class TabReorderController extends CompositeDisposable {
         }
 
         const slotStart =
-            animState.containerStart + this._offsetAt(layout, ins);
+            this._stripOrigin(animState) + this._offsetAt(layout, ins);
         const { prev, next } = this._slotNeighbours(
             ins,
             this._localSourceTabId
@@ -977,7 +986,7 @@ export class TabReorderController extends CompositeDisposable {
         const space =
             mousePos -
             animState.cursorOffsetFromDragStart -
-            animState.containerStart;
+            this._stripOrigin(animState);
         let insertionIndex: number | null = null;
         for (const stop of layout.stops) {
             if (stop.start + stop.chip + stop.size / 2 <= space) {
@@ -988,6 +997,13 @@ export class TabReorderController extends CompositeDisposable {
             break;
         }
         return insertionIndex;
+    }
+
+    /** Where the first tab starts along the main axis: the strip's leading
+     *  edge, less how far it is scrolled. Read live, since the strip can
+     *  scroll during a drag (the dragged tab collapsing, or the wheel). */
+    private _stripOrigin(animState: TabAnimationState): number {
+        return animState.containerStart - this._mainAxisScroll();
     }
 
     /** The original main-axis offset of insertion slot `index`, before the

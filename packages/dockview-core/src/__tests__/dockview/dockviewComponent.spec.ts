@@ -1,4 +1,7 @@
-import { DockviewComponent } from '../../dockview/dockviewComponent';
+import {
+    DockviewComponent,
+    SerializedDockview,
+} from '../../dockview/dockviewComponent';
 import { AllModules } from '../../dockview/allModules';
 import { EdgeGroupModule } from '../../dockview/edgeGroupService';
 import {
@@ -26,6 +29,7 @@ import type { DockviewTheme } from '../../dockview/theme';
 import {
     DockviewDndOverlayEvent,
     IHeaderActionsRenderer,
+    AddPanelOptions,
 } from '../../dockview/options';
 import { SizeEvent } from '../../api/gridviewPanelApi';
 import {
@@ -2830,7 +2834,447 @@ describe('dockviewComponent', () => {
         expect(viewQuery).toHaveLength(1);
     });
 
+    describe('panels leaving a group', () => {
+        /** Ids of the given panels each time one reports it is shown. */
+        const recordShown = (
+            dockview: DockviewComponent,
+            ids: string[]
+        ): string[] => {
+            const shown: string[] = [];
+            for (const id of ids) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange(
+                        (e) => e.isVisible && shown.push(id)
+                    );
+            }
+            return shown;
+        };
+
+        const createDock = (): DockviewComponent => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) => {
+                    if (options.name === 'broken') {
+                        throw new Error('broken');
+                    }
+                    return new PanelContentPartTest(options.id, options.name);
+                },
+            });
+            dockview.layout(1000, 1000);
+            return dockview;
+        };
+
+        /** Panels `ids` in one group, the first active. */
+        const addTabs = (
+            dockview: DockviewComponent,
+            ids: string[],
+            position?: AddPanelOptions['position']
+        ): void => {
+            for (const id of ids) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== ids[0],
+                    position:
+                        id === ids[0] ? position : { referencePanel: ids[0] },
+                });
+            }
+        };
+
+        test('closing all groups shows none of their hidden panels', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            const shown = recordShown(dockview, ['b', 'c']);
+
+            dockview.closeAllGroups();
+
+            expect(dockview.panels).toEqual([]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a popout restore cut short shows none of its hidden panels', () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            const panelState = (id: string) => ({
+                id,
+                contentComponent: 'default',
+            });
+            const shown: string[] = [];
+            dockview.onDidAddPanel((panel) =>
+                panel.api.onDidVisibilityChange(
+                    (e) =>
+                        e.isVisible && panel.id !== 'a' && shown.push(panel.id)
+                )
+            );
+
+            dockview.fromJSON({
+                grid: {
+                    root: {
+                        type: 'branch',
+                        data: [
+                            {
+                                type: 'leaf',
+                                data: { views: [], id: 'g1' },
+                                visible: false,
+                            },
+                        ],
+                    },
+                    orientation: Orientation.VERTICAL,
+                    width: 1000,
+                    height: 1000,
+                },
+                panels: {
+                    a: panelState('a'),
+                    b: panelState('b'),
+                    c: panelState('c'),
+                },
+                popoutGroups: [
+                    {
+                        data: {
+                            views: ['a', 'b', 'c'],
+                            activeView: 'a',
+                            id: 'g2',
+                        },
+                        gridReferenceGroup: 'g1',
+                        position: { top: 0, left: 0, width: 100, height: 100 },
+                    },
+                ],
+            });
+            dockview.clear();
+
+            expect(dockview.panels).toEqual([]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('removing an edge group shows none of its hidden panels', () => {
+            const dockview = createDock();
+            dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+            addTabs(dockview, ['x', 'y', 'z'], { referenceGroup: 'edge' });
+            const shown = recordShown(dockview, ['y', 'z']);
+
+            dockview.removeEdgeGroup('left');
+
+            expect(dockview.panels).toEqual([]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a fromJSON that fails shows none of the hidden panels it built', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const json = dockview.toJSON();
+            json.panels.d.contentComponent = 'broken';
+            dockview.clear();
+            const shown: string[] = [];
+            dockview.onDidAddPanel((panel) =>
+                panel.api.onDidVisibilityChange(
+                    (e) => e.isVisible && shown.push(panel.id)
+                )
+            );
+
+            expect(() => dockview.fromJSON(json)).toThrow('broken');
+
+            expect(shown.filter((id) => id !== 'a')).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('an addPanel that fails discards the panel it built', () => {
+            const dockview = createDock();
+            const discard = jest.spyOn(dockview, 'discardPanel');
+
+            expect(() =>
+                dockview.addPanel({
+                    id: 'x',
+                    component: 'broken',
+                    renderer: 'always',
+                })
+            ).toThrow('broken');
+
+            expect(discard.mock.calls.map(([panel]) => panel.id)).toEqual([
+                'x',
+            ]);
+            expect(dockview.panels).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a fromJSON that fails discards the edge panels it built', () => {
+            const dockview = createDock();
+            dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+            addTabs(dockview, ['x', 'y'], { referenceGroup: 'edge' });
+            const json = dockview.toJSON();
+            json.panels.y.renderer = 'always';
+            json.panels.y.contentComponent = 'broken';
+            dockview.clear();
+            const discard = jest.spyOn(dockview, 'discardPanel');
+
+            expect(() => dockview.fromJSON(json)).toThrow('broken');
+
+            expect(discard.mock.calls.map(([panel]) => panel.id)).toEqual([
+                'y',
+                'x',
+            ]);
+            dockview.dispose();
+        });
+
+        test('moving a tab group shows none of its hidden members', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const source = dockview.getGroupPanel('a')?.group;
+            const target = dockview.getGroupPanel('d')?.group;
+            if (!source || !target) {
+                throw new Error('groups missing');
+            }
+            const tabGroup = dockview.api.createTabGroup({
+                groupId: source.id,
+            });
+            for (const panelId of ['a', 'b', 'c']) {
+                dockview.api.addPanelToTabGroup({
+                    groupId: source.id,
+                    tabGroupId: tabGroup.id,
+                    panelId,
+                });
+            }
+            const shown = recordShown(dockview, ['b', 'c']);
+
+            dockview.moveGroupOrPanel({
+                from: { groupId: source.id, tabGroupId: tabGroup.id },
+                to: { group: target, position: 'center' },
+            });
+
+            expect(target.panels.map((p) => p.id)).toEqual([
+                'd',
+                'a',
+                'b',
+                'c',
+            ]);
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('a blocked popout shows none of the hidden panels it returns', async () => {
+            window.open = () => null;
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            if (!a) {
+                throw new Error('no panel a');
+            }
+            const events: string[] = [];
+            for (const id of ['a', 'b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange((e) =>
+                        events.push(`${id}:${e.isVisible}`)
+                    );
+            }
+
+            await dockview.addPopoutGroup(a.group);
+
+            expect(a.api.location.type).toBe('grid');
+            expect(events).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('floating a popped out group keeps its active panel shown', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            if (!a) {
+                throw new Error('no panel a');
+            }
+            await dockview.addPopoutGroup(a.group);
+            const events: string[] = [];
+            for (const id of ['a', 'b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange((e) =>
+                        events.push(`${id}:${e.isVisible}`)
+                    );
+            }
+
+            dockview.addFloatingGroup(a.group);
+
+            expect(a.api.location.type).toBe('floating');
+            expect(a.api.isVisible).toBe(true);
+            expect(events).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('floating a popped out group lays its grid siblings out once', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'd',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            dockview.addPanel({
+                id: 'e',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            const d = dockview.getGroupPanel('d');
+            if (!a || !d) {
+                throw new Error('panels missing');
+            }
+            await dockview.addPopoutGroup(a.group);
+            const e = dockview.getGroupPanel('e');
+            if (!e) {
+                throw new Error('no panel e');
+            }
+            const before = [d.group.width, e.group.width];
+            const widths: number[][] = [[], []];
+            [d, e].forEach((panel, i) =>
+                panel.group.api.onDidDimensionsChange((event) =>
+                    widths[i].push(event.width)
+                )
+            );
+
+            dockview.addFloatingGroup(a.group);
+
+            expect(a.api.location.type).toBe('floating');
+            // each sibling is laid out at its old width or its new one only
+            [d, e].forEach((panel, i) => {
+                expect(
+                    widths[i].filter(
+                        (w) => w !== before[i] && w !== panel.group.width
+                    )
+                ).toEqual([]);
+            });
+            expect(d.group.width).toBe(500);
+            dockview.dispose();
+        });
+
+        test('clearing shows none of the hidden panels', () => {
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+            addTabs(dockview, ['x', 'y', 'z'], { referenceGroup: 'edge' });
+            const shown = recordShown(dockview, ['b', 'c', 'y', 'z']);
+
+            dockview.clear();
+
+            expect(shown).toEqual([]);
+            dockview.dispose();
+        });
+
+        test('popping a group out and back shows no hidden panel and hides no shown one', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = createDock();
+            addTabs(dockview, ['a', 'b', 'c']);
+            dockview.addPanel({
+                id: 'other',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const a = dockview.getGroupPanel('a');
+            if (!a) {
+                throw new Error('no panel a');
+            }
+            const events: string[] = [];
+            for (const id of ['a', 'b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange((e) =>
+                        events.push(`${id}:${e.isVisible}`)
+                    );
+            }
+
+            await dockview.addPopoutGroup(a.group);
+            expect(events).toEqual([]);
+
+            dockview.getPopouts()[0].window.close();
+            expect(a.api.location.type).toBe('grid');
+            expect(events).toEqual([]);
+            dockview.dispose();
+        });
+    });
+
     describe('serialization', () => {
+        test.each([
+            'onlyWhenVisible',
+            'always',
+        ] as const)('reuseExistingPanels never shows a hidden %s panel', (renderer) => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+                defaultRenderer: renderer,
+            });
+            dockview.layout(1000, 1000);
+            for (const id of ['a', 'b', 'c']) {
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+            const shown: string[] = [];
+            for (const id of ['b', 'c']) {
+                dockview
+                    .getGroupPanel(id)
+                    ?.api.onDidVisibilityChange(
+                        (e) => e.isVisible && shown.push(id)
+                    );
+            }
+
+            dockview.fromJSON(dockview.toJSON(), { reuseExistingPanels: true });
+
+            expect(shown).toEqual([]);
+            expect(dockview.getGroupPanel('a')?.api.isVisible).toBe(true);
+            dockview.dispose();
+        });
+
+        test('reuseExistingPanels shows no panel the layout drops', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'a', component: 'default' });
+            const json = dockview.toJSON();
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                inactive: true,
+            });
+            const shown: boolean[] = [];
+            b.api.onDidVisibilityChange((e) => shown.push(e.isVisible));
+            const removed: string[] = [];
+            dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+
+            dockview.fromJSON(json, { reuseExistingPanels: true });
+
+            expect(shown).toEqual([]);
+            expect(removed).toEqual(['b']);
+            expect(dockview.panels.map((panel) => panel.id)).toEqual(['a']);
+            dockview.dispose();
+        });
+
         test('reuseExistingPanels replaces panel params rather than merging', () => {
             const dockview = new DockviewComponent(container, {
                 createComponent(options) {
@@ -2964,6 +3408,40 @@ describe('dockviewComponent', () => {
                 },
             });
         };
+
+        test('reuseExistingPanels reports no staging group as the active group', () => {
+            dockview.layout(1000, 1000);
+
+            const panel1 = dockview.addPanel({
+                id: 'panel1',
+                component: 'default',
+                renderer: 'always',
+            });
+            dockview.addPanel({
+                id: 'panel2',
+                component: 'default',
+                renderer: 'always',
+                position: {
+                    referencePanel: panel1,
+                    direction: 'right',
+                },
+            });
+
+            const reported: (DockviewGroupPanel | undefined)[] = [];
+            const disposable = dockview.onDidActiveGroupChange((group) =>
+                reported.push(group)
+            );
+            dockview.fromJSON(dockview.toJSON(), {
+                reuseExistingPanels: true,
+            });
+            disposable.dispose();
+
+            for (const group of reported) {
+                if (group) {
+                    expect(dockview.groups).toContain(group);
+                }
+            }
+        });
 
         test('reuseExistingPanels disposes the staging groups it creates', () => {
             // The staging groups are removed from `_groups` so the layout clear
@@ -3229,6 +3707,32 @@ describe('dockviewComponent', () => {
             for (const id of staging.stagingGroupIds) {
                 expect(disposals.disposeCounts.get(id)).toBe(1);
             }
+        });
+
+        test('reuseExistingPanels removes and disposes the panels a failed restore leaves staged', () => {
+            dockview.layout(1000, 1000);
+            addTwoAlwaysRenderedPanels();
+            const contents = dockview.panels.map(
+                (panel) => panel.view.content as PanelContentPartTest
+            );
+
+            const state = dockview.toJSON();
+            (state.grid.root as any).data[0].data.id = 42;
+            const removed: string[] = [];
+            dockview.onDidRemovePanel((panel) => removed.push(panel.id));
+            const consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => {
+                    /* silence the expected deserialization warning */
+                });
+
+            expect(() =>
+                dockview.fromJSON(state, { reuseExistingPanels: true })
+            ).toThrow('dockview: group id must be of type string');
+            consoleError.mockRestore();
+
+            expect(removed.sort()).toEqual(['panel1', 'panel2']);
+            expect(contents.map((c) => c.isDisposed)).toEqual([true, true]);
         });
 
         test('reuseExistingPanels tears each staging group down exactly once', () => {
@@ -10487,6 +10991,9 @@ describe('dockviewComponent', () => {
                         body: document.createElement('body'),
                         createElement: (tag: string) =>
                             document.createElement(tag),
+                        visibilityState: 'visible',
+                        addEventListener: jest.fn(),
+                        removeEventListener: jest.fn(),
                     }),
                     focus: jest.fn(),
                     requestAnimationFrame: (cb: FrameRequestCallback) =>
@@ -10952,6 +11459,43 @@ describe('dockviewComponent', () => {
             walk(gridRoot);
             return result;
         };
+
+        test('moving the active panel out of a single-panel popout keeps it active without events', async () => {
+            const container = document.createElement('div');
+
+            window.open = () => setupMockWindow();
+
+            const dockview = new DockviewComponent(container, {
+                createComponent(options) {
+                    return new PanelContentPartTest(options.id, options.name);
+                },
+            });
+            dockview.layout(1000, 500);
+
+            const panel1 = dockview.addPanel({
+                id: 'panel_1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel_2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            await dockview.addPopoutGroup(panel2);
+            panel2.api.setActive();
+            expect(panel2.api.isActive).toBe(true);
+
+            const active: boolean[] = [];
+            panel2.api.onDidActiveChange((event) =>
+                active.push(event.isActive)
+            );
+            panel2.api.moveTo({ group: panel1.api.group, position: 'right' });
+
+            expect(panel2.api.location.type).toBe('grid');
+            expect(panel2.api.isActive).toBe(true);
+            expect(dockview.activeGroup).toBe(panel2.api.group);
+            expect(active).toEqual([]);
+        });
 
         test('issue #1004: panel from single-panel popout lands at correct index past original slot', async () => {
             const container = document.createElement('div');
@@ -12026,6 +12570,210 @@ describe('dockviewComponent', () => {
             expect(panel2.api.isActive).toBeFalsy();
             expect(panel2.group.api.isActive).toBeFalsy();
         });
+
+        describe('setSize behind the maximised group (DV-159)', () => {
+            function createDock() {
+                const dockview = new DockviewComponent(
+                    document.createElement('div'),
+                    {
+                        createComponent: (options) =>
+                            new PanelContentPartTest(options.id, options.name),
+                    }
+                );
+                dockview.layout(1000, 500);
+                const add = (id: string, position?: AddPanelPositionOptions) =>
+                    dockview.addPanel({ id, component: 'default', position });
+                return { dockview, add };
+            }
+
+            /** a | (b / c); `c` resized, then the dock resized. */
+            function resizeBehind(maximise: boolean) {
+                const { dockview, add } = createDock();
+                add('a');
+                const b = add('b', { direction: 'right' });
+                const c = add('c', { referencePanel: 'b', direction: 'below' });
+                if (maximise) {
+                    b.api.maximize();
+                }
+                c.group.api.setSize({ height: 100 });
+                dockview.layout(1000, 1000);
+                const saved = dockview.toJSON();
+                dockview.exitMaximizedGroup();
+                return {
+                    saved: saved.grid.root,
+                    heights: [b.group.api.height, c.group.api.height],
+                };
+            }
+
+            test('is applied once, as without the maximise', () => {
+                const maximised = resizeBehind(true);
+                const control = resizeBehind(false);
+
+                expect(maximised.heights).toEqual(control.heights);
+                expect(maximised.saved).toEqual(control.saved);
+            });
+
+            test('a request held by a hidden group survives maximising it', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    b.group.api.setVisible(false);
+                    b.group.api.setSize({ width: 200 });
+                    if (maximise) {
+                        b.api.maximize();
+                        dockview.layout(1000, 500);
+                        dockview.exitMaximizedGroup();
+                    }
+                    b.group.api.setVisible(true);
+                    return [a, b].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+
+            test('the last request wins, as without the maximise', () => {
+                const run = (maximise: boolean) => {
+                    const { dockview, add } = createDock();
+                    const a = add('a');
+                    const b = add('b', { direction: 'right' });
+                    const c = add('c', { direction: 'right' });
+                    if (maximise) {
+                        c.api.maximize();
+                    }
+                    b.group.api.setSize({ width: 100 });
+                    a.group.api.setSize({ width: 100 });
+                    dockview.exitMaximizedGroup();
+                    return [a, b, c].map((panel) => panel.group.api.width);
+                };
+
+                expect(run(true)).toEqual(run(false));
+            });
+        });
+
+        test('a listener that maximises another group while it ends leaves that maximise', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(900, 500);
+            const add = (id: string) =>
+                dockview.addPanel({
+                    id,
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+            const [a, b, c] = [add('a'), add('b'), add('c')];
+            a.api.maximize();
+            const changes: [string, boolean][] = [];
+            dockview.onDidMaximizedGroupChange(({ group, isMaximized }) =>
+                changes.push([group.id, isMaximized])
+            );
+            const listener = c.group.api.onDidVisibilityChange(
+                ({ isVisible }) => {
+                    if (isVisible) {
+                        listener.dispose();
+                        b.api.maximize();
+                    }
+                }
+            );
+
+            dockview.exitMaximizedGroup();
+
+            expect(changes).toEqual([
+                [a.group.id, false],
+                [b.group.id, true],
+            ]);
+            expect(b.group.api.isMaximized()).toBe(true);
+            expect([a, c].map((panel) => panel.group.api.isVisible)).toEqual([
+                false,
+                false,
+            ]);
+
+            dockview.exitMaximizedGroup();
+
+            expect(dockview.hasMaximizedGroup()).toBe(false);
+            expect([a, b, c].map((panel) => panel.group.api.isVisible)).toEqual(
+                [true, true, true]
+            );
+            expect(
+                container.querySelectorAll('.dv-splitview-maximized')
+            ).toHaveLength(0);
+        });
+
+        test('ending it tells the groups behind it while it still holds', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const a = dockview.addPanel({ id: 'a', component: 'default' });
+            const b = dockview.addPanel({
+                id: 'b',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            const c = dockview.addPanel({
+                id: 'c',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            a.api.maximize();
+            const seen: [string, boolean, boolean][] = [];
+            for (const panel of [b, c]) {
+                panel.group.api.onDidVisibilityChange(({ isVisible }) =>
+                    seen.push([
+                        panel.id,
+                        isVisible,
+                        dockview.hasMaximizedGroup(),
+                    ])
+                );
+            }
+
+            dockview.exitMaximizedGroup();
+
+            expect(seen).toEqual([
+                ['c', true, true],
+                ['b', true, true],
+            ]);
+        });
+
+        test('toJSON tells the groups and panels nothing (DV-159)', () => {
+            const dockview = new DockviewComponent(container, {
+                createComponent: (options) =>
+                    new PanelContentPartTest(options.id, options.name),
+            });
+            dockview.layout(1000, 500);
+            const panel1 = dockview.addPanel({
+                id: 'panel_1',
+                component: 'default',
+            });
+            const panel2 = dockview.addPanel({
+                id: 'panel_2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            panel1.api.maximize();
+            const before = dockview.toJSON();
+
+            const events = jest.fn();
+            for (const panel of [panel1, panel2]) {
+                panel.api.onDidVisibilityChange(events);
+                panel.api.onDidActiveChange(events);
+                panel.api.onDidDimensionsChange(events);
+                panel.group.api.onDidVisibilityChange(events);
+                panel.group.api.onDidActiveChange(events);
+                panel.group.api.onDidDimensionsChange(events);
+            }
+            dockview.onDidMaximizedGroupChange(events);
+
+            const saved = dockview.toJSON();
+
+            expect(events).not.toHaveBeenCalled();
+            expect(saved).toEqual(before);
+            expect(saved.grid.maximizedNode).toBeDefined();
+            expect(panel2.group.api.isVisible).toBe(false);
+        });
     });
 
     describe('that emits onDidLayoutChange', () => {
@@ -12411,15 +13159,15 @@ describe('dockviewComponent', () => {
             api.addFloatingGroup(panel2);
             expect(panel2.api.location.type).toBe('floating');
 
-            panel2.api.group.setVisible(false);
+            panel2.api.group.api.setVisible(false);
             expect(panel2.api.isVisible).toBeFalsy();
             expect(panel2.api.group.api.isVisible).toBeFalsy();
 
-            panel2.api.group.setVisible(true);
+            panel2.api.group.api.setVisible(true);
             expect(panel2.api.isVisible).toBeTruthy();
             expect(panel2.api.group.api.isVisible).toBeTruthy();
 
-            panel2.api.group.setVisible(false);
+            panel2.api.group.api.setVisible(false);
             expect(panel2.api.isVisible).toBeFalsy();
             expect(panel2.api.group.api.isVisible).toBeFalsy();
 
@@ -12430,10 +13178,690 @@ describe('dockviewComponent', () => {
             expect(api.groups).toHaveLength(3);
             expect(panel2.api.isVisible).toBeFalsy();
             expect(panel2.api.group.api.isVisible).toBeFalsy();
+            // laid out hidden, with no room, like a group hidden in the grid
+            expect(
+                panel2.api.group.element.parentElement!.classList.contains(
+                    'visible'
+                )
+            ).toBeFalsy();
+            expect(panel2.api.group.api.width).toBe(0);
+            expect(panel1.api.group.api.width).toBe(1000);
 
-            panel2.api.group.setVisible(true);
+            panel2.api.group.api.setVisible(true);
             expect(panel2.api.isVisible).toBeTruthy();
             expect(panel2.api.group.api.isVisible).toBeTruthy();
+            expect(
+                panel2.api.group.element.parentElement!.classList.contains(
+                    'visible'
+                )
+            ).toBeTruthy();
+            expect(panel2.api.group.api.width).toBeGreaterThan(0);
+            expect(panel1.api.group.api.width).toBeGreaterThan(0);
+            expect(
+                panel1.api.group.api.width + panel2.api.group.api.width
+            ).toBe(1000);
+        });
+
+        describe('a hidden group moved stays hidden, laid out with no room', () => {
+            function setup() {
+                const container = document.createElement('div');
+                const dockview = new DockviewComponent(container, {
+                    createComponent(options) {
+                        return new PanelContentPartTest(
+                            options.id,
+                            options.name
+                        );
+                    },
+                });
+                const api = new DockviewApi(dockview);
+                dockview.layout(1000, 1000);
+
+                const panel1 = api.addPanel({ id: 'panel1', component: 'x' });
+                const panel2 = api.addPanel({
+                    id: 'panel2',
+                    component: 'x',
+                    position: { referencePanel: panel1, direction: 'right' },
+                });
+                const panel3 = api.addPanel({
+                    id: 'panel3',
+                    component: 'x',
+                    position: { referencePanel: panel2, direction: 'right' },
+                });
+
+                const events: boolean[] = [];
+                panel2.group.api.onDidVisibilityChange((e) =>
+                    events.push(e.isVisible)
+                );
+                panel2.group.api.setVisible(false);
+
+                return { dockview, api, panel1, panel2, panel3, events };
+            }
+
+            const isViewShown = (group: DockviewGroupPanel) =>
+                group.element.parentElement!.classList.contains('visible');
+            const overlayOf = (group: DockviewGroupPanel) =>
+                group.element.closest('.dv-resize-container')!;
+
+            /** The size kept for a hidden group for when it is shown. */
+            function keptSize(
+                dockview: DockviewComponent,
+                group: DockviewGroupPanel
+            ): number | undefined {
+                const location = getGridLocation(group.element);
+                const parent = dockview
+                    .getGridviewForGroup(group)
+                    .getView(location.slice(0, -1));
+                if (!('children' in parent)) {
+                    throw new Error('expected a branch');
+                }
+                return parent.children[location[location.length - 1]]
+                    .cachedVisibleSize;
+            }
+
+            test.each([
+                ['left', 'width'],
+                ['bottom', 'height'],
+            ] as const)('moved into the grid, %s of a group', (position, extent) => {
+                const { dockview, panel1, panel2, events } = setup();
+                const group = panel2.group;
+
+                group.api.moveTo({ group: panel1.group, position });
+                const kept = keptSize(dockview, group);
+
+                expect(group.api.location.type).toBe('grid');
+                expect(group.api.isVisible).toBeFalsy();
+                expect(panel2.api.isVisible).toBeFalsy();
+                expect(isViewShown(group)).toBeFalsy();
+                expect(group.api[extent]).toBe(0);
+                expect(events).toEqual([false]);
+
+                group.api.setVisible(true);
+
+                expect(isViewShown(group)).toBeTruthy();
+                // left of panel1 is a reorder within the row, which keeps
+                // the third of it the group had; below splits panel1
+                expect(kept).toBe(position === 'left' ? 333 : 500);
+                expect(group.api[extent]).toBe(kept);
+                expect(panel1.group.api[extent]).toBeGreaterThan(0);
+                expect(events).toEqual([false, true]);
+            });
+
+            test.each([
+                ['left of the first group', 'panel1', 'left'],
+                ['right of the last group', 'panel3', 'right'],
+            ] as const)('reordered within its row, %s, comes back at the size it had', (_, target, position) => {
+                const { dockview, panel2 } = setup();
+                const group = panel2.group;
+                const kept = keptSize(dockview, group);
+                expect(kept).toBe(333);
+
+                group.api.moveTo({
+                    group: dockview.getGroupPanel(target)!.group,
+                    position,
+                });
+
+                expect(group.api.isVisible).toBeFalsy();
+                expect(group.api.width).toBe(0);
+                expect(keptSize(dockview, group)).toBe(kept);
+
+                group.api.setVisible(true);
+
+                expect(group.api.width).toBe(kept);
+                dockview.dispose();
+            });
+
+            test('reordered within a column comes back at the size it had', () => {
+                const { dockview, api, panel1, panel2 } = setup();
+                const group = panel2.group;
+                group.api.moveTo({ group: panel1.group, position: 'bottom' });
+                const below = api.addPanel({
+                    id: 'panel4',
+                    component: 'x',
+                    position: { referenceGroup: group, direction: 'below' },
+                });
+                const kept = keptSize(dockview, group);
+                expect(kept).toBeGreaterThan(0);
+
+                group.api.moveTo({ group: below.group, position: 'bottom' });
+
+                expect(group.api.isVisible).toBeFalsy();
+                expect(keptSize(dockview, group)).toBe(kept);
+
+                group.api.setVisible(true);
+
+                expect(group.api.height).toBe(kept);
+                dockview.dispose();
+            });
+
+            test('floated', () => {
+                const { dockview, api, panel2, panel3, events } = setup();
+                const group = panel2.group;
+
+                api.addFloatingGroup(group);
+                // jsdom reports no size, so lay the window out as its resize
+                // observer would
+                dockview.getGridviewForGroup(group).layout(400, 300);
+
+                expect(group.api.location.type).toBe('floating');
+                expect(group.api.isVisible).toBeFalsy();
+                expect(panel2.api.isVisible).toBeFalsy();
+                expect(overlayOf(group).classList.contains('dv-hidden')).toBe(
+                    true
+                );
+                expect(events).toEqual([false]);
+
+                group.api.setVisible(true);
+
+                expect(overlayOf(group).classList.contains('dv-hidden')).toBe(
+                    false
+                );
+                expect(isViewShown(group)).toBeTruthy();
+                expect(group.api.width).toBe(400);
+                expect(group.api.height).toBe(300);
+                expect(panel3.group.api.isVisible).toBeTruthy();
+                expect(events).toEqual([false, true]);
+
+                group.api.setVisible(false);
+                expect(overlayOf(group).classList.contains('dv-hidden')).toBe(
+                    true
+                );
+                expect(events).toEqual([false, true, false]);
+            });
+
+            test("moved into a floating window's layout", () => {
+                const { api, panel2, panel3, events } = setup();
+                const group = panel2.group;
+                api.addFloatingGroup(panel3.group);
+                const floating = panel3.group;
+
+                group.api.moveTo({ group: floating, position: 'right' });
+
+                expect(group.api.location.type).toBe('floating');
+                expect(overlayOf(group)).toBe(overlayOf(floating));
+                expect(overlayOf(group).classList.contains('dv-hidden')).toBe(
+                    false
+                );
+                expect(group.api.isVisible).toBeFalsy();
+                expect(isViewShown(group)).toBeFalsy();
+                expect(group.api.width).toBe(0);
+                expect(floating.api.isVisible).toBeTruthy();
+                expect(events).toEqual([false]);
+
+                group.api.setVisible(true);
+
+                expect(isViewShown(group)).toBeTruthy();
+                expect(group.api.width).toBeGreaterThan(0);
+                expect(floating.api.width).toBeGreaterThan(0);
+                expect(events).toEqual([false, true]);
+            });
+
+            test("moved into a popout window's layout", async () => {
+                window.open = () => setupMockWindow();
+                const { api, panel2, panel3, events } = setup();
+                const group = panel2.group;
+                await api.addPopoutGroup(panel3.group);
+                const popout = api.getPanel('panel3')!.group;
+
+                group.api.moveTo({ group: popout, position: 'right' });
+
+                expect(group.api.location.type).toBe('popout');
+                expect(group.api.isVisible).toBeFalsy();
+                expect(isViewShown(group)).toBeFalsy();
+                expect(events).toEqual([false]);
+
+                group.api.setVisible(true);
+
+                expect(group.api.isVisible).toBeTruthy();
+                expect(isViewShown(group)).toBeTruthy();
+                expect(events).toEqual([false, true]);
+            });
+
+            describe("in a floating window's layout, beside its anchor", () => {
+                function floatingSetup() {
+                    const s = setup();
+                    s.api.addFloatingGroup(s.panel3.group);
+                    s.panel2.group.api.moveTo({
+                        group: s.panel3.group,
+                        position: 'right',
+                    });
+                    return {
+                        ...s,
+                        member: s.panel2.group,
+                        anchor: s.panel3.group,
+                    };
+                }
+
+                /** `saved` with every group of its floating window hidden. */
+                function allMembersHidden(saved: SerializedDockview) {
+                    const hide = (node: { type: string; data: unknown }) => {
+                        (node as { visible?: boolean }).visible = false;
+                        if (node.type === 'branch') {
+                            (
+                                node.data as { type: string; data: unknown }[]
+                            ).forEach(hide);
+                        }
+                    };
+                    const root = saved.floatingGroups![0].grid!.root as {
+                        data: { type: string; data: unknown }[];
+                    };
+                    root.data.forEach(hide);
+                    return saved;
+                }
+
+                test('showing it while every group of its window is hidden shows the window before reporting', () => {
+                    const { dockview, member, anchor, panel2, events } =
+                        floatingSetup();
+                    anchor.api.setVisible(false);
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(true);
+
+                    const windowShownWhenReported: boolean[] = [];
+                    member.api.onDidVisibilityChange(() =>
+                        windowShownWhenReported.push(
+                            !overlayOf(member).classList.contains('dv-hidden')
+                        )
+                    );
+
+                    member.api.setVisible(true);
+
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(isViewShown(member)).toBeTruthy();
+                    expect(member.api.isVisible).toBeTruthy();
+                    expect(panel2.api.isVisible).toBeTruthy();
+                    expect(windowShownWhenReported).toEqual([true]);
+                    expect(events).toEqual([false, true]);
+                    // the anchor stays hidden, and the shown group anchors
+                    expect(anchor.api.isVisible).toBeFalsy();
+                    expect(isViewShown(anchor)).toBeFalsy();
+                    expect(
+                        dockview.getFloatingWindowForGroup(member)!.group
+                    ).toBe(member);
+                    dockview.dispose();
+                });
+
+                test('reordered beside its anchor, it comes back at the size it had', () => {
+                    const { dockview, member, anchor } = floatingSetup();
+                    dockview.getGridviewForGroup(member).layout(400, 300);
+                    const kept = keptSize(dockview, member);
+                    expect(kept).toBeGreaterThan(0);
+
+                    member.api.moveTo({ group: anchor, position: 'left' });
+
+                    expect(member.api.location.type).toBe('floating');
+                    expect(member.api.isVisible).toBeFalsy();
+                    expect(keptSize(dockview, member)).toBe(kept);
+
+                    member.api.setVisible(true);
+
+                    expect(member.api.width).toBe(kept);
+                    dockview.dispose();
+                });
+
+                describe('when its anchor leaves the window', () => {
+                    const leaves: [
+                        string,
+                        (
+                            s: ReturnType<typeof floatingSetup>
+                        ) => void | Promise<void>,
+                    ][] = [
+                        [
+                            'moved into the grid',
+                            ({ dockview, anchor, panel1 }) =>
+                                dockview.moveGroupOrPanel({
+                                    from: { groupId: anchor.id },
+                                    to: {
+                                        group: panel1.group,
+                                        position: 'bottom',
+                                    },
+                                }),
+                        ],
+                        [
+                            'its panel moved into a grid group',
+                            ({ panel3, panel1 }) =>
+                                panel3.api.moveTo({
+                                    group: panel1.group,
+                                    position: 'center',
+                                }),
+                        ],
+                        [
+                            'its panel closed',
+                            ({ panel3 }) => panel3.api.close(),
+                        ],
+                        [
+                            'removed',
+                            ({ dockview, anchor }) =>
+                                dockview.removeGroup(anchor),
+                        ],
+                        [
+                            'floated in a window of its own',
+                            ({ dockview, anchor }) =>
+                                dockview.addFloatingGroup(anchor),
+                        ],
+                        [
+                            'popped out',
+                            async ({ dockview, anchor }) => {
+                                window.open = () => setupMockWindow();
+                                await dockview.addPopoutGroup(anchor);
+                            },
+                        ],
+                    ];
+
+                    test.each(
+                        leaves
+                    )('%s, a window of hidden groups hides', async (_, leave) => {
+                        const s = floatingSetup();
+                        const { dockview, member, panel2, events } = s;
+
+                        await leave(s);
+
+                        expect(member.api.location.type).toBe('floating');
+                        expect(member.api.isVisible).toBeFalsy();
+                        expect(
+                            overlayOf(member).classList.contains('dv-hidden')
+                        ).toBe(true);
+
+                        member.api.setVisible(true);
+
+                        expect(
+                            overlayOf(member).classList.contains('dv-hidden')
+                        ).toBe(false);
+                        expect(isViewShown(member)).toBeTruthy();
+                        expect(panel2.api.isVisible).toBeTruthy();
+                        expect(events).toEqual([false, true]);
+                        dockview.dispose();
+                    });
+
+                    test('with a shown group left in it, a shown group takes over as anchor', () => {
+                        const s = floatingSetup();
+                        const { dockview, api, member, anchor, panel1 } = s;
+                        const shown = api.addPanel({
+                            id: 'panel4',
+                            component: 'x',
+                            position: {
+                                referenceGroup: anchor,
+                                direction: 'below',
+                            },
+                        }).group;
+                        expect(shown.api.location.type).toBe('floating');
+
+                        dockview.moveGroupOrPanel({
+                            from: { groupId: anchor.id },
+                            to: { group: panel1.group, position: 'bottom' },
+                        });
+
+                        expect(
+                            dockview.getFloatingWindowForGroup(shown)!.group
+                        ).toBe(shown);
+                        expect(
+                            overlayOf(shown).classList.contains('dv-hidden')
+                        ).toBe(false);
+
+                        // hiding the hidden group leaves the window shown
+                        member.api.setVisible(false);
+                        expect(
+                            overlayOf(shown).classList.contains('dv-hidden')
+                        ).toBe(false);
+                        expect(shown.api.isVisible).toBeTruthy();
+
+                        shown.api.setVisible(false);
+                        expect(
+                            overlayOf(shown).classList.contains('dv-hidden')
+                        ).toBe(true);
+                        dockview.dispose();
+                    });
+
+                    test('after the anchor is hidden, the shown group left in it keeps the window shown', () => {
+                        const s = floatingSetup();
+                        const { dockview, api, anchor, panel1 } = s;
+                        const shown = api.addPanel({
+                            id: 'panel4',
+                            component: 'x',
+                            position: {
+                                referenceGroup: anchor,
+                                direction: 'below',
+                            },
+                        }).group;
+                        anchor.api.setVisible(false);
+                        expect(
+                            overlayOf(shown).classList.contains('dv-hidden')
+                        ).toBe(false);
+                        expect(
+                            dockview.getFloatingWindowForGroup(shown)!.group
+                        ).toBe(shown);
+
+                        dockview.moveGroupOrPanel({
+                            from: { groupId: anchor.id },
+                            to: { group: panel1.group, position: 'bottom' },
+                        });
+
+                        expect(anchor.api.isVisible).toBeFalsy();
+                        expect(shown.api.isVisible).toBeTruthy();
+                        expect(
+                            overlayOf(shown).classList.contains('dv-hidden')
+                        ).toBe(false);
+                        dockview.dispose();
+                    });
+                });
+
+                test('restored with a hidden group first, a shown group anchors the window', () => {
+                    const { dockview, member, anchor } = floatingSetup();
+                    member.api.moveTo({ group: anchor, position: 'left' });
+                    expect(member.api.isVisible).toBeFalsy();
+
+                    dockview.fromJSON(dockview.toJSON());
+                    const restored = dockview.getGroupPanel('panel2')!.group;
+                    const restoredAnchor =
+                        dockview.getGroupPanel('panel3')!.group;
+
+                    expect(
+                        dockview.getFloatingWindowForGroup(restored)!.group
+                    ).toBe(restoredAnchor);
+                    restored.api.setVisible(false);
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(restoredAnchor.api.isVisible).toBeTruthy();
+                    dockview.dispose();
+                });
+
+                test('hiding it again once shown hides only it', () => {
+                    const { dockview, member, anchor, events } =
+                        floatingSetup();
+                    member.api.setVisible(true);
+
+                    member.api.setVisible(false);
+
+                    expect(member.api.isVisible).toBeFalsy();
+                    expect(isViewShown(member)).toBeFalsy();
+                    expect(
+                        overlayOf(member).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(anchor.api.isVisible).toBeTruthy();
+                    expect(events).toEqual([false, true, false]);
+                    dockview.dispose();
+                });
+
+                test('showing it in a restored window whose groups were all saved hidden shows the window', () => {
+                    const { dockview, member } = floatingSetup();
+                    const saved = allMembersHidden(dockview.toJSON());
+
+                    dockview.fromJSON(saved);
+                    const restored = dockview.getGroupPanel('panel2')!.group;
+                    const restoredAnchor =
+                        dockview.getGroupPanel('panel3')!.group;
+                    expect(restored).not.toBe(member);
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(true);
+                    expect(restored.api.isVisible).toBeFalsy();
+
+                    restored.api.setVisible(true);
+
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(isViewShown(restored)).toBeTruthy();
+                    expect(restored.api.isVisible).toBeTruthy();
+                    expect(isViewShown(restoredAnchor)).toBeFalsy();
+                    expect(restoredAnchor.api.isVisible).toBeFalsy();
+                    dockview.dispose();
+                });
+
+                test('showing it in a restored window whose groups were all saved hidden makes it the anchor', () => {
+                    const { dockview } = floatingSetup();
+                    dockview.fromJSON(allMembersHidden(dockview.toJSON()));
+                    const restored = dockview.getGroupPanel('panel2')!.group;
+                    const restoredAnchor =
+                        dockview.getGroupPanel('panel3')!.group;
+                    expect(
+                        dockview.getFloatingWindowForGroup(restored)!.group
+                    ).toBe(restoredAnchor);
+
+                    restored.api.setVisible(true);
+
+                    expect(
+                        dockview.getFloatingWindowForGroup(restored)!.group
+                    ).toBe(restored);
+                    // hiding the group still hidden leaves the window shown
+                    restoredAnchor.api.setVisible(false);
+                    expect(
+                        overlayOf(restored).classList.contains('dv-hidden')
+                    ).toBe(false);
+                    expect(restored.api.isVisible).toBeTruthy();
+                    dockview.dispose();
+                });
+
+                test.each([
+                    ['fromJSON', false],
+                    ['fromJSON with reuseExistingPanels', true],
+                ] as const)('%s restores it hidden without reporting visible first', (_, reuseExistingPanels) => {
+                    const { dockview, member } = floatingSetup();
+                    const saved = dockview.toJSON();
+
+                    const values: boolean[] = [];
+                    const panelValues: boolean[] = [];
+                    dockview.onDidAddGroup((group) => {
+                        if (group.id === member.id) {
+                            values.push(group.api.isVisible);
+                            group.api.onDidVisibilityChange((e) =>
+                                values.push(e.isVisible)
+                            );
+                        }
+                    });
+                    const panel = dockview.getGroupPanel('panel2')!;
+                    if (reuseExistingPanels) {
+                        panel.api.onDidVisibilityChange((e) =>
+                            panelValues.push(e.isVisible)
+                        );
+                    }
+
+                    dockview.fromJSON(saved, { reuseExistingPanels });
+
+                    const restored = dockview.getGroupPanel('panel2')!;
+                    expect(restored.group.api.isVisible).toBeFalsy();
+                    expect(restored.api.isVisible).toBeFalsy();
+                    expect(isViewShown(restored.group)).toBeFalsy();
+                    expect(values).toEqual([false]);
+                    expect(panelValues).toEqual([]);
+                    dockview.dispose();
+                });
+            });
+
+            describe('showing it fires onDidLayoutChange', () => {
+                // an earlier test in this file leaves fake timers on
+                beforeEach(() => {
+                    jest.useRealTimers();
+                });
+
+                const flush = () =>
+                    new Promise((resolve) => setTimeout(resolve, 0));
+
+                test("in a floating window's layout", async () => {
+                    const { dockview, api, panel2, panel3 } = setup();
+                    api.addFloatingGroup(panel3.group);
+                    panel2.group.api.moveTo({
+                        group: panel3.group,
+                        position: 'right',
+                    });
+                    await flush();
+                    const before = JSON.stringify(dockview.toJSON());
+                    const reasons: string[][] = [];
+                    dockview.onDidLayoutChange((e) =>
+                        reasons.push([...e.reasons])
+                    );
+
+                    panel2.group.api.setVisible(true);
+                    await flush();
+
+                    expect(JSON.stringify(dockview.toJSON())).not.toBe(before);
+                    expect(reasons).toEqual([['geometry']]);
+                    dockview.dispose();
+                });
+
+                test("in a popout window's layout", async () => {
+                    window.open = () => setupMockWindow();
+                    const { dockview, api, panel2, panel3 } = setup();
+                    await api.addPopoutGroup(panel3.group);
+                    panel2.group.api.moveTo({
+                        group: api.getPanel('panel3')!.group,
+                        position: 'right',
+                    });
+                    await flush();
+                    const before = JSON.stringify(dockview.toJSON());
+                    const reasons: string[][] = [];
+                    dockview.onDidLayoutChange((e) =>
+                        reasons.push([...e.reasons])
+                    );
+
+                    panel2.group.api.setVisible(true);
+                    await flush();
+
+                    expect(JSON.stringify(dockview.toJSON())).not.toBe(before);
+                    expect(reasons).toEqual([['geometry']]);
+                    dockview.dispose();
+                });
+            });
+        });
+
+        test('setVisible with the value a floating group reports fires nothing', () => {
+            const dockview = new DockviewComponent(
+                document.createElement('div'),
+                {
+                    createComponent(options) {
+                        return new PanelContentPartTest(
+                            options.id,
+                            options.name
+                        );
+                    },
+                }
+            );
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'panel1', component: 'x' });
+            const panel2 = dockview.addPanel({
+                id: 'panel2',
+                component: 'x',
+                position: { referencePanel: 'panel1', direction: 'right' },
+            });
+            dockview.addFloatingGroup(panel2.group);
+            const group = panel2.group;
+            const events: boolean[] = [];
+            group.api.onDidVisibilityChange((e) => events.push(e.isVisible));
+
+            group.api.setVisible(true);
+            expect(events).toEqual([]);
+
+            group.api.setVisible(false);
+            group.api.setVisible(false);
+            expect(events).toEqual([false]);
+            expect(
+                group.element
+                    .closest('.dv-resize-container')!
+                    .classList.contains('dv-hidden')
+            ).toBe(true);
+            dockview.dispose();
         });
 
         test('setVisible on popout group should have no effect', async () => {
@@ -12480,6 +13908,47 @@ describe('dockviewComponent', () => {
             expect(panel2.api.group.api.isVisible).toBeTruthy();
             panel2.api.group.api.setVisible(false);
             expect(panel2.api.group.api.isVisible).toBeTruthy();
+        });
+
+        test('setVisible(true) on a shown popout group warns of nothing', async () => {
+            window.open = () => setupMockWindow();
+            const dockview = new DockviewComponent(
+                document.createElement('div'),
+                {
+                    createComponent(options) {
+                        return new PanelContentPartTest(
+                            options.id,
+                            options.name
+                        );
+                    },
+                }
+            );
+            dockview.layout(1000, 1000);
+            dockview.addPanel({ id: 'panel1', component: 'x' });
+            const panel2 = dockview.addPanel({
+                id: 'panel2',
+                component: 'x',
+                position: { referencePanel: 'panel1', direction: 'right' },
+            });
+            await dockview.addPopoutGroup(panel2.group);
+            const group = dockview.getGroupPanel('panel2')!.group;
+            const warn = jest
+                .spyOn(console, 'warn')
+                .mockImplementation(() => undefined);
+
+            try {
+                group.api.setVisible(true);
+                expect(warn).not.toHaveBeenCalled();
+
+                group.api.setVisible(false);
+                expect(warn).toHaveBeenCalledWith(
+                    'dockview: You cannot hide a group that is in a popout window'
+                );
+                expect(group.api.isVisible).toBeTruthy();
+            } finally {
+                warn.mockRestore();
+                dockview.dispose();
+            }
         });
 
         test('opening a popout group from a group that is non visible should automatically make it visible', async () => {
@@ -12885,10 +14354,10 @@ describe('dockviewComponent', () => {
                 expect(p2.api.isActive).toBe(false);
                 expect(p3.api.isActive).toBe(false);
 
-                // p1 is re-homed before its new group is activated, and p3
-                // heads the source group until that group loses activation
+                // p1 stays active across the move; p3 heads the source group
+                // until that group loses activation
                 expect(events).toEqual({
-                    p1: [false, true],
+                    p1: [],
                     p2: [],
                     p3: [true, false],
                 });

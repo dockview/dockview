@@ -30,6 +30,8 @@ function createMocks(options?: {
     gridWidth?: number;
     gridHeight?: number;
     toJSON?: any;
+    /** Groups in the window's gridview other than the anchor. */
+    others?: any[];
 }) {
     const emitters: MockEmitters = {
         activeChange: new Emitter(),
@@ -71,6 +73,12 @@ function createMocks(options?: {
             width: 200,
             height: 100,
             orientation: 'HORIZONTAL',
+        })),
+        // the window's groups as `Gridview.getView` lays them out
+        getView: jest.fn(() => ({
+            children: [group, ...(options?.others ?? [])].map((view) => ({
+                view,
+            })),
         })),
         dispose: jest.fn(),
     };
@@ -531,6 +539,20 @@ describe('FloatingGroupService', () => {
             expect(service.floatingGroups).toHaveLength(0);
             expect(overlay.dispose).toHaveBeenCalled();
             expect(second.overlay.dispose).toHaveBeenCalled();
+        });
+
+        test('disposeAll hands every group in a window back to the grid', () => {
+            const other: any = { model: { location: { type: 'floating' } } };
+            const { host, overlay, gridview, group } = createMocks({
+                others: [other],
+            });
+            const service = new FloatingGroupService(host);
+            service.add(group, overlay, gridview);
+
+            service.disposeAll();
+
+            expect(group.model.location).toEqual({ type: 'grid' });
+            expect(other.model.location).toEqual({ type: 'grid' });
         });
 
         test('dispose() delegates to disposeAll', () => {

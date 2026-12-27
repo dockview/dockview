@@ -34,7 +34,8 @@ export class DockviewFloatingGroupPanel
     /**
      * The window's representative/anchor group. A floating window can host a
      * nested layout of several groups; the anchor is used for back-compat
-     * single-group APIs and is reassigned if it leaves the window.
+     * single-group APIs and is reassigned when it leaves the window, or is
+     * hidden while another group in the window is shown.
      */
     get group(): DockviewGroupPanel {
         return this._group;

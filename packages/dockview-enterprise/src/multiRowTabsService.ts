@@ -11,6 +11,7 @@ import {
     IMultiRowTabsService,
     type DockviewModule,
 } from 'dockview';
+import { isTabKeyTarget } from './keyboardShared';
 
 function isWrapMode(overflow: DockviewOverflowOptions | undefined): boolean {
     return typeof overflow === 'object' && overflow?.mode === 'wrap';
@@ -408,7 +409,10 @@ class WrapController extends CompositeDisposable {
     }
 
     private onRowKeyDown(event: KeyboardEvent, list: HTMLElement): void {
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+        if (
+            event.defaultPrevented ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
+        ) {
             return;
         }
         // Inert unless the strip is currently wrapping a horizontal header;
@@ -419,15 +423,10 @@ class WrapController extends CompositeDisposable {
         ) {
             return;
         }
-        // Only when a tab element itself holds focus, never a control inside a
-        // custom tab renderer (matches core's `_onKeyDown` target check).
-        const focused = event.target;
-        if (
-            !(focused instanceof HTMLElement) ||
-            !focused.classList.contains(TAB_CLASS)
-        ) {
+        if (!isTabKeyTarget(event)) {
             return;
         }
+        const focused = event.target as HTMLElement;
         const tabs = Array.from(
             list.querySelectorAll<HTMLElement>(`.${TAB_CLASS}`)
         );

@@ -26,6 +26,7 @@ import {
     PanelTransfer,
 } from '../../../../dnd/dataTransfer';
 import { PointerDragController } from '../../../../dnd/pointer/pointerDragController';
+import { PointerDragSource } from '../../../../dnd/pointer/pointerDragSource';
 
 function createTab(id: string): IValueDisposable<Tab> {
     const element = document.createElement('div');
@@ -147,7 +148,7 @@ function createManager(
 function makeGroup(id: string, panelIds: string[], opts?: any): TabGroup {
     const tg = new TabGroup(id, opts);
     for (const pid of panelIds) {
-        tg.addPanel(pid);
+        tg.insertMember(pid);
     }
     return tg;
 }
@@ -245,7 +246,7 @@ describe('TabGroupManager', () => {
                 tabs[1].value.element.classList.contains('dv-tab--grouped')
             ).toBe(true);
 
-            tg.removePanel('p2');
+            tg.removeMember('p2');
             manager.update();
 
             expect(
@@ -405,6 +406,79 @@ describe('TabGroupManager', () => {
             );
 
             expect(callbacks.onChipContextMenu).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('custom chip touch long-press', () => {
+        function longPress(el: Element): void {
+            jest.useFakeTimers();
+            try {
+                el.dispatchEvent(
+                    new PointerEvent('pointerdown', {
+                        pointerId: 1,
+                        pointerType: 'touch',
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                );
+                jest.advanceTimersByTime(500);
+                window.dispatchEvent(
+                    new PointerEvent('pointerup', {
+                        pointerId: 1,
+                        pointerType: 'touch',
+                    })
+                );
+                // let the one-shot guards expire
+                jest.advanceTimersByTime(500);
+            } finally {
+                jest.useRealTimers();
+            }
+        }
+
+        function setup() {
+            const tabs = [createTab('p1')];
+            const tg = makeGroup('g1', ['p1']);
+            const chip = mockChipRenderer();
+            const inner = document.createElement('span');
+            chip.element.appendChild(inner);
+            const { manager, callbacks } = createManager({
+                tabs,
+                tabGroups: [tg],
+                createChip: () => chip,
+            });
+            manager.update();
+            return { tg, inner, callbacks };
+        }
+
+        test('opens the chip menu', () => {
+            const { tg, inner, callbacks } = setup();
+            longPress(inner);
+            expect(callbacks.onChipContextMenu).toHaveBeenCalledTimes(1);
+            expect(callbacks.onChipContextMenu.mock.calls[0][0]).toBe(tg);
+        });
+
+        test('a host preventDefault on contextmenu vetoes it', () => {
+            const { inner, callbacks } = setup();
+            inner.addEventListener('contextmenu', (e) => e.preventDefault());
+            longPress(inner);
+            expect(callbacks.onChipContextMenu).not.toHaveBeenCalled();
+        });
+
+        test('a vetoed long-press still cancels the pending chip drag', () => {
+            const cancel = jest.spyOn(
+                PointerDragSource.prototype,
+                'cancelPending'
+            );
+            try {
+                const { inner } = setup();
+                inner.addEventListener('contextmenu', (e) =>
+                    e.preventDefault()
+                );
+                longPress(inner);
+                expect(cancel).toHaveBeenCalledTimes(1);
+            } finally {
+                cancel.mockRestore();
+            }
         });
     });
 

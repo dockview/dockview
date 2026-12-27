@@ -5,6 +5,7 @@ import {
     DockviewComponentOptions,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
+    EdgeGroupPosition,
     SerializedDockview,
     defineModule,
     ILayoutHistoryHost,
@@ -14,6 +15,8 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
+
+const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
 interface HistoryEntry {
     readonly kind: LayoutHistoryKind;
@@ -345,10 +348,11 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            this._host.fromJSON(snapshot, { reuseExistingPanels: true });
+            const restored = this._withLiveEdgeSettings(snapshot);
+            this._host.fromJSON(restored, { reuseExistingPanels: true });
             // The applied layout is the new resting state; its trailing layout
             // ping is a settle, not a resize.
-            this._baseline = snapshot;
+            this._baseline = restored;
             this._mutationSettlePending = true;
             restoresPopout = (snapshot.popoutGroups?.length ?? 0) > 0;
         } catch (e) {
@@ -366,6 +370,35 @@ export class LayoutHistoryService
             // right after undo/redo is still recorded.
             release();
         }
+    }
+
+    /**
+     * A copy of `snapshot` whose edge groups keep their live auto-hide and
+     * pinned tab position settings. Changing those is not an undo step, so
+     * undo and redo must not revert them, and `fromJSON` restores them onto
+     * existing edge groups.
+     */
+    private _withLiveEdgeSettings(
+        snapshot: SerializedDockview
+    ): SerializedDockview {
+        const saved = snapshot.edgeGroups;
+        const live = saved ? this._host.toJSON().edgeGroups : undefined;
+        if (!saved || !live) {
+            return snapshot;
+        }
+        const edgeGroups = { ...saved };
+        for (const position of EDGES) {
+            const savedGroup = saved[position];
+            const liveGroup = live[position];
+            if (savedGroup && liveGroup) {
+                edgeGroups[position] = {
+                    ...savedGroup,
+                    autoHide: liveGroup.autoHide,
+                    pinnedTabPosition: liveGroup.pinnedTabPosition,
+                };
+            }
+        }
+        return { ...snapshot, edgeGroups };
     }
 
     clear(): void {

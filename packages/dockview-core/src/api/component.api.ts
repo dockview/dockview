@@ -610,12 +610,6 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
 export interface DockviewGetTabGroupsOptions {
     groupId: string;
-    /**
-     * `'creation'` (default): the order the tab groups were created in.
-     * `'tab'`: the order they appear in the tab strip; tab groups with no
-     * tabs come last.
-     */
-    order?: 'creation' | 'tab';
 }
 
 export class DockviewApi implements CommonApi<SerializedDockview> {
@@ -700,14 +694,16 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Invoked when a group is added. May be called multiple times when moving groups.
+     * Invoked when a group is created, including when a move creates one. Not
+     * invoked for a group that is itself moved within the layout.
      */
     get onDidAddGroup(): Event<DockviewGroupPanel> {
         return this.component.onDidAddGroup;
     }
 
     /**
-     * Invoked when a group is removed. May be called multiple times when moving groups.
+     * Invoked when a group is destroyed, including when a move empties one. Not
+     * invoked for a group that is itself moved within the layout.
      */
     get onDidRemoveGroup(): Event<DockviewGroupPanel> {
         return this.component.onDidRemoveGroup;
@@ -731,14 +727,16 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Invoked when a panel is added. May be called multiple times when moving panels.
+     * Invoked when a panel is added to the layout. Not invoked when a panel is
+     * moved, see `onDidMovePanel`.
      */
     get onDidAddPanel(): Event<IDockviewPanel> {
         return this.component.onDidAddPanel;
     }
 
     /**
-     * Invoked when a panel is removed. May be called multiple times when moving panels.
+     * Invoked when a panel is removed from the layout. Not invoked when a panel
+     * is moved, see `onDidMovePanel`.
      */
     get onDidRemovePanel(): Event<IDockviewPanel> {
         return this.component.onDidRemovePanel;
@@ -1123,12 +1121,19 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
     }
 
     /**
-     * Add a floating group
+     * Add a floating group. Ignored, with a console warning, while
+     * `disableFloatingGroups` is set.
      */
     addFloatingGroup(
         item: IDockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptions
     ): void {
+        if (this.component.options.disableFloatingGroups) {
+            console.warn(
+                'dockview: addFloatingGroup is ignored while disableFloatingGroups is set'
+            );
+            return;
+        }
         return this.component.withOrigin('api', () =>
             this.component.addFloatingGroup(item, options)
         );
@@ -1460,11 +1465,10 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         );
     }
 
+    /** A group's tab groups, in the order they appear in its tab strip;
+     *  tab groups with no tabs come last. */
     getTabGroups(options: DockviewGetTabGroupsOptions): readonly ITabGroup[] {
-        const model = this._getGroupModel(options.groupId);
-        return options.order === 'tab'
-            ? model.getTabGroupsInTabOrder()
-            : model.getTabGroups();
+        return this._getGroupModel(options.groupId).getTabGroupsInTabOrder();
     }
 
     getTabGroupForPanel(options: {

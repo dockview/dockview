@@ -254,19 +254,21 @@ export function addDisposableListener<K extends keyof HTMLElementEventMap>(
     listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any,
     options?: boolean | AddEventListenerOptions
 ): IDisposable;
-export function addDisposableListener<
-    K extends keyof HTMLElementEventMap | keyof WindowEventMap,
->(
-    element: HTMLElement | Window,
+export function addDisposableListener<K extends keyof DocumentEventMap>(
+    element: Document,
     type: K,
-    listener: (
-        this: K extends keyof HTMLElementEventMap ? HTMLElement : Window,
-        ev: K extends keyof HTMLElementEventMap
-            ? HTMLElementEventMap[K]
-            : K extends keyof WindowEventMap
-              ? WindowEventMap[K]
-              : never
-    ) => any,
+    listener: (this: Document, ev: DocumentEventMap[K]) => any,
+    options?: boolean | AddEventListenerOptions
+): IDisposable;
+export function addDisposableListener<
+    K extends
+        | keyof HTMLElementEventMap
+        | keyof WindowEventMap
+        | keyof DocumentEventMap,
+>(
+    element: HTMLElement | Window | Document,
+    type: K,
+    listener: (this: never, ev: globalThis.Event) => unknown,
     options?: boolean | AddEventListenerOptions
 ): IDisposable {
     element.addEventListener(type, <any>listener, options);

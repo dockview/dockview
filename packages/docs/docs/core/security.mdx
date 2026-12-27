@@ -54,7 +54,7 @@ The recommended setup is to have your `popout.html` emit a `<meta name="csp-nonc
 ```
 
 ```ts title="Angular"
-<dockview-angular [nonce]="readCspNonce" (ready)="onReady($event)"></dockview-angular>
+<dv-dockview [nonce]="readCspNonce" (ready)="onReady($event)"></dv-dockview>
 ```
 
 ```ts title="JavaScript"

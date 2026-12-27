@@ -17,7 +17,7 @@ import {
     PositionResolverArgs,
     PositionResolverResult,
 } from '../dnd/droptarget';
-import { Box, LayoutChangeEvent } from '../types';
+import { Box, LayoutChangeEvent, Size } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -27,6 +27,7 @@ import { TabGroupColorPalette } from './tabGroupAccent';
 import { PopupService } from './components/popupService';
 import {
     DockviewComponentOptions,
+    EdgeGroupPinnedTabPosition,
     FloatingGroupDragContext,
     SmartGuidesOptions,
 } from './options';
@@ -37,7 +38,6 @@ import {
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
     GroupNavigationDirection,
-    MovePanelEvent,
     SerializedDockview,
 } from './dockviewComponent';
 import { DockviewWillDropEvent } from './dockviewGroupPanelModel';
@@ -168,7 +168,10 @@ export interface IKeyboardNavigationHost {
         group: DockviewGroupPanel,
         position: Position
     ): void;
-    /** Float the panel into a new floating group: the keyboard-move "float" terminal action. */
+    /**
+     * Float the panel into a new floating group: the keyboard-move "float"
+     * terminal action. Throws while `disableFloatingGroups` is set.
+     */
     floatPanel(panel: IDockviewPanel): void;
 }
 
@@ -374,7 +377,7 @@ export interface ISmartGuidesHost {
      */
     readonly onDidEndFloatingGroupDrag: Event<DockviewGroupPanel>;
     /**
-     * The live floating windows other than `exclude`, each with its group
+     * The floating windows on screen other than `exclude`, each with its group
      * identity and container-relative box; the snap-together detector needs
      * identity (which neighbour to dock into), not just geometry.
      */
@@ -444,6 +447,12 @@ export interface ISmartGuidesService extends IDisposable {
 
 // --- AutoHideEdgeGroup ---
 
+/** A title bar `height` px tall that a group shows above its content. */
+export interface EdgeGroupTitleBar {
+    readonly element: HTMLElement;
+    readonly height: number;
+}
+
 /**
  * The narrow surface the auto-hide service needs from the host
  * (`DockviewComponent`). Collapse/expand is delegated to the existing free
@@ -470,8 +479,17 @@ export interface IAutoHideEdgeGroupHost {
      *  co-exist. */
     isEdgeGroupAutoHide(group: DockviewGroupPanel): boolean;
     /** Fires when a group's resolved auto-hide state changes at runtime
-     *  (per-group `setAutoHide`), so a controller can dock/undock retroactively. */
+     *  (per-group `setAutoHide`, or an `autoHideEdgeGroups` change the group
+     *  inherits), so a controller can dock/undock retroactively. */
     readonly onDidEdgeGroupAutoHideChange: Event<DockviewGroupPanel>;
+    /** Where a pinned auto-hide edge group puts its tabs: the per-group
+     *  setting resolved against `edgeGroupPeek.pinnedTabPosition`. */
+    getEdgeGroupPinnedTabPosition(
+        group: DockviewGroupPanel
+    ): EdgeGroupPinnedTabPosition;
+    /** Fires when a group's own `pinnedTabPosition` changes (the runtime
+     *  setter or a layout restore). */
+    readonly onDidEdgeGroupPinnedTabPositionChange: Event<DockviewGroupPanel>;
     /** Fires after `updateOptions`, including a theme switch. */
     readonly onDidOptionsChange: Event<void>;
     /** The element the slide-out peek mounts on: the shell, which is also the
@@ -483,6 +501,20 @@ export interface IAutoHideEdgeGroupHost {
     /** Record the peek state so `group.api.isPeeking()` / `onDidPeekChange`
      *  reflect it (the module owns the actual overlay). */
     setEdgeGroupPeeking(group: DockviewGroupPanel, peeking: boolean): void;
+    /** Override a peeking group's content size; kept across the group's
+     *  layouts until cleared with `undefined`. */
+    setEdgeGroupPeekSize(
+        group: DockviewGroupPanel,
+        size: Size | undefined
+    ): void;
+    /** Mount a title bar above a pinned group's content; `undefined`
+     *  removes it. `skipLayout` leaves the content unsized, for a caller
+     *  that lays the group out next. */
+    setEdgeGroupTitleBar(
+        group: DockviewGroupPanel,
+        bar: EdgeGroupTitleBar | undefined,
+        options?: { skipLayout?: boolean }
+    ): void;
     /** Reposition a single `renderer:'always'` panel's overlay over its
      *  reference container, optionally forcing it visible. The peek reparents a
      *  group's content container into the slide-out overlay; the always-rendered
@@ -659,12 +691,10 @@ export interface IPinnedTabsHost {
     /** Fires after a `fromJSON` restore completes; the service renders its
      *  pinned second rows. */
     readonly onDidLayoutFromJSON: Event<void>;
-    /** @deprecated Use the component's `onDidRemovePanel`; the service no
-     *  longer reads this. Removed in the next major. */
-    readonly onDidRemovePanel: Event<IDockviewPanel>;
-    /** @deprecated Use the component's `onDidMovePanel`; the service no
-     *  longer reads this. Removed in the next major. */
-    readonly onDidMovePanel: Event<MovePanelEvent>;
+    /** Whether a middle-click closes a tab in `group`, so the pinned second
+     *  row follows `tabCloseGestures.middleClick` and locking as the main
+     *  strip does. */
+    middleClickClosesTab(group: DockviewGroupPanel): boolean;
 }
 
 /**
@@ -675,12 +705,6 @@ export interface IPinnedTabsHost {
  * @internal
  */
 export interface IPinnedTabsService extends IDisposable {
-    /** @deprecated No replacement needed: core re-sorts the strip when pin
-     *  state changes. Removed in the next major. */
-    enforceOrder(group: DockviewGroupPanel): void;
-    /** @deprecated Use `panel.api.isPinned`: core keeps pinned tabs out of
-     *  overflow. Removed in the next major. */
-    isExcludedFromOverflow(panelId: string): boolean;
     /** Where a header drop of `panelId` at `index` lands against the
      *  group's pin boundary: clamped to the right side, or, when
      *  `togglePinOnCrossBoundaryDrag` is on, at `index` with the pinned
@@ -690,13 +714,6 @@ export interface IPinnedTabsService extends IDisposable {
         panelId: string,
         index: number
     ): TabDropResolution;
-    /** @deprecated Use `resolveDrop`, which also says how the pin changes.
-     *  Removed in the next major. */
-    resolveDropIndex(
-        group: DockviewGroupPanel,
-        panelId: string,
-        index: number
-    ): number;
 }
 
 /** Where a header drop lands once the pin boundary is applied. */
@@ -799,6 +816,16 @@ export interface IAdvancedOverflowService extends IDisposable {
     renderOverflow(params: AdvancedOverflowRenderParams): void;
 }
 
+/** What the LazyRendering module (`renderer: 'lazy'`) reads from its component. */
+export interface ILazyRenderingHost {
+    readonly options: DockviewComponentOptions;
+    readonly onDidRemovePanel: Event<IDockviewPanel>;
+    readonly onDidOptionsChange: Event<void>;
+    readonly onDidMaximizedGroupChange: Event<unknown>;
+    hasMaximizedGroup(): boolean;
+    isMaximizedGroup(group: DockviewGroupPanel): boolean;
+}
+
 /**
  * Decides when panels' content is created. Consulted once per panel, as it
  * is added or restored, before `options.deferContent`.
@@ -810,4 +837,9 @@ export interface IContentLifecycleService extends IDisposable {
      * now, `undefined` to leave the decision to `options.deferContent`.
      */
     deferContent(panel: IDockviewPanel): boolean | undefined;
+    /**
+     * Drop what the service holds for `panel`. Called for a panel disposed
+     * without `onDidRemovePanel`, which happens when a restore fails partway.
+     */
+    forgetPanel?(panel: IDockviewPanel): void;
 }

@@ -1,0 +1,161 @@
+---
+title: Migrating to v9
+sidebar_position: 1
+description: "The breaking changes in Dockview v9: the removed tab group and pinned tab API, new defaults for closing tabs and double-clicking a sash, and the API changes that need code changes."
+---
+
+v9 removes the tab group and pinned tab API that v8 deprecated, changes the
+defaults for closing tabs and double-clicking a sash, and changes a few
+methods and types. This page lists only those changes: search your code for
+the names in each heading. Layouts saved by v8 load in v9 unchanged.
+
+Everything else in v9 is new features and fixes to behaviour that was wrong
+in v8, which need no code changes. See
+[What's new in v9](/docs/releases/whats-new/whats-new-v9).
+
+## `getTabGroups` lists tab groups in tab order
+
+`api.getTabGroups({ groupId })` returns a group's tab groups in the order they
+appear in its tab strip, with empty tab groups last. In v8 it returned them in
+the order they were created, unless you passed `order: 'tab'`. The `order`
+option is removed.
+
+```diff
+- const tabGroups = api.getTabGroups({ groupId, order: 'tab' });
++ const tabGroups = api.getTabGroups({ groupId });
+```
+
+If you relied on creation order, for example to match a list you keep
+yourself, sort the result by your own record of it. Saved layouts are
+unchanged.
+
+## `ITabGroup.addPanel` and `removePanel` are removed
+
+Both were deprecated in v8. Change membership through the API instead, which
+keeps the tab strip in order and fires the tab group events:
+
+```diff
+- tabGroup.addPanel('panel-1', 0);
++ api.addPanelToTabGroup({ groupId, tabGroupId: tabGroup.id, panelId: 'panel-1', index: 0 });
+
+- tabGroup.removePanel('panel-1');
++ api.removePanelFromTabGroup({ groupId, panelId: 'panel-1' });
+```
+
+To move a tab into a tab group in one step, use
+`panel.api.moveTo({ group, at: { tabGroup, index } })`.
+
+## `panel.isPinned` reads `false` while pinning is off <EnterpriseBadge variant="inline" /> {#panelispinned-reads-false-while-pinning-is-off}
+
+In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
+was turned off, unlike `panel.api.isPinned`. In v9 the two always agree: both
+say whether the tab is pinned now, so both read `false` while pinning is off.
+
+```diff
+- const pinnedNow = panel.isPinned && pinningEnabled;
++ const pinnedNow = panel.api.isPinned;
+```
+
+The pin is still kept while pinning is off, saved with the layout, and comes
+back when pinning is turned on again. To find tabs that will be pinned again
+later, read `pinned` from the panel's entry in `api.toJSON()`.
+
+## Custom pinned tab services <EnterpriseBadge variant="inline" /> {#custom-pinned-tab-services}
+
+This only matters if you supply your own implementation of
+`IPinnedTabsService` or read `IPinnedTabsHost`:
+
+- `IPinnedTabsService.resolveDropIndex` is removed. Implement `resolveDrop`,
+  which returns `{ index, pinned? }` and changes nothing itself.
+- `IPinnedTabsService.enforceOrder` and `isExcludedFromOverflow` are removed.
+  The tab strip keeps pinned tabs first and out of overflow itself.
+- `IPinnedTabsHost.onDidRemovePanel` and `onDidMovePanel` are removed. Use the
+  component's `onDidRemovePanel` and `onDidMovePanel`.
+- The tab header's `setOverflowExclude` hook is removed. Pinned tabs are the
+  only tabs kept out of the overflow dropdown; pin a tab to keep it there.
+
+## Closing tabs with keys and middle-click
+
+[`tabCloseGestures`](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click)
+decides which gestures close a tab, and its defaults differ from v8:
+
+- Plain Backspace no longer closes the focused tab. Delete and Cmd+Backspace
+  do.
+- Every tab closes on middle-click, in every framework and with custom tab
+  components. In v8 only React's `DockviewDefaultTab` did.
+- A locked layout or group stops keyboard and middle-click close.
+
+```ts
+// v8 behaviour: Backspace closes, middle-click does not
+tabCloseGestures: {
+    keys: ['delete', 'meta+backspace', 'backspace'],
+    middleClick: false,
+},
+```
+
+In React, `hideClose` on `DockviewDefaultTab` now only hides the close button,
+and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
+middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
+the `auxclick` event.
+
+## Double-clicking a sash
+
+Double-clicking a sash now evens out the two views beside it, and
+Shift+double-click evens out the whole row or column. It is on by default in
+dockview, gridview, splitview and paneview. Set `disableSashDoubleClick: true`
+to keep the v8 behaviour. See
+[Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
+
+## The auto-hide title bar has no Close button <EnterpriseBadge variant="inline" /> {#the-auto-hide-title-bar-has-no-close-button}
+
+The title bar of an auto-hide edge group, on the peek and on a pinned group,
+no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
+Close a panel from its tab or with `panel.api.close()`. CSS that hid
+`.dv-edge-peek-close` can be deleted.
+
+## Your own panel and panel API implementations
+
+These only matter if you implement dockview's panel interfaces yourself, for
+example in a test double:
+
+- `IDockviewPanel` adds `createContent()`, `releaseContent()` and
+  `updateVisibility()`. `updateParentGroup` takes only the group; its options
+  argument is gone.
+- `IDockviewPanelModel` adds `isContentCreated`, `createContent()`,
+  `releaseContent()` and an `options` argument to `init`.
+- A panel's content component (`createComponent`) is created in `panel.init`
+  instead of the panel's constructor. The tab component is still created with
+  the panel.
+- <EnterpriseBadge variant="inline" /> `IDockviewPanel` also has a `hasStoredPin` member, which dockview reads.
+- `DockviewPanelApi` adds `isWindowVisible`, `onDidWindowVisibilityChange`,
+  `isContentCreated`, `onDidContentChange`, `onWillReleaseContent`,
+  `createContent()` and `releaseContent()`.
+- <EnterpriseBadge variant="inline" /> `DockviewGroupPanelApi` adds `setPinnedTabPosition()` and
+  `getPinnedTabPosition()`.
+
+## New values in existing types
+
+Code that switches over these types exhaustively needs a case for the new
+value:
+
+- `LayoutChangeReason` adds `'edgeGroupSettings'`, reported when an edge
+  group's auto-hide or pinned tab position changes.
+- <EnterpriseBadge variant="inline" /> `DockviewPanelRenderer` adds `'lazy'`. See
+  [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
+- `Sizing` adds `{ type: 'adjacent' }` (`Sizing.Adjacent`, for removals) and
+  `{ type: 'exact' }` (for adds), so code that switches on `sizing.type` needs
+  both.
+
+## Theme variables
+
+- `--dv-tab-margin-block` is removed. Use `--dv-tab-margin-outer` and
+  `--dv-tab-margin-inner`.
+
+## Splitview and gridview
+
+- `Splitview.removeView` and `GridviewComponent.removePanel` throw when given
+  `Sizing.Split`, `Sizing.Invisible` or an exact size, which apply only to
+  adding a view. v8 ignored them.
+- `GridviewComponent.movePanel` throws if the panel is its own reference.
+- `Splitview.marginShare` is removed. With a theme that has a `gap`, a view's
+  size is now its rendered size, so the gap share no longer needs working out.

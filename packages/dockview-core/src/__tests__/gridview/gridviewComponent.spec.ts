@@ -265,6 +265,32 @@ describe('gridview', () => {
             }
         });
 
+        test('a hidden panel moved stays hidden, with no room', () => {
+            const gridview = createRow();
+            const a = panelOf(gridview, 'a');
+            a.api.setVisible(false);
+            const events: boolean[] = [];
+            a.api.onDidVisibilityChange((e) => events.push(e.isVisible));
+
+            gridview.movePanel(a, { reference: 'c', direction: 'right' });
+
+            expect(a.api.isVisible).toBeFalsy();
+            expect(a.element.parentElement!.classList.contains('visible')).toBe(
+                false
+            );
+            expect(a.api.width).toBe(0);
+            expect(events).toEqual([]);
+
+            a.api.setVisible(true);
+
+            expect(a.element.parentElement!.classList.contains('visible')).toBe(
+                true
+            );
+            expect(a.api.width).toBeGreaterThan(0);
+            expect(events).toEqual([true]);
+            gridview.dispose();
+        });
+
         test('a move with a size takes its space from the reference panel', () => {
             const gridview = createRow();
 
@@ -330,6 +356,67 @@ describe('gridview', () => {
                 'e:100',
             ]);
             expect(panelOf(gridview, 'b').height).toBe(400);
+
+            gridview.dispose();
+        });
+
+        // Records add and remove events, and whether the panel was in the grid
+        // when each one fired.
+        function recordEvents(gridview: GridviewComponent): string[] {
+            const events: string[] = [];
+            const attached = (panel: GridviewPanel) =>
+                gridview.element.contains(panel.element) ? 'in' : 'out';
+            gridview.onDidAddGroup((panel) =>
+                events.push(`add:${panel.id}:${attached(panel)}`)
+            );
+            gridview.onDidRemoveGroup((panel) =>
+                events.push(`remove:${panel.id}:${attached(panel)}`)
+            );
+            return events;
+        }
+
+        test.each([
+            'left',
+            'right',
+            'above',
+            'below',
+        ] as const)('a move %s of a panel fires one remove, then one add', (direction) => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+            const panel = panelOf(gridview, 'a');
+
+            gridview.movePanel(panel, { reference: 'c', direction });
+
+            expect(events).toEqual(['remove:a:out', 'add:a:in']);
+            expect(gridview.getPanel('a')).toBe(panel);
+            expect(gridview.size).toBe(4);
+
+            gridview.dispose();
+        });
+
+        test('an invalid move fires no events', () => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+
+            expect(() =>
+                gridview.movePanel(panelOf(gridview, 'a'), {
+                    reference: 'missing',
+                    direction: 'right',
+                })
+            ).toThrow();
+            expect(events).toEqual([]);
+
+            gridview.dispose();
+        });
+
+        test('moveGroup to another row or column fires one remove, then one add', () => {
+            const gridview = createRow();
+            const events = recordEvents(gridview);
+
+            gridview.moveGroup(panelOf(gridview, 'c'), 'a', 'top');
+
+            expect(events).toEqual(['remove:a:out', 'add:a:in']);
+            expect(gridview.size).toBe(4);
 
             gridview.dispose();
         });

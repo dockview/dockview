@@ -25,6 +25,8 @@ calls `registerModules(Modules)` at import (a side effect — hence
 - `MultiRowTabsModule` (`multiRowTabsService.ts`)
 - `PinnedTabsModule` (`pinnedTabsService.ts`)
 - `KeyboardDockingModule` (`keyboardDockingService.ts`) — `dependsOn` `AdvancedDnDModule` + `LiveRegionModule` (core)
+- `LazyRenderingModule` (`lazyRenderingService.ts`) — `renderer: 'lazy'` and the
+  `lazyRendering` release limits
 - `LicenseModule` (`licenseService.ts`) — the license gate; renders a corner
   watermark unless a valid key is set. Supported by
   `LicenseManager` (`licenseRegistry.ts`), the pure verifier

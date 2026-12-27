@@ -28,7 +28,7 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewHeaderDirection } from '../../options';
 import { resolveDndCapabilities } from '../../dndCapabilities';
-import { canGestureCloseTab } from './tabCloseGestures';
+import { canMiddleClickCloseTab } from './tabCloseGestures';
 
 let _tabId = 0;
 /** Stable DOM id referenced by the tabpanel's `aria-labelledby`. */
@@ -285,6 +285,9 @@ export class Tab extends CompositeDisposable {
                 this._onTabClick.fire(event);
             }),
             addDisposableListener(this._element, 'contextmenu', (event) => {
+                // After a touch long-press, don't let a later finger move arm
+                // a drag under the menu, whether ours or a host's.
+                this.pointerDragSource.cancelPending();
                 // A host listener that already called `preventDefault()`
                 // (e.g. to show its own menu) vetoes the built-in one.
                 if (event.defaultPrevented) {
@@ -317,18 +320,8 @@ export class Tab extends CompositeDisposable {
                 event.preventDefault();
                 this.panel.api.close();
             }),
-            new LongPressDetector(this._element, {
-                onLongPress: (event) => {
-                    // Don't let a subsequent finger move arm a drag on top
-                    // of the just-opened menu.
-                    this.pointerDragSource.cancelPending();
-                    this.accessor.contextMenuService?.show(
-                        this.panel,
-                        this.group,
-                        event
-                    );
-                },
-            }),
+            // A touch long-press arrives as the `contextmenu` above.
+            new LongPressDetector(this._element),
             this.dropTarget.onDrop((event) => {
                 this._onDropped.fire(event);
             }),
@@ -342,10 +335,7 @@ export class Tab extends CompositeDisposable {
     }
 
     private _middleClickCloses(): boolean {
-        return (
-            this.accessor.options.tabCloseGestures?.middleClick !== false &&
-            canGestureCloseTab(this.accessor, this.group)
-        );
+        return canMiddleClickCloseTab(this.accessor, this.group);
     }
 
     private _updatePinnedClasses(): void {

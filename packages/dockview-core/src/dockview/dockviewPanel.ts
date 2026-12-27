@@ -23,16 +23,14 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     readonly minimumHeight?: number;
     readonly maximumWidth?: number;
     readonly maximumHeight?: number;
-    /**
-     * The stored pin flag, which is saved with the layout and kept while
-     * pinning is off. Whether the tab is pinned now is `api.isPinned`.
-     */
+    /** Whether the tab is pinned: `false` while pinning is off. The same as
+     *  `api.isPinned`. */
     readonly isPinned: boolean;
+    /** The stored pin, kept while pinning is off.
+     *  @internal */
+    readonly hasStoredPin: boolean;
     setPinned(pinned: boolean): void;
-    updateParentGroup(
-        group: DockviewGroupPanel,
-        options?: { skipSetActive?: boolean }
-    ): void;
+    updateParentGroup(group: DockviewGroupPanel): void;
     updateFromStateModel(state: GroupviewPanelState): void;
     init(params: IGroupPanelInitParameters): void;
     toJSON(): GroupviewPanelState;
@@ -73,6 +71,16 @@ export class DockviewPanel
     }
 
     get isPinned(): boolean {
+        return this.api.isPinned;
+    }
+
+    /**
+     * The stored pin: saved with the layout and kept while pinning is off,
+     * so the pin comes back when it is turned on again.
+     *
+     * @internal
+     */
+    get hasStoredPin(): boolean {
         return this._pinned;
     }
 
@@ -112,6 +120,9 @@ export class DockviewPanel
     ) {
         super();
         this._renderer = options.renderer;
+        if (options.renderer === 'lazy') {
+            accessor.reportLazyRenderer();
+        }
         this._group = group;
         this._minimumWidth = options.minimumWidth;
         this._minimumHeight = options.minimumHeight;
@@ -141,19 +152,28 @@ export class DockviewPanel
         );
     }
 
+    /**
+     * Create the panel's tab and, unless deferred, its content. If either
+     * throws, the panel is discarded before the error is rethrown.
+     */
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
         // set before the deferContent decision, which may read the title
         this.setTitle(params.title);
 
-        this.view.init(
-            {
-                ...params,
-                api: this.api,
-                containerApi: this.containerApi,
-            },
-            { deferContent: this.accessor.shouldDeferContent?.(this) ?? false }
-        );
+        try {
+            this.view.init(
+                {
+                    ...params,
+                    api: this.api,
+                    containerApi: this.containerApi,
+                },
+                { deferContent: this.accessor.shouldDeferContent(this) }
+            );
+        } catch (err) {
+            this.accessor.discardPanel(this);
+            throw err;
+        }
     }
 
     createContent(): void {
@@ -271,6 +291,9 @@ export class DockviewPanel
         const didChange = renderer !== this.renderer;
 
         if (didChange) {
+            if (renderer === 'lazy') {
+                this.accessor.reportLazyRenderer();
+            }
             this._renderer = renderer;
             this.api._onDidRendererChange.fire({
                 renderer: renderer,
@@ -321,25 +344,11 @@ export class DockviewPanel
         // state.tabComponent;
     }
 
-    public updateParentGroup(
-        group: DockviewGroupPanel,
-        options?: { skipSetActive?: boolean }
-    ): void {
+    public updateParentGroup(group: DockviewGroupPanel): void {
         this._group = group;
         this.api.group = this._group;
-
-        const isPanelVisible = this._group.model.isPanelActive(this);
-        const isActive = this.group.api.isActive && isPanelVisible;
-
-        if (!options?.skipSetActive) {
-            if (this.api.isActive !== isActive) {
-                this.api._onDidActiveChange.fire({
-                    isActive: this.group.api.isActive && isPanelVisible,
-                });
-            }
-        }
-
-        // visibility is reported by `runEvents`, once the group has the panel
+        // active and visible state are reported by `runEvents`, once the
+        // group has the panel
     }
 
     /**

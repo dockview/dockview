@@ -1,5 +1,7 @@
 import { fireEvent } from '@testing-library/dom';
+import { Paneview } from '../../paneview/paneview';
 import { PaneviewComponent } from '../../paneview/paneviewComponent';
+import { Orientation, type SashSettings } from '../../splitview/splitview';
 import type { IPanePart } from '../../paneview/paneviewPanel';
 
 class Body implements IPanePart {
@@ -111,5 +113,17 @@ describe('paneview sash double-click', () => {
         paneview.updateOptions({ disableSashDoubleClick: false });
         fireEvent.dblClick(sashes()[0]);
         expect(heights()).toEqual([289, 22, 289]);
+    });
+
+    test('the shared sash settings are read, not written', () => {
+        const settings: SashSettings = { disableSashDoubleClick: false };
+        const paneview = new Paneview(
+            document.createElement('div'),
+            { orientation: Orientation.VERTICAL },
+            settings
+        );
+
+        expect(settings).toEqual({ disableSashDoubleClick: false });
+        paneview.dispose();
     });
 });

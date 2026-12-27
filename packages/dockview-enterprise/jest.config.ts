@@ -36,6 +36,7 @@ const config: Config = {
     },
     modulePathIgnorePatterns: [
         '<rootDir>/packages/dockview-enterprise/src/__tests__/registerModules.ts',
+        '<rootDir>/packages/dockview-enterprise/src/__tests__/__test_utils__',
     ],
     coverageDirectory: '<rootDir>/packages/dockview-enterprise/coverage/',
     // testResultsProcessor inherited from root config

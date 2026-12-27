@@ -13,6 +13,7 @@ import {
     removeClasses,
     toggleClass,
     watchElementResize,
+    isNestedControl,
 } from '../../../dom';
 import { addDisposableListener, Emitter, Event } from '../../../events';
 import {
@@ -89,16 +90,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private selectedIndex = -1;
     private _showTabsOverflowControl = false;
     /**
-     * Predicate that keeps a panel's tab out of the overflow dropdown
-     * regardless of visibility, on top of pinned tabs, which never overflow.
-     * Defaults to a no-op. Must stay a pure lookup (no DOM reads) because it
-     * runs inside the overflow filter, which the `OverflowObserver` re-fires on
-     * every resize.
-     */
-    private _overflowExclude: (panelId: string) => boolean = () => false;
-    /**
      * Predicate that forces a panel's tab into the overflow dropdown regardless
-     * of horizontal fit, the complement of {@link _overflowExclude}. Wired by
+     * of horizontal fit; pinned tabs, which never overflow, win. Wired by
      * the MultiRowTabs module: in wrap mode tabs never clip horizontally (they
      * wrap), so the `OverflowObserver` detects nothing; this routes the surplus
      * rows beyond `overflow.maxRows` into the dropdown. Defaults to a no-op so
@@ -167,30 +160,19 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         tabs: string[];
         tabGroups: string[];
         /**
-         * Overflow-excluded (pinned) tabs that have themselves clipped out of
-         * the strip. Rendered in a dedicated "Pinned" section at the top of the
-         * dropdown so an overflowing pinned block stays reachable. Empty unless
-         * the {@link _overflowExclude} predicate is wired (PinnedTabs module).
+         * Pinned tabs that have themselves clipped out of the strip. Rendered
+         * in a dedicated "Pinned" section at the top of the dropdown so an
+         * overflowing pinned block stays reachable. Empty unless pinning is on
+         * (PinnedTabs module).
          */
         pinnedTabs: string[];
         reset: boolean;
     }>();
     readonly onOverflowTabsChange = this._onOverflowTabsChange.event;
 
-    /**
-     * Register a predicate excluding panels from the overflow dropdown (pinned
-     * tabs). Re-evaluates the dropdown immediately if overflow is being
-     * observed. Passing `() => false` restores default behaviour.
-     */
-    setOverflowExclude(fn: (panelId: string) => boolean): void {
-        this._overflowExclude = fn;
-        this.refreshOverflow();
-    }
-
-    /** Whether a tab stays out of the overflow dropdown: it is pinned, or
-     *  {@link setOverflowExclude} excludes it. */
+    /** Whether a tab stays out of the overflow dropdown: it is pinned. */
     private _isExcludedFromOverflow(tab: Tab): boolean {
-        return !!tab.panel.api?.isPinned || this._overflowExclude(tab.panel.id);
+        return !!tab.panel.api?.isPinned;
     }
 
     /**
@@ -771,8 +753,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         if (event.defaultPrevented) {
             return;
         }
-        // Only handle when a tab element itself is focused; never hijack keys
-        // typed inside a custom tab renderer's own controls (inputs etc.).
+        // Only a key pressed on a tab element itself, never one typed in a
+        // control inside a custom tab renderer.
         const index = this._tabs.findIndex(
             (tab) => tab.value.element === event.target
         );
@@ -804,8 +786,13 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 break;
             case 'Enter':
             case ' ':
-                // Manual activation of the focused tab.
-                event.preventDefault();
+                // Manual activation of the focused tab. Only Space is
+                // default-prevented (it would scroll the page): Enter has no
+                // default on a tab, and leaving it unprevented lets an open
+                // popover, such as this tab's context menu, close on it.
+                if (event.key === ' ') {
+                    event.preventDefault();
+                }
                 this.accessor.withOrigin('user', () =>
                     this._tabs[index].value.panel.api.setActive()
                 );
@@ -1120,6 +1107,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                     return;
                 }
                 if (this.group.api.location.type !== 'edge') {
+                    return;
+                }
+                // A control inside the tab handles its own click.
+                if (isNestedControl(event.target, tab.element)) {
                     return;
                 }
                 if (this.group.activePanel === panel) {

@@ -1,0 +1,124 @@
+---
+title: What's new in v9
+sidebar_position: 1
+description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, new themes, popout window control, and layouts that keep hidden, maximised and floating groups as they were."
+---
+
+Dockview 9.0 adds ways to control when panel content exists, how tabs close
+and how sashes behave, along with new themes and more control over popout
+windows. It also removes the tab group and pinned tab API that 8.x deprecated,
+and fixes how hidden, maximised, floating and popout groups are moved, saved
+and restored.
+
+For the upgrade steps, see
+[Migrating to v9](/docs/releases/migrating/migrating-to-v9).
+
+## Highlights
+
+### Lazy rendering <EnterpriseBadge variant="inline" /> {#lazy-rendering}
+
+The `'lazy'` renderer creates a panel's content the first time the panel is
+shown, and `lazyRendering` limits how much hidden content is kept:
+`maxCached` caps the number of hidden panels that keep their content, and
+`releaseAfterMs` releases a panel's content once it has been hidden that long.
+See
+[Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
+
+### Deferring and releasing content
+
+`deferContent` lets you choose which panels create their content only when
+asked, and `panel.api.createContent()` and `releaseContent()` create and
+release it at any time while the panel stays open. See
+[Deferring and releasing content](/docs/core/panels/rendering#deferring-and-releasing-content).
+
+### Window visibility
+
+`panel.api.isWindowVisible` and `onDidWindowVisibilityChange` say whether the
+window a panel is in is minimised or in a background tab, for the main window
+and each popout window. Use them to pause work nobody can see. See
+[Window visibility](/docs/core/panels/rendering#window-visibility).
+
+### Closing tabs with keys and middle-click
+
+`tabCloseGestures` sets which keys close the focused tab and whether
+middle-click closes a tab. Middle-click now works for every tab in every
+framework, and neither gesture closes a tab in a locked layout or group.
+See [Closing tabs with keys and middle-click](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+
+### Sash double-click and cancel
+
+Double-click a sash to even out the groups beside it, or Shift+double-click to
+even out its whole row or column. Press Escape during a drag to put the sizes
+back. Drags lay out once per animation frame, and only the groups whose size
+changed. Set `disableSashDoubleClick` to turn double-click off. See
+[Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash)
+and [Cancelling a sash drag](/docs/core/sizing#cancelling-a-sash-drag).
+
+### Sizing
+
+`setSize`, sized adds and moves take their space from the neighbouring groups
+instead of the end of the row, and a size set before the dock has its first
+layout is kept. Under a theme with gaps, `setSize` and minimum sizes are exact.
+
+Two new options choose where space goes. `removeSizing: 'adjacent'` gives the
+space a removed group leaves to its neighbour instead of sharing it out, and
+`visibilityDistribution: 'proportional'` shares the space a hidden or shown
+group frees or takes across the whole row or column. See
+[Sizing groups after a removal](/docs/core/sizing#sizing-groups-after-a-removal)
+and [Hiding and showing groups](/docs/core/sizing#hiding-and-showing-groups).
+
+### New themes
+
+`themeBase`, `themeSlate`, `themeSlateDark`, `themeGraphite`,
+`themeGraphiteDark` and `themeDarkRounded` join the built-in themes. Every
+theme is now a set of `--dv-*` variables. `themeBase` derives the rest from
+five base tokens (background, foreground, accent, spacing and border radius),
+so a custom theme built on it can set just those five. See
+[Theming](/docs/core/theming).
+
+### Opening popout windows yourself
+
+`popoutWindowFactory` lets you supply the window a popout group opens in, for
+example from Electron. `popoutWindowFeatures` adds `window.open` features to
+every popout window, and `extraWindowFeatures` on `addPopoutGroup` adds them
+to one. See
+[Opening the window yourself](/docs/core/groups/popoutGroups#opening-the-window-yourself).
+
+### Pinned tab position for auto-hide edge groups <EnterpriseBadge variant="inline" /> {#pinned-tab-position-for-auto-hide-edge-groups}
+
+Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide
+group's tabs on its own edge. An auto-hide edge group added before `fromJSON`
+takes its auto-hide setting from the saved layout. The title bar no longer has
+a Close button, so a panel closes from its tab. See
+[Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position).
+
+### Hidden, maximised, floating and popout groups
+
+- Groups in a floating window can be hidden one at a time, and a hidden group
+  stays hidden when it moves between the grid, floating and popout windows.
+- A maximise keeps the layout behind it, through saves, restores, undo and
+  redo, and a restored layout keeps its maximised group, also when a popout
+  window is blocked.
+- Every edge group's header position is saved and restored with the layout.
+- A panel reports `isVisible` `false` until it is shown, including in
+  collapsed edge groups, behind a maximise and in popout windows that haven't
+  reopened yet.
+- Your own `preventDefault()` stops dockview's handling of clicks, keys,
+  context menus and long-presses.
+
+## Tab groups and pinned tabs
+
+v9 removes the tab group and pinned tab API that 8.x deprecated:
+
+- `api.getTabGroups` always lists tab groups in the order they appear in the
+  tab strip, empty ones last. Its `order` option is removed.
+- Tab group membership changes through the `api` methods; `ITabGroup.addPanel`
+  and `removePanel` are removed.
+- <EnterpriseBadge variant="inline" /> `panel.isPinned` agrees with `panel.api.isPinned`: both read `false` while
+  pinning is off.
+
+## Breaking changes
+
+v9 changes some API and defaults.
+[Migrating to v9](/docs/releases/migrating/migrating-to-v9) lists each change
+and what to do about it.

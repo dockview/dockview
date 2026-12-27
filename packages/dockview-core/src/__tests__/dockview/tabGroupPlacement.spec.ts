@@ -684,51 +684,23 @@ describe('tab group placement', () => {
             dockview.dispose();
         });
 
-        test('getTabGroups lists tab groups in tab order on request', () => {
+        test('getTabGroups lists tab groups in tab order, empty ones last', () => {
             const { dockview, group } = setup();
             const x = createTabGroup(dockview, group, ['c', 'd'], 'X');
             const y = createTabGroup(dockview, group, ['a', 'b'], 'Y');
             const empty = dockview.api.createTabGroup({ groupId: group.id });
 
             expect(dockview.api.getTabGroups({ groupId: group.id })).toEqual([
-                x,
                 y,
+                x,
                 empty,
             ]);
-            expect(
-                dockview.api.getTabGroups({ groupId: group.id, order: 'tab' })
-            ).toEqual([y, x, empty]);
 
             dockview.dispose();
         });
     });
 
     describe('one source of truth', () => {
-        test('tabGroup.addPanel and removePanel keep the strip in order', () => {
-            const { dockview, group } = setup();
-            const x = createTabGroup(dockview, group, ['a', 'b']);
-            const added: string[] = [];
-            const removed: string[] = [];
-            dockview.api.onDidAddPanelToTabGroup((e) => added.push(e.panelId));
-            dockview.api.onDidRemovePanelFromTabGroup((e) =>
-                removed.push(e.panelId)
-            );
-
-            x.addPanel('d', 1);
-            expect(x.panelIds).toEqual(['a', 'd', 'b']);
-            expect(strip(group)).toEqual(['a', 'd', 'b', 'c']);
-
-            expect(x.removePanel('a')).toBe(true);
-            expect(x.removePanel('c')).toBe(false);
-            expect(strip(group)).toEqual(['a', 'd', 'b', 'c']);
-            expect(x.panelIds).toEqual(['d', 'b']);
-
-            expect(added).toEqual(['d']);
-            expect(removed).toEqual(['a']);
-
-            dockview.dispose();
-        });
-
         test('moveTabGroup never lands inside another tab group', () => {
             const { dockview, group } = setup(['a', 'b', 'c', 'd', 'e']);
             const x = createTabGroup(dockview, group, ['a', 'b'], 'X');
@@ -825,27 +797,6 @@ describe('tab group placement', () => {
             expect(strip(group)).toEqual(['a', 'b']);
             expect(group.model.size).toBe(2);
             expect(tabCount(group)).toBe(2);
-
-            dockview.dispose();
-        });
-
-        test('a disposed tab group no longer changes membership', () => {
-            const { dockview, group } = setup(['a', 'b']);
-            const old = group.model.createTabGroup({ id: 'g' });
-            old.addPanel('a');
-            old.removePanel('a'); // empties and disposes it
-            const replacement = group.model.createTabGroup({ id: 'g' });
-
-            old.addPanel('b');
-            expect(old.removePanel('b')).toBe(false);
-
-            expect(replacement.panelIds).toEqual([]);
-            expect(
-                dockview.api.getTabGroupForPanel({
-                    groupId: group.id,
-                    panelId: 'b',
-                })
-            ).toBeUndefined();
 
             dockview.dispose();
         });

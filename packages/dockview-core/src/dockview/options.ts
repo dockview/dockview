@@ -235,8 +235,9 @@ export interface FloatingGroupDragContext {
     /** Size of the container the floating group is dragged within. */
     readonly container: { width: number; height: number };
     /**
-     * Bounds of the other floating groups (relative to the same container),
-     * snapshotted at drag start.
+     * Bounds of the other floating groups on screen (relative to the same
+     * container), snapshotted at drag start. A floating window whose groups
+     * are all hidden is left out.
      */
     readonly others: readonly Box[];
     /** Modifier-key state from this frame's pointer event. */
@@ -410,6 +411,15 @@ export interface DockviewOptions {
     disableSashDoubleClick?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
+    /**
+     * Stops panels being floated: shift-drag, the tab menu's `'float'` item,
+     * `api.addFloatingGroup` (which warns and does nothing), `addPanel` with
+     * `floating` (which warns and adds the panel as if `floating` were not
+     * given) and keyboard move.
+     * Floating groups that already exist, including ones restored by
+     * `fromJSON` and a popped-out group returning to where it floated, can
+     * still be moved and resized.
+     */
     disableFloatingGroups?: boolean;
     floatingGroupBounds?:
         | 'boundedWithinViewport'
@@ -424,9 +434,9 @@ export interface DockviewOptions {
      * unchanged. Use it for snapping, alignment, or custom bounds. Move only:
      * resizing a floating group is unaffected.
      *
-     * `context.others` holds the bounds of the other floating groups (relative
-     * to the same container), snapshotted at drag start, so the callback can
-     * align the dragged group against its siblings.
+     * `context.others` holds the bounds of the other floating groups on
+     * screen (relative to the same container), snapshotted at drag start, so
+     * the callback can align the dragged group against its siblings.
      */
     transformFloatingGroupDrag?: (
         context: FloatingGroupDragContext
@@ -484,6 +494,12 @@ export interface DockviewOptions {
      * `panel.api.createContent()` is called. Read each time a panel is added.
      */
     deferContent?: (panel: IDockviewPanel) => boolean;
+    /**
+     * When hidden `renderer: 'lazy'` panels release their content.
+     * A released panel's content is created again the next time it is shown.
+     * Needs dockview-enterprise.
+     */
+    lazyRendering?: LazyRenderingOptions;
     defaultHeaderPosition?: DockviewHeaderPosition;
     debug?: boolean;
     // #start dnd
@@ -597,7 +613,7 @@ export interface DockviewOptions {
      * - `'maximize'`: maximize the group (renders as *Restore* and disables
      *   for non-grid panels, tracking the group's live maximized state)
      * - `'float'`: move the panel into a floating window (disabled when
-     *   already floating)
+     *   already floating; left out while `disableFloatingGroups` is set)
      * - `'popout'`: move the panel into a new browser window (disabled when
      *   already popped out)
      * - `'pin'`: toggle the panel's pinned state (PinnedTabs module)
@@ -749,7 +765,7 @@ export interface DockviewOptions {
      */
     dockToEdgeGroups?: EdgeGroupSet;
     /**
-     * Peek interaction tuning for `autoHideEdgeGroups` (global, not per-edge).
+     * Peek and pinned settings for `autoHideEdgeGroups` (global, not per-edge).
      */
     edgeGroupPeek?: EdgeGroupPeekOptions;
     /**
@@ -816,6 +832,22 @@ export interface PinnedTabsOptions {
     contextMenuItem?: boolean;
 }
 
+export interface LazyRenderingOptions {
+    /**
+     * Keep the content of at most this many hidden panels, releasing the one
+     * hidden longest ago first. Applied again straight away when changed with
+     * `updateOptions`.
+     */
+    maxCached?: number;
+    /**
+     * Release a hidden panel's content once it has been hidden this long, in
+     * milliseconds. A change applies to panels hidden after it. A value over
+     * 2147483647 (about 24.8 days), the longest timer browsers allow, never
+     * releases.
+     */
+    releaseAfterMs?: number;
+}
+
 export interface LayoutHistoryOptions {
     /** Record mutations. Default `false` (module is registered but inert). */
     enabled?: boolean;
@@ -835,10 +867,24 @@ export interface LayoutHistoryOptions {
     coalesceMs?: number;
 }
 
+/**
+ * Where a pinned auto-hide edge group puts its tabs.
+ * - `'bottom'`: below the content.
+ * - `'edge'`: on the group's own edge, where the collapsed strip was. Left and
+ *   right groups keep a vertical rail, a top group keeps its tabs above the
+ *   title bar, and a bottom group is the same as `'bottom'`.
+ */
+export type EdgeGroupPinnedTabPosition = 'bottom' | 'edge';
+
 export interface EdgeGroupPeekOptions {
     /** Slide the peek overlay in. Default true; ignored when the OS requests
      *  reduced motion. */
     animate?: boolean;
+    /**
+     * Where a pinned auto-hide edge group puts its tabs. Default `'bottom'`.
+     * A group's own `pinnedTabPosition` overrides it.
+     */
+    pinnedTabPosition?: EdgeGroupPinnedTabPosition;
 }
 
 /**
@@ -922,6 +968,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         nonce: undefined,
         defaultRenderer: undefined,
         deferContent: undefined,
+        lazyRendering: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,
         locked: undefined,

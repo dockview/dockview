@@ -10,6 +10,7 @@ import {
 import {
     DockviewHeaderDirection,
     DockviewHeaderPosition,
+    EdgeGroupPinnedTabPosition,
 } from '../dockview/options';
 import { Emitter, Event } from '../events';
 import {
@@ -128,6 +129,18 @@ export interface DockviewGroupPanelApi extends GridviewPanelApi {
      * edge. Always returns false for non-edge groups.
      */
     isAutoHide(): boolean;
+    /**
+     * Where this edge group puts its tabs while pinned as an auto-hide tool
+     * window, overriding `edgeGroupPeek.pinnedTabPosition`. Pass `undefined`
+     * to inherit it. No-op for non-edge groups.
+     */
+    setPinnedTabPosition(value: EdgeGroupPinnedTabPosition | undefined): void;
+    /**
+     * Where this edge group puts its tabs while pinned: its own setting, else
+     * `edgeGroupPeek.pinnedTabPosition`, else `'bottom'`. Non-edge groups have
+     * no setting of their own and return the option's value.
+     */
+    getPinnedTabPosition(): EdgeGroupPinnedTabPosition;
 }
 
 export interface DockviewGroupPanelLocationChangeEvent {
@@ -221,10 +234,10 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             this._onDidPeekChange,
             this._onDidHeaderDirectionChange,
             this._onDidVisibilityChange.event((event) => {
-                if (event.isVisible && this._pendingSize) {
-                    const pendingSize = this._pendingSize;
-                    this._pendingSize = undefined;
-                    super.setSize(pendingSize);
+                // a group behind a maximise was sized by the layout all
+                // along, so its request was applied, not held
+                if (event.isVisible && !this.isBehindMaximizedGroup) {
+                    this.applyHeldSize();
                 }
             }),
             this.onDidDimensionsChange((event) => {
@@ -236,16 +249,41 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
                     height: event.height,
                 };
 
-                // A resize the layout reports while the group is visible,
-                // other than the one our own setSize call produces, makes the
-                // pending request stale: a sash drag, a window resize or a
-                // setSize on another group has moved this group since. A
-                // layout pass that reports the same size again is not a
-                // resize, so a request the layout clamped stays pending.
-                if (moved && this.isVisible && !this._isApplyingSize) {
+                // A resize the layout reports while the group is shown in
+                // it, other than the one our own setSize call produces,
+                // makes the pending request stale: a sash drag, a window
+                // resize or a setSize on another group has moved this group
+                // since. A group behind a maximise reports such resizes when
+                // the maximise ends. A layout pass that reports the same size
+                // again is not a resize, so a request the layout clamped
+                // stays pending.
+                if (
+                    moved &&
+                    (this.isVisible || this.isBehindMaximizedGroup) &&
+                    !this._isApplyingSize
+                ) {
                     this._pendingSize = undefined;
                 }
             })
+        );
+    }
+
+    /**
+     * Applies a size held while the group had no room in the layout. Called
+     * when it is shown, and when the layout gives it room behind a maximise.
+     */
+    applyHeldSize(): void {
+        const pendingSize = this._pendingSize;
+        if (pendingSize) {
+            this._pendingSize = undefined;
+            super.setSize(pendingSize);
+        }
+    }
+
+    private get isBehindMaximizedGroup(): boolean {
+        return (
+            this._group !== undefined &&
+            this.accessor.isBehindMaximizedGroup(this._group)
         );
     }
 
@@ -393,6 +431,20 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             return false;
         }
         return this.accessor.isEdgeGroupAutoHide(this._group);
+    }
+
+    setPinnedTabPosition(value: EdgeGroupPinnedTabPosition | undefined): void {
+        if (!this._group) {
+            return;
+        }
+        this.accessor.setEdgeGroupPinnedTabPosition(this._group, value);
+    }
+
+    getPinnedTabPosition(): EdgeGroupPinnedTabPosition {
+        if (!this._group) {
+            return 'bottom';
+        }
+        return this.accessor.getEdgeGroupPinnedTabPosition(this._group);
     }
 
     initialize(group: DockviewGroupPanel): void {

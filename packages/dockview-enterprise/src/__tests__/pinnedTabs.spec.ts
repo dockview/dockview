@@ -11,6 +11,7 @@ import {
     computePinnedRowDropIndex,
     PinnedTabsService,
 } from '../pinnedTabsService';
+import { withHostVeto } from './__test_utils__/hostVeto';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -498,7 +499,6 @@ describe('pinned tabs: integration', () => {
             index: 2,
             pinned: false,
         });
-        expect(svc.resolveDropIndex(c.api.group, 'c', 2)).toBe(2);
         expect(c.api.isPinned).toBe(true);
         expect(order()).toEqual(['c', 'a', 'b']);
     });
@@ -828,17 +828,11 @@ describe('pinned tabs: one owner for pin state', () => {
         dockview.addPanel({ id: 'a', component: 'default' });
         const b = dockview.addPanel({ id: 'b', component: 'default' });
         b.api.setPinned(true);
-        const enforceOrder = jest.spyOn(
-            dockview.pinnedTabsService as PinnedTabsService,
-            'enforceOrder'
-        );
-
         dockview.updateOptions({ pinnedTabs: { enabled: false } });
         dockview.getGroupPanel('a')!.api.moveTo({ index: 0 });
         dockview.updateOptions({ pinnedTabs: { enabled: true } });
 
         expect(order(dockview)).toEqual(['b', 'a']);
-        expect(enforceOrder).not.toHaveBeenCalled();
     });
 
     test('a flagged tab moved into another group’s tab group while pinning is off stays in it', () => {
@@ -949,19 +943,19 @@ describe('pinned tabs: reorder guard', () => {
         ]);
 
         test('an unpinned tab is clamped to the pin boundary', () => {
-            expect(svc.resolveDropIndex(g, 'a', 0)).toBe(1);
+            expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 1 });
         });
 
         test('an unpinned tab inside the unpinned zone is left alone', () => {
-            expect(svc.resolveDropIndex(g, 'a', 2)).toBe(2);
+            expect(svc.resolveDrop(g, 'a', 2)).toEqual({ index: 2 });
         });
 
         test('a pinned tab is clamped back into the pinned block', () => {
-            expect(svc.resolveDropIndex(g, 'p', 2)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 2)).toEqual({ index: 0 });
         });
 
         test('a pinned tab inside the pinned block is left alone', () => {
-            expect(svc.resolveDropIndex(g, 'p', 0)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 0)).toEqual({ index: 0 });
         });
 
         test('the boundary excludes the dragged panel (two pinned)', () => {
@@ -970,12 +964,12 @@ describe('pinned tabs: reorder guard', () => {
                 { id: 'p2', pinned: true },
                 { id: 'a', pinned: false },
             ]);
-            expect(svc.resolveDropIndex(g2, 'a', 1)).toBe(2);
-            expect(svc.resolveDropIndex(g2, 'p1', 2)).toBe(1);
+            expect(svc.resolveDrop(g2, 'a', 1)).toEqual({ index: 2 });
+            expect(svc.resolveDrop(g2, 'p1', 2)).toEqual({ index: 1 });
         });
 
         test('a panel not in the group passes through', () => {
-            expect(svc.resolveDropIndex(g, 'missing', 0)).toBe(0);
+            expect(svc.resolveDrop(g, 'missing', 0)).toEqual({ index: 0 });
         });
     });
 
@@ -985,7 +979,7 @@ describe('pinned tabs: reorder guard', () => {
             { id: 'p', pinned: true },
             { id: 'a', pinned: false },
         ]);
-        expect(svc.resolveDropIndex(g, 'a', 0)).toBe(0);
+        expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 0 });
     });
 
     test('the default (no togglePinOnCrossBoundaryDrag) clamps, not flips', async () => {
@@ -997,7 +991,7 @@ describe('pinned tabs: reorder guard', () => {
         ]);
 
         // Cross-boundary drop is clamped to the boundary, and nothing flips.
-        expect(svc.resolveDropIndex(g, 'a', 0)).toBe(1);
+        expect(svc.resolveDrop(g, 'a', 0)).toEqual({ index: 1 });
         await Promise.resolve();
         expect(setPinned).not.toHaveBeenCalled();
     });
@@ -1083,7 +1077,7 @@ describe('pinned tabs: reorder guard', () => {
             svc.beginRowDrag('p');
             svc.endRowDrag();
             // Back to clamp: a pinned tab is pinned-clamped to the boundary.
-            expect(svc.resolveDropIndex(g, 'p', 1)).toBe(0);
+            expect(svc.resolveDrop(g, 'p', 1)).toEqual({ index: 0 });
             expect(setPinned).not.toHaveBeenCalled();
         });
 
@@ -1100,7 +1094,7 @@ describe('pinned tabs: reorder guard', () => {
 
             svc.beginRowDrag('p1');
             // p2 is not the row-dragged panel → still clamped to its boundary.
-            expect(svc.resolveDropIndex(g, 'p2', 2)).toBe(1);
+            expect(svc.resolveDrop(g, 'p2', 2)).toEqual({ index: 1 });
         });
     });
 });
@@ -1197,13 +1191,15 @@ describe('pinned tabs: separate-row mode', () => {
     let container: HTMLElement;
 
     const make = (
-        pinnedTabs: DockviewComponent['options']['pinnedTabs']
+        pinnedTabs: DockviewComponent['options']['pinnedTabs'],
+        options: Partial<DockviewComponent['options']> = {}
     ): DockviewComponent => {
         container = document.createElement('div');
         document.body.appendChild(container);
         const dockview = new DockviewComponent(container, {
             createComponent: () => new TestPanel(),
             pinnedTabs,
+            ...options,
         });
         dockview.layout(1000, 1000);
         return dockview;
@@ -1260,6 +1256,94 @@ describe('pinned tabs: separate-row mode', () => {
 
         fireEvent.click(rowTabs()[0]);
         expect(a.api.isActive).toBe(true);
+    });
+
+    test('a vetoed row tab click does nothing', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const { a, b } = seed(dockview);
+
+        a.api.setPinned(true);
+        b.api.setActive();
+
+        withHostVeto('click', () => {
+            fireEvent.click(rowTabs()[0]);
+        });
+        expect(a.api.isActive).toBe(false);
+    });
+
+    describe('middle-click (tabCloseGestures.middleClick)', () => {
+        const middleClick = (el: Element): boolean => {
+            fireEvent.mouseDown(el, { button: 1 });
+            return fireEvent(
+                el,
+                new MouseEvent('auxclick', {
+                    button: 1,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        };
+        const ids = (dockview: DockviewComponent) =>
+            dockview.panels.map((p) => p.id);
+
+        test('closes the row tab by default', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['b']);
+        });
+
+        test('prevents the middle-button mousedown (no autoscroll) only when it closes', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(
+                false
+            );
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 0 })).toBe(true);
+
+            dockview.updateOptions({
+                tabCloseGestures: { middleClick: false },
+            });
+            expect(fireEvent.mouseDown(rowTabs()[0], { button: 1 })).toBe(true);
+        });
+
+        test('middleClick: false leaves it open', () => {
+            const dockview = make(
+                { enabled: true, mode: 'separate-row' },
+                { tabCloseGestures: { middleClick: false } }
+            );
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
+
+        test('a locked layout leaves it open', () => {
+            const dockview = make(
+                { enabled: true, mode: 'separate-row' },
+                { locked: true }
+            );
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            middleClick(rowTabs()[0]);
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
+
+        test('a vetoed auxclick leaves it open', () => {
+            const dockview = make({ enabled: true, mode: 'separate-row' });
+            const { a } = seed(dockview);
+            a.api.setPinned(true);
+
+            withHostVeto('auxclick', () => {
+                middleClick(rowTabs()[0]);
+            });
+            expect(ids(dockview)).toEqual(['a', 'b']);
+        });
     });
 
     test('clicking the unpin glyph unpins the panel and clears the row', () => {

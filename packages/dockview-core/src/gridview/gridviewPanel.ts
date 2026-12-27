@@ -224,6 +224,9 @@ export abstract class GridviewPanel<
     }
 
     setVisible(isVisible: boolean): void {
+        if (this.api.isVisible === isVisible) {
+            return;
+        }
         this.api._onDidVisibilityChange.fire({ isVisible });
     }
 

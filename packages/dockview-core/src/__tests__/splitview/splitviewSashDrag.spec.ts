@@ -6,6 +6,7 @@ import {
     Orientation,
     Splitview,
 } from '../../splitview/splitview';
+import { mockAnimationFrames } from '../__test_utils__/animationFrames';
 
 class TestView implements IView {
     readonly element = document.createElement('div');
@@ -37,35 +38,10 @@ class TestView implements IView {
     }
 }
 
-/** Queues `requestAnimationFrame` callbacks until the test flushes them. */
-function mockAnimationFrames() {
-    let callbacks = new Map<number, FrameRequestCallback>();
-    let next = 1;
-    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-        const id = next++;
-        callbacks.set(id, cb);
-        return id;
-    });
-    jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
-        callbacks.delete(id);
-    });
-    return {
-        flush: () => {
-            const run = callbacks;
-            callbacks = new Map();
-            for (const cb of run.values()) {
-                cb(performance.now());
-            }
-            return run.size;
-        },
-        pending: () => callbacks.size,
-    };
-}
-
 function horizontal(
     views: TestView[],
     viewSizes: number[],
-    options: { margin?: number } = {}
+    options: { margin?: number; proportionalLayout?: boolean } = {}
 ) {
     const container = document.createElement('div');
     const margin = options.margin ?? 0;
@@ -432,6 +408,39 @@ describe('a drag frame lays out only the views it resizes or moves', () => {
     });
 });
 
+describe('snapping a view hidden at the start of a drag', () => {
+    test('open and shut again, it keeps the size it had when hidden', () => {
+        const frames = mockAnimationFrames();
+        const views = [
+            new TestView(),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+        let ends = 0;
+        splitview.onDidSashEnd(() => ends++);
+
+        drag(sashes()[1], 200, 300);
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(true);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 40, clientY: 0 })
+        );
+        frames.flush();
+        release(40);
+
+        expect(splitview.isViewVisible(1)).toBe(false);
+        expect(sizes(splitview)).toEqual([40, 0, 560]);
+        expect(ends).toBe(1);
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+});
+
 describe('cancelling a sash drag', () => {
     function pressEscape() {
         const event = new KeyboardEvent('keydown', {
@@ -556,6 +565,150 @@ describe('cancelling a sash drag', () => {
         expect(splitview.getViewSize(1)).toBe(150);
     });
 
+    test.each(
+        cancels
+    )('%s keeps the size of a view the drag snapped open and shut again', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [
+            new TestView(),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        // without proportions, nothing rescales the kept size on cancel
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+
+        drag(sashes()[1], 200, 300);
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(true);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 0, clientY: 0 })
+        );
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(false);
+
+        cancel();
+
+        expect(sizes(splitview)).toEqual([200, 0, 400]);
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s keeps the size of a view snapped open and shut with no other change', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [
+            // at its minimum, so snapping B shut puts every size back
+            new TestView(200),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+
+        drag(sashes()[1], 200, 300);
+        frames.flush();
+        expect(splitview.isViewVisible(1)).toBe(true);
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 200, clientY: 0 })
+        );
+        frames.flush();
+        expect(sizes(splitview)).toEqual([200, 0, 400]);
+
+        cancel();
+
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s restores the kept size of a view shown, resized and hidden mid-drag', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [
+            new TestView(),
+            new TestView(100, Number.POSITIVE_INFINITY, undefined, true),
+            new TestView(),
+        ];
+        const { splitview, sashes } = horizontal(views, [200, 150, 250], {
+            proportionalLayout: false,
+        });
+        splitview.setViewVisible(1, false);
+
+        drag(sashes()[0], 200, 190);
+        frames.flush();
+        splitview.setViewVisible(1, true);
+        splitview.resizeView(1, 120);
+        splitview.setViewVisible(1, false);
+
+        cancel();
+
+        expect(sizes(splitview)).toEqual([200, 0, 400]);
+        splitview.setViewVisible(1, true);
+        expect(splitview.getViewSize(1)).toBe(150);
+    });
+
+    test.each(
+        cancels
+    )('%s leaves a size held for when the views fit', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(50), new TestView(50), new TestView(50)];
+        const container = document.createElement('div');
+        const splitview = new Splitview(container, {
+            orientation: Orientation.HORIZONTAL,
+            proportionalLayout: true,
+            descriptor: {
+                size: 120,
+                views: views.map((view) => ({ view, size: 40 })),
+            },
+        });
+        splitview.layout(120, 100);
+        // too small for three views: the size is held
+        splitview.resizeView(0, 400);
+        // two views fit, but nothing has laid out since
+        splitview.setViewVisible(2, false);
+        expect(sizes(splitview)).toEqual([50, 70, 0]);
+
+        drag(sashesOf(container)[0], 50, 56);
+        frames.flush();
+        cancel();
+
+        expect(sizes(splitview)).toEqual([50, 70, 0]);
+        // the next layout applies the held size
+        splitview.layout(600, 100);
+        expect(splitview.getViewSize(0)).toBe(400);
+    });
+
+    test.each(
+        cancels
+    )('%s restores the start sizes after a mid-drag resize of a view', (_, cancel) => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200, 200]);
+
+        drag(sashes()[0], 200, 260);
+        frames.flush();
+        // saves the mid-drag sizes as the proportions
+        splitview.resizeView(2, 100);
+        expect(sizes(splitview)).not.toEqual([200, 200, 200]);
+
+        cancel();
+
+        expect(sizes(splitview)).toEqual([200, 200, 200]);
+        expect(views.map((v) => v.size)).toEqual([200, 200, 200]);
+
+        // and the start proportions, for the layouts that follow
+        splitview.layout(900, 100);
+        expect(sizes(splitview)).toEqual([300, 300, 300]);
+    });
+
     function withPointerId<T extends Event>(event: T, pointerId: number): T {
         Object.defineProperty(event, 'pointerId', { value: pointerId });
         return event;
@@ -577,7 +730,10 @@ describe('cancelling a sash drag', () => {
         );
         fireEvent(
             document,
-            new MouseEvent('pointermove', { clientX: 260, clientY: 0 })
+            withPointerId(
+                new MouseEvent('pointermove', { clientX: 260, clientY: 0 }),
+                1
+            )
         );
         frames.flush();
 
@@ -588,7 +744,10 @@ describe('cancelling a sash drag', () => {
         // the drag goes on, and its own pointer can still cancel it
         fireEvent(
             document,
-            new MouseEvent('pointermove', { clientX: 280, clientY: 0 })
+            withPointerId(
+                new MouseEvent('pointermove', { clientX: 280, clientY: 0 }),
+                1
+            )
         );
         frames.flush();
         expect(sizes(splitview)).toEqual([280, 120]);
@@ -596,6 +755,58 @@ describe('cancelling a sash drag', () => {
         fireEvent(document, withPointerId(new MouseEvent('pointercancel'), 1));
         expect(sizes(splitview)).toEqual([200, 200]);
         expect(ends).toBe(0);
+    });
+
+    test("another pointer's moves and release leave the drag alone", () => {
+        const frames = mockAnimationFrames();
+        const views = [new TestView(), new TestView()];
+        const { splitview, sashes } = horizontal(views, [200, 200]);
+        let ends = 0;
+        splitview.onDidSashEnd(() => ends++);
+
+        fireEvent(
+            sashes()[0],
+            withPointerId(
+                new MouseEvent('pointerdown', { clientX: 200, clientY: 0 }),
+                1
+            )
+        );
+        fireEvent(
+            document,
+            withPointerId(
+                new MouseEvent('pointermove', { clientX: 260, clientY: 0 }),
+                1
+            )
+        );
+        frames.flush();
+
+        fireEvent(
+            document,
+            withPointerId(
+                new MouseEvent('pointermove', { clientX: 300, clientY: 0 }),
+                2
+            )
+        );
+        frames.flush();
+        fireEvent(
+            document,
+            withPointerId(
+                new MouseEvent('pointerup', { clientX: 300, clientY: 0 }),
+                2
+            )
+        );
+        expect(sizes(splitview)).toEqual([260, 140]);
+        expect(ends).toBe(0);
+
+        fireEvent(
+            document,
+            withPointerId(
+                new MouseEvent('pointerup', { clientX: 260, clientY: 0 }),
+                1
+            )
+        );
+        expect(sizes(splitview)).toEqual([260, 140]);
+        expect(ends).toBe(1);
     });
 
     test('Escape after the splitview was resized mid-drag still fills it', () => {
@@ -609,9 +820,9 @@ describe('cancelling a sash drag', () => {
 
         pressEscape();
 
-        const restored = sizes(splitview);
-        expect(restored.reduce((a, b) => a + b, 0)).toBe(900);
-        expect(views.map((v) => v.size)).toEqual(restored);
+        // the start proportions, at the new size
+        expect(sizes(splitview)).toEqual([300, 300, 300]);
+        expect(views.map((v) => v.size)).toEqual([300, 300, 300]);
     });
 
     test('Escape is consumed by the drag and goes no further', () => {
@@ -667,19 +878,29 @@ describe('cancelling a sash drag', () => {
     });
 
     test('a cancelled drag is not the first tap of a double tap', () => {
-        mockAnimationFrames();
+        const frames = mockAnimationFrames();
         const views = [new TestView(), new TestView()];
         const { splitview, sashes } = horizontal(views, [100, 300]);
+        const touchDown = () => {
+            const down = new MouseEvent('pointerdown', {
+                clientX: 100,
+                clientY: 0,
+            });
+            Object.defineProperty(down, 'pointerType', { value: 'touch' });
+            fireEvent(sashes()[0], down);
+        };
 
-        drag(sashes()[0], 100, 160);
+        touchDown();
+        fireEvent(
+            document,
+            new MouseEvent('pointermove', { clientX: 160, clientY: 0 })
+        );
+        frames.flush();
         pressEscape();
         expect(sizes(splitview)).toEqual([100, 300]);
 
-        // the next press starts a drag rather than evening the views
-        fireEvent(
-            sashes()[0],
-            new MouseEvent('pointerdown', { clientX: 100, clientY: 0 })
-        );
+        // the next tap starts a drag rather than evening the views
+        touchDown();
         release(100);
         expect(sizes(splitview)).toEqual([100, 300]);
     });

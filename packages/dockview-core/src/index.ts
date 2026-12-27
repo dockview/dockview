@@ -148,6 +148,7 @@ export {
     type DragModifiers,
     type LayoutChangeEvent,
     type LayoutChangeReason,
+    type Size,
 } from './types';
 
 export { type DockviewPanelRenderer } from './overlay/overlayRenderContainer';
@@ -181,6 +182,7 @@ export {
     type RendererChangedEvent,
     type ContentChangeEvent,
     type WillReleaseContentEvent,
+    type WindowVisibilityEvent,
     type DockviewPanelApi,
     type DockviewPanelMoveParams,
 } from './api/dockviewPanelApi';
@@ -228,6 +230,7 @@ export {
     type IKeyboardNavigationService,
     type IAdvancedDnDHost,
     type IAdvancedDnDService,
+    type EdgeGroupTitleBar,
     type IAutoHideEdgeGroupHost,
     type IAutoHideEdgeGroupService,
     type IAutoEdgeGroupHost,
@@ -253,6 +256,7 @@ export {
     type IPinnedTabsHost,
     type IPinnedTabsService,
     type IContentLifecycleService,
+    type ILazyRenderingHost,
     type TabDropResolution,
     type IAdvancedOverflowHost,
     type IAdvancedOverflowService,
@@ -265,6 +269,7 @@ export { matchesBinding, type DockviewKeyBinding } from './keybinding';
 export {
     findRelativeZIndexParent,
     getActiveElement,
+    isNestedControl,
     prefersReducedMotion,
     resolveOpaqueBackground,
 } from './dom';
