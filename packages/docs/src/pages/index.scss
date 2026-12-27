@@ -177,10 +177,24 @@
     }
 }
 
+// Opacity as well, because Dockview makes some of its buttons visible again.
 .hero-desk-away {
     position: absolute;
     inset: 0;
     visibility: hidden;
+    opacity: 0;
+}
+
+.hero-desk-live {
+    height: 100%;
+}
+
+// Behind the picture in a narrow window. Keeps to about the narrowest size it
+// is shown at, so that the layout inside is not squashed.
+.hero-desk-parked {
+    right: auto;
+    width: 935px;
+    height: 700px;
 }
 
 .hero-desk-picture {

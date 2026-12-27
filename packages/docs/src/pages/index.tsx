@@ -1,6 +1,7 @@
 import React from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
+import ErrorBoundary from '@docusaurus/ErrorBoundary';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import ThemedImage from '@theme/ThemedImage';
 import CodeBlock from '@theme/CodeBlock';
@@ -383,11 +384,20 @@ function HeroDesks() {
     const [active, setActive] = React.useState(0);
     // Opened layouts stay in the page, so that they keep their changes.
     const [opened, setOpened] = React.useState([0]);
+    // Those that have been live, which stay behind the picture if the window
+    // becomes too narrow for them.
+    const [started, setStarted] = React.useState<number[]>([]);
     const select = (index: number) => {
         setActive(index);
         setOpened((from) => (from.includes(index) ? from : [...from, index]));
     };
     const { tabs, onKeyDown } = useTabKeys(DESKS.length, active, select);
+
+    React.useEffect(() => {
+        if (live) {
+            setStarted(opened);
+        }
+    }, [live, opened]);
 
     React.useEffect(() => {
         const wide = window.matchMedia(DESK_MIN_WIDTH);
@@ -441,17 +451,36 @@ function HeroDesks() {
                         id={`hero-desk-${id}`}
                         aria-labelledby={`hero-tab-${id}`}
                         className={i === active ? undefined : 'hero-desk-away'}
+                        inert={i !== active}
                     >
-                        {opened.includes(i) &&
-                            (live ? (
-                                <React.Suspense
-                                    fallback={<DeskPicture id={id} alt={alt} />}
+                        {started.includes(i) && (
+                            <div
+                                className={
+                                    live
+                                        ? 'hero-desk-live'
+                                        : 'hero-desk-away hero-desk-parked'
+                                }
+                                inert={!live}
+                            >
+                                <ErrorBoundary
+                                    fallback={() => (
+                                        <DeskPicture id={id} alt={alt} />
+                                    )}
                                 >
-                                    <Desk active={i === active} />
-                                </React.Suspense>
-                            ) : (
+                                    <React.Suspense
+                                        fallback={
+                                            <DeskPicture id={id} alt={alt} />
+                                        }
+                                    >
+                                        <Desk active={live && i === active} />
+                                    </React.Suspense>
+                                </ErrorBoundary>
+                            </div>
+                        )}
+                        {opened.includes(i) &&
+                            !(live && started.includes(i)) && (
                                 <DeskPicture id={id} alt={alt} />
-                            ))}
+                            )}
                     </div>
                 ))}
             </div>

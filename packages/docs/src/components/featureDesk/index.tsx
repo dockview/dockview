@@ -394,7 +394,7 @@ export default function FeatureDesk() {
                         checked={locked}
                         onChange={(event) => setLocked(event.target.checked)}
                     />
-                    Lock the layout
+                    Lock dividers and tab dragging
                 </label>
             </div>
             <DeskDock
