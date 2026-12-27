@@ -346,6 +346,12 @@ const DESKS = [
         Desk: React.lazy(() => import('../components/codeDesk')),
         alt: 'A code editor built with Dockview. Opens the demo.',
     },
+    {
+        id: 'feature',
+        label: 'Features',
+        Desk: React.lazy(() => import('../components/featureDesk')),
+        alt: 'A layout of empty panels in Dockview. Opens the demo.',
+    },
 ];
 
 // Too narrow for these layouts below this. Matches the media query on
@@ -454,7 +460,10 @@ function HeroDesks() {
                     <Link to="/docs/core/state/history">Undo</Link>, the{' '}
                     <Link to="/docs/core/dnd/dndCompass">drop compass</Link>,{' '}
                     <Link to="/docs/core/dnd/smartGuides">snapping</Link>,{' '}
-                    <Link to="/docs/core/panels/pinnedTabs">pinned tabs</Link>{' '}
+                    <Link to="/docs/core/panels/pinnedTabs">pinned tabs</Link>,{' '}
+                    <Link to="/docs/core/panels/multiRowTabs">
+                        rows of tabs
+                    </Link>{' '}
                     and{' '}
                     <Link to="/docs/core/groups/autoHideEdgeGroups">
                         auto-hide side panels

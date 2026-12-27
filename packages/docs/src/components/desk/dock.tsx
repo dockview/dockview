@@ -7,7 +7,7 @@ import {
     type GetTabContextMenuItemsParams,
     type IDockviewReactProps,
 } from 'dockview-react';
-import { GroupActions, type Layout } from './layouts';
+import { GroupActions, groupTabs, type Layout } from './layouts';
 import { createDeskTheme, DeskTab } from './theme';
 
 // dockview.dev docs license key. Replace with your own key in production.
@@ -16,9 +16,20 @@ LicenseManager.setLicenseKey(
 );
 
 /** Dockview puts "Pin tab" above these. */
-const getTabMenu = ({ panel, group }: GetTabContextMenuItemsParams) => {
+const getTabMenu = ({ panel, group, api }: GetTabContextMenuItemsParams) => {
     const inGrid = group.api.location.type === 'grid';
+    const at = { groupId: group.id, panelId: panel.id };
     return [
+        api.getTabGroupForPanel(at)
+            ? {
+                  label: 'Remove from tab group',
+                  action: () => api.removePanelFromTabGroup(at),
+              }
+            : {
+                  label: 'New tab group',
+                  action: () =>
+                      groupTabs(api, 'New group', 'orange', [panel.id]),
+              },
         ...(inGrid ? (['float', 'popout', 'maximize'] as const) : []),
         ...(panel.params?.closable ? (['separator', 'close'] as const) : []),
     ];
@@ -46,6 +57,8 @@ export function DeskDock(props: {
     name: string;
     components: IDockviewReactProps['components'];
     layouts: Layout[];
+    /** Changes to what the layouts have in common. */
+    options?: Partial<IDockviewReactProps>;
     onReady: (api: DockviewApi) => void;
 }) {
     const [theme] = React.useState(() => createDeskTheme(props.name));
@@ -54,6 +67,7 @@ export function DeskDock(props: {
             <DockviewReact
                 {...OPTIONS}
                 theme={theme}
+                {...props.options}
                 components={props.components}
                 onReady={({ api }) => {
                     props.layouts[0].build(api);

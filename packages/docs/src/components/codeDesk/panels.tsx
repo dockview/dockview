@@ -1,22 +1,13 @@
 import React from 'react';
-import { useColorMode, usePrismTheme } from '@docusaurus/theme-common';
-import {
-    type AddPanelOptions,
-    type DockviewApi,
-    type IDockviewPanelProps,
-    themeAbyss,
-    themeAbyssSpaced,
-    themeCatppuccinMocha,
-    themeDracula,
-    themeGithubDark,
-    themeGithubLight,
-    themeLight,
-    themeLightSpaced,
-    themeNord,
-    themeSolarizedLight,
+import { usePrismTheme } from '@docusaurus/theme-common';
+import type {
+    AddPanelOptions,
+    DockviewApi,
+    IDockviewPanelProps,
 } from 'dockview-react';
 import { Highlight } from 'prism-react-renderer';
 import { inMiddle } from '../desk/layouts';
+import { useThemePicker } from '../desk/themePicker';
 import { App } from './app/App';
 import { FILES, LAYOUT_FILE } from './files';
 import { useCode } from './state';
@@ -122,44 +113,16 @@ export function FilesPanel({ containerApi }: IDockviewPanelProps) {
     );
 }
 
-const THEMES = {
-    'Light, spaced': themeLightSpaced,
-    Light: themeLight,
-    'GitHub Light': themeGithubLight,
-    'Solarized Light': themeSolarizedLight,
-    'Abyss, spaced': themeAbyssSpaced,
-    Abyss: themeAbyss,
-    'GitHub Dark': themeGithubDark,
-    'Catppuccin Mocha': themeCatppuccinMocha,
-    Dracula: themeDracula,
-    Nord: themeNord,
-};
-
 export function PreviewPanel() {
     const { setPreview } = useCode();
-    const { colorMode } = useColorMode();
-    const [picked, setPicked] = React.useState<keyof typeof THEMES>();
-    const name =
-        picked ?? (colorMode === 'dark' ? 'Abyss, spaced' : 'Light, spaced');
+    const { theme, picker } = useThemePicker();
 
     return (
         <div className="desk-panel">
-            <label className="desk-tools">
-                Theme
-                <select
-                    value={name}
-                    onChange={(event) =>
-                        setPicked(event.target.value as keyof typeof THEMES)
-                    }
-                >
-                    {Object.keys(THEMES).map((option) => (
-                        <option key={option}>{option}</option>
-                    ))}
-                </select>
-            </label>
+            <div className="desk-tools">{picker}</div>
             <div className="code-app">
                 <App
-                    theme={THEMES[name]}
+                    theme={theme}
                     onReady={(event) => setPreview(event.api)}
                 />
             </div>

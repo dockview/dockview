@@ -1,0 +1,49 @@
+// Goes with one of Dockview's own themes, so its colours come from there.
+.desk.feature-dock.feature-dock {
+    --desk-text: var(--dv-activegroup-visiblepanel-tab-color);
+    --desk-muted: color-mix(in srgb, var(--desk-text) 72%, transparent);
+    --desk-hover: var(--dv-icon-hover-background-color);
+
+    background: var(--dv-background-color, var(--dv-group-view-background-color));
+    color: var(--desk-text);
+}
+
+.feature-panel {
+    height: 100%;
+    padding: 14px 16px;
+    overflow: hidden;
+    color: var(--desk-text);
+
+    strong {
+        display: block;
+        margin-bottom: 10px;
+        font-weight: 600;
+    }
+
+    i {
+        display: block;
+        width: 72%;
+        height: 7px;
+        margin-bottom: 9px;
+        border-radius: 4px;
+        background: currentColor;
+        opacity: 0.14;
+
+        &:nth-of-type(2) {
+            width: 54%;
+        }
+
+        &:nth-of-type(3) {
+            width: 63%;
+        }
+    }
+
+    p {
+        margin: 14px 0 6px;
+    }
+
+    span {
+        color: var(--desk-muted);
+        font-size: 11px;
+    }
+}

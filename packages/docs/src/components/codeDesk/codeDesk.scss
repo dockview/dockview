@@ -74,20 +74,6 @@
         min-height: 0;
     }
 
-    .desk-tools {
-        gap: 8px;
-        color: var(--desk-muted);
-
-        select {
-            color: var(--desk-text);
-            cursor: pointer;
-        }
-
-        option {
-            background: var(--desk-background);
-        }
-    }
-
     .code-events {
         :is(th, td) {
             text-align: left;

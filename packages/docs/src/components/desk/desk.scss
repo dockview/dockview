@@ -146,7 +146,7 @@
         }
     }
 
-    svg path {
+    svg:not(.dv-svg) path {
         fill: none;
         stroke: currentColor;
         stroke-linecap: round;
@@ -183,6 +183,27 @@
             &:not(.up, .down) {
                 color: var(--desk-text);
             }
+        }
+    }
+
+    .desk-choice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--desk-muted);
+
+        select {
+            color: var(--desk-text);
+            cursor: pointer;
+        }
+
+        option {
+            background: var(--desk-background);
+        }
+
+        input {
+            margin: 0;
+            accent-color: var(--ifm-color-primary);
         }
     }
 
@@ -290,6 +311,12 @@
             width: 14px;
             height: 13px;
         }
+    }
+
+    :is(.dv-groupview-header-left, .dv-groupview-header-right) .desk-actions {
+        flex-direction: column;
+        height: auto;
+        padding: 2px 0;
     }
 
     // Sized by block and inline, as tabs down the side run vertically.
