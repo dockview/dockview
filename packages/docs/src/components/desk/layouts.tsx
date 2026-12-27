@@ -17,10 +17,8 @@ const ICONS = {
     popout: 'M6 2.500H1.500v9h9V7M8 1.500h4.500V6M12.500 1.500 6.500 7.500',
     maximise: 'M1.500 5V1.500H5M9 1.500h3.500V5M12.500 8v3.500H9M5 11.500H1.500V8',
     restore: 'M5 1.500V5H1.500M12.500 5H9V1.500M9 11.500V8h3.500M1.500 8H5v3.500',
-    left: 'M8.500 3 5 6.500 8.500 10',
-    right: 'M5.500 3 9 6.500 5.500 10',
-    top: 'M3.500 8.500 7 5l3.500 3.500',
-    bottom: 'M3.500 5 7 8.500 10.500 5',
+    undo: 'M4.500 1.500 1.500 4.500l3 3M1.500 4.500H9a3.300 3.300 0 0 1 0 6.600H5',
+    redo: 'M9.500 1.500l3 3-3 3M12.500 4.500H5a3.300 3.300 0 0 0 0 6.600h4',
 };
 
 function Icon({ name }: { name: keyof typeof ICONS }) {
@@ -34,11 +32,13 @@ function Icon({ name }: { name: keyof typeof ICONS }) {
 function Action(props: {
     label: string;
     icon: keyof typeof ICONS;
+    disabled?: boolean;
     onClick: () => void;
 }) {
     return (
         <button
             type="button"
+            disabled={props.disabled}
             aria-label={props.label}
             title={props.label}
             onClick={props.onClick}
@@ -61,21 +61,13 @@ export function GroupActions({
         const disposables = [
             api.onDidLocationChange(redraw),
             containerApi.onDidMaximizedGroupChange(redraw),
-            api.onDidCollapsedChange(redraw),
         ];
         return () => disposables.forEach((item) => item.dispose());
     }, [api, containerApi]);
 
+    // Dockview gives these a pin button of their own.
     if (location?.type === 'edge') {
-        return api.isCollapsed() ? null : (
-            <div className="desk-actions">
-                <Action
-                    label="Collapse"
-                    icon={location.position}
-                    onClick={() => api.collapse()}
-                />
-            </div>
-        );
+        return null;
     }
     if (location?.type !== 'grid') {
         return (
@@ -134,6 +126,20 @@ export function GroupActions({
  */
 export const inMiddle = { position: { direction: 'right' } } as const;
 
+/** Puts tabs of the same group together under a coloured label. */
+export function groupTabs(
+    api: DockviewApi,
+    label: string,
+    color: string,
+    panelIds: string[]
+) {
+    const groupId = api.getPanel(panelIds[0]).group.id;
+    const { id } = api.createTabGroup({ groupId, label, color });
+    for (const panelId of panelIds) {
+        api.addPanelToTabGroup({ groupId, tabGroupId: id, panelId });
+    }
+}
+
 /** Empties the layout, edges included. */
 export function clearLayout(api: DockviewApi) {
     api.clear();
@@ -142,6 +148,32 @@ export function clearLayout(api: DockviewApi) {
             api.removeEdgeGroup(position);
         }
     }
+}
+
+function UndoRedo({ api }: { api: DockviewApi | undefined }) {
+    const [, redraw] = React.useReducer((count: number) => count + 1, 0);
+
+    React.useEffect(() => {
+        const disposable = api?.onDidChangeHistory(redraw);
+        return () => disposable?.dispose();
+    }, [api]);
+
+    return (
+        <div className="desk-actions">
+            <Action
+                label="Undo"
+                icon="undo"
+                disabled={!api?.canUndo}
+                onClick={() => api.undo()}
+            />
+            <Action
+                label="Redo"
+                icon="redo"
+                disabled={!api?.canRedo}
+                onClick={() => api.redo()}
+            />
+        </div>
+    );
 }
 
 function readSaved(key: string): SerializedDockview | null {
@@ -163,6 +195,13 @@ export function LayoutBar(props: {
     const [current, setCurrent] = React.useState(layouts[0].name);
     const [saved, setSaved] = React.useState(() => readSaved(storageKey));
 
+    // A change of layout starts the undo history again.
+    const show = (name: string, build: Layout['build']) => {
+        build(api);
+        api.clearHistory();
+        setCurrent(name);
+    };
+
     const save = () => {
         const layout = api.toJSON();
         setSaved(layout);
@@ -176,16 +215,16 @@ export function LayoutBar(props: {
 
     const load = () => {
         try {
-            // Edges that the saved layout doesn't have would stay otherwise.
-            clearLayout(api);
-            api.fromJSON(saved);
-            setCurrent('saved');
+            show('saved', () => {
+                // `fromJSON` leaves edges that the app has added in place.
+                clearLayout(api);
+                api.fromJSON(saved);
+            });
         } catch {
             // Saved by an older version of this page.
             localStorage.removeItem(storageKey);
             setSaved(null);
-            layouts[0].build(api);
-            setCurrent(layouts[0].name);
+            show(layouts[0].name, layouts[0].build);
         }
     };
 
@@ -197,10 +236,7 @@ export function LayoutBar(props: {
                     key={name}
                     type="button"
                     aria-pressed={current === name}
-                    onClick={() => {
-                        build(api);
-                        setCurrent(name);
-                    }}
+                    onClick={() => show(name, build)}
                 >
                     {name}
                 </button>
@@ -217,11 +253,8 @@ export function LayoutBar(props: {
             <button type="button" className="desk-save" onClick={save}>
                 Save layout
             </button>
-            <p>
-                Drag any tab to move it. Use <Icon name="float" /> to float a
-                group, <Icon name="popout" /> to open it in a window or{' '}
-                <Icon name="maximise" /> to maximise it.
-            </p>
+            <UndoRedo api={api} />
+            <p>Drag any tab to move it. Right-click one for more.</p>
         </div>
     );
 }

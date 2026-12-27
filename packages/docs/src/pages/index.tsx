@@ -449,6 +449,20 @@ function HeroDesks() {
                     </div>
                 ))}
             </div>
+            {live && (
+                <p className="hero-desk-note">
+                    <Link to="/docs/core/state/history">Undo</Link>, the{' '}
+                    <Link to="/docs/core/dnd/dndCompass">drop compass</Link>,{' '}
+                    <Link to="/docs/core/dnd/smartGuides">snapping</Link>,{' '}
+                    <Link to="/docs/core/panels/pinnedTabs">pinned tabs</Link>{' '}
+                    and{' '}
+                    <Link to="/docs/core/groups/autoHideEdgeGroups">
+                        auto-hide side panels
+                    </Link>{' '}
+                    come with Dockview Enterprise. The rest is in the free
+                    package.
+                </p>
+            )}
         </div>
     );
 }

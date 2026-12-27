@@ -9,6 +9,7 @@
     --desk-field: #f3f4f6;
     --desk-hover: #f6f7f8;
     --desk-crosshair: #4a4f5a;
+    --desk-peek: #c4c9d2;
     --desk-up: #087659;
     --desk-down: #c4283e;
     --desk-up-bar: #0876591f;
@@ -36,6 +37,7 @@
         --desk-field: #1b1e23;
         --desk-hover: #171a1e;
         --desk-crosshair: #3b404a;
+        --desk-peek: #3b404a;
         --desk-up: #22a884;
         --desk-down: #ee5b69;
         --desk-up-bar: #22a88426;
@@ -123,23 +125,24 @@
             }
         }
 
+        .desk-actions {
+            margin-left: 6px;
+
+            button {
+                width: 28px;
+                height: 26px;
+                padding: 0;
+            }
+
+            :disabled {
+                cursor: default;
+                opacity: 0.4;
+            }
+        }
+
         p {
             margin: 0 0 0 auto;
             color: var(--desk-muted);
-        }
-
-        svg {
-            width: 12px;
-            height: 12px;
-            margin: 0 1px;
-            color: var(--desk-text);
-            vertical-align: -2px;
-        }
-
-        @media (max-width: 1240px) {
-            p {
-                display: none;
-            }
         }
     }
 
@@ -218,6 +221,12 @@
         --dv-tabs-and-actions-container-height: 34px;
         --dv-separator-border: transparent;
         --dv-tab-divider-color: transparent;
+        --dv-context-menu-background-color: var(--desk-background);
+        --dv-context-menu-border-color: var(--desk-border);
+        --dv-icon-hover-background-color: var(--desk-hover);
+        --dv-dropdown-border-radius: 4px;
+        --dv-edge-peek-border: 1px solid var(--desk-peek);
+        --dv-edge-peek-box-shadow: 0 6px 20px #0003;
         --dv-activegroup-visiblepanel-tab-background-color: transparent;
         --dv-activegroup-hiddenpanel-tab-background-color: transparent;
         --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
@@ -323,6 +332,16 @@
     .dv-active-tab .desk-tab {
         color: var(--desk-text);
         border-color: var(--desk-text);
+    }
+
+    // The title bar of a panel at the edge, pinned open or peeking.
+    .dv-edge-peek-header:not(.code-app *) {
+        padding: 0 6px 0 14px;
+        font-weight: 500;
+    }
+
+    .dv-edge-tool-window > .dv-edge-peek-header:not(.code-app *) {
+        border: 0;
     }
 
     // ── Panels ───────────────────────────────────────────────────────────────

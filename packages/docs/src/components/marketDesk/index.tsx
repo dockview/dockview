@@ -1,18 +1,14 @@
 import React from 'react';
-import {
-    type AddPanelOptions,
-    type DockviewApi,
-    DockviewReact,
-} from 'dockview-react';
+import type { AddPanelOptions, DockviewApi } from 'dockview-react';
+import { DeskDock } from '../desk/dock';
 import {
     clearLayout,
-    GroupActions,
+    groupTabs,
     inMiddle,
     type Layout,
     LayoutBar,
     usePopoutTheme,
 } from '../desk/layouts';
-import { createDeskTheme, DeskTab } from '../desk/theme';
 import { ChartPanel, DepthPanel } from './chart';
 import { format, MARKETS } from './markets';
 import {
@@ -26,8 +22,6 @@ import {
 import { DeskContext, DeskStore, useDesk, useStore } from './store';
 import '../desk/desk.scss';
 import './marketDesk.scss';
-
-const theme = createDeskTheme('market-desk');
 
 const components = {
     chart: ChartPanel,
@@ -72,13 +66,12 @@ function addEdges(api: DockviewApi, collapsed: boolean) {
         minimumSize: 220,
         collapsed,
     });
-    const bottom = api.addEdgeGroup('bottom', {
+    api.addEdgeGroup('bottom', {
         id: 'bottom',
-        initialSize: 142,
+        initialSize: 168,
         minimumSize: 100,
         collapsed,
     });
-    bottom.setHeaderPosition('top');
     add('markets', { position: { referenceGroup: 'left' } });
     add('orders', { position: { referenceGroup: 'bottom' } });
     add('balances', { position: { referenceGroup: 'bottom' }, inactive: true });
@@ -97,7 +90,8 @@ const LAYOUTS: Layout[] = [
                 initialWidth: 252,
             });
             add('depth', { position: { referencePanel: 'chart' }, inactive: true });
-            add('trades', { position: { referencePanel: 'book' }, inactive: true });
+            add('trades', { position: { referencePanel: 'chart' }, inactive: true });
+            groupTabs(api, 'Market', 'blue', ['depth', 'trades']);
             add('form', { floating: { x: 14, y: 110, width: 236, height: 312 } });
         },
     },
@@ -116,6 +110,8 @@ const LAYOUTS: Layout[] = [
                 position: { referencePanel: 'depth', direction: 'below' },
             });
             add('book', { position: { referencePanel: 'trades' }, inactive: true });
+            groupTabs(api, 'Market', 'blue', ['trades', 'book']);
+            add('form', { floating: { x: 14, y: 150, width: 236, height: 312 } });
         },
     },
     {
@@ -223,8 +219,7 @@ function MarketBar() {
 }
 
 /**
- * The live layout on the landing page: a small trading desk made with the free
- * Dockview package. Shows made-up data until the visitor asks for live prices.
+ * The live layout on the landing page: a small trading desk. Shows made-up data until the visitor asks for live prices.
  */
 export default function MarketDesk({ active }: { active: boolean }) {
     const [store] = React.useState(() => new DeskStore());
@@ -312,20 +307,15 @@ export default function MarketDesk({ active }: { active: boolean }) {
                     storageKey="dockview-landing-trading"
                 />
                 <MarketBar />
-                <div className="desk-dock">
-                    <DockviewReact
-                        theme={theme}
-                        components={components}
-                        defaultTabComponent={DeskTab}
-                        rightHeaderActionsComponent={GroupActions}
-                        floatingGroupDragHandle="tabbar"
-                        onReady={(event) => {
-                            apiRef.current = event.api;
-                            LAYOUTS[0].build(event.api);
-                            setApi(event.api);
-                        }}
-                    />
-                </div>
+                <DeskDock
+                    name="market-desk"
+                    components={components}
+                    layouts={LAYOUTS}
+                    onReady={(ready) => {
+                        apiRef.current = ready;
+                        setApi(ready);
+                    }}
+                />
             </div>
         </DeskContext.Provider>
     );

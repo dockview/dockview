@@ -1,14 +1,14 @@
 import React from 'react';
-import { type DockviewApi, DockviewReact } from 'dockview-react';
+import type { DockviewApi } from 'dockview-react';
+import { DeskDock } from '../desk/dock';
 import {
     clearLayout,
-    GroupActions,
+    groupTabs,
     inMiddle,
     type Layout,
     LayoutBar,
     usePopoutTheme,
 } from '../desk/layouts';
-import { createDeskTheme, DeskTab } from '../desk/theme';
 import { LAYOUT_FILE } from './files';
 import {
     EventsPanel,
@@ -21,8 +21,6 @@ import {
 import { CodeContext, listen, type LogEntry } from './state';
 import '../desk/desk.scss';
 import './codeDesk.scss';
-
-const theme = createDeskTheme('code-desk');
 
 const components = {
     files: FilesPanel,
@@ -39,13 +37,12 @@ function addEdges(api: DockviewApi, collapsed: boolean) {
         minimumSize: 150,
         collapsed,
     });
-    const bottom = api.addEdgeGroup('bottom', {
+    api.addEdgeGroup('bottom', {
         id: 'bottom',
-        initialSize: 146,
+        initialSize: 172,
         minimumSize: 100,
         collapsed,
     });
-    bottom.setHeaderPosition('top');
     api.addPanel({
         id: 'files',
         component: 'files',
@@ -70,7 +67,10 @@ const LAYOUTS: Layout[] = [
             addEdges(api, false);
             openFile(api, 'layout.ts', inMiddle);
             openFile(api, 'App.tsx');
+            openFile(api, 'notes.ts');
             openFile(api, 'panels.tsx');
+            api.getPanel('file-App.tsx').api.setPinned(true);
+            groupTabs(api, 'Notes', 'green', ['file-notes.ts', 'file-panels.tsx']);
             openFile(api, 'layout.ts');
             api.addPanel({
                 ...PREVIEW,
@@ -81,8 +81,7 @@ const LAYOUTS: Layout[] = [
                 initialWidth: Math.min(510, api.width * 0.42),
             });
             openFile(api, LAYOUT_FILE, {
-                position: { referencePanel: 'preview', direction: 'below' },
-                initialHeight: 160,
+                floating: { x: 690, y: 210, width: 330, height: 200 },
             });
             openFile(api, 'layout.ts');
         },
@@ -99,6 +98,14 @@ const LAYOUTS: Layout[] = [
                     direction: 'right',
                 },
             });
+            openFile(api, 'notes.ts', {
+                position: { referencePanel: 'file-panels.tsx' },
+                inactive: true,
+            });
+            groupTabs(api, 'Notes', 'green', [
+                'file-panels.tsx',
+                'file-notes.ts',
+            ]);
             api.addPanel({
                 ...PREVIEW,
                 floating: { x: 640, y: 190, width: 500, height: 330 },
@@ -164,19 +171,12 @@ export default function CodeDesk() {
                     layouts={LAYOUTS}
                     storageKey="dockview-landing-code"
                 />
-                <div className="desk-dock">
-                    <DockviewReact
-                        theme={theme}
-                        components={components}
-                        defaultTabComponent={DeskTab}
-                        rightHeaderActionsComponent={GroupActions}
-                        floatingGroupDragHandle="tabbar"
-                        onReady={(event) => {
-                            LAYOUTS[0].build(event.api);
-                            setApi(event.api);
-                        }}
-                    />
-                </div>
+                <DeskDock
+                    name="code-desk"
+                    components={components}
+                    layouts={LAYOUTS}
+                    onReady={setApi}
+                />
             </div>
         </CodeContext.Provider>
     );

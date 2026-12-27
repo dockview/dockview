@@ -1,18 +1,14 @@
 import React from 'react';
-import {
-    type AddPanelOptions,
-    type DockviewApi,
-    DockviewReact,
-} from 'dockview-react';
+import type { AddPanelOptions, DockviewApi } from 'dockview-react';
+import { DeskDock } from '../desk/dock';
 import {
     clearLayout,
-    GroupActions,
+    groupTabs,
     inMiddle,
     type Layout,
     LayoutBar,
     usePopoutTheme,
 } from '../desk/layouts';
-import { createDeskTheme, DeskTab } from '../desk/theme';
 import { ByShopPanel, OverTimePanel } from './charts';
 import { createSales, dateOf } from './data';
 import {
@@ -36,8 +32,6 @@ import {
 } from './report';
 import '../desk/desk.scss';
 import './salesDesk.scss';
-
-const theme = createDeskTheme('sales-desk');
 
 const components = {
     filters: FiltersPanel,
@@ -100,9 +94,10 @@ const LAYOUTS: Layout[] = [
                 inactive: true,
             });
             add(api, 'receipts', {
-                position: { referencePanel: 'months' },
+                position: { referencePanel: 'time' },
                 inactive: true,
             });
+            groupTabs(api, 'Shops', 'purple', ['shops', 'receipts']);
             openProduct(api, 0, { x: 400, y: 290, width: 290, height: 190 });
         },
     },
@@ -128,6 +123,8 @@ const LAYOUTS: Layout[] = [
                 position: { referencePanel: 'months' },
                 inactive: true,
             });
+            groupTabs(api, 'Sales', 'purple', ['products', 'receipts']);
+            openProduct(api, 0, { x: 640, y: 250, width: 290, height: 190 });
         },
     },
     {
@@ -152,6 +149,7 @@ const LAYOUTS: Layout[] = [
                 position: { referencePanel: 'months' },
                 inactive: true,
             });
+            groupTabs(api, 'Charts', 'purple', ['time', 'shops']);
         },
     },
 ];
@@ -241,19 +239,12 @@ export default function SalesDesk() {
                     storageKey="dockview-landing-reporting"
                 />
                 <ReportBar />
-                <div className="desk-dock">
-                    <DockviewReact
-                        theme={theme}
-                        components={components}
-                        defaultTabComponent={DeskTab}
-                        rightHeaderActionsComponent={GroupActions}
-                        floatingGroupDragHandle="tabbar"
-                        onReady={(event) => {
-                            LAYOUTS[0].build(event.api);
-                            setApi(event.api);
-                        }}
-                    />
-                </div>
+                <DeskDock
+                    name="sales-desk"
+                    components={components}
+                    layouts={LAYOUTS}
+                    onReady={setApi}
+                />
             </div>
         </ReportContext.Provider>
     );

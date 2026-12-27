@@ -1,0 +1,67 @@
+import React from 'react';
+// Importing it turns on the enterprise features for every dock on the page.
+import { LicenseManager } from 'dockview-enterprise';
+import {
+    type DockviewApi,
+    DockviewReact,
+    type GetTabContextMenuItemsParams,
+    type IDockviewReactProps,
+} from 'dockview-react';
+import { GroupActions, type Layout } from './layouts';
+import { createDeskTheme, DeskTab } from './theme';
+
+// dockview.dev docs license key. Replace with your own key in production.
+LicenseManager.setLicenseKey(
+    '[KeyId:DOCKVIEW-DOCS]_[Company:Dockview]_[Plan:team]_[AppName:Dockview_Docs]_[Email:enterprise@dockview.dev]_[ValidFrom:01_Jan_2025]_[ValidUntil:01_Jan_2099]__aaa294ecec1eed47'
+);
+
+/** Dockview puts "Pin tab" above these. */
+const getTabMenu = ({ panel, group }: GetTabContextMenuItemsParams) => {
+    const inGrid = group.api.location.type === 'grid';
+    return [
+        ...(inGrid ? (['float', 'popout', 'maximize'] as const) : []),
+        ...(panel.params?.closable ? (['separator', 'close'] as const) : []),
+    ];
+};
+
+/** What the layouts on the landing page have in common. */
+const OPTIONS: Partial<IDockviewReactProps> = {
+    defaultTabComponent: DeskTab,
+    rightHeaderActionsComponent: GroupActions,
+    floatingGroupDragHandle: 'tabbar',
+    getTabContextMenuItems: getTabMenu,
+    getTabGroupChipContextMenuItems: () => ['rename', 'colorPicker', 'collapse'],
+    // Enterprise features
+    autoHideEdgeGroups: true,
+    edgeGroupPeek: { pinnedTabPosition: 'edge' },
+    dndCompass: true,
+    keyboardNavigation: true,
+    layoutHistory: { enabled: true, undoableProgrammaticMutations: true },
+    pinnedTabs: { enabled: true },
+    smartGuides: { snapTargets: { splitters: true } },
+};
+
+export function DeskDock(props: {
+    /** Also the class name that its panels are styled by. */
+    name: string;
+    components: IDockviewReactProps['components'];
+    layouts: Layout[];
+    onReady: (api: DockviewApi) => void;
+}) {
+    const [theme] = React.useState(() => createDeskTheme(props.name));
+    return (
+        <div className="desk-dock">
+            <DockviewReact
+                {...OPTIONS}
+                theme={theme}
+                components={props.components}
+                onReady={({ api }) => {
+                    props.layouts[0].build(api);
+                    // The first layout isn't something to undo.
+                    api.clearHistory();
+                    props.onReady(api);
+                }}
+            />
+        </div>
+    );
+}

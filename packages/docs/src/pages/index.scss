@@ -160,6 +160,23 @@
 }
 
 // Keeps its size while hidden, so that the layout inside is left alone.
+.hero-desk-note {
+    margin: 14px 0 0;
+    color: var(--ifm-color-emphasis-700);
+    font-size: 13px;
+    text-align: center;
+
+    a {
+        color: inherit;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+
+        &:hover {
+            color: var(--ifm-font-color-base);
+        }
+    }
+}
+
 .hero-desk-away {
     position: absolute;
     inset: 0;
