@@ -104,6 +104,24 @@ describe('spatial group navigation', () => {
         ).toBeUndefined();
     });
 
+    test('hidden groups are skipped', () => {
+        const { topLeft, topRight, bottomRight } = build2x2();
+        topRight.api.setVisible(false);
+
+        expect(dockview.adjacentGroupInDirection(topLeft, 'right')).toBe(
+            bottomRight
+        );
+        const visited = [topLeft];
+        for (let i = 0; i < 3; i++) {
+            visited.push(dockview.adjacentGroup(visited[i], false)!);
+        }
+        expect(visited).not.toContain(topRight);
+        expect(new Set(visited).size).toBe(3);
+
+        bottomRight.api.maximize();
+        expect(dockview.adjacentGroup(bottomRight, false)).toBe(bottomRight);
+    });
+
     test('the DockviewApi surface delegates to the component', () => {
         const { topLeft, topRight } = build2x2();
 

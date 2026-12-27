@@ -84,6 +84,17 @@ describe('accessibility: keyboard docking', () => {
         expect(dockview.groups).toHaveLength(1);
     });
 
+    test('a hidden group is not a target', () => {
+        make(true);
+        twoGroups();
+        dockview.getGroupPanel('p1')!.group.api.setVisible(false);
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowRight' });
+        expect(region().textContent).toContain('P2');
+        expect(region().textContent).toContain('1 of 1');
+    });
+
     test('split a tab out of a single group to an edge (creates a group)', () => {
         make(true);
         dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });

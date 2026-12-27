@@ -59,6 +59,11 @@ or `Space`. The list is used with the arrow keys, `Enter` and `Escape`. It now
 opens under the button instead of at the mouse pointer. See
 [Accessibility](/docs/advanced/accessibility).
 
+### Hidden groups are hidden from the keyboard
+
+`Tab`, screen readers and the dock's keyboard shortcuts no longer reach a group
+hidden with `setVisible(false)` or by a maximized group.
+
 ### Accessible tabs and tab group chips
 
 `Enter` or `Space` on a tab group chip collapses or expands its tab group, and a

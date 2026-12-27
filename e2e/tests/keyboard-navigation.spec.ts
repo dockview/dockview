@@ -131,4 +131,85 @@ test.describe('keyboard navigation (F6)', () => {
             await expect.poll(ring).toEqual([]);
         });
     }
+
+    test('a hidden group is not reachable until it is shown', async ({
+        page,
+    }) => {
+        await page.goto('/e2e/fixtures/a11y.html?free=1');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        const setVisible = (visible: boolean) =>
+            page.evaluate(
+                (visible) =>
+                    (window as any).__a11y.api
+                        .getPanel('search')
+                        .group.api.setVisible(visible),
+                visible
+            );
+        // by role, so only what assistive technology can reach
+        const button = page.getByRole('button', { name: 'Action in search' });
+        await expect(button).toHaveCount(1);
+
+        await setVisible(false);
+        await expect(button).toHaveCount(0);
+
+        await setVisible(true);
+        await button.focus();
+        await expect(button).toBeFocused();
+    });
+
+    test('F6 skips the groups that are hidden', async ({ page }) => {
+        await page.goto('/e2e/fixtures/a11y.html');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        const activeAfterF6 = async () => {
+            await page.keyboard.press('F6');
+            return page.evaluate(() => {
+                const { activePanel } = (window as any).__a11y.api;
+                // focus has to be in the group that became active
+                return activePanel.group.element.contains(
+                    document.activeElement
+                )
+                    ? activePanel.id
+                    : null;
+            });
+        };
+        const call = (id: string, method: string, ...args: unknown[]) =>
+            page.evaluate(
+                ([id, method, args]) =>
+                    (window as any).__a11y.api
+                        .getPanel(id)
+                        .group.api[method as string](...(args as unknown[])),
+                [id, method, args] as const
+            );
+        await page.getByRole('button', { name: 'Action in editor-1' }).focus();
+
+        await call('search', 'setVisible', false);
+        expect(await activeAfterF6()).toBe('problems');
+        expect(await activeAfterF6()).toBe('editor-1');
+
+        await call('search', 'setVisible', true);
+        await call('editor-1', 'maximize');
+        expect(await activeAfterF6()).toBe('editor-1');
+    });
+
+    test('Tab in a floating window skips a hidden group', async ({ page }) => {
+        await page.goto('/e2e/fixtures/a11y.html');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.evaluate(() => {
+            const { api } = (window as any).__a11y;
+            const group = api.getPanel('search').group;
+            api.addFloatingGroup(group);
+            const problems = api.getPanel('problems');
+            problems.api.moveTo({ group, position: 'right' });
+            problems.group.api.setVisible(false);
+        });
+        const button = page.getByRole('button', { name: 'Action in search' });
+        const tab = page.getByRole('tab', { name: 'Search' });
+        await button.focus();
+        for (const key of ['Tab', 'Shift+Tab']) {
+            await page.keyboard.press(key);
+            await expect(tab).toBeFocused();
+            await page.keyboard.press(key);
+            await expect(button).toBeFocused();
+        }
+    });
 });

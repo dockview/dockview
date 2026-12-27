@@ -257,13 +257,22 @@ export class KeyboardNavigationService
         const index =
             active instanceof HTMLElement ? tabbables.indexOf(active) : -1;
         const n = tabbables.length;
-        let next: number;
-        if (index === -1) {
-            next = e.shiftKey ? n - 1 : 0;
-        } else {
-            next = (index + (e.shiftKey ? -1 : 1) + n) % n;
+        const step = e.shiftKey ? -1 : 1;
+        let next = index === -1 && e.shiftKey ? n : index;
+        // A control that is hidden, such as one in a hidden group, doesn't take
+        // focus: go on to the next one that does.
+        for (let i = 0; i < n; i++) {
+            next = (next + step + n) % n;
+            if (this._tryFocus(tabbables[next])) {
+                return;
+            }
         }
-        tabbables[next].focus();
+    }
+
+    private _tryFocus(element: HTMLElement): boolean {
+        element.focus();
+        const root = element.getRootNode() as Document | ShadowRoot;
+        return root.activeElement === element;
     }
 
     private _tabbables(root: Element): HTMLElement[] {
@@ -283,14 +292,14 @@ export class KeyboardNavigationService
             prev &&
             prev.isConnected &&
             this.host.ownsElement(prev) &&
-            !prev.closest('[role="dialog"]')
+            !prev.closest('[role="dialog"]') &&
+            this._tryFocus(prev)
         ) {
-            prev.focus();
             return;
         }
-        // Invoking control is gone, so fall back to a grid group's content.
+        // Invoking control is gone or hidden, so fall back to a grid group's content.
         this.host.groups
-            .find((g) => g.api.location.type === 'grid')
+            .find((g) => g.api.location.type === 'grid' && g.api.isVisible)
             ?.model.focusContent();
     }
 
@@ -390,7 +399,7 @@ export class KeyboardNavigationService
         const current = this.host.activeGroup;
         const target = current
             ? this.host.adjacentGroup(current, reverse)
-            : this.host.groups[0];
+            : this.host.groups.find((g) => g.api.isVisible);
         this._focusGroup(target);
     }
 

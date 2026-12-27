@@ -145,7 +145,8 @@ export interface IKeyboardNavigationHost {
      */
     ownsElement(node: Node): boolean;
     /**
-     * The next / previous group in gridview (spatial) order, wrapping round.
+     * The next / previous group in gridview (spatial) order, wrapping round and
+     * skipping hidden groups.
      * This is the one piece of navigation that needs the grid internals. All
      * other focus logic lives in the service, using the public group API.
      */

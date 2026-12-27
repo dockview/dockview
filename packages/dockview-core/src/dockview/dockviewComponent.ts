@@ -1694,10 +1694,17 @@ export class DockviewComponent
         if (!gridview.element.contains(group.element)) {
             return undefined;
         }
-        const location = getGridLocation(group.element);
-        const next = (
-            reverse ? gridview.previous(location) : gridview.next(location)
-        ).view as DockviewGroupPanel;
+        const step = (from: DockviewGroupPanel): DockviewGroupPanel => {
+            const location = getGridLocation(from.element);
+            const node = reverse
+                ? gridview.previous(location)
+                : gridview.next(location);
+            return node.view as DockviewGroupPanel;
+        };
+        let next = step(group);
+        while (next !== group && !next.api.isVisible) {
+            next = step(next);
+        }
         // a lone group in a floating / popout window has no neighbour
         if (gridview !== this.gridview && next === group) {
             return undefined;
@@ -1708,8 +1715,8 @@ export class DockviewComponent
     /**
      * The nearest grid group in a spatial direction from `group`, by
      * comparing group centre points. Floating and popout groups sit outside
-     * the grid's geometry and are ignored. Returns `undefined` when there is
-     * no group in that direction.
+     * the grid's geometry and are ignored, as are hidden groups. Returns
+     * `undefined` when there is no group in that direction.
      */
     adjacentGroupInDirection(
         group: DockviewGroupPanel,
@@ -1725,7 +1732,11 @@ export class DockviewComponent
         let best: DockviewGroupPanel | undefined;
         let bestDistance = Number.POSITIVE_INFINITY;
         for (const candidate of this.groups) {
-            if (candidate === group || candidate.api.location.type !== 'grid') {
+            if (
+                candidate === group ||
+                candidate.api.location.type !== 'grid' ||
+                !candidate.api.isVisible
+            ) {
                 continue;
             }
             const rect = candidate.element.getBoundingClientRect();

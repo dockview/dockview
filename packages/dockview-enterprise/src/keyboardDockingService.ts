@@ -216,9 +216,15 @@ export class KeyboardDockingService
 
     // --- keyboard docking (move mode) ---
 
+    /** The groups a panel can be moved to: a hidden one can't show the
+     *  preview. */
+    private _targets(): DockviewGroupPanel[] {
+        return this.host.groups.filter((group) => group.api.isVisible);
+    }
+
     private _enterMoveMode(e: KeyboardEvent): void {
         const source = this.host.activePanel;
-        const groups = this.host.groups;
+        const groups = this._targets();
         if (!source || groups.length === 0) {
             return;
         }
@@ -312,14 +318,14 @@ export class KeyboardDockingService
 
     /**
      * Re-resolve the targeted group against the *live* grid. A group can be
-     * removed between arm-time and now (auto-close timer, programmatic
-     * `removeGroup`, collaborative edit); re-reading `host.groups` and clamping
-     * the index keeps the move pointing at a real, undisposed group instead of
+     * removed or hidden between arm-time and now (auto-close timer, programmatic
+     * `removeGroup`, collaborative edit); re-reading the groups and clamping
+     * the index keeps the move pointing at a real, shown group instead of
      * a stale snapshot entry. Returns `undefined` when no groups remain.
      */
     private _resolveTargetGroup(): DockviewGroupPanel | undefined {
         const move = this._move!;
-        move.groups = this.host.groups;
+        move.groups = this._targets();
         if (move.groups.length === 0) {
             return undefined;
         }

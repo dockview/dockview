@@ -34,6 +34,12 @@
         }
     }
 
+    // A hidden view has no size, but would still take Tab stops and be read by
+    // a screen reader.
+    & > .dv-view-container > .dv-view:not(.visible) {
+        visibility: hidden;
+    }
+
     &.dv-splitview-disabled {
         & > .dv-sash-container > .dv-sash {
             pointer-events: none;
