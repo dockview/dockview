@@ -10,6 +10,7 @@
  */
 import { IDisposable } from '../lifecycle';
 import { Event } from '../events';
+import { DockviewKeyBinding } from '../keybinding';
 import {
     DroptargetOverlayModel,
     Position,
@@ -132,6 +133,67 @@ export interface IFocusRestoreHost {
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
 }
 
+// --- KeyCommand ---
+
+/**
+ * A keyboard shortcut of the dock.
+ *
+ * @internal
+ */
+export interface KeyCommand {
+    /** Its name in `keyboardNavigation.keymap`. */
+    readonly id: string;
+    /** The default keys. */
+    readonly keys: DockviewKeyBinding;
+    /** Whether it also runs from a text field, which otherwise keeps its keys. */
+    readonly inTextFields?: boolean;
+    /** Read at each key press. While `false` the key is left alone. */
+    isEnabled(): boolean;
+    run(): void;
+}
+
+/**
+ * A state in which every key goes to one feature, such as a keyboard move.
+ *
+ * @internal
+ */
+export interface KeyMode {
+    /** Called for each key press in any of the dock's documents, whether or not
+     *  it came from the dock. A key it doesn't consume is left to the page. */
+    onKey(e: KeyboardEvent): void;
+}
+
+/**
+ * The keys that replace the defaults of the command `id`, or `undefined` to
+ * keep them.
+ *
+ * @internal
+ */
+export type KeymapResolver = (id: string) => DockviewKeyBinding | undefined;
+
+/** @internal */
+export interface IKeyCommandHost {
+    /** The outermost dockview element (the shell). */
+    readonly rootElement: HTMLElement;
+    getPopoutWindows(): Window[];
+    readonly onDidChangePopouts: Event<void>;
+    /** Whether `node` is in the dock, in any of its windows. */
+    ownsElement(node: Node): boolean;
+}
+
+/** @internal */
+export interface IKeyCommandService extends IDisposable {
+    /** Add commands. Where two share a key, the one registered first runs. */
+    register(commands: readonly KeyCommand[]): IDisposable;
+    /** Let the user's keymap replace the default keys of every command. */
+    useKeymap(resolver: KeymapResolver): IDisposable;
+    /** The keys a command is bound to now. */
+    keysOf(command: Pick<KeyCommand, 'id' | 'keys'>): DockviewKeyBinding;
+    /** Send every key to `mode` until the returned disposable is disposed. */
+    enterMode(mode: KeyMode): IDisposable;
+    readonly isModeActive: boolean;
+}
+
 // --- KeyboardNavigation ---
 
 /** @internal */
@@ -146,6 +208,8 @@ export interface IKeyboardNavigationHost {
     readonly groups: DockviewGroupPanel[];
     readonly activeGroup: DockviewGroupPanel | undefined;
     readonly activePanel: IDockviewPanel | undefined;
+    /** Undefined when `KeyCommandModule` is not registered. */
+    readonly keyCommandService: IKeyCommandService | undefined;
     /**
      * Live popout `Window` handles + a signal when that set changes. Keyboard
      * services attach their document listeners to each popout document too, so

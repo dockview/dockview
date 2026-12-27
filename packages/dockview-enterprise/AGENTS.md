@@ -13,7 +13,7 @@ calls `registerModules(Modules)` at import (a side effect — hence
 `sideEffects: true` in package.json).
 
 - `KeyboardNavigationModule` (`keyboardNavigationService.ts`) — `dependsOn`
-  `AdvancedDnDModule` + `LiveRegionModule` (both in core)
+  `KeyCommandModule` (core); applies `keyboardNavigation.keymap` to every key command
 - `LayoutHistoryModule` (`layoutHistoryService.ts`)
 - `DndCompassModule` (`dndCompassService.ts`) — `dependsOn` `AdvancedDnDModule` (core)
 - `SmartGuidesModule` (`smartGuidesService.ts`) — `dependsOn` `FloatingGroupModule` (core)
@@ -22,7 +22,7 @@ calls `registerModules(Modules)` at import (a side effect — hence
 - `MultiRowTabsModule` (`multiRowTabsService.ts`)
 - `PinnedTabsModule` (`pinnedTabsService.ts`)
 - `AdvancedOverflowModule` (`advancedOverflowService.ts`)
-- `KeyboardDockingModule` (`keyboardDockingService.ts`) — `dependsOn` `AdvancedDnDModule` + `LiveRegionModule` (core)
+- `KeyboardDockingModule` (`keyboardDockingService.ts`) — `dependsOn` `AdvancedDnDModule` + `LiveRegionModule` + `KeyCommandModule` (core) and `KeyboardNavigationModule`
 - `LicenseModule` (`licenseService.ts`) — the license gate; renders a corner
   watermark unless a valid key is set. Supported by
   `LicenseManager` (`licenseRegistry.ts`), the pure verifier

@@ -214,6 +214,8 @@ IViewSize
 IWatermarkPanelProps
 IWatermarkRenderer
 InvisibleSizing
+KeyCommand
+KeyCommandModule
 KeyboardNavigationOptions
 LayoutChangeEvent
 LayoutChangeReason
@@ -340,6 +342,8 @@ WatermarkRendererInitParameters
 WillReleaseContentEvent
 WindowVisibilityEvent
 applyTabGroupAccent
+bindDocumentListeners
+bindShadowRootListeners
 clearRegisteredModules
 createCloseButton
 createDismissableLayer
@@ -350,6 +354,7 @@ createPinButton
 createSplitview
 defineModule
 directionToPosition
+eventOrigin
 findRelativeZIndexParent
 getActiveElement
 getDirectionOrientation

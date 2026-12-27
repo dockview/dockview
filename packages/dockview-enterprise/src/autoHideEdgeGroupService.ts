@@ -10,6 +10,7 @@ import {
     EdgeGroupModule,
     createDismissableLayer,
     createPinButton,
+    eventOrigin,
     getActiveElement,
     isNestedControl,
     prefersReducedMotion,
@@ -21,7 +22,6 @@ import {
     type Size,
     isInPopover,
 } from 'dockview';
-import { eventOrigin } from './shadowDom';
 import { isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it

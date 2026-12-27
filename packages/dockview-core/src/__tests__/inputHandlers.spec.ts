@@ -151,6 +151,32 @@ function touchLongPress(el: HTMLElement): void {
     jest.advanceTimersByTime(500);
 }
 
+/** A command on Ctrl+K, as a feature module registers one. */
+function keyCommandScene(inTextFields: boolean): () => Scene {
+    return () => {
+        const { dockview, group } = twoTabs();
+        const run = jest.fn();
+        present(dockview.keyCommandService).register([
+            {
+                id: 'test',
+                keys: 'ctrl+k',
+                inTextFields,
+                isEnabled: () => true,
+                run,
+            },
+        ]);
+        const key = { key: 'k', ctrlKey: true };
+        return {
+            dockview,
+            group,
+            fire: () => fireEvent.keyDown(tab(dockview, 'p1'), key),
+            fireFromEditable: () =>
+                fireEvent.keyDown(textField(group.element), key),
+            acted: () => run.mock.calls.length > 0,
+        };
+    };
+}
+
 const TAB_MENU: Partial<DockviewOptions> = {
     getTabContextMenuItems: () => [{ label: 'Item', action: () => {} }],
 };
@@ -1911,6 +1937,48 @@ const ROWS: Row[] = [
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
+    {
+        id: 'key command',
+        event: 'keydown',
+        setup: keyCommandScene(false),
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'key command that runs from text fields',
+        event: 'keydown',
+        setup: keyCommandScene(true),
+        veto: 'blocks',
+        editable: {
+            byDesign: 'marked `inTextFields`, so focus can leave the field',
+        },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'key mode',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            const onKey = jest.fn();
+            present(dockview.keyCommandService).enterMode({ onKey });
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.keyDown(tab(dockview, 'p1')),
+                acted: () => onKey.mock.calls.length > 0,
+            };
+        },
+        veto: {
+            byDesign:
+                'a mode gets every key until it ends, so it can always finish (keyboard.mdx)',
+        },
+        editable: { na: 'a mode gets every key until it ends' },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
     ...FLOATING_WINDOW_ROWS,
 ];
 
@@ -1955,6 +2023,12 @@ function windowRowIds(suffix: string): string[] {
         id.endsWith(suffix)
     );
 }
+
+const KEY_COMMANDS = [
+    'key command',
+    'key command that runs from text fields',
+    'key mode',
+];
 
 const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabs.ts': {
@@ -2128,6 +2202,10 @@ const INVENTORY: Inventory = {
         pointermove: [IN_GESTURE],
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
+    },
+    'dockview/keyCommandService.ts': {
+        keydown: [KEY_COMMANDS],
+        'bindDocumentListeners(': [KEY_COMMANDS],
     },
     'dismissableLayer.ts': {
         keydown: ['popover Escape closes'],

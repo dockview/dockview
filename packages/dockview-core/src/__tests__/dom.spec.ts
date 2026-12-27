@@ -12,6 +12,7 @@ import {
     getEventDocument,
     getHitTestRoot,
     isChildEntirelyVisibleWithinParent,
+    isEditableEvent,
     isEventWithin,
     isFocusLost,
     isInDocument,
@@ -1240,5 +1241,71 @@ describe('focusElement', () => {
         expect(element.getAttribute('tabindex')).toBe(after);
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
         element.remove();
+    });
+});
+
+describe('isEditableEvent', () => {
+    /** Reads the helper from a document listener, during dispatch. */
+    function editable(el: Element): boolean {
+        let result: boolean | undefined;
+        const listener = (e: Event) => {
+            result = isEditableEvent(e);
+        };
+        document.addEventListener('keydown', listener);
+        el.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'a',
+                bubbles: true,
+                composed: true,
+            })
+        );
+        document.removeEventListener('keydown', listener);
+        if (result === undefined) {
+            throw new Error('keydown did not reach the document');
+        }
+        return result;
+    }
+
+    afterEach(() => {
+        document.body.replaceChildren();
+    });
+
+    test('text inputs, textareas, selects and contenteditable count', () => {
+        const text = document.createElement('input');
+        const textarea = document.createElement('textarea');
+        const select = document.createElement('select');
+        const region = document.createElement('div');
+        region.setAttribute('contenteditable', 'true');
+        const inner = document.createElement('span');
+        region.appendChild(inner);
+        document.body.append(text, textarea, select, region);
+
+        expect(editable(text)).toBe(true);
+        expect(editable(textarea)).toBe(true);
+        expect(editable(select)).toBe(true);
+        expect(editable(inner)).toBe(true);
+    });
+
+    test('non-text inputs, buttons and contenteditable="false" do not', () => {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        const button = document.createElement('button');
+        const off = document.createElement('div');
+        off.setAttribute('contenteditable', 'false');
+        document.body.append(checkbox, button, off);
+
+        expect(editable(checkbox)).toBe(false);
+        expect(editable(button)).toBe(false);
+        expect(editable(off)).toBe(false);
+    });
+
+    test('reads a field inside an open shadow root', () => {
+        const host = document.createElement('div');
+        const shadow = host.attachShadow({ mode: 'open' });
+        const input = document.createElement('input');
+        shadow.appendChild(input);
+        document.body.appendChild(host);
+
+        expect(editable(input)).toBe(true);
     });
 });

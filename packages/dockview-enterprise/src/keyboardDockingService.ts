@@ -4,6 +4,9 @@ import {
     Position,
     DockviewGroupPanel,
     IDockviewPanel,
+    KeyCommand,
+    KeyCommandModule,
+    matchesBinding,
     resolveMessages,
     defineModule,
     AdvancedDnDModule,
@@ -11,15 +14,12 @@ import {
     IKeyboardNavigationHost,
     IKeyboardDockingService,
     type DockviewModule,
-    isInPopover,
 } from 'dockview';
-import {
-    KEYBOARD_MOVE_ATTRIBUTE,
-    isEditableEvent,
-    matchesBinding,
-    readKeyboardNavigation,
-} from './keyboardShared';
-import { bindDocumentListeners, eventOrigin } from './shadowDom';
+import { KeyboardNavigationModule } from './keyboardNavigationService';
+import { readKeyboardNavigation } from './keyboardShared';
+
+/** Marks the dockview root element while a keyboard move is in progress. */
+const KEYBOARD_MOVE_ATTRIBUTE = 'data-dv-kbd-moving';
 
 type DockPhase = 'target' | 'edge';
 
@@ -41,23 +41,8 @@ const EDGE_FROM_KEY: Record<string, Position> = {
     ArrowDown: 'bottom',
 };
 
-/** Bindings owned by this module (kept separate from the default navigation keymap). */
-interface DockingKeybindings {
-    /** Move focus to the group spatially to the left. Default `ctrl+shift+arrowleft`. */
-    focusGroupLeft: string;
-    /** Move focus to the group spatially to the right. Default `ctrl+shift+arrowright`. */
-    focusGroupRight: string;
-    /** Move focus to the group spatially above. Default `ctrl+shift+arrowup`. */
-    focusGroupUp: string;
-    /** Move focus to the group spatially below. Default `ctrl+shift+arrowdown`. */
-    focusGroupDown: string;
-    /** Arm keyboard docking of the active panel. Default `ctrl+m`. */
-    dock: string;
-    /** Float the moving panel (terminal action during the target phase). Default `ctrl+shift+f`. */
-    float: string;
-}
-
-const DEFAULT_KEYMAP: DockingKeybindings = {
+/** The default keys, by command id. */
+const DEFAULT_KEYMAP = {
     focusGroupLeft: 'ctrl+shift+arrowleft',
     focusGroupRight: 'ctrl+shift+arrowright',
     focusGroupUp: 'ctrl+shift+arrowup',
@@ -81,18 +66,15 @@ const DEFAULT_KEYMAP: DockingKeybindings = {
  *   From the target phase, `Ctrl+Shift+F` floats the panel as a terminal
  *   action; `Escape` cancels.
  *
- * A key press a host listener has already default-prevented does not start
- * a move; keys during a move are not vetoed.
- *
- * While a move is in progress it marks the root with
- * {@link KEYBOARD_MOVE_ATTRIBUTE} so the default navigation listener stands
- * down and the move keys aren't double-handled.
+ * The shortcuts are key commands, which core dispatches. A move is a key mode:
+ * it gets every key until it ends, and a host listener can't veto one.
  */
 export class KeyboardDockingService
     extends CompositeDisposable
     implements IKeyboardDockingService
 {
     private _move: MoveState | null = null;
+    private _mode: IDisposable | undefined;
     private _preview: IDisposable | undefined;
     /** On-screen hint mirroring the SR narration during an armed move. */
     private _hint: HTMLElement | undefined;
@@ -100,89 +82,50 @@ export class KeyboardDockingService
     constructor(private readonly host: IKeyboardNavigationHost) {
         super();
 
-        // Capture phase, on the document, matching the navigation listener so
-        // edge groups (outside the gridview) are covered. Mirrored onto each
-        // popout document so docking can be driven from inside a popped-out
-        // window (a separate `document`).
-        const onKeyDown = (e: Event): void =>
-            this._onKeyDown(e as KeyboardEvent);
+        this.addDisposables({ dispose: () => this._exit() });
 
-        this.addDisposables(
-            { dispose: () => this._exit() },
-            bindDocumentListeners(host, [
-                { type: 'keydown', handler: onKeyDown, capture: true },
-            ])
-        );
+        const keyCommands = host.keyCommandService;
+        if (keyCommands) {
+            this.addDisposables(keyCommands.register(this._createCommands()));
+        }
+    }
+
+    private _createCommands(): KeyCommand[] {
+        const command = (
+            id: keyof typeof DEFAULT_KEYMAP,
+            run: () => void,
+            isEnabled = () => true
+        ): KeyCommand => ({
+            id,
+            keys: DEFAULT_KEYMAP[id],
+            isEnabled: () => this._enabled && isEnabled(),
+            run,
+        });
+        return [
+            command(
+                'dock',
+                () => this._enterMoveMode(),
+                () => this._canMove()
+            ),
+            command('focusGroupLeft', () =>
+                this._focusGroupInDirection('left')
+            ),
+            command('focusGroupRight', () =>
+                this._focusGroupInDirection('right')
+            ),
+            command('focusGroupUp', () => this._focusGroupInDirection('up')),
+            command('focusGroupDown', () =>
+                this._focusGroupInDirection('down')
+            ),
+        ];
     }
 
     private get _enabled(): boolean {
         return !!readKeyboardNavigation(this.host.options);
     }
 
-    private get _keymap(): DockingKeybindings {
-        // The public `keyboardNavigation.keymap` carries the default-navigation
-        // bindings; this module's bindings are read from the same object when
-        // present (so a consumer can rebind them too).
-        const overrides = (readKeyboardNavigation(this.host.options)?.keymap ??
-            {}) as Record<string, string>;
-        return {
-            focusGroupLeft:
-                overrides.focusGroupLeft ?? DEFAULT_KEYMAP.focusGroupLeft,
-            focusGroupRight:
-                overrides.focusGroupRight ?? DEFAULT_KEYMAP.focusGroupRight,
-            focusGroupUp: overrides.focusGroupUp ?? DEFAULT_KEYMAP.focusGroupUp,
-            focusGroupDown:
-                overrides.focusGroupDown ?? DEFAULT_KEYMAP.focusGroupDown,
-            dock: overrides.dock ?? DEFAULT_KEYMAP.dock,
-            float: overrides.float ?? DEFAULT_KEYMAP.float,
-        };
-    }
-
     private get _messages() {
         return resolveMessages(this.host.options.messages);
-    }
-
-    private _onKeyDown(e: KeyboardEvent): void {
-        if (!this._enabled) {
-            return;
-        }
-        if (this._move) {
-            this._onMoveKey(e);
-            return;
-        }
-        // Keys during a move are not vetoed: a host that blocks arrows or
-        // Enter to stop page scrolling would leave the move unable to finish.
-        if (e.defaultPrevented) {
-            return;
-        }
-        // Only act on events originating inside *this* dockview (any window).
-        const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Node) || !this.host.ownsElement(target)) {
-            return;
-        }
-        if (isInPopover(target)) {
-            return;
-        }
-        // Keys typed into a text field belong to the field.
-        if (isEditableEvent(e)) {
-            return;
-        }
-        const keymap = this._keymap;
-        if (matchesBinding(e, keymap.dock)) {
-            this._enterMoveMode(e);
-        } else if (matchesBinding(e, keymap.focusGroupLeft)) {
-            this._consume(e);
-            this._focusGroupInDirection('left');
-        } else if (matchesBinding(e, keymap.focusGroupRight)) {
-            this._consume(e);
-            this._focusGroupInDirection('right');
-        } else if (matchesBinding(e, keymap.focusGroupUp)) {
-            this._consume(e);
-            this._focusGroupInDirection('up');
-        } else if (matchesBinding(e, keymap.focusGroupDown)) {
-            this._consume(e);
-            this._focusGroupInDirection('down');
-        }
     }
 
     // --- spatial focus ---
@@ -222,14 +165,16 @@ export class KeyboardDockingService
         return this.host.groups.filter((group) => group.api.isVisible);
     }
 
-    private _enterMoveMode(e: KeyboardEvent): void {
+    private _canMove(): boolean {
+        return !!this.host.activePanel && this._targets().length > 0;
+    }
+
+    private _enterMoveMode(): void {
         const source = this.host.activePanel;
-        const groups = this._targets();
-        if (!source || groups.length === 0) {
+        if (!source) {
             return;
         }
-        e.preventDefault();
-        e.stopPropagation();
+        const groups = this._targets();
         // Start on the panel's own group so a single group of tabs can still
         // split a tab out via the edge phase.
         const groupIndex = Math.max(0, groups.indexOf(source.group));
@@ -240,12 +185,19 @@ export class KeyboardDockingService
             phase: 'target',
             position: 'center',
         };
-        // Signal the navigation module to stand down while the move runs.
+        this._mode = this.host.keyCommandService?.enterMode({
+            onKey: (e) => this._onMoveKey(e),
+        });
         this.host.rootElement.setAttribute(KEYBOARD_MOVE_ATTRIBUTE, '');
         this._render();
     }
 
     private _onMoveKey(e: KeyboardEvent): void {
+        if (!this._enabled) {
+            // Turned off during the move: end it, and leave the key to the page.
+            this._exit();
+            return;
+        }
         const move = this._move!;
 
         if (e.key === 'Escape') {
@@ -286,7 +238,11 @@ export class KeyboardDockingService
     private _onTargetPhaseKey(e: KeyboardEvent, move: MoveState): void {
         // Float is a terminal action from the target phase: pull the moving
         // panel out into a new floating group instead of docking it.
-        if (matchesBinding(e, this._keymap.float)) {
+        const floatKeys = this.host.keyCommandService?.keysOf({
+            id: 'float',
+            keys: DEFAULT_KEYMAP.float,
+        });
+        if (matchesBinding(e, floatKeys)) {
             this._consume(e);
             this._float();
             return;
@@ -426,6 +382,8 @@ export class KeyboardDockingService
         this._clearPreview();
         this._hideHint();
         this._move = null;
+        this._mode?.dispose();
+        this._mode = undefined;
         this.host.rootElement.removeAttribute(KEYBOARD_MOVE_ATTRIBUTE);
     }
 
@@ -501,5 +459,11 @@ export const KeyboardDockingModule: DockviewModule<IKeyboardNavigationHost> =
         name: 'KeyboardDocking',
         serviceKey: 'keyboardDockingService',
         create: (host) => new KeyboardDockingService(host),
-        dependsOn: [AdvancedDnDModule, LiveRegionModule],
+        // KeyboardNavigationModule applies the keymap to this module's commands.
+        dependsOn: [
+            AdvancedDnDModule,
+            LiveRegionModule,
+            KeyCommandModule,
+            KeyboardNavigationModule,
+        ],
     });

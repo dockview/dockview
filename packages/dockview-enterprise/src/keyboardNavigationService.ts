@@ -1,26 +1,22 @@
 import {
+    bindDocumentListeners,
+    bindShadowRootListeners,
     getActiveElement,
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewGroupPanel,
+    DockviewKeyBinding,
     DockviewKeybindings,
     KeyboardNavigationOptions,
+    KeyCommand,
+    KeyCommandModule,
     defineModule,
+    eventOrigin,
     IKeyboardNavigationHost,
     IKeyboardNavigationService,
     type DockviewModule,
     isInPopover,
 } from 'dockview';
-import {
-    KEYBOARD_MOVE_ATTRIBUTE,
-    isEditableEvent,
-    matchesBinding,
-    readKeyboardNavigation,
-} from './keyboardShared';
-import {
-    bindDocumentListeners,
-    bindShadowRootListeners,
-    eventOrigin,
-} from './shadowDom';
+import { readKeyboardNavigation } from './keyboardShared';
 
 const DEFAULT_KEYMAP: DockviewKeybindings = {
     nextTab: 'ctrl+]',
@@ -53,9 +49,8 @@ const DEFAULT_KEYMAP: DockviewKeybindings = {
  * - **Floating Tab-containment**: Tab wraps within the floating group so focus
  *   doesn't leak to the grid behind it.
  *
- * Stands down while an advanced keyboard move is in progress (see
- * {@link KEYBOARD_MOVE_ATTRIBUTE}) so the docking module owns the keys then.
- * Ignores a key press that a host listener has already default-prevented.
+ * The shortcuts are key commands, which core dispatches. The floating-group
+ * keys act on the element that has focus, so they are listened for here.
  */
 export class KeyboardNavigationService
     extends CompositeDisposable
@@ -65,14 +60,6 @@ export class KeyboardNavigationService
 
     constructor(private readonly host: IKeyboardNavigationHost) {
         super();
-
-        // Listen on the document (capture) rather than the dockview element:
-        // edge groups live in the shell *outside* the gridview, and the shell
-        // is created after this service, so a fixed element would miss them.
-        // Mirrored onto each popout document too (a separate `document`), so the
-        // keys, focus tracking and Esc-from-float work inside a popped-out window.
-        const onKeyDown = (e: Event): void =>
-            this._onKeyDown(e as KeyboardEvent);
 
         // Remember the last control focused anywhere in this dock (outside any
         // float) so Esc inside a floating group can return focus to its
@@ -114,10 +101,17 @@ export class KeyboardNavigationService
         const onTab = (e: Event): void =>
             this._onFloatingTab(e as KeyboardEvent);
 
+        const keyCommands = host.keyCommandService;
+        if (keyCommands) {
+            this.addDisposables(
+                keyCommands.useKeymap((id) => this._keysFor(id)),
+                keyCommands.register(this._createCommands())
+            );
+        }
+
         this.addDisposables(
             shadowFocus,
             bindDocumentListeners(host, [
-                { type: 'keydown', handler: onKeyDown, capture: true },
                 { type: 'focusin', handler: onDocumentFocusIn, capture: true },
                 { type: 'keydown', handler: onEscape, capture: false },
                 { type: 'keydown', handler: onTab, capture: false },
@@ -125,14 +119,38 @@ export class KeyboardNavigationService
         );
     }
 
-    private get _moveActive(): boolean {
-        return this.host.rootElement.hasAttribute(KEYBOARD_MOVE_ATTRIBUTE);
+    private _createCommands(): KeyCommand[] {
+        const command = (
+            id: keyof DockviewKeybindings,
+            run: () => void,
+            inTextFields = false
+        ): KeyCommand => ({
+            id,
+            keys: DEFAULT_KEYMAP[id],
+            inTextFields,
+            isEnabled: () => !!this._nav,
+            run,
+        });
+        return [
+            // These work from a text field too, so focus can always leave it.
+            command('focusNextGroup', () => this._cycleGroup(false), true),
+            command('focusPrevGroup', () => this._cycleGroup(true), true),
+            command('nextTab', () => this._switchTab(false)),
+            command('prevTab', () => this._switchTab(true)),
+            command('focusTabs', () => this._focusTabs()),
+            command('togglePin', () => this._togglePin()),
+        ];
+    }
+
+    /** A mode, such as a keyboard move, gets every key while it runs. */
+    private get _isModeActive(): boolean {
+        return this.host.keyCommandService?.isModeActive ?? false;
     }
 
     private _onFloatingEscape(e: KeyboardEvent): void {
         if (
             !this._nav ||
-            this._moveActive ||
+            this._isModeActive ||
             e.defaultPrevented ||
             e.key !== 'Escape'
         ) {
@@ -158,7 +176,7 @@ export class KeyboardNavigationService
     private _onFloatingTab(e: KeyboardEvent): void {
         if (
             !this._nav ||
-            this._moveActive ||
+            this._isModeActive ||
             e.defaultPrevented ||
             e.key !== 'Tab'
         ) {
@@ -245,50 +263,12 @@ export class KeyboardNavigationService
         return readKeyboardNavigation(this.host.options);
     }
 
-    private get _keymap(): DockviewKeybindings {
-        return { ...DEFAULT_KEYMAP, ...this._nav?.keymap };
-    }
-
-    private _onKeyDown(e: KeyboardEvent): void {
-        if (!this._nav || e.defaultPrevented) {
-            return;
-        }
-        // Stand down while the docking module is driving a keyboard move.
-        if (this._moveActive) {
-            return;
-        }
-        // Only act on events originating inside *this* dockview (any window).
-        const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Node) || !this.host.ownsElement(target)) {
-            return;
-        }
-        if (isInPopover(target)) {
-            return;
-        }
-        const keymap = this._keymap;
-        // F6 / Shift+F6 work from a text field so focus can always leave it;
-        // every other shortcut leaves its keys to the field.
-        if (matchesBinding(e, keymap.focusNextGroup)) {
-            this._consume(e);
-            this._cycleGroup(false);
-        } else if (matchesBinding(e, keymap.focusPrevGroup)) {
-            this._consume(e);
-            this._cycleGroup(true);
-        } else if (isEditableEvent(e)) {
-            return;
-        } else if (matchesBinding(e, keymap.nextTab)) {
-            this._consume(e);
-            this._switchTab(false);
-        } else if (matchesBinding(e, keymap.prevTab)) {
-            this._consume(e);
-            this._switchTab(true);
-        } else if (matchesBinding(e, keymap.focusTabs)) {
-            this._consume(e);
-            this._focusTabs();
-        } else if (matchesBinding(e, keymap.togglePin)) {
-            this._consume(e);
-            this._togglePin();
-        }
+    /** The keymap also takes the keys of commands other modules register. */
+    private _keysFor(id: string): DockviewKeyBinding | undefined {
+        const keymap = this._nav?.keymap as
+            | Record<string, DockviewKeyBinding | undefined>
+            | undefined;
+        return keymap?.[id];
     }
 
     // --- navigation (uses the public group API + the adjacentGroup primitive) ---
@@ -347,11 +327,6 @@ export class KeyboardNavigationService
         target.api.setActive();
         target.model.focusContent();
     }
-
-    private _consume(e: KeyboardEvent): void {
-        e.preventDefault();
-        e.stopPropagation();
-    }
 }
 
 export const KeyboardNavigationModule: DockviewModule<IKeyboardNavigationHost> =
@@ -360,4 +335,5 @@ export const KeyboardNavigationModule: DockviewModule<IKeyboardNavigationHost> =
         options: ['keyboardNavigation'],
         serviceKey: 'keyboardNavigationService',
         create: (host) => new KeyboardNavigationService(host),
+        dependsOn: [KeyCommandModule],
     });

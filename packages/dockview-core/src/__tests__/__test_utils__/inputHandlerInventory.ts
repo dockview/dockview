@@ -84,9 +84,12 @@ export const INPUT_HELPERS: readonly string[] = [
     // dom.ts: focus and blur; selectstart during a drag
     'trackFocus(',
     'disableTextSelection(',
-    // enterprise shadowDom.ts: listeners on each document and shadow root
+    // shadowDom.ts: listeners on each document and shadow root
     'bindDocumentListeners(',
     'bindShadowRootListeners(',
+    // dockview/keyCommandService.ts: shortcuts, and modes that get every key
+    'keyCommands.register(',
+    'keyCommandService?.enterMode(',
 ];
 
 /** Why an occurrence of an input event name is not a row. */

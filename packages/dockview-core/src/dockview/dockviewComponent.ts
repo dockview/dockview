@@ -113,6 +113,8 @@ import { IWatermarkHost } from './watermarkService';
 import { IEdgeGroupServiceHost } from './edgeGroupService';
 import {
     IKeyboardNavigationHost,
+    IKeyCommandHost,
+    IKeyCommandService,
     IAdvancedDnDHost,
     EdgeGroupTitleBar,
     IAutoHideEdgeGroupHost,
@@ -757,6 +759,7 @@ export class DockviewComponent
         IAdvancedDnDHost,
         ILiveRegionHost,
         IKeyboardNavigationHost,
+        IKeyCommandHost,
         ILayoutHistoryHost,
         IDndCompassHost,
         ISmartGuidesHost,
@@ -1805,6 +1808,12 @@ export class DockviewComponent
         // The accessibility host surface speaks in the public `IDockviewPanel`;
         // the runtime instance is always a concrete `DockviewPanel`.
         this.addFloatingGroup(panel as DockviewPanel);
+    }
+
+    get keyCommandService(): IKeyCommandService | undefined {
+        // Owned by KeyCommandModule; undefined when the module is not
+        // registered, so callers must `?.`-guard.
+        return this._moduleRegistry.services.keyCommandService;
     }
 
     get contextMenuService(): IContextMenuService | undefined {

@@ -379,6 +379,23 @@ describe('accessibility: keyboard docking', () => {
         expect(dockview.floatingGroups).toHaveLength(1);
     });
 
+    test('turning keyboardNavigation off during a move ends it and frees the keys', () => {
+        make(true);
+        twoGroups();
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        dockview.updateOptions({ keyboardNavigation: false });
+
+        expect(fireEvent.keyDown(dockview.element, { key: 'Enter' })).toBe(
+            true
+        );
+        expect(fireEvent.keyDown(dockview.element, { key: 'Enter' })).toBe(
+            true
+        );
+        expect(dockview.groups).toHaveLength(2);
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
+        expect(container.querySelector('.dv-keyboard-docking-hint')).toBeNull();
+    });
+
     test('float is refused while disableFloatingGroups is set', () => {
         make(true);
         dockview.updateOptions({ disableFloatingGroups: true });

@@ -227,6 +227,7 @@ export {
 } from './dockview/modules';
 export {
     type IKeyboardNavigationHost,
+    type KeyCommand,
     type IKeyboardNavigationService,
     type IAdvancedDnDHost,
     type IAdvancedDnDService,
@@ -292,6 +293,12 @@ export {
     ContextMenuModule,
 } from './dockview/contextMenuService';
 export { OverflowListbox } from './dockview/components/titlebar/overflowListbox';
+export { KeyCommandModule } from './dockview/keyCommandService';
+export {
+    bindDocumentListeners,
+    bindShadowRootListeners,
+    eventOrigin,
+} from './shadowDom';
 export { isInPopover } from './dockview/components/popupService';
 export { FloatingGroupModule } from './dockview/floatingGroupService';
 export { EdgeGroupModule } from './dockview/edgeGroupService';

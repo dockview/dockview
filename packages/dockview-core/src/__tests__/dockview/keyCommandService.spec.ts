@@ -1,0 +1,255 @@
+import { fireEvent } from '@testing-library/dom';
+import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { KeyCommand } from '../../dockview/moduleContracts';
+import { IContentRenderer } from '../../dockview/types';
+
+class TestPanel implements IContentRenderer {
+    readonly element = document.createElement('div');
+
+    constructor() {
+        this.element.append(
+            document.createElement('button'),
+            document.createElement('input')
+        );
+    }
+
+    init(): void {
+        // noop
+    }
+}
+
+describe('key commands', () => {
+    let host: HTMLElement;
+    let container: HTMLElement;
+    let dockview: DockviewComponent;
+
+    const make = ({ shadow = false } = {}): void => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        container = document.createElement('div');
+        (shadow ? host.attachShadow({ mode: 'open' }) : host).appendChild(
+            container
+        );
+        dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        dockview.layout(1000, 1000);
+        dockview.addPanel({ id: 'p1', component: 'default' });
+    };
+
+    const service = () => dockview.keyCommandService!;
+    const button = () => container.querySelector('button')!;
+    const input = () => container.querySelector('input')!;
+
+    const command = (
+        id: string,
+        options: Partial<KeyCommand> = {}
+    ): KeyCommand & { run: jest.Mock } => ({
+        id,
+        keys: 'ctrl+k',
+        isEnabled: () => true,
+        ...options,
+        run: jest.fn(),
+    });
+
+    /** Presses Ctrl+K; returns whether the page's own action was prevented. */
+    const press = (target: Element = button()): boolean =>
+        !fireEvent.keyDown(target, {
+            key: 'k',
+            ctrlKey: true,
+            composed: true,
+        });
+
+    beforeEach(() => make());
+
+    afterEach(() => {
+        dockview.dispose();
+        host.remove();
+        document.body.replaceChildren();
+    });
+
+    test('runs the command bound to the key and consumes the key press', () => {
+        const matching = command('matching');
+        const other = command('other', { keys: 'ctrl+j' });
+        service().register([other, matching]);
+        const panelListener = jest.fn();
+        button().addEventListener('keydown', panelListener);
+
+        expect(press()).toBe(true);
+        expect(matching.run).toHaveBeenCalledTimes(1);
+        expect(other.run).not.toHaveBeenCalled();
+        expect(panelListener).not.toHaveBeenCalled();
+    });
+
+    test('leaves a key that no command is bound to', () => {
+        service().register([command('other', { keys: 'ctrl+j' })]);
+        expect(press()).toBe(false);
+    });
+
+    test('runs only the first of two commands bound to the same key', () => {
+        const first = command('first');
+        const second = command('second');
+        service().register([first]);
+        service().register([second]);
+
+        press();
+        expect(first.run).toHaveBeenCalledTimes(1);
+        expect(second.run).not.toHaveBeenCalled();
+    });
+
+    test('a disabled command leaves its key to the next one', () => {
+        let isEnabled = false;
+        const first = command('first', { isEnabled: () => isEnabled });
+        service().register([first]);
+        expect(press()).toBe(false);
+
+        const second = command('second');
+        service().register([second]);
+        press();
+        expect(first.run).not.toHaveBeenCalled();
+        expect(second.run).toHaveBeenCalledTimes(1);
+
+        isEnabled = true;
+        press();
+        expect(first.run).toHaveBeenCalledTimes(1);
+    });
+
+    test('a disposed registration stops running, and leaves the others', () => {
+        const kept = command('kept', { keys: 'ctrl+j' });
+        const removed = command('removed');
+        service().register([kept]);
+        service().register([removed]).dispose();
+
+        expect(press()).toBe(false);
+        fireEvent.keyDown(button(), { key: 'j', ctrlKey: true });
+        expect(removed.run).not.toHaveBeenCalled();
+        expect(kept.run).toHaveBeenCalledTimes(1);
+    });
+
+    test('ignores keys from outside the dock', () => {
+        const cut = command('test');
+        service().register([cut]);
+        const outside = document.createElement('button');
+        document.body.append(outside);
+
+        expect(press(outside)).toBe(false);
+        expect(press(document.body)).toBe(false);
+        expect(cut.run).not.toHaveBeenCalled();
+    });
+
+    test('ignores keys from another dock', () => {
+        const cut = command('test');
+        service().register([cut]);
+        const container = document.createElement('div');
+        document.body.append(container);
+        const other = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+        });
+        other.addPanel({ id: 'p1', component: 'default' });
+
+        press(container.querySelector('button')!);
+        expect(cut.run).not.toHaveBeenCalled();
+        other.dispose();
+    });
+
+    test('works for a dock in a shadow root', () => {
+        dockview.dispose();
+        host.remove();
+        make({ shadow: true });
+        const cut = command('test');
+        service().register([cut]);
+
+        press();
+        expect(cut.run).toHaveBeenCalledTimes(1);
+        press(input());
+        expect(cut.run).toHaveBeenCalledTimes(1);
+    });
+
+    test('a disposed dock runs nothing', () => {
+        const cut = command('test');
+        const target = button();
+        service().register([cut]);
+        dockview.dispose();
+        document.body.append(target);
+
+        press(target);
+        expect(cut.run).not.toHaveBeenCalled();
+    });
+
+    describe('keymap', () => {
+        test('replaces the default keys', () => {
+            const cut = command('test', { keys: 'ctrl+j' });
+            service().register([cut]);
+            const keymap = service().useKeymap((id) =>
+                id === 'test' ? ['f8', 'ctrl+k'] : undefined
+            );
+
+            press();
+            expect(cut.run).toHaveBeenCalledTimes(1);
+            fireEvent.keyDown(button(), { key: 'j', ctrlKey: true });
+            expect(cut.run).toHaveBeenCalledTimes(1);
+
+            keymap.dispose();
+            expect(press()).toBe(false);
+            fireEvent.keyDown(button(), { key: 'j', ctrlKey: true });
+            expect(cut.run).toHaveBeenCalledTimes(2);
+        });
+
+        test('false unbinds a command; undefined keeps its default', () => {
+            const unbound = command('unbound');
+            const kept = command('kept');
+            service().register([unbound, kept]);
+            service().useKeymap((id) => (id === 'unbound' ? false : undefined));
+
+            press();
+            expect(unbound.run).not.toHaveBeenCalled();
+            expect(kept.run).toHaveBeenCalledTimes(1);
+            expect(service().keysOf(unbound)).toBe(false);
+            expect(service().keysOf(kept)).toBe('ctrl+k');
+        });
+    });
+
+    describe('mode', () => {
+        test('gets every key until it ends, and commands get none', () => {
+            const cut = command('test');
+            service().register([cut]);
+            const onKey = jest.fn();
+            expect(service().isModeActive).toBe(false);
+
+            const mode = service().enterMode({ onKey });
+            expect(service().isModeActive).toBe(true);
+            // a key the mode doesn't consume is left to the page
+            expect(press()).toBe(false);
+            expect(onKey).toHaveBeenCalledTimes(1);
+            expect(cut.run).not.toHaveBeenCalled();
+
+            mode.dispose();
+            expect(service().isModeActive).toBe(false);
+            press();
+            expect(onKey).toHaveBeenCalledTimes(1);
+            expect(cut.run).toHaveBeenCalledTimes(1);
+        });
+
+        test('a command that starts a mode does not send it the same key', () => {
+            const onKey = jest.fn();
+            const cut = command('test');
+            cut.run.mockImplementation(() => service().enterMode({ onKey }));
+            service().register([cut]);
+
+            press();
+            expect(onKey).not.toHaveBeenCalled();
+            press();
+            expect(onKey).toHaveBeenCalledTimes(1);
+        });
+
+        test('ending a mode that another replaced leaves the other running', () => {
+            const first = service().enterMode({ onKey: jest.fn() });
+            const onKey = jest.fn();
+            service().enterMode({ onKey });
+
+            first.dispose();
+            press();
+            expect(onKey).toHaveBeenCalledTimes(1);
+        });
+    });
+});

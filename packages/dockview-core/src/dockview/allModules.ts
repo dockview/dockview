@@ -10,6 +10,7 @@ import { AdvancedDnDModule } from './advancedDnDService';
 import { TabGroupChipsModule } from './tabGroupChipsService';
 import { ContextMenuModule } from './contextMenuService';
 import { FocusRestoreModule } from './focusRestoreService';
+import { KeyCommandModule } from './keyCommandService';
 
 /**
  * Internal list of the built-in modules that ship with the core. Registered
@@ -29,4 +30,5 @@ export const AllModules: DockviewModule<any>[] = [
     TabGroupChipsModule,
     ContextMenuModule,
     FocusRestoreModule,
+    KeyCommandModule,
 ];

@@ -680,16 +680,9 @@ const IN_GESTURE = out('listens only while a drag is in progress');
  */
 const NOT_A_LISTENER = out('not a listener');
 const FOCUS_TRACKING = out('focus tracking; focus events cannot be cancelled');
-/** The keydown listeners `bindDocumentListeners(` adds for the keymap. */
-const KEYMAP = [
-    'keymap shortcut (nextTab)',
-    'keymap F6 (focusNextGroup)',
+const FLOAT_KEYS = [
     'floating group Escape returns focus',
     'floating group Tab trap',
-];
-const KEYBOARD_MOVE = [
-    'keyboard move start (dock key)',
-    'keyboard move keys (Escape cancels)',
 ];
 
 const INVENTORY: Inventory = {
@@ -726,18 +719,19 @@ const INVENTORY: Inventory = {
         input: [out("typing in dockview's own field"), NOT_A_LISTENER],
     },
     'keyboardNavigationService.ts': {
-        keydown: [
-            ['keymap shortcut (nextTab)', 'keymap F6 (focusNextGroup)'],
-            'floating group Escape returns focus',
-            'floating group Tab trap',
-        ],
+        keydown: FLOAT_KEYS,
         focusin: [FOCUS_TRACKING, FOCUS_TRACKING],
-        'bindDocumentListeners(': [KEYMAP],
+        'bindDocumentListeners(': [FLOAT_KEYS],
         'bindShadowRootListeners(': [FOCUS_TRACKING],
+        'keyCommands.register(': [
+            ['keymap shortcut (nextTab)', 'keymap F6 (focusNextGroup)'],
+        ],
     },
     'keyboardDockingService.ts': {
-        keydown: [KEYBOARD_MOVE],
-        'bindDocumentListeners(': [KEYBOARD_MOVE],
+        'keyCommands.register(': ['keyboard move start (dock key)'],
+        'keyCommandService?.enterMode(': [
+            'keyboard move keys (Escape cancels)',
+        ],
     },
     'dndCompassService.ts': {
         drop: [IN_GESTURE],

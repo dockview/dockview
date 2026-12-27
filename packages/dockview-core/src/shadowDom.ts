@@ -1,4 +1,4 @@
-import { DockviewIDisposable as IDisposable } from 'dockview';
+import { IDisposable } from './lifecycle';
 
 /**
  * The node an event came from, as seen from `anchor`'s tree. A listener on the
