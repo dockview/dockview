@@ -122,11 +122,14 @@ works, but a global `button` style in your app now applies to it too.
 ## Focus after a layout change
 
 When the element with keyboard focus goes away because its panel closes or is
-switched away from, its group is hidden, or another group is maximized, focus now moves to the active group without the
-`keyboardNavigation` option. To send focus elsewhere, move it during the change,
-for example in `onDidRemovePanel`, and Dockview leaves it there. With
-`keyboardNavigation`, focus that was on a tab now goes to the active tab, where
-before it went to the content.
+switched away from, its group is hidden, or another group is maximized, focus now
+moves to the active group without the `keyboardNavigation` option. Hiding the group
+with focus makes another group active, so `onDidActiveGroupChange` fires. A hidden
+group that didn't have focus stays active, as before.
+
+To send focus elsewhere, move it during the change, for example in
+`onDidRemovePanel`, and Dockview leaves it there. With `keyboardNavigation`, focus
+that was on a tab now goes to the active tab, where before it went to the content.
 
 Focus also stays where it was when a panel or group is added, moved or floated.
 If a new panel covers the one with focus, focus moves to the active group.
