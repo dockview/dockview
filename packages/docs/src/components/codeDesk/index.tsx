@@ -81,7 +81,11 @@ const LAYOUTS: Layout[] = [
                 initialWidth: Math.min(510, api.width * 0.42),
             });
             openFile(api, LAYOUT_FILE, {
-                floating: { x: 690, y: 210, width: 330, height: 200 },
+                floating: {
+                    position: { top: 210, right: 42 },
+                    width: 330,
+                    height: 200,
+                },
             });
             openFile(api, 'layout.ts');
         },
@@ -108,7 +112,11 @@ const LAYOUTS: Layout[] = [
             ]);
             api.addPanel({
                 ...PREVIEW,
-                floating: { x: 640, y: 190, width: 500, height: 330 },
+                floating: {
+                    position: { top: 190, right: 40 },
+                    width: 500,
+                    height: 330,
+                },
             });
         },
     },

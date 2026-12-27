@@ -468,8 +468,8 @@ function HeroDesks() {
                     <Link to="/docs/core/groups/autoHideEdgeGroups">
                         auto-hide side panels
                     </Link>{' '}
-                    come with Dockview Enterprise. The rest is in the free
-                    package.
+                    come with Dockview Enterprise.{' '}
+                    <Link to="/docs/overview/licence">Compare editions</Link>
                 </p>
             )}
         </div>

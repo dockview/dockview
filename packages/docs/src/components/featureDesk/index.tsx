@@ -225,7 +225,11 @@ const LAYOUTS: Layout[] = [
             add(api, 4, { floating: { x: 380, y: 130, width: 330, height } });
             addTabs(api, 4, [5]);
             add(api, 6, {
-                floating: { x: 660, y: 340, width: 540, height: 210 },
+                floating: {
+                    position: { top: 340, right: 34 },
+                    width: 540,
+                    height: 210,
+                },
             });
             add(api, 7, {
                 position: { referencePanel: idOf(6), direction: 'right' },

@@ -124,7 +124,11 @@ const LAYOUTS: Layout[] = [
                 inactive: true,
             });
             groupTabs(api, 'Sales', 'purple', ['products', 'receipts']);
-            openProduct(api, 0, { x: 640, y: 250, width: 290, height: 190 });
+            openProduct(api, 0, {
+                position: { top: 250, right: 100 },
+                width: 290,
+                height: 190,
+            });
         },
     },
     {
