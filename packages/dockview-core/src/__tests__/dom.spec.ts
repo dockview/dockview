@@ -1316,7 +1316,7 @@ describe('isElement', () => {
         const iframe = document.createElement('iframe');
         document.body.append(iframe);
         const foreign = iframe.contentDocument!.createElement('div');
-        expect(foreign instanceof Element).toBe(false);
+        expect(foreign).not.toBeInstanceOf(Element);
         expect(isElement(foreign)).toBe(true);
         iframe.remove();
     });
