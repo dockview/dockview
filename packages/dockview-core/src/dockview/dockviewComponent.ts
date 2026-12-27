@@ -4723,6 +4723,10 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
+            // First, as they take room from the grid and a group in `grid` may
+            // have the id of one of them.
+            this.removeRestoredEdgeGroups(data.edgeGroups);
+
             const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
@@ -5184,6 +5188,23 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Remove the edge groups an earlier `fromJSON` created that `edgeGroups`
+     * doesn't have. The restore has emptied them, and nothing else would take
+     * them away. Those the app added itself stay, so a layout saved before the
+     * app had them can still be restored.
+     */
+    private removeRestoredEdgeGroups(
+        edgeGroups: SerializedEdgeGroups | undefined
+    ): void {
+        const service = this._edgeGroupService;
+        for (const [position, group] of Array.from(service?.entries() ?? [])) {
+            if (service?.isRestored(group) && !edgeGroups?.[position]) {
+                this.removeEdgeGroup(position);
+            }
+        }
+    }
+
     private deserializeEdgeGroups(
         edgeGroups: SerializedEdgeGroups,
         panels: Record<string, GroupviewPanelState>,
@@ -5273,6 +5294,7 @@ export class DockviewComponent
                     maximumSize: fixedData.maximumSize,
                     collapsedSize: fixedData.collapsedSize,
                 });
+                edgeService.setRestored(edgeService.get(_position)!);
             }
         }
 

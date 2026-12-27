@@ -58,6 +58,14 @@ export interface IEdgeGroupService extends IDisposable {
     setAutoReveal(group: DockviewGroupPanel, value: boolean): void;
     isAutoReveal(group: DockviewGroupPanel): boolean;
 
+    /**
+     * Whether `fromJSON` created the group, rather than the app. Such a group
+     * belongs to the restored layout, so it goes when a layout without it is
+     * restored, while a group the app added stays.
+     */
+    setRestored(group: DockviewGroupPanel): void;
+    isRestored(group: DockviewGroupPanel): boolean;
+
     disposeAll(): void;
 }
 
@@ -78,6 +86,7 @@ export class EdgeGroupService implements IEdgeGroupService {
         DockviewGroupPanel,
         EdgeGroupPinnedTabPosition
     >();
+    private readonly _restored = new WeakSet<DockviewGroupPanel>();
 
     // No constructor needed; the host is currently unused.
 
@@ -165,6 +174,14 @@ export class EdgeGroupService implements IEdgeGroupService {
 
     isAutoReveal(group: DockviewGroupPanel): boolean {
         return this._autoReveal.get(group) ?? false;
+    }
+
+    setRestored(group: DockviewGroupPanel): void {
+        this._restored.add(group);
+    }
+
+    isRestored(group: DockviewGroupPanel): boolean {
+        return this._restored.has(group);
     }
 
     disposeAll(): void {
