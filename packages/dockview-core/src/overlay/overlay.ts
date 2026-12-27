@@ -50,7 +50,7 @@ class OverlayLevelTracker {
 
     private update(): void {
         for (let i = 0; i < this._orderedList.length; i++) {
-            this._orderedList[i].setAttribute('data-dv-overlay-level', `${i}`);
+            this._orderedList[i].dataset.dvOverlayLevel = `${i}`;
             this._orderedList[i].style.zIndex =
                 `calc(var(--dv-overlay-z-index, 999) + ${i * 2})`;
         }
