@@ -2,36 +2,36 @@ import { isEditableEvent, isElement } from '../dom';
 import { DockviewKeyBinding, matchesBinding } from '../keybinding';
 import { CompositeDisposable, Disposable, IDisposable } from '../lifecycle';
 import { bindDocumentListeners, eventOrigin } from '../shadowDom';
+import { CommandModule } from './commandService';
 import { isInPopover } from './components/popupService';
 import {
-    IKeyCommandHost,
-    IKeyCommandService,
-    KeyCommand,
+    CommandKeybinding,
+    IKeybindingHost,
+    IKeybindingService,
     KeymapResolver,
     KeyMode,
 } from './moduleContracts';
 import { defineModule } from './modules';
 
 /**
- * The dock's keyboard shortcuts. Feature modules register named commands, and
- * this service is the one place that decides which of them a key press runs:
+ * The dock's keyboard shortcuts: which command, if any, a key press runs.
  *
- * 1. A running mode, such as a keyboard move, gets every key and nothing else
- *    does.
+ * 1. A running mode, such as a keyboard move, gets every key that no `inMode`
+ *    binding takes, and nothing else does.
  * 2. A key press a host listener has already default-prevented is left alone,
  *    and so is one from outside the dock or from an open popover.
- * 3. The first enabled command bound to the key runs, in the order they were
- *    registered. A text field keeps its keys, except for commands marked
- *    `inTextFields`.
+ * 3. The first binding for the key that applies, and whose command can run,
+ *    runs it, in the order they were registered. A text field keeps its keys,
+ *    except for bindings marked `inTextFields`.
  *
  * Keys that belong to one control, such as the arrow keys in a tab strip or a
  * menu, are handled there and not here.
  */
-export class KeyCommandService
+export class KeybindingService
     extends CompositeDisposable
-    implements IKeyCommandService
+    implements IKeybindingService
 {
-    private _commands: readonly KeyCommand[] = [];
+    private _keybindings: readonly CommandKeybinding[] = [];
     private _keymap: KeymapResolver | undefined;
     private _mode: KeyMode | undefined;
 
@@ -39,7 +39,7 @@ export class KeyCommandService
         return this._mode !== undefined;
     }
 
-    constructor(private readonly host: IKeyCommandHost) {
+    constructor(private readonly host: IKeybindingHost) {
         super();
 
         // On the document, not the dockview element: edge groups live in the
@@ -56,11 +56,11 @@ export class KeyCommandService
         );
     }
 
-    register(commands: readonly KeyCommand[]): IDisposable {
-        this._commands = [...this._commands, ...commands];
+    register(keybinding: CommandKeybinding): IDisposable {
+        this._keybindings = [...this._keybindings, keybinding];
         return Disposable.from(() => {
-            this._commands = this._commands.filter(
-                (command) => !commands.includes(command)
+            this._keybindings = this._keybindings.filter(
+                (other) => other !== keybinding
             );
         });
     }
@@ -72,10 +72,6 @@ export class KeyCommandService
                 this._keymap = undefined;
             }
         });
-    }
-
-    keysOf({ id, keys }: Pick<KeyCommand, 'id' | 'keys'>): DockviewKeyBinding {
-        return this._keymap?.(id) ?? keys;
     }
 
     enterMode(mode: KeyMode): IDisposable {
@@ -91,24 +87,38 @@ export class KeyCommandService
         // Before the `defaultPrevented` check: a host that blocks arrows or
         // Enter to stop the page scrolling would leave a mode unable to finish.
         if (this._mode) {
-            this._mode.onKey(e);
+            if (!this._runKeybinding(e, true)) {
+                this._mode.onKey(e);
+            }
             return;
         }
-        if (e.defaultPrevented || !this._isFromDock(e)) {
-            return;
+        if (!e.defaultPrevented && this._isFromDock(e)) {
+            this._runKeybinding(e, false);
         }
-        const isEditable = isEditableEvent(e);
-        const command = this._commands.find(
+    }
+
+    private _runKeybinding(e: KeyboardEvent, inMode: boolean): boolean {
+        const { commandService } = this.host;
+        const isTextFieldKey = !inMode && isEditableEvent(e);
+        const keybinding = this._keybindings.find(
             (candidate) =>
-                (!isEditable || candidate.inTextFields) &&
-                matchesBinding(e, this.keysOf(candidate)) &&
-                candidate.isEnabled()
+                !!candidate.inMode === inMode &&
+                (!isTextFieldKey || candidate.inTextFields) &&
+                matchesBinding(e, this._keysOf(candidate)) &&
+                (candidate.when?.() ?? true) &&
+                commandService?.canExecute(candidate.command)
         );
-        if (command) {
-            e.preventDefault();
-            e.stopPropagation();
-            command.run();
+        if (!keybinding) {
+            return false;
         }
+        e.preventDefault();
+        e.stopPropagation();
+        commandService?.execute(keybinding.command);
+        return true;
+    }
+
+    private _keysOf({ command, keys }: CommandKeybinding): DockviewKeyBinding {
+        return this._keymap?.(command) ?? keys;
     }
 
     private _isFromDock(e: KeyboardEvent): boolean {
@@ -121,11 +131,12 @@ export class KeyCommandService
     }
 }
 
-export const KeyCommandModule = defineModule<
-    'keyCommandService',
-    IKeyCommandHost
+export const KeybindingModule = defineModule<
+    'keybindingService',
+    IKeybindingHost
 >({
-    name: 'KeyCommand',
-    serviceKey: 'keyCommandService',
-    create: (host) => new KeyCommandService(host),
+    name: 'Keybinding',
+    serviceKey: 'keybindingService',
+    create: (host) => new KeybindingService(host),
+    dependsOn: [CommandModule],
 });
