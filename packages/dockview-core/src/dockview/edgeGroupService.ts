@@ -86,7 +86,7 @@ export class EdgeGroupService implements IEdgeGroupService {
         DockviewGroupPanel,
         EdgeGroupPinnedTabPosition
     >();
-    private readonly _restored = new WeakSet<DockviewGroupPanel>();
+    private readonly _restored = new WeakMap<DockviewGroupPanel, boolean>();
 
     // No constructor needed; the host is currently unused.
 
@@ -177,15 +177,11 @@ export class EdgeGroupService implements IEdgeGroupService {
     }
 
     setRestored(group: DockviewGroupPanel, value: boolean): void {
-        if (value) {
-            this._restored.add(group);
-        } else {
-            this._restored.delete(group);
-        }
+        this._restored.set(group, value);
     }
 
     isRestored(group: DockviewGroupPanel): boolean {
-        return this._restored.has(group);
+        return this._restored.get(group) ?? false;
     }
 
     disposeAll(): void {
