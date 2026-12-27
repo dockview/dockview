@@ -719,7 +719,7 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
-        test('a menu opened on the tab takes focus and the peek stays open', () => {
+        test('a menu opened on the tab is part of the peek', () => {
             const d = make(true, { getTabContextMenuItems: () => ['close'] });
             collapsedEdgeWithPanel(d);
             const tab = tabs(d)[0];
@@ -743,6 +743,14 @@ describe('auto-hide edge groups', () => {
 
             expect(document.activeElement).toBe(item);
             expect(peek()).toBeTruthy();
+
+            fireEvent.pointerDown(item, { clientX: 550, clientY: 510 });
+            expect(peek()).toBeTruthy();
+            fireEvent.pointerDown(document.body, {
+                clientX: 550,
+                clientY: 510,
+            });
+            expect(peek()).toBeNull();
 
             d.dispose();
         });

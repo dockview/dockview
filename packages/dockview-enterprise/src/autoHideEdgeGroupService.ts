@@ -21,6 +21,7 @@ import {
     type Size,
     isInContextMenu,
 } from 'dockview';
+import { eventOrigin } from './shadowDom';
 import { isTabKeyTarget } from './keyboardShared';
 
 /** Height (px) of the title bar; the content/`always` overlay is inset below it
@@ -738,6 +739,8 @@ class EdgeGroupController extends CompositeDisposable {
                 r.top + r.height / 2
             );
         };
+        const isInMenu = (target: EventTarget | null): boolean =>
+            target !== null && isInContextMenu(target as Node);
         const win = doc.defaultView ?? window;
         this._closeListeners = new CompositeDisposable(
             createDismissableLayer({
@@ -750,15 +753,17 @@ class EdgeGroupController extends CompositeDisposable {
                 capture: true,
                 escape: false,
                 onDismiss: () => this._closePeek(),
-                isInside: (e) => this._pointWithinPeek(e.clientX, e.clientY),
+                // A menu opened from the strip is part of the peek, wherever it
+                // is on screen.
+                isInside: (e) =>
+                    isInMenu(eventOrigin(e, this.group.element)) ||
+                    this._pointWithinPeek(e.clientX, e.clientY),
                 // Anchored to the strip and not re-laid-out on resize → close
                 // (popover-style) rather than leave it stale. Focus leaving the
                 // peek closes it (the VS "slide back on focus loss").
                 resize: true,
                 focusOut: true,
-                // A menu opened from the strip takes focus without the user
-                // leaving the peek.
-                isFocusInside: (el) => isInContextMenu(el) || withinCentre(el),
+                isFocusInside: (el) => isInMenu(el) || withinCentre(el),
                 // The peek decides inside/outside by geometry, so it has no
                 // `elements` to locate its shadow roots from. Without this a
                 // focus move within a shadow-hosted dock never reaches the
