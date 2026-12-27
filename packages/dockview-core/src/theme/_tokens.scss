@@ -178,6 +178,10 @@ $defaults: -set($defaults, 'vertical-tab-margin-inline', ref('tab-margin-inline'
 $defaults: -set($defaults, 'tab-close-icon-size', 11px);
 $defaults: -set($defaults, 'tab-marker-size', 2px);
 $defaults: -set($defaults, 'focus-ring-width', 2px);
+// Pointer targets. The defaults leave every control the size it draws at.
+$defaults: -set($defaults, 'control-min-size', auto);
+$defaults: -set($defaults, 'sash-hit-area', 4px);
+$defaults: -set($defaults, 'floating-resize-hit-area', 4px);
 $defaults: -set($defaults, 'overlay-z-index', 999);
 $defaults: -set(
     $defaults,

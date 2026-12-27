@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { TextDecoder, TextEncoder } from 'node:util';
+import { themeAccessible, themeAccessibleDark } from '../../dockview/theme';
 
 // jsdom lacks the encoders the Sass compiler's protocol layer needs.
 Object.assign(globalThis, { TextEncoder, TextDecoder });
@@ -342,6 +343,17 @@ describe('theme stylesheet', () => {
         // ...except beside a hovered tab; the selected tab keeps them.
         expect(d.get('--dv-hover-tab-divider-color')).toBe('transparent');
         expect(d.has('--dv-active-tab-divider-color')).toBe(false);
+    });
+
+    test.each([
+        ['.dockview-theme-accessible', themeAccessible],
+        ['.dockview-theme-accessible-dark', themeAccessibleDark],
+    ])('%s has a gap as wide as the sash hit area', (className, theme) => {
+        const d = declarationsOf(className);
+        expect(d.get('--dv-sash-hit-area')).toBe(`${theme.gap}px`);
+        expect(d.get('--dv-tabs-and-actions-container-height')).toBe(
+            `${theme.edgeGroupCollapsedSize}px`
+        );
     });
 
     test('the spaced themes tint the selected tab with the accent', () => {

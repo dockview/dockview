@@ -274,6 +274,32 @@ export const themeGraphiteDark: DockviewTheme = {
     edgeGroupCollapsedSize: 34,
 };
 
+const accessibleThemeSettings: DockviewThemeSettings = {
+    ...spacedThemeSettings,
+    // As wide as `--dv-sash-hit-area`, so a sash takes no clicks from a group.
+    gap: 24,
+    edgeGroupCollapsedSize: 36,
+};
+
+/**
+ * Meets WCAG 2.2 AA for contrast and target size. Change its colours, gap or
+ * sizes and it may no longer.
+ */
+export const themeAccessible: DockviewTheme = {
+    name: 'accessible',
+    className: 'dockview-theme-accessible',
+    colorScheme: 'light',
+    ...accessibleThemeSettings,
+};
+
+/** The dark variant of {@link themeAccessible}. */
+export const themeAccessibleDark: DockviewTheme = {
+    name: 'accessibleDark',
+    className: 'dockview-theme-accessible-dark',
+    colorScheme: 'dark',
+    ...accessibleThemeSettings,
+};
+
 export const themeDarkRounded: DockviewTheme = {
     name: 'darkRounded',
     className: 'dockview-theme-dark-rounded',

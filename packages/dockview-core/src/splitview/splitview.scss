@@ -153,6 +153,25 @@
         }
     }
 
+    // In a gap between views, a theme can widen the sash's hit area without
+    // widening the band it draws.
+    &.dv-splitview-has-margin {
+        $overhang: calc((4px - #{dv.ref('sash-hit-area')}) / 2);
+
+        & > .dv-sash-container > .dv-sash:not(.dv-disabled)::before {
+            content: '';
+            position: absolute;
+        }
+
+        &.dv-horizontal > .dv-sash-container > .dv-sash::before {
+            inset: 0 $overhang;
+        }
+
+        &.dv-vertical > .dv-sash-container > .dv-sash::before {
+            inset: $overhang 0;
+        }
+    }
+
     // Default 4px sash is unusable with a fingertip. Extend the hit area
     // via a transparent ::before that overhangs each side; pointer events
     // bubble to the sash so the existing drag wiring still fires. The

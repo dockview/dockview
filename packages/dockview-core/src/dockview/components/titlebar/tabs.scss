@@ -732,6 +732,9 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     user-select: none;
     white-space: nowrap;
     box-sizing: border-box;
+    flex-shrink: 0;
+    min-width: #{dv.ref('control-min-size')};
+    min-height: #{dv.ref('control-min-size')};
     line-height: 1;
     // Same reasoning as `.dv-tab`: opt out of native pan so the chip's
     // drag arms on any flick. Strip-scrolling lives on the surrounding
@@ -787,8 +790,11 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
     &:has(.dv-tab-group-chip-label--empty) {
         position: relative;
+        // A dot; `::before` is its hit area.
         width: 12px;
         height: 12px;
+        min-width: 0;
+        min-height: 0;
         padding: 0;
         border-radius: 50%;
 

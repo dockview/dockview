@@ -13,6 +13,8 @@ import {
     themeGithubLightSpaced,
     themeGraphite,
     themeGraphiteDark,
+    themeAccessible,
+    themeAccessibleDark,
     themeLight,
     themeLightSpaced,
     themeMonokai,
@@ -144,6 +146,16 @@ describe('theme', () => {
             name: 'graphiteDark',
             className: 'dockview-theme-graphite-dark',
         },
+        {
+            theme: themeAccessible,
+            name: 'accessible',
+            className: 'dockview-theme-accessible',
+        },
+        {
+            theme: themeAccessibleDark,
+            name: 'accessibleDark',
+            className: 'dockview-theme-accessible-dark',
+        },
     ];
 
     test.each(allThemes)('theme $name has the expected name and className', ({
@@ -189,6 +201,7 @@ describe('theme', () => {
                 themeSlateDark,
                 themeDarkRounded,
                 themeGraphiteDark,
+                themeAccessibleDark,
             ];
             for (const theme of darkThemes) {
                 expect(theme.colorScheme).toBe('dark');
@@ -205,6 +218,7 @@ describe('theme', () => {
                 themeGithubLightSpaced,
                 themeSlate,
                 themeGraphite,
+                themeAccessible,
             ];
             for (const theme of lightThemes) {
                 expect(theme.colorScheme).toBe('light');

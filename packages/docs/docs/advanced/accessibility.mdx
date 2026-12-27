@@ -146,6 +146,36 @@ takes no focus itself, and the browser then shows the ring at the next key
 press. If your panel handles keys itself, such as a canvas, make an element of
 your own focusable and draw your own focus style on it.
 
+## Contrast and target size
+
+`themeAccessible` and its dark variant `themeAccessibleDark` are the built-in themes
+made for WCAG 2.2 AA contrast ([1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum),
+[1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast)) and target
+size ([2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum)). The
+other themes favour a compact look: the tabs of an unfocused group can be below
+4.5:1, and the dividers between groups are 4px wide to the pointer.
+
+```tsx
+import { themeAccessible } from 'dockview-react';
+
+<DockviewReact theme={themeAccessible} />;
+```
+
+To meet the same criteria with a theme of your own, check these variables:
+
+| Check | Variables |
+| --- | --- |
+| Text at 4.5:1 against its tab or the strip | `--dv-activegroup-visiblepanel-tab-color`, `--dv-activegroup-hiddenpanel-tab-color`, `--dv-inactivegroup-visiblepanel-tab-color`, `--dv-inactivegroup-hiddenpanel-tab-color` |
+| Chip labels, which are white, at 4.5:1 | `--dv-tab-group-color-*` |
+| Lines at 3:1 against what is beside them | `--dv-separator-border` or `--dv-sash-color`, `--dv-context-menu-border-color` |
+| The focus ring at 3:1 against the tab, the strip, the content and the gap | `--dv-focus-ring-color` |
+| The selected tab marked by more than a faint fill | `--dv-activegroup-tab-marker-color`, `--dv-inactivegroup-tab-marker-color` |
+| Controls of 24px or more | `--dv-control-min-size`, `--dv-tabs-and-actions-container-height` |
+| Dividers and window edges of 24px or more | `--dv-sash-hit-area` with a `gap` as wide, `--dv-floating-resize-hit-area` |
+
+The contrast and size of what your panels, custom tabs and header actions hold are
+your app's own.
+
 ## Focus management
 
 When a layout change takes away the element with keyboard focus, Dockview keeps

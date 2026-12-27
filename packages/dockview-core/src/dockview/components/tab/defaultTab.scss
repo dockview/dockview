@@ -95,6 +95,8 @@
             align-items: center;
             justify-content: center;
             box-sizing: border-box;
+            min-width: #{dv.ref('control-min-size')};
+            min-height: #{dv.ref('control-min-size')};
             // Reset native <button> defaults, for a custom tab that puts this
             // class on one.
             border: none;
@@ -108,8 +110,7 @@
                 background-color: #{dv.ref('icon-hover-background-color')};
             }
 
-            // Default 24×24 hit area is below the ~36px comfortable
-            // finger-tap size; expand without growing the icon visually.
+            // Grow to a finger-sized target without growing the icon.
             @media (pointer: coarse) {
                 padding: 8px;
             }

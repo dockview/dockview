@@ -3,18 +3,18 @@ import { test, expect, Locator, Page } from '@playwright/test';
 
 /**
  * axe over dockview's chrome, against WCAG 2.2 A and AA. Each state of
- * `a11y.html` is scanned in the light and the dark theme.
+ * `a11y.html` is scanned in the light, dark and accessible themes.
  */
 
 // axe tags name the WCAG version that added a rule and are not cumulative, so
 // a 2.2 AA check needs all of them.
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-const THEMES = ['dark', 'light'] as const;
+const THEMES = ['dark', 'light', 'accessible', 'accessibleDark'] as const;
 type Theme = (typeof THEMES)[number];
 
 /**
- * What each state is known to break, in both themes, as the axe rule and the
+ * What each state is known to break, in every theme, as the axe rule and the
  * first class of the element. Checked both ways: a violation missing from the
  * list fails the test, and so does an entry that no longer fails, so a fix has
  * to remove its entry here.
@@ -45,6 +45,8 @@ const UNDECIDED = ['color-contrast', 'target-size'];
 const KNOWN_LOW_CONTRAST: Record<Theme, string[]> = {
     dark: ['inactive group, hidden panel'],
     light: ['inactive group, hidden panel'],
+    accessible: [],
+    accessibleDark: [],
 };
 
 const open = async (page: Page, theme: Theme, query = '') => {

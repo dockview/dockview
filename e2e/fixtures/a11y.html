@@ -21,7 +21,8 @@
                 background: #1e1e1e;
                 color: #ffffff;
             }
-            .light .dv-test-panel {
+            .light .dv-test-panel,
+            .accessible .dv-test-panel {
                 background: #ffffff;
                 color: #1e1e1e;
             }
@@ -49,15 +50,22 @@
              * accessibility check needs: three grid groups, an overflowing tab
              * strip, pinned tabs, a tab group chip and a floating group.
              *
-             *   ?theme=light        light theme (dark by default)
+             *   ?theme=<name>       light, accessible or accessibleDark (dark
+             *                       by default)
              *   ?overflow=advanced  the searchable overflow popover
              *   ?free=1             without dockview-enterprise (no pinned tabs)
              */
             (function () {
                 const lib = window['dockview'];
                 const params = new URLSearchParams(location.search);
-                const light = params.get('theme') === 'light';
-                document.body.className = light ? 'light' : 'dark';
+                const themes = {
+                    dark: lib.themeDark,
+                    light: lib.themeLight,
+                    accessible: lib.themeAccessible,
+                    accessibleDark: lib.themeAccessibleDark,
+                };
+                const themeName = params.get('theme') ?? 'dark';
+                document.body.className = themeName;
 
                 window['dockview-enterprise']?.LicenseManager.setLicenseKey(
                     '[KeyId:TEST]_[Company:Tests]_[Plan:team]_[AppName:Tests]_[Email:test@test]_[ValidFrom:01_Jan_2020]_[ValidUntil:01_Jan_2999]__8d12a26c8376cc3b'
@@ -66,7 +74,7 @@
                 const dockview = new lib.DockviewComponent(
                     document.getElementById('app'),
                     {
-                        theme: light ? lib.themeLight : lib.themeDark,
+                        theme: themes[themeName],
                         keyboardNavigation: true,
                         pinnedTabs: { enabled: true },
                         overflow:

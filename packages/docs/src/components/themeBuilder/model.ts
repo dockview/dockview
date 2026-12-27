@@ -56,14 +56,14 @@ export const initialState = (base = themeBase.name): BuilderState => ({
 
 /**
  * The base theme lays groups out as cards or sheets of its own (the spaced
- * themes, Slate, Graphite). `dockview-spaced` would only undo that layout, so
+ * themes, Slate, Graphite, Accessible). `dockview-spaced` would only undo that layout, so
  * the builder keeps it off for them.
  */
 export const hasOwnCardLayout = (state: BuilderState) => {
     const { className } = themeByName(state.base);
     return (
         className.endsWith('-spaced') ||
-        /^dockview-theme-(slate|graphite)(-dark)?$/.test(className)
+        /^dockview-theme-(slate|graphite|accessible)(-dark)?$/.test(className)
     );
 };
 

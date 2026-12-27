@@ -124,6 +124,8 @@
         align-items: center;
         justify-content: center;
         box-sizing: border-box;
+        min-width: #{dv.ref('control-min-size')};
+        min-height: #{dv.ref('control-min-size')};
         cursor: pointer;
         border: none;
         padding: 4px;
@@ -300,21 +302,26 @@
         touch-action: none;
     }
 
+    // The handles reach 2px into the window; a wider hit area grows outwards,
+    // so it takes no clicks from the window's content.
+    $hit-area: #{dv.ref('floating-resize-hit-area')};
+    $overhang: calc(2px - #{$hit-area});
+
     .dv-resize-handle-top {
-        height: 4px;
+        height: $hit-area;
         width: calc(100% - 8px);
         left: 4px;
-        top: -2px;
+        top: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: ns-resize;
     }
 
     .dv-resize-handle-bottom {
-        height: 4px;
+        height: $hit-area;
         width: calc(100% - 8px);
         left: 4px;
-        bottom: -2px;
+        bottom: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: ns-resize;
@@ -322,8 +329,8 @@
 
     .dv-resize-handle-left {
         height: calc(100% - 8px);
-        width: 4px;
-        left: -2px;
+        width: $hit-area;
+        left: $overhang;
         top: 4px;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
@@ -332,8 +339,8 @@
 
     .dv-resize-handle-right {
         height: calc(100% - 8px);
-        width: 4px;
-        right: -2px;
+        width: $hit-area;
+        right: $overhang;
         top: 4px;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
@@ -341,40 +348,40 @@
     }
 
     .dv-resize-handle-topleft {
-        height: 4px;
-        width: 4px;
-        top: -2px;
-        left: -2px;
+        height: $hit-area;
+        width: $hit-area;
+        top: $overhang;
+        left: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: nw-resize;
     }
 
     .dv-resize-handle-topright {
-        height: 4px;
-        width: 4px;
-        right: -2px;
-        top: -2px;
+        height: $hit-area;
+        width: $hit-area;
+        right: $overhang;
+        top: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: ne-resize;
     }
 
     .dv-resize-handle-bottomleft {
-        height: 4px;
-        width: 4px;
-        left: -2px;
-        bottom: -2px;
+        height: $hit-area;
+        width: $hit-area;
+        left: $overhang;
+        bottom: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: sw-resize;
     }
 
     .dv-resize-handle-bottomright {
-        height: 4px;
-        width: 4px;
-        right: -2px;
-        bottom: -2px;
+        height: $hit-area;
+        width: $hit-area;
+        right: $overhang;
+        bottom: $overhang;
         z-index: var(--dv-overlay-z-index);
         position: absolute;
         cursor: se-resize;
@@ -387,32 +394,32 @@
     @media (pointer: coarse) {
         .dv-resize-handle-top,
         .dv-resize-handle-bottom {
-            height: 16px;
+            height: max(16px, #{$hit-area});
             width: calc(100% - 48px);
             left: 24px;
         }
 
         .dv-resize-handle-top {
-            top: -10px;
+            top: min(-10px, #{$overhang});
         }
 
         .dv-resize-handle-bottom {
-            bottom: -10px;
+            bottom: min(-10px, #{$overhang});
         }
 
         .dv-resize-handle-left,
         .dv-resize-handle-right {
-            width: 16px;
+            width: max(16px, #{$hit-area});
             height: calc(100% - 48px);
             top: 24px;
         }
 
         .dv-resize-handle-left {
-            left: -10px;
+            left: min(-10px, #{$overhang});
         }
 
         .dv-resize-handle-right {
-            right: -10px;
+            right: min(-10px, #{$overhang});
         }
 
         .dv-resize-handle-topleft,

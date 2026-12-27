@@ -317,6 +317,23 @@ export const cssVariableGroups: CssVariableGroup[] = [
         ],
     },
     {
+        title: 'Target sizes',
+        variables: [
+        {
+            key: '--dv-control-min-size',
+            text: 'Smallest width and height of the tab close button, a tab group chip and the button in an edge group peek. Default `auto`, the size of what they hold.',
+        },
+        {
+            key: '--dv-sash-hit-area',
+            text: 'How wide a sash is to the pointer. Applies where the theme has a `gap`; keep it no wider than the gap, or it takes clicks from the groups beside it. Default `4px`.',
+        },
+        {
+            key: '--dv-floating-resize-hit-area',
+            text: 'How wide a floating window’s resize edges are to the pointer. All but 2px lies outside the window. Default `4px`.',
+        },
+        ],
+    },
+    {
         title: 'Connected (folder) tabs',
         variables: [        {
             key: '--dv-tab-shoulder-size',

@@ -22,6 +22,8 @@ import {
     themeSlateDark,
     themeGraphite,
     themeGraphiteDark,
+    themeAccessible,
+    themeAccessibleDark,
     themeBase,
 } from 'dockview-react';
 
@@ -156,6 +158,18 @@ export const themeConfig = [
         id: themeGraphiteDark,
         label: 'Graphite Dark',
         key: '**[Graphite Dark](/demo?theme=graphiteDark)**',
+        text: '',
+    },
+    {
+        id: themeAccessible,
+        label: 'Accessible',
+        key: '**[Accessible](/demo?theme=accessible)**',
+        text: 'Meets WCAG 2.2 AA for contrast and target size, with wide gaps and visible dividers',
+    },
+    {
+        id: themeAccessibleDark,
+        label: 'Accessible Dark',
+        key: '**[Accessible Dark](/demo?theme=accessibleDark)**',
         text: '',
     },
     {

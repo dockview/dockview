@@ -1,0 +1,112 @@
+@use '../tokens' as dv;
+@use '../core' as *;
+@use '../space-mixin' as *;
+
+// ─── Accessible ──────────────────────────────────────────────────────────────
+// Meets WCAG 2.2 AA for contrast and target size: text at 4.5:1 or more; lines,
+// tab markers and focus rings at 3:1 or more; pointer targets of 24px or more.
+// The gap between groups is as wide as a sash's hit area, so grabbing a sash
+// never takes a click from a group.
+
+@mixin dockview-design-accessible-mixin {
+    @include dockview-design-space-mixin();
+
+    // Half a gap around the layout and inside floating windows.
+    --dv-root-padding: calc(var(--dv-group-gap, 24px) / 2);
+    --dv-floating-inset: calc(var(--dv-group-gap, 24px) / 2);
+
+    --dv-tabs-and-actions-container-height: 36px;
+    --dv-tab-font-size: 14px;
+    --dv-active-tab-font-weight: 600;
+    --dv-content-background-color: #{dv.ref('background-color')};
+
+    --dv-control-min-size: 24px;
+    --dv-sash-hit-area: 24px;
+    --dv-floating-resize-hit-area: 24px;
+
+    // A line down the middle of each gap, which is also the sash, so groups
+    // need no border of their own.
+    --dv-sash-color: var(--dv-color-accessible-line);
+    --dv-sash-border-radius: 2px;
+
+    // The selected tab is marked by more than its fill.
+    --dv-tab-marker-size: 3px;
+    --dv-activegroup-tab-marker-color: #{dv.ref('accent-color')};
+    --dv-inactivegroup-tab-marker-color: var(--dv-color-accessible-line);
+    --dv-activegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
+    --dv-inactivegroup-visiblepanel-tab-background-color: #{dv.ref('background-color')};
+    --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+    --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+
+    --dv-focus-ring-width: 3px;
+    --dv-focus-ring-color: #{dv.ref('accent-color')};
+    --dv-context-menu-border-color: var(--dv-color-accessible-line);
+    --dv-floating-border: 1px solid var(--dv-color-accessible-line);
+    --dv-edge-peek-border: 1px solid var(--dv-color-accessible-line);
+    --dv-paneview-header-border-color: var(--dv-color-accessible-line);
+    --dv-tab-group-chip-padding: 4px 11px;
+    --dv-tab-group-line-opacity: 1;
+}
+
+.dockview-theme-accessible {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-accessible-mixin();
+
+    color-scheme: light;
+
+    --dv-background-color: #ffffff;
+    --dv-foreground-color: #1b1f24;
+    --dv-accent-color: #0b57d0;
+
+    --dv-group-view-background-color: #f1f3f5;
+    --dv-tabs-and-actions-container-background-color: #e4e7eb;
+
+    --dv-activegroup-visiblepanel-tab-color: #1b1f24;
+    --dv-inactivegroup-visiblepanel-tab-color: #1b1f24;
+    --dv-activegroup-hiddenpanel-tab-color: #434a54;
+    --dv-inactivegroup-hiddenpanel-tab-color: #434a54;
+
+    --dv-color-accessible-line: #747b85;
+    --dv-tabs-container-scrollbar-color: #6b727c;
+    --dv-scrollbar-background-color: #6b727c;
+
+    // White labels on the chips at 4.5:1.
+    --dv-tab-group-color-yellow: #8a6100;
+    --dv-tab-group-color-orange: #a84b00;
+    --dv-tab-group-color-purple: #8e24d6;
+}
+
+.dockview-theme-accessible-dark {
+    @include dockview-theme-core-mixin();
+    @include dockview-design-accessible-mixin();
+
+    color-scheme: dark;
+
+    --dv-background-color: #16181c;
+    --dv-foreground-color: #f2f4f7;
+    --dv-accent-color: #8ab4f8;
+
+    --dv-group-view-background-color: #0b0c0e;
+    --dv-tabs-and-actions-container-background-color: #22252a;
+
+    --dv-activegroup-visiblepanel-tab-color: #ffffff;
+    --dv-inactivegroup-visiblepanel-tab-color: #f2f4f7;
+    --dv-activegroup-hiddenpanel-tab-color: #c3c8d0;
+    --dv-inactivegroup-hiddenpanel-tab-color: #c3c8d0;
+
+    --dv-color-accessible-line: #7d8590;
+    --dv-tabs-container-scrollbar-color: #8b93a0;
+    --dv-scrollbar-background-color: #8b93a0;
+
+    // White labels on the chips at 4.5:1, and the group's line on the strip at
+    // 3:1.
+    --dv-tab-group-color-grey: #6f757b;
+    --dv-tab-group-color-blue: #1a73e8;
+    --dv-tab-group-color-red: #d93025;
+    --dv-tab-group-color-yellow: #946a00;
+    --dv-tab-group-color-green: #1c8540;
+    --dv-tab-group-color-pink: #d8288f;
+    --dv-tab-group-color-purple: #a142f4;
+    --dv-tab-group-color-cyan: #00808a;
+    --dv-tab-group-color-orange: #b85300;
+}
