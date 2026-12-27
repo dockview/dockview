@@ -19,18 +19,19 @@ import {
 } from 'dockview';
 import { readKeyboardNavigation } from './keyboardShared';
 
-const DEFAULT_KEYMAP: DockviewKeybindings = {
+const DEFAULT_KEYMAP = {
     nextTab: 'ctrl+]',
     prevTab: 'ctrl+[',
     focusNextGroup: 'f6',
     focusPrevGroup: 'shift+f6',
-    focusTabs: 'ctrl+shift+\\',
+    // Shift changes this key's `KeyboardEvent.key` on some layouts (US, UK).
+    focusTabs: ['ctrl+shift+\\', 'ctrl+shift+|'],
     // A Ctrl-based combo that steers clear of OS/browser-reserved shortcuts
     // (unlike, say, `ctrl+shift+p`, which is Firefox's private-window key), and
     // whose key is unchanged by Shift so it matches reliably across keyboard
     // layouts. Rebindable via `keymap.togglePin`.
     togglePin: 'ctrl+shift+enter',
-};
+} satisfies Partial<DockviewKeybindings>;
 
 /**
  * Keyboard navigation & focus management: operate the dock without a mouse.
@@ -123,7 +124,7 @@ export class KeyboardNavigationService
 
     private _createCommands(): KeyCommand[] {
         const command = (
-            id: keyof DockviewKeybindings,
+            id: keyof typeof DEFAULT_KEYMAP,
             run: () => void,
             inTextFields = false
         ): KeyCommand => ({
@@ -273,12 +274,9 @@ export class KeyboardNavigationService
         return readKeyboardNavigation(this.host.options);
     }
 
-    /** The keymap also takes the keys of commands other modules register. */
+    /** Covers the commands of other modules too. */
     private _keysFor(id: string): DockviewKeyBinding | undefined {
-        const keymap = this._nav?.keymap as
-            | Record<string, DockviewKeyBinding | undefined>
-            | undefined;
-        return keymap?.[id];
+        return this._nav?.keymap?.[id as keyof DockviewKeybindings];
     }
 
     // --- navigation (uses the public group API + the adjacentGroup primitive) ---

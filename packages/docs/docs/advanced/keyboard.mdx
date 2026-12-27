@@ -54,24 +54,36 @@ const options = {
 };
 ```
 
-The keymap is rebindable: pass an object with a `keymap` to override individual
-keys. Unset keys keep their defaults:
+The keymap is rebindable: pass an object with a `keymap` to change individual
+actions. The others keep their defaults:
 
 ```ts
 const options = {
     keyboardNavigation: {
         keymap: {
-            nextTab: 'ctrl+tab',
-            prevTab: 'ctrl+shift+tab',
+            nextTab: ['ctrl+]', 'ctrl+pagedown'], // two keys for one action
+            dock: 'ctrl+shift+m', // another key
+            focusNextGroup: false, // no key: F6 is left for your app
+            focusPrevGroup: false,
         },
     },
 };
 ```
 
+The tables below list every action with its default. The keys that act during a
+keyboard move, other than `float`, are fixed.
+
 Each binding is a `+`-separated string, modifiers first. Recognised modifiers
 are `ctrl`, `shift`, `alt`, and `meta` (alias `cmd`); the final part is the
 [`KeyboardEvent.key`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key)
 to match, case-insensitively, for example `'ctrl+]'`, `'shift+f6'`, `'ctrl+tab'`.
+An array gives an action several keys, and `false` gives it none. The
+[keys that close a tab](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click)
+use the same format.
+
+`KeyboardEvent.key` is what the key types with its modifiers held, so on a US
+keyboard Shift with `\` is `'|'`. To bind a combination like that on every
+layout, list both.
 
 ### Text fields keep their keys
 
@@ -138,7 +150,10 @@ then moves focus as it would anywhere else, possibly out of the floating group.
 | Move focus to the next group                    | `F6`                 | `focusNextGroup`                 |
 | Move focus to the previous group                | `Shift+F6`           | `focusPrevGroup`                 |
 | Move focus from panel content to the tab strip  | `Ctrl+Shift+\`       | `focusTabs`                      |
-| Move focus to the group in a direction          | `Ctrl+Shift+←/→/↑/↓` | `focusGroup{Left,Right,Up,Down}` |
+| Move focus to the group on the left             | `Ctrl+Shift+←`       | `focusGroupLeft`                 |
+| Move focus to the group on the right            | `Ctrl+Shift+→`       | `focusGroupRight`                |
+| Move focus to the group above                   | `Ctrl+Shift+↑`       | `focusGroupUp`                   |
+| Move focus to the group below                   | `Ctrl+Shift+↓`       | `focusGroupDown`                 |
 
 `F6` / `Shift+F6` cycle the groups in list order. `Ctrl+Shift+Arrows` jump to
 the visually adjacent group instead, the same geometry used by the

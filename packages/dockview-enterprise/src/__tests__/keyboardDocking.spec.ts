@@ -3,6 +3,7 @@ import { DockviewComponent } from 'dockview-core';
 import { registerModules } from 'dockview-core';
 import {
     DockviewGroupPanel,
+    DockviewKeybindings,
     IContentRenderer,
     IDockviewPanel,
 } from 'dockview-core';
@@ -37,7 +38,7 @@ describe('accessibility: keyboard docking', () => {
     let dockview: DockviewComponent;
 
     const make = (
-        keyboardNavigation: boolean | { keymap?: Record<string, string> }
+        keyboardNavigation: boolean | { keymap?: Partial<DockviewKeybindings> }
     ): void => {
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -416,6 +417,21 @@ describe('accessibility: keyboard docking', () => {
         outside.remove();
     });
 
+    test('float: false leaves the panel in the move', () => {
+        make({ keymap: { float: false } });
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, {
+            key: 'f',
+            ctrlKey: true,
+            shiftKey: true,
+        });
+
+        expect(dockview.floatingGroups).toHaveLength(0);
+        expect(container.querySelector('[data-dv-kbd-moving]')).not.toBeNull();
+    });
+
     test('float is refused while disableFloatingGroups is set', () => {
         make(true);
         dockview.updateOptions({ disableFloatingGroups: true });
@@ -478,7 +494,7 @@ describe('accessibility: tab switching', () => {
     let dockview: DockviewComponent;
 
     const make = (
-        keyboardNavigation: boolean | { keymap?: Record<string, string> }
+        keyboardNavigation: boolean | { keymap?: Partial<DockviewKeybindings> }
     ): void => {
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -522,6 +538,43 @@ describe('accessibility: tab switching', () => {
         fireEvent.keyDown(dockview.element, { key: '[', ctrlKey: true });
         fireEvent.keyDown(dockview.element, { key: '[', ctrlKey: true });
         expect(dockview.activePanel?.id).toBe('p3'); // wrapped past the start
+    });
+
+    test('an array binds several keys to one action', () => {
+        make({ keymap: { nextTab: ['alt+n', 'ctrl+pagedown'] } });
+        threeTabs(); // p3 active
+
+        fireEvent.keyDown(dockview.element, { key: 'n', altKey: true });
+        expect(dockview.activePanel?.id).toBe('p1');
+        fireEvent.keyDown(dockview.element, { key: 'PageDown', ctrlKey: true });
+        expect(dockview.activePanel?.id).toBe('p2');
+        fireEvent.keyDown(dockview.element, { key: ']', ctrlKey: true });
+        expect(dockview.activePanel?.id).toBe('p2');
+    });
+
+    test.each([
+        ['false', false as const],
+        ['an empty array', []],
+    ])('%s leaves the key to the page, and other shortcuts on', (_, keys) => {
+        make({ keymap: { nextTab: keys, dock: keys } });
+        threeTabs();
+
+        expect(
+            fireEvent.keyDown(dockview.element, { key: ']', ctrlKey: true })
+        ).toBe(true);
+        expect(
+            fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true })
+        ).toBe(true);
+        expect(dockview.activePanel?.id).toBe('p3');
+        fireEvent.keyDown(dockview.element, { key: '[', ctrlKey: true });
+        expect(dockview.activePanel?.id).toBe('p2');
+    });
+
+    test('undefined keeps the default', () => {
+        make({ keymap: { nextTab: undefined } });
+        threeTabs();
+        fireEvent.keyDown(dockview.element, { key: ']', ctrlKey: true });
+        expect(dockview.activePanel?.id).toBe('p1');
     });
 
     test('a rebound keymap is honoured (and the default no longer fires)', () => {
@@ -568,7 +621,7 @@ describe('accessibility: toggle pin', () => {
     let dockview: DockviewComponent;
 
     const make = (
-        keyboardNavigation: boolean | { keymap?: Record<string, string> },
+        keyboardNavigation: boolean | { keymap?: Partial<DockviewKeybindings> },
         pinnedTabs?: { enabled?: boolean }
     ): void => {
         container = document.createElement('div');
@@ -655,7 +708,7 @@ describe('accessibility: focus the tab strip', () => {
     let dockview: DockviewComponent;
 
     const make = (
-        keyboardNavigation: boolean | { keymap?: Record<string, string> }
+        keyboardNavigation: boolean | { keymap?: Partial<DockviewKeybindings> }
     ): void => {
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -690,6 +743,19 @@ describe('accessibility: focus the tab strip', () => {
         const active = document.activeElement as HTMLElement;
         expect(active?.getAttribute('role')).toBe('tab');
         expect(active?.textContent).toContain('P3');
+    });
+
+    test('it works where Shift types | on that key (US layout)', () => {
+        make(true);
+        threeTabs();
+
+        fireEvent.keyDown(dockview.element, {
+            key: '|',
+            ctrlKey: true,
+            shiftKey: true,
+        });
+
+        expect(document.activeElement?.getAttribute('role')).toBe('tab');
     });
 
     test('a rebound focusTabs keymap is honoured (and the default no longer fires)', () => {

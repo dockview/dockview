@@ -117,28 +117,45 @@ export interface AnnouncementEvent {
 }
 
 /**
- * Key bindings for {@link DockviewComponentOptions.keyboardNavigation}. Each
- * value is a string of `+`-separated parts, modifiers first, e.g. `'ctrl+]'`,
- * `'shift+f6'`. Recognised modifiers: `ctrl`, `shift`, `alt`, `meta` (alias
- * `cmd`). The final part is the `KeyboardEvent.key` to match, case-insensitively
- * (`']'`, `'f6'`, `'arrowleft'`).
+ * Key bindings for {@link DockviewComponentOptions.keyboardNavigation}, in
+ * the format of {@link DockviewKeyBinding}: a string, an array of strings, or
+ * `false` for none. The other keys of a keyboard move are fixed.
  */
 export interface DockviewKeybindings {
     /** Switch to the next tab in the focused group. Default `ctrl+]`. */
-    nextTab: string;
+    nextTab: DockviewKeyBinding;
     /** Switch to the previous tab in the focused group. Default `ctrl+[`. */
-    prevTab: string;
+    prevTab: DockviewKeyBinding;
     /** Move focus to the next group. Default `f6`. */
-    focusNextGroup: string;
+    focusNextGroup: DockviewKeyBinding;
     /** Move focus to the previous group. Default `shift+f6`. */
-    focusPrevGroup: string;
-    /** Move focus from panel content to the focused group's tab strip. Default `ctrl+shift+\`. */
-    focusTabs: string;
+    focusPrevGroup: DockviewKeyBinding;
+    /** Move focus to the group to the left. Default `ctrl+shift+arrowleft`. */
+    focusGroupLeft: DockviewKeyBinding;
+    /** Move focus to the group to the right. Default `ctrl+shift+arrowright`. */
+    focusGroupRight: DockviewKeyBinding;
+    /** Move focus to the group above. Default `ctrl+shift+arrowup`. */
+    focusGroupUp: DockviewKeyBinding;
+    /** Move focus to the group below. Default `ctrl+shift+arrowdown`. */
+    focusGroupDown: DockviewKeyBinding;
+    /**
+     * Move focus from panel content to the focused group's tab strip. Default
+     * `['ctrl+shift+\\', 'ctrl+shift+|']`, as Shift types `|` on that key on a
+     * US or UK keyboard.
+     */
+    focusTabs: DockviewKeyBinding;
+    /** Start a keyboard move of the active panel. Default `ctrl+m`. */
+    dock: DockviewKeyBinding;
+    /**
+     * Float the panel being moved, while picking a target group. Default
+     * `ctrl+shift+f`.
+     */
+    float: DockviewKeyBinding;
     /**
      * Pin / unpin the active panel's tab. Default `ctrl+shift+enter`. Inert
      * unless the pinned-tabs feature is enabled (`pinnedTabs.enabled`).
      */
-    togglePin: string;
+    togglePin: DockviewKeyBinding;
 }
 
 /**
@@ -157,7 +174,10 @@ export interface TabCloseGestures {
 }
 
 export interface KeyboardNavigationOptions {
-    /** Override individual {@link DockviewKeybindings}; unset keys keep their defaults. */
+    /**
+     * Override individual {@link DockviewKeybindings}. An action that is unset
+     * or `undefined` keeps its default; `false` or `[]` leaves it with no key.
+     */
     keymap?: Partial<DockviewKeybindings>;
 }
 

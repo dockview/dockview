@@ -38,6 +38,17 @@ test.describe('keyboard navigation (F6)', () => {
         await expect.poll(() => activeGroupId(page)).toBe(ids.first);
     });
 
+    test('Ctrl+Shift+\\ moves focus to the tab strip on a US keyboard', async ({
+        page,
+    }) => {
+        await setup(page);
+        await page.locator('.dv-test-panel').first().click();
+        await page.keyboard.press('Control+Shift+Backslash');
+        await expect(page.locator('.dv-active-group .dv-tab:focus')).toHaveCount(
+            1
+        );
+    });
+
     test('F6 moves DOM focus into the newly-active group', async ({ page }) => {
         const ids = await setup(page);
 

@@ -3,6 +3,7 @@ import {
     DockviewIDisposable as IDisposable,
     Position,
     DockviewGroupPanel,
+    DockviewKeybindings,
     IDockviewPanel,
     KeyCommand,
     KeyCommandModule,
@@ -49,7 +50,7 @@ const DEFAULT_KEYMAP = {
     focusGroupDown: 'ctrl+shift+arrowdown',
     dock: 'ctrl+m',
     float: 'ctrl+shift+f',
-};
+} satisfies Partial<DockviewKeybindings>;
 
 /**
  * Advanced keyboard control: drive the layout itself without a mouse. Opt-in
