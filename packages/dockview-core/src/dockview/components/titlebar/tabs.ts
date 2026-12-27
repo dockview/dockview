@@ -52,6 +52,7 @@ import {
     TabDrop,
     TabReorderController,
 } from './tabReorderController';
+import { TabListRole } from './tabListRole';
 
 /** A tab either side of a point, by its distance from the point. */
 interface GapCandidate {
@@ -79,6 +80,8 @@ function spanOf(box: DOMRect, vertical: boolean) {
 export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _element: HTMLElement;
     private readonly _tabsList: HTMLElement;
+    /** WAI-ARIA Tabs pattern: the strip of tabs is the tablist. */
+    private readonly _tabListRole: TabListRole;
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
     private readonly _activeTabResize = new MutableDisposable();
@@ -395,10 +398,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         }
 
         this._direction = value;
-        this._tabsList.setAttribute(
-            'aria-orientation',
-            value === 'vertical' ? 'vertical' : 'horizontal'
-        );
+        this._tabListRole.orientation = value;
         if (this._scrollbar) {
             this._scrollbar.orientation = value;
         }
@@ -432,12 +432,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._tabsList = document.createElement('div');
         // Set here because the `direction` setter only runs on a change.
         this._tabsList.className = 'dv-tabs-container dv-horizontal';
-        // WAI-ARIA Tabs pattern: the strip of tabs is the tablist.
-        this._tabsList.setAttribute('role', 'tablist');
-        this._tabsList.setAttribute(
-            'aria-orientation',
-            this._direction === 'vertical' ? 'vertical' : 'horizontal'
-        );
+        this._tabListRole = new TabListRole(this._tabsList);
 
         this.showTabsOverflowControl = options.showTabsOverflowControl;
 
@@ -1257,6 +1252,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         // A new tab may sit between a chip and its tab group's first tab.
         this._tabGroupManager.render();
+        this._updateTabListRole();
 
         this._reorder.remeasure();
     }
@@ -1297,6 +1293,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         refocus?.focus();
 
         this._tabGroupManager.render();
+        this._updateTabListRole();
         this._scheduleOverflowRefresh();
         this._reorder.remeasure();
     }
@@ -1327,6 +1324,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         disposable.dispose();
         value.dispose();
         value.element.remove();
+        this._updateTabListRole();
         this._scheduleOverflowRefresh();
 
         this._reorder.remeasure();
@@ -1497,6 +1495,14 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      */
     updateTabGroups(): void {
         this._tabGroupManager.update();
+        this._updateTabListRole();
+    }
+
+    private _updateTabListRole(): void {
+        this._tabListRole.update(
+            this._tabs.map(({ value }) => value.element.id),
+            this._tabGroupManager.hasChipInStrip
+        );
     }
 
     refreshTabGroupAccent(): void {

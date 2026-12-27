@@ -96,6 +96,12 @@ export class TabGroupManager {
         return this._chipRenderers;
     }
 
+    get hasChipInStrip(): boolean {
+        return [...this._chipRenderers.values()].some(({ chip }) =>
+            this._ctx.tabsList.contains(chip.element)
+        );
+    }
+
     get groupUnderlines(): ReadonlyMap<string, HTMLElement> {
         return this._indicator?.underlines ?? EMPTY_MAP;
     }

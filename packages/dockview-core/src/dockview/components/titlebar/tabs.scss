@@ -1049,3 +1049,10 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         outline: none;
     }
 }
+
+// Only for assistive technology; out of the strip's layout.
+.dv-tab-list-owner {
+    position: absolute;
+    width: 0;
+    height: 0;
+}

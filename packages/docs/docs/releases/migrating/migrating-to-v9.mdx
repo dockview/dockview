@@ -125,6 +125,13 @@ The tab overflow button (`.dv-tabs-overflow-dropdown-default`) was a `<div>` and
 is now a `<button>`. It keeps its class, so CSS that selects the class still
 works, but a global `button` style in your app now applies to it too.
 
+## The tablist of a strip with tab group chips
+
+A chip is not a tab, so a tab strip that has one is no longer the
+`role="tablist"` element. An empty element in the strip is, and it refers to the
+tabs with `aria-owns`. A selector or test that looks for tabs inside
+`[role="tablist"]` finds none there; use `.dv-tabs-container` instead.
+
 ## Focus after a layout change
 
 When the element with keyboard focus goes away because its panel closes or is

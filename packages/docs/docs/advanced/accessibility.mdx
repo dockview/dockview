@@ -37,6 +37,8 @@ technology can describe the layout:
   and `aria-expanded`. It opens a `role="listbox"` of `role="option"` rows.
 - A tab group chip is a `role="button"` named after its tab group, with
   `aria-expanded`. A custom chip renderer sets its own role, name and keys.
+  A tab strip with a chip in it is not the `tablist` itself, as a chip is not a tab:
+  an empty element in the strip is, and it refers to the tabs with `aria-owns`.
 - A tab's close button is for the pointer only and is hidden from assistive
   technology, which does not see buttons inside a `role="tab"`. `Delete` closes
   the focused tab. See

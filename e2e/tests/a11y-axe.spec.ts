@@ -13,9 +13,6 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const THEMES = ['dark', 'light'] as const;
 type Theme = (typeof THEMES)[number];
 
-// The tab group chip, a button inside the tablist.
-const LAYOUT = ['aria-required-children .dv-tabs-container'];
-
 /**
  * What each state is known to break, in both themes, as the axe rule and the
  * first class of the element. Checked both ways: a violation missing from the
@@ -23,16 +20,16 @@ const LAYOUT = ['aria-required-children .dv-tabs-container'];
  * to remove its entry here.
  */
 const KNOWN_VIOLATIONS = {
-    'at rest': LAYOUT,
-    'tab menu open': LAYOUT,
+    'at rest': [],
+    'tab menu open': [],
     // The rename input, inside a `role="menu"`.
-    'chip menu open': [...LAYOUT, 'aria-required-children .dv-context-menu'],
-    'overflow list open': LAYOUT,
-    'advanced overflow open': LAYOUT,
-    'floating group focused': LAYOUT,
+    'chip menu open': ['aria-required-children .dv-context-menu'],
+    'overflow list open': [],
+    'advanced overflow open': [],
+    'floating group focused': [],
     'popout window': [],
-    'free: at rest': LAYOUT,
-    'free: overflow list open': LAYOUT,
+    'free: at rest': [],
+    'free: overflow list open': [],
 } satisfies Record<string, string[]>;
 
 /**
