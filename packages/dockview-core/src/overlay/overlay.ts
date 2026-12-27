@@ -323,8 +323,9 @@ export class Overlay extends CompositeDisposable {
         }
 
         if (hasLayout(element)) {
-            result.width = element.width;
-            result.height = element.height;
+            const frame = this.frameSize();
+            result.width = element.width - frame.width;
+            result.height = element.height - frame.height;
         } else {
             // Unmeasurable while hidden: report the styled size rather than
             // persisting a 0x0 window.
@@ -333,6 +334,20 @@ export class Overlay extends CompositeDisposable {
         }
 
         return result;
+    }
+
+    /** How much larger the window measures than the size `setBounds` gave it:
+     *  its border, unless the page sizes boxes by their border. */
+    private frameSize(): { width: number; height: number } {
+        const style = getComputedStyle(this._element);
+        const sum = (...sides: string[]) =>
+            style.boxSizing === 'border-box'
+                ? 0
+                : sides.reduce((n, s) => n + (Number.parseFloat(s) || 0), 0);
+        return {
+            width: sum(style.borderLeftWidth, style.borderRightWidth),
+            height: sum(style.borderTopWidth, style.borderBottomWidth),
+        };
     }
 
     /**
@@ -601,6 +616,7 @@ export class Overlay extends CompositeDisposable {
                     originalHeight: number;
                     originalX: number;
                     originalWidth: number;
+                    frame: { width: number; height: number };
                 } | null = null;
 
                 const iframes = disableIframePointEvents();
@@ -640,6 +656,7 @@ export class Overlay extends CompositeDisposable {
                                 originalHeight: overlayRect.height,
                                 originalX: x,
                                 originalWidth: overlayRect.width,
+                                frame: this.frameSize(),
                             };
 
                             let top: number | undefined = undefined;
@@ -795,8 +812,9 @@ export class Overlay extends CompositeDisposable {
                                 bounds.right = right;
                             }
 
-                            bounds.height = height;
-                            bounds.width = width;
+                            bounds.height =
+                                height! - startPosition.frame.height;
+                            bounds.width = width! - startPosition.frame.width;
 
                             this.setBounds(bounds);
                         }

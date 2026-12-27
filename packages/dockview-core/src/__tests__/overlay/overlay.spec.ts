@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn';
 import { Overlay } from '../../overlay/overlay';
 import { mockGetBoundingClientRect } from '../__test_utils__/utils';
 
@@ -52,6 +53,32 @@ describe('overlay', () => {
         });
 
         cut.dispose();
+    });
+
+    test('toJSON leaves out the border, so a restored window keeps its size', () => {
+        const container = document.createElement('div');
+        document.body.append(container);
+        const cut = new Overlay({
+            height: 200,
+            width: 100,
+            left: 10,
+            top: 20,
+            container,
+            content: document.createElement('div'),
+        });
+        const { element } = cut;
+        const measured = { width: 102, height: 202, left: 10, top: 20 };
+        jest.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+            fromPartial<DOMRect>(measured)
+        );
+        element.style.border = '1px solid red';
+        expect(cut.toJSON()).toMatchObject({ width: 100, height: 200 });
+
+        element.style.boxSizing = 'border-box';
+        expect(cut.toJSON()).toMatchObject({ width: 102, height: 202 });
+
+        cut.dispose();
+        container.remove();
     });
 
     test('toJSON, bottom right', () => {
