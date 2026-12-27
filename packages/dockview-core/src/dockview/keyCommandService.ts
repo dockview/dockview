@@ -1,8 +1,14 @@
 import { isEditableEvent, isElement } from '../dom';
 import { DockviewKeyBinding, matchesBinding } from '../keybinding';
-import { CompositeDisposable, Disposable, IDisposable } from '../lifecycle';
+import {
+    CompositeDisposable,
+    Disposable,
+    IDisposable,
+    MutableDisposable,
+} from '../lifecycle';
 import { bindDocumentListeners, eventOrigin } from '../shadowDom';
 import { isInPopover } from './components/popupService';
+import { watchFocusLeave } from './focusLeave';
 import {
     IKeyCommandHost,
     IKeyCommandService,
@@ -17,7 +23,7 @@ import { defineModule } from './modules';
  * this service is the one place that decides which of them a key press runs:
  *
  * 1. A running mode, such as a keyboard move, gets every key and nothing else
- *    does.
+ *    does. It is cancelled when focus leaves the dock.
  * 2. A key press a host listener has already default-prevented is left alone,
  *    and so is one from outside the dock or from an open popover.
  * 3. The first enabled command bound to the key runs, in the order they were
@@ -34,6 +40,7 @@ export class KeyCommandService
     private _commands: readonly KeyCommand[] = [];
     private _keymap: KeymapResolver | undefined;
     private _mode: KeyMode | undefined;
+    private readonly _modeFocus = new MutableDisposable();
 
     get isModeActive(): boolean {
         return this._mode !== undefined;
@@ -46,6 +53,7 @@ export class KeyCommandService
         // shell, which is created after this service. In the capture phase, so
         // a shortcut comes before panel content that handles the same key.
         this.addDisposables(
+            this._modeFocus,
             bindDocumentListeners(host, [
                 {
                     type: 'keydown',
@@ -79,12 +87,27 @@ export class KeyCommandService
     }
 
     enterMode(mode: KeyMode): IDisposable {
+        this._cancelMode();
         this._mode = mode;
+        this._modeFocus.value = watchFocusLeave(this.host, () =>
+            this._cancelMode()
+        );
         return Disposable.from(() => {
             if (this._mode === mode) {
-                this._mode = undefined;
+                this._endMode();
             }
         });
+    }
+
+    private _cancelMode(): void {
+        const mode = this._mode;
+        this._endMode();
+        mode?.onCancel();
+    }
+
+    private _endMode(): void {
+        this._mode = undefined;
+        this._modeFocus.dispose();
     }
 
     private _onKeyDown(e: KeyboardEvent): void {

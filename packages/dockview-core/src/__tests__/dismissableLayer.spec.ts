@@ -453,7 +453,7 @@ describe('createDismissableLayer', () => {
             onDismiss,
             focusOut: true,
             capture: true,
-            isFocusInside: (el) => peek.contains(el) || el === host,
+            isFocusInside: (el) => peek.contains(el),
             anchor: () => dock,
         });
 

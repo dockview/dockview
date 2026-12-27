@@ -1963,7 +1963,10 @@ const ROWS: Row[] = [
         setup(): Scene {
             const { dockview, group } = twoTabs();
             const onKey = jest.fn();
-            present(dockview.keyCommandService).enterMode({ onKey });
+            present(dockview.keyCommandService).enterMode({
+                onKey,
+                onCancel: () => {},
+            });
             return {
                 dockview,
                 group,
@@ -1976,6 +1979,31 @@ const ROWS: Row[] = [
                 'a mode gets every key until it ends, so it can always finish (keyboard.mdx)',
         },
         editable: { na: 'a mode gets every key until it ends' },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'key mode outside pointerdown cancels',
+        event: 'pointerdown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            const onCancel = jest.fn();
+            present(dockview.keyCommandService).enterMode({
+                onKey: () => {},
+                onCancel,
+            });
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.pointerDown(document.body),
+                acted: () => onCancel.mock.calls.length > 0,
+            };
+        },
+        veto: {
+            byDesign:
+                'editors, canvases and drag libraries prevent pointerdown to keep focus, and a press into them still leaves the dock',
+        },
+        editable: NOT_KEYBOARD,
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
@@ -2206,6 +2234,10 @@ const INVENTORY: Inventory = {
     'dockview/keyCommandService.ts': {
         keydown: [KEY_COMMANDS],
         'bindDocumentListeners(': [KEY_COMMANDS],
+    },
+    'dockview/focusLeave.ts': {
+        blur: [out('focus tracking; focus events cannot be cancelled')],
+        'createDismissableLayer(': ['key mode outside pointerdown cancels'],
     },
     'dismissableLayer.ts': {
         keydown: ['popover Escape closes'],

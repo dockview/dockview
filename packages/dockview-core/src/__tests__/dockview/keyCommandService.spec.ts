@@ -216,7 +216,7 @@ describe('key commands', () => {
             const onKey = jest.fn();
             expect(service().isModeActive).toBe(false);
 
-            const mode = service().enterMode({ onKey });
+            const mode = service().enterMode({ onKey, onCancel: jest.fn() });
             expect(service().isModeActive).toBe(true);
             // a key the mode doesn't consume is left to the page
             expect(press()).toBe(false);
@@ -233,7 +233,9 @@ describe('key commands', () => {
         test('a command that starts a mode does not send it the same key', () => {
             const onKey = jest.fn();
             const cut = command('test');
-            cut.run.mockImplementation(() => service().enterMode({ onKey }));
+            cut.run.mockImplementation(() =>
+                service().enterMode({ onKey, onCancel: jest.fn() })
+            );
             service().register([cut]);
 
             press();
@@ -242,14 +244,185 @@ describe('key commands', () => {
             expect(onKey).toHaveBeenCalledTimes(1);
         });
 
-        test('ending a mode that another replaced leaves the other running', () => {
-            const first = service().enterMode({ onKey: jest.fn() });
+        test('starting another mode cancels the one that is running', () => {
+            const onCancel = jest.fn();
+            const first = service().enterMode({ onKey: jest.fn(), onCancel });
             const onKey = jest.fn();
-            service().enterMode({ onKey });
+            service().enterMode({ onKey, onCancel: jest.fn() });
+            expect(onCancel).toHaveBeenCalledTimes(1);
 
             first.dispose();
             press();
             expect(onKey).toHaveBeenCalledTimes(1);
+        });
+
+        describe('focus leaving the dock', () => {
+            let onCancel: jest.Mock;
+            let mode: { dispose(): void };
+            let outside: HTMLInputElement;
+
+            const start = () => {
+                onCancel = jest.fn();
+                button().focus();
+                mode = service().enterMode({ onKey: jest.fn(), onCancel });
+            };
+
+            const expectCancelled = (isCancelled: boolean) => {
+                expect(onCancel).toHaveBeenCalledTimes(isCancelled ? 1 : 0);
+                expect(service().isModeActive).toBe(!isCancelled);
+            };
+
+            /** Moves focus into an iframe, as a click in it does. */
+            const focusIframe = (parent: Node) => {
+                const iframe = document.createElement('iframe');
+                parent.appendChild(iframe);
+                iframe.focus();
+                fireEvent.blur(window);
+                jest.runAllTimers();
+            };
+
+            beforeEach(() => {
+                jest.useFakeTimers();
+                outside = document.createElement('input');
+                document.body.append(outside);
+                start();
+            });
+
+            afterEach(() => {
+                jest.useRealTimers();
+            });
+
+            test('focus on an element outside cancels, once', () => {
+                outside.focus();
+                expectCancelled(true);
+                expect(document.activeElement).toBe(outside);
+                button().focus();
+                outside.focus();
+                fireEvent.pointerDown(outside);
+                expectCancelled(true);
+            });
+
+            test('a press outside cancels', () => {
+                fireEvent.pointerDown(document.body);
+                expectCancelled(true);
+            });
+
+            test('focus and presses inside do not cancel', () => {
+                input().focus();
+                fireEvent.pointerDown(input());
+                expectCancelled(false);
+            });
+
+            test('focus on nothing does not cancel', () => {
+                button().remove();
+                expect(document.activeElement).toBe(document.body);
+                jest.runAllTimers();
+                expectCancelled(false);
+            });
+
+            test('a layout change that moves focus does not cancel', () => {
+                dockview.addPanel({
+                    id: 'p2',
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+                dockview.removePanel(dockview.getGroupPanel('p1')!);
+                jest.runAllTimers();
+                expectCancelled(false);
+            });
+
+            test('switching to another application does not cancel', () => {
+                fireEvent.blur(window);
+                jest.runAllTimers();
+                expectCancelled(false);
+            });
+
+            test('focus in an iframe outside or in a panel cancels', () => {
+                focusIframe(document.body);
+                expectCancelled(true);
+                start();
+                focusIframe(button().parentElement!);
+                expectCancelled(true);
+            });
+
+            test('focus in an iframe in a shadow root in a panel cancels', () => {
+                const element = document.createElement('div');
+                button().after(element);
+                focusIframe(element.attachShadow({ mode: 'open' }));
+                expectCancelled(true);
+            });
+
+            test('nothing is watched once the mode ends', () => {
+                mode.dispose();
+                outside.focus();
+                fireEvent.pointerDown(document.body);
+                expect(onCancel).not.toHaveBeenCalled();
+            });
+
+            test('a dock in a shadow root cancels for a sibling in the root', () => {
+                mode.dispose();
+                dockview.dispose();
+                make({ shadow: true });
+                const sibling = document.createElement('button');
+                host.shadowRoot!.append(sibling);
+                start();
+
+                input().focus();
+                expectCancelled(false);
+                sibling.focus();
+                expectCancelled(true);
+                start();
+                outside.focus();
+                expectCancelled(true);
+            });
+
+            test('focus coming back into a dock in a shadow root does not cancel', () => {
+                mode.dispose();
+                dockview.dispose();
+                make({ shadow: true });
+                const sibling = document.createElement('button');
+                host.shadowRoot!.append(sibling);
+                start();
+
+                button().blur();
+                button().focus();
+                expectCancelled(false);
+                dockview.addPanel({
+                    id: 'p2',
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+                dockview.removePanel(dockview.getGroupPanel('p1')!);
+                expectCancelled(false);
+
+                button().blur();
+                sibling.focus();
+                expectCancelled(true);
+            });
+
+            test('focus on an element around the dock does not cancel', () => {
+                host.tabIndex = -1;
+                host.focus();
+                expect(document.activeElement).toBe(host);
+                expectCancelled(false);
+            });
+
+            test('a dock in a closed shadow root cancels for its iframes', () => {
+                mode.dispose();
+                dockview.dispose();
+                const root = document.createElement('div');
+                document.body.append(root);
+                container = document.createElement('div');
+                root.attachShadow({ mode: 'closed' }).append(container);
+                dockview = new DockviewComponent(container, {
+                    createComponent: () => new TestPanel(),
+                });
+                dockview.addPanel({ id: 'p1', component: 'default' });
+                start();
+
+                focusIframe(button().parentElement!);
+                expectCancelled(true);
+            });
         });
     });
 });

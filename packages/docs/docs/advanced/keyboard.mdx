@@ -173,6 +173,11 @@ From the target phase, `Ctrl+Shift+F` floats the panel into a new floating group
 instead of docking it. With floating groups disabled it announces that the move is
 not allowed and stays in move mode.
 
+A move is also cancelled when the user presses or focuses something else on the
+page, or an iframe, including one inside a panel. Focus stays where it went.
+Moving to one of the dock's popout windows, or to another application, keeps the
+move going.
+
 While a move is armed, Dockview shows a visible on-screen hint mirroring the
 screen-reader narration, so sighted keyboard users can see how to proceed rather than
 relying on the announcement alone. It is an `aria-hidden` element (to avoid a double

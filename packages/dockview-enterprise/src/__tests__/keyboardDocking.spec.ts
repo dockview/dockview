@@ -396,6 +396,26 @@ describe('accessibility: keyboard docking', () => {
         expect(container.querySelector('.dv-keyboard-docking-hint')).toBeNull();
     });
 
+    test('a move is cancelled when focus leaves the dock, and focus stays there', () => {
+        make(true);
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        const outside = document.createElement('input');
+        document.body.append(outside);
+
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        outside.focus();
+
+        expect(region().textContent).toBe('Move cancelled.');
+        expect(container.querySelector('[data-dv-kbd-moving]')).toBeNull();
+        expect(container.querySelector('.dv-keyboard-docking-hint')).toBeNull();
+        expect(container.querySelector('.dv-drop-target')).toBeNull();
+        expect(document.activeElement).toBe(outside);
+        // the field gets the keys the move would have taken
+        expect(fireEvent.keyDown(outside, { key: 'c' })).toBe(true);
+        outside.remove();
+    });
+
     test('float is refused while disableFloatingGroups is set', () => {
         make(true);
         dockview.updateOptions({ disableFloatingGroups: true });

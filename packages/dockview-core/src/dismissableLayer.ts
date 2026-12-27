@@ -1,4 +1,4 @@
-import { isEventWithin, retargetInto, shadowRootsOf } from './dom';
+import { isElement, isEventWithin, retargetInto, shadowRootsOf } from './dom';
 import { addDisposableListener } from './events';
 import { CompositeDisposable, IDisposable } from './lifecycle';
 
@@ -174,16 +174,22 @@ export function createDismissableLayer(
         const layerScope = (): Node | undefined =>
             options.anchor?.() ?? options.elements?.()[0];
 
+        const bound = new Map<ShadowRoot, IDisposable>();
         const seen = new WeakSet<FocusEvent>();
         const onFocusIn = (event: FocusEvent): void => {
-            if (seen.has(event)) {
+            const target = event.target;
+            if (seen.has(event) || !isElement(target)) {
+                return;
+            }
+            // Focus entering a root the layer lives in shows here as focus on
+            // its host. The listener on that root sees the real element.
+            const isInBoundRoot = Array.from(bound.keys()).some(
+                (root) => root.host === target && root.activeElement
+            );
+            if (isInBoundRoot) {
                 return;
             }
             seen.add(event);
-            const target = event.target;
-            if (!(target instanceof Element)) {
-                return;
-            }
             // Retarget into the layer's own tree so a custom predicate sees
             // the same element whichever listener caught the event — and, for
             // a layer inside a shadow root, an element it can actually tell
@@ -203,7 +209,6 @@ export function createDismissableLayer(
         // attached, or moved into a shadow root later, would keep the bug.
         // Focus *entering* the tree always reaches the window, so re-sync
         // there, before any intra-root move can happen.
-        const bound = new Map<ShadowRoot, IDisposable>();
         const syncShadowRoots = (): void => {
             const wanted = new Set<ShadowRoot>();
             const anchor = options.anchor?.();

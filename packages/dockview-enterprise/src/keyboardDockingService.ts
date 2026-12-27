@@ -187,6 +187,7 @@ export class KeyboardDockingService
         };
         this._mode = this.host.keyCommandService?.enterMode({
             onKey: (e) => this._onMoveKey(e),
+            onCancel: () => this._cancelMove(),
         });
         this.host.rootElement.setAttribute(KEYBOARD_MOVE_ATTRIBUTE, '');
         this._render();
@@ -218,9 +219,7 @@ export class KeyboardDockingService
             move.position = 'center';
             this._render();
         } else {
-            this._exit();
-            this.host.announce(this._messages.moveCancelled());
-            this._restoreFocus();
+            this._abortMove();
         }
     }
 
@@ -292,9 +291,14 @@ export class KeyboardDockingService
         return move.groups[move.groupIndex];
     }
 
-    private _abortMove(): void {
+    private _cancelMove(): void {
         this._exit();
         this.host.announce(this._messages.moveCancelled());
+    }
+
+    /** Cancel from within the dock, which keeps focus. */
+    private _abortMove(): void {
+        this._cancelMove();
         this._restoreFocus();
     }
 

@@ -161,6 +161,9 @@ export interface KeyMode {
     /** Called for each key press in any of the dock's documents, whether or not
      *  it came from the dock. A key it doesn't consume is left to the page. */
     onKey(e: KeyboardEvent): void;
+    /** Focus left the dock, or another mode took over: the mode has ended.
+     *  Leave focus where it is. */
+    onCancel(): void;
 }
 
 /**
@@ -189,7 +192,8 @@ export interface IKeyCommandService extends IDisposable {
     useKeymap(resolver: KeymapResolver): IDisposable;
     /** The keys a command is bound to now. */
     keysOf(command: Pick<KeyCommand, 'id' | 'keys'>): DockviewKeyBinding;
-    /** Send every key to `mode` until the returned disposable is disposed. */
+    /** Send every key to `mode` until the returned disposable is disposed or
+     *  the mode is cancelled. */
     enterMode(mode: KeyMode): IDisposable;
     readonly isModeActive: boolean;
 }
