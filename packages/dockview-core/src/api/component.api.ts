@@ -1325,7 +1325,7 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: { groupId: string; panelId?: string | null; tabGroupId?: string },
         options?: { autoHide?: boolean }
     ): void {
         this.component.revealEdgeGroupWithData(position, data, options);

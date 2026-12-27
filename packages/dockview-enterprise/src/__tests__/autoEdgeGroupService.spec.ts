@@ -522,13 +522,13 @@ describe('auto edge group service (branch coverage)', () => {
             kind: 'edge',
             position: 'right',
             nativeEvent: { clientX: 996, clientY: 500 },
-            getData: () => ({ groupId: 'g1' }), // no panelId
+            getData: () => ({ groupId: 'g1', tabGroupId: 'tg1' }), // no panelId
             preventDefault,
         } as any);
         expect(preventDefault).toHaveBeenCalledTimes(1);
         expect(reveal).toHaveBeenCalledWith(
             'right',
-            { groupId: 'g1', panelId: undefined },
+            { groupId: 'g1', panelId: undefined, tabGroupId: 'tg1' },
             { autoHide: true }
         );
     });

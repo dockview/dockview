@@ -3,6 +3,7 @@ import { IContentRenderer } from 'dockview-core';
 import { LayoutHistoryChangeEvent, ILayoutHistoryHost } from 'dockview-core';
 import { LayoutHistoryService } from '../layoutHistoryService';
 import { DockviewEmitter as Emitter } from 'dockview-core';
+import { LocalSelectionTransfer, PanelTransfer } from 'dockview-core';
 import {
     DockviewComponentOptions,
     DockviewLayoutMutationEvent,
@@ -75,6 +76,28 @@ describe('LayoutHistory undo/redo', () => {
         expect(ids(d)).toEqual(['p1', 'p2']);
         expect(edge?.isAutoHide()).toBe(true);
         expect(edge?.getPinnedTabPosition()).toBe('edge');
+        d.dispose();
+    });
+
+    test('undoes a drop on the outer edge without leaving an empty group', () => {
+        const d = make({ enabled: true });
+        d.addPanel({ id: 'p1', component: 'default' });
+        const p2 = d.addPanel({ id: 'p2', component: 'default' });
+        const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+        transfer.setData(
+            [new PanelTransfer(d.id, p2.group.id, 'p2')],
+            PanelTransfer.prototype
+        );
+        d.dockToLayoutEdge(new MouseEvent('drop') as DragEvent, 'right');
+        transfer.clearData(PanelTransfer.prototype);
+        expect(d.groups).toHaveLength(2);
+
+        d.undo();
+        expect(ids(d)).toEqual(['p1', 'p2']);
+        expect(d.groups).toHaveLength(1);
+
+        d.redo();
+        expect(d.groups).toHaveLength(2);
         d.dispose();
     });
 

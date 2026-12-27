@@ -659,7 +659,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     ): DockviewGroupPanelApi;
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: { groupId: string; panelId?: string | null; tabGroupId?: string },
         options?: { autoHide?: boolean }
     ): void;
     getEdgeGroup(
@@ -1508,16 +1508,14 @@ export class DockviewComponent
         // band, is gated on the same service (see rootDropTargetService).
 
         if (data) {
-            this.moveGroupOrPanel({
-                from: {
+            this.moveToLayoutEdge(
+                {
                     groupId: data.groupId,
                     panelId: data.panelId ?? undefined,
+                    tabGroupId: data.tabGroupId,
                 },
-                to: {
-                    group: this.orthogonalize(position),
-                    position: 'center',
-                },
-            });
+                position
+            );
         } else {
             this._onDidDrop.fire(
                 new DockviewDidDropEvent({
@@ -1530,6 +1528,20 @@ export class DockviewComponent
                 })
             );
         }
+    }
+
+    /** Move something into a new group along an outer edge of the grid. */
+    moveToLayoutEdge(
+        from: MoveGroupOrPanelOptions['from'],
+        position: Position
+    ): void {
+        // One mutation, so the layout reported before it has no empty group.
+        this.mutation('move', () =>
+            this.moveGroupOrPanel({
+                from,
+                to: { group: this.orthogonalize(position), position: 'center' },
+            })
+        );
     }
 
     get headerActionsService() {
@@ -4046,7 +4058,7 @@ export class DockviewComponent
      */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: { groupId: string; panelId?: string | null; tabGroupId?: string },
         options?: { autoHide?: boolean }
     ): void {
         const service = this._edgeGroupService;
@@ -4079,6 +4091,7 @@ export class DockviewComponent
                 from: {
                     groupId: data.groupId,
                     panelId: data.panelId ?? undefined,
+                    tabGroupId: data.tabGroupId,
                 },
                 to: {
                     group,
