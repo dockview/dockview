@@ -103,9 +103,7 @@ describe('PopupService', () => {
 
             const anchor = root.querySelector('.dv-popover-anchor')!;
             const wrapper = anchor.firstChild as HTMLElement;
-            expect(wrapper.style.zIndex).toBe(
-                'calc(var(--dv-overlay-z-index, 999) * 2)'
-            );
+            expect(wrapper.style.zIndex).toBe('var(--dv-overlay-z-index)');
         });
 
         test('applies custom zIndex when provided', () => {

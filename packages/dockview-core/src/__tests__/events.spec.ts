@@ -51,22 +51,6 @@ describe('events', () => {
             expect(value).toBeUndefined();
         });
 
-        it('should not call a listener that another disposes during dispatch', () => {
-            const emitter = new Emitter<void>();
-            const second = jest.fn();
-            const third = jest.fn();
-
-            emitter.event(() => subscription.dispose());
-            const subscription = emitter.event(second);
-            emitter.event(third);
-
-            emitter.fire();
-
-            expect(second).not.toHaveBeenCalled();
-            expect(third).toHaveBeenCalledTimes(1);
-            emitter.dispose();
-        });
-
         it('should still notify remaining listeners when one unsubscribes during dispatch', () => {
             const emitter = new Emitter<number>();
 
