@@ -2,7 +2,8 @@ import { Position } from '../dnd/droptarget';
 
 /**
  * The localisable strings of dockview: what it shows in its menus, and what it
- * says to assistive technology. Each entry returns the complete text so a translator owns wording *and* word order.
+ * says to assistive technology. Each entry returns the complete text so a
+ * translator owns wording *and* word order.
  *
  * Override any subset via the `messages` option; unset entries keep the
  * English defaults below. For fine-grained, per-event announcement overrides
