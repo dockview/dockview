@@ -23,6 +23,8 @@ BaseGridOptions
 Box
 BuiltInChipContextMenuItem
 BuiltInContextMenuItem
+CommandKeybinding
+CommandModule
 CommonApi
 Constraints
 ContentChangeEvent
@@ -43,6 +45,7 @@ DistributeSizing
 DndCapabilities
 DockviewActivePanelChangeEvent
 DockviewApi
+DockviewCommand
 DockviewComponent
 DockviewComponentOptions
 DockviewCompositeDisposable
@@ -214,8 +217,7 @@ IViewSize
 IWatermarkPanelProps
 IWatermarkRenderer
 InvisibleSizing
-KeyCommand
-KeyCommandModule
+KeybindingModule
 KeyboardNavigationOptions
 LayoutChangeEvent
 LayoutChangeReason

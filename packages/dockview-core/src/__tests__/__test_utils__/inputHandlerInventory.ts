@@ -87,9 +87,9 @@ export const INPUT_HELPERS: readonly string[] = [
     // shadowDom.ts: listeners on each document and shadow root
     'bindDocumentListeners(',
     'bindShadowRootListeners(',
-    // dockview/keyCommandService.ts: shortcuts, and modes that get every key
-    'keyCommands.register(',
-    'keyCommandService?.enterMode(',
+    // dockview/keybindingService.ts: shortcuts, and modes that get every key
+    'keybindingService?.register(',
+    'keybindingService?.enterMode(',
 ];
 
 /** Why an occurrence of an input event name is not a row. */

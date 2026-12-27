@@ -113,8 +113,9 @@ import { IWatermarkHost } from './watermarkService';
 import { IEdgeGroupServiceHost } from './edgeGroupService';
 import {
     IKeyboardNavigationHost,
-    IKeyCommandHost,
-    IKeyCommandService,
+    ICommandService,
+    IKeybindingHost,
+    IKeybindingService,
     IAdvancedDnDHost,
     EdgeGroupTitleBar,
     IAutoHideEdgeGroupHost,
@@ -759,7 +760,7 @@ export class DockviewComponent
         IAdvancedDnDHost,
         ILiveRegionHost,
         IKeyboardNavigationHost,
-        IKeyCommandHost,
+        IKeybindingHost,
         ILayoutHistoryHost,
         IDndCompassHost,
         ISmartGuidesHost,
@@ -1810,10 +1811,16 @@ export class DockviewComponent
         this.addFloatingGroup(panel as DockviewPanel);
     }
 
-    get keyCommandService(): IKeyCommandService | undefined {
-        // Owned by KeyCommandModule; undefined when the module is not
+    get commandService(): ICommandService | undefined {
+        // Owned by CommandModule; undefined when the module is not
         // registered, so callers must `?.`-guard.
-        return this._moduleRegistry.services.keyCommandService;
+        return this._moduleRegistry.services.commandService;
+    }
+
+    get keybindingService(): IKeybindingService | undefined {
+        // Owned by KeybindingModule; undefined when the module is not
+        // registered, so callers must `?.`-guard.
+        return this._moduleRegistry.services.keybindingService;
     }
 
     get contextMenuService(): IContextMenuService | undefined {
