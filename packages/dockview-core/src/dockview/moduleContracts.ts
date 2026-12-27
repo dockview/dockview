@@ -17,6 +17,7 @@ import {
     PositionResolverArgs,
     PositionResolverResult,
 } from '../dnd/droptarget';
+import { SashHandle } from '../splitview/splitview';
 import { Box, LayoutChangeEvent, Size } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
@@ -38,6 +39,7 @@ import {
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
     GroupNavigationDirection,
+    MoveGroupOrPanelOptions,
     SerializedDockview,
 } from './dockviewComponent';
 import { DockviewWillDropEvent } from './dockviewGroupPanelModel';
@@ -68,6 +70,12 @@ export interface IContextMenuHost {
      * never a hard dependency.
      */
     readonly pinnedTabsService: IPinnedTabsService | undefined;
+    moveGroupOrPanel(options: MoveGroupOrPanelOptions): void;
+    /** Move something into a new group along an outer edge of the grid. */
+    moveToLayoutEdge(
+        from: MoveGroupOrPanelOptions['from'],
+        position: Position
+    ): void;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
 }
 
@@ -83,6 +91,7 @@ export interface IContextMenuService {
         group: DockviewGroupPanel,
         event: MouseEvent
     ): void;
+    showForSash(sash: SashHandle, event: MouseEvent): void;
 }
 
 // --- TabGroupChips ---

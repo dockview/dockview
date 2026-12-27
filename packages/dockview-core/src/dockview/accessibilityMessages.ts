@@ -74,6 +74,26 @@ export interface DockviewMessages {
     menuCollapse(): string;
     /** `collapse`, of a collapsed tab group */
     menuExpand(): string;
+    /** `moveTo` */
+    menuMoveTo(): string;
+    /** In the `moveTo` menu: split the group and move to that side of it. */
+    menuMoveSplit(position: Exclude<Position, 'center'>): string;
+    /** In the `moveTo` menu: a new group at the right of the layout. */
+    menuMoveNewGroup(): string;
+    /** In the `moveTo` menu: another group, named after its active panel. */
+    menuMoveToGroup(group: string): string;
+
+    // --- the menu of a sash (`sashContextMenu`) ---
+    /** Accessible name of the menu. */
+    sashMenu(): string;
+    /** Move the sash one step that way. */
+    menuSashMove(direction: 'left' | 'right' | 'up' | 'down'): string;
+    /** Make the groups on either side the same size. */
+    menuSashEven(): string;
+    /** Collapse the edge group beside the sash. */
+    menuSashCollapse(): string;
+    /** Expand the collapsed edge group beside the sash. */
+    menuSashExpand(): string;
 
     // --- keyboard-docking narration ---
     /** Target phase: which group is highlighted, and how to proceed. */
@@ -145,6 +165,27 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     menuUnpin: () => `Unpin tab`,
     menuCollapse: () => `Collapse`,
     menuExpand: () => `Expand`,
+    menuMoveTo: () => `Move to…`,
+    menuMoveSplit: (position) =>
+        ({
+            left: `Split Left`,
+            right: `Split Right`,
+            top: `Split Up`,
+            bottom: `Split Down`,
+        })[position],
+    menuMoveNewGroup: () => `New Group`,
+    menuMoveToGroup: (group) => group,
+    sashMenu: () => `Resize`,
+    menuSashMove: (direction) =>
+        ({
+            left: `Move Left`,
+            right: `Move Right`,
+            up: `Move Up`,
+            down: `Move Down`,
+        })[direction],
+    menuSashEven: () => `Equal Sizes`,
+    menuSashCollapse: () => `Collapse`,
+    menuSashExpand: () => `Expand`,
 
     movePickTarget: (source, target, current, total) =>
         `Moving ${source}. Target ${target}, ${current} of ${total}. Enter to choose where, Escape to cancel.`,

@@ -79,6 +79,17 @@ const options = {
 };
 ```
 
+## Dragging alternatives
+
+Two menus let a pointer user do with clicks what is otherwise done by dragging.
+Both are off until you turn them on:
+
+- Return `'moveTo'` from `getTabContextMenuItems` and
+  `getTabGroupChipContextMenuItems` to move tabs and tab groups. See
+  [Moving without dragging](/docs/core/panels/contextMenus#moving-without-dragging).
+- Set `sashContextMenu` to resize groups. See
+  [Sash context menu](/docs/core/sizing#sash-context-menu).
+
 ## Focus indicators
 
 Keyboard focus is drawn with a `:focus-visible` outline on tabs, tab group

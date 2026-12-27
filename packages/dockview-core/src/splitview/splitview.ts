@@ -16,6 +16,7 @@ import { pushToStart, pushToEnd, firstIndex } from '../array';
 import { range, clamp } from '../math';
 import { ViewItem } from './viewItem';
 import { IDisposable } from '../lifecycle';
+import { LongPressDetector } from '../dnd/pointer/longPress';
 
 export enum Orientation {
     HORIZONTAL = 'HORIZONTAL',
@@ -71,6 +72,21 @@ export interface SplitViewOptions {
  */
 export interface SashSettings {
     disableSashDoubleClick: boolean;
+    /** Opens a menu for a sash. Without it a sash has none. */
+    openSashMenu?: (sash: SashHandle, event: MouseEvent) => void;
+}
+
+/** What can be done to one sash without dragging it. */
+export interface SashHandle {
+    /** The side the sash moves along. */
+    readonly orientation: Orientation;
+    /** The nearest visible views, left or above and right or below. */
+    readonly before: IView | undefined;
+    readonly after: IView | undefined;
+    /** Move the sash as a finished drag of `delta` pixels would. */
+    move(delta: number): boolean;
+    /** Share the space of the views on either side evenly between them. */
+    even(): boolean;
 }
 
 export enum LayoutPriority {
@@ -1215,14 +1231,27 @@ export class Splitview {
                 this.onSashDoubleClick(sash, event.shiftKey);
             };
 
+            const onContextMenu = (event: MouseEvent) => {
+                if (event.defaultPrevented || this._disabled) {
+                    return;
+                }
+                this._sashSettings.openSashMenu?.(this.sashHandle(sash), event);
+            };
+
             sash.addEventListener('pointerdown', onPointerStart);
             sash.addEventListener('dblclick', onDoubleClick);
+            sash.addEventListener('contextmenu', onContextMenu);
+            const longPress = new LongPressDetector(sash, {
+                isEnabled: () => !!this._sashSettings.openSashMenu,
+            });
 
             const sashItem: ISashItem = {
                 container: sash,
                 disposable: () => {
                     sash.removeEventListener('pointerdown', onPointerStart);
                     sash.removeEventListener('dblclick', onDoubleClick);
+                    sash.removeEventListener('contextmenu', onContextMenu);
+                    longPress.dispose();
                     this._sashTaps.reset(sash);
                     sash.remove();
                 },
@@ -1259,13 +1288,12 @@ export class Splitview {
      * at `sashIndex` evenly between them, within their limits, and reports
      * it as a finished sash drag would: one layout, the proportions saved,
      * and `onDidSashEnd`. Does nothing when the splitview is disabled
-     * (locked), sash double-click is turned off, or either view can't be
-     * resized.
+     * (locked) or either view can't be resized.
      *
      * @returns whether any size changed
      */
     evenSashNeighbours(sashIndex: number): boolean {
-        if (!this.canDoubleClickSash(sashIndex)) {
+        if (!this.canUseSash(sashIndex)) {
             return false;
         }
 
@@ -1311,13 +1339,12 @@ export class Splitview {
      * Gives every resizable view an even share of the space, as
      * {@link distributeViewSizes} does, and reports it as a finished sash
      * drag would. Fixed-size and hidden views keep their size. Does nothing
-     * when the splitview is disabled (locked) or sash double-click is turned
-     * off.
+     * when the splitview is disabled (locked).
      *
      * @returns whether any size changed
      */
     distributeSashViews(): boolean {
-        if (!this.canDoubleClickSash(0)) {
+        if (!this.canUseSash(0)) {
             return false;
         }
 
@@ -1332,12 +1359,47 @@ export class Splitview {
         return changed;
     }
 
-    private canDoubleClickSash(sashIndex: number): boolean {
+    /**
+     * Moves the sash at `sashIndex` by `delta` pixels, as far as the views'
+     * limits allow, and reports it as a finished drag would.
+     *
+     * @returns whether any size changed
+     */
+    moveSash(sashIndex: number, delta: number): boolean {
+        if (!this.canUseSash(sashIndex)) {
+            return false;
+        }
+        const sizes = this.viewItems.map((item) => item.size);
+        this.resize(sashIndex, delta, sizes);
+        this.distributeEmptySpace();
+        if (this.viewItems.every((item, i) => item.size === sizes[i])) {
+            return false;
+        }
+        // the sizes shown replace any size asked for earlier
+        this._pendingSizes.clear();
+        this.layoutViews();
+        this.saveProportions();
+        this._onDidSashEnd.fire(undefined);
+        return true;
+    }
+
+    private sashHandle(sash: HTMLElement): SashHandle {
+        const isVisible = (item: ViewItem) => item.visible;
+        // read at each use: views may come and go while a menu is open
+        const index = () =>
+            firstIndex(this.sashes, (s) => s.container === sash);
+        return {
+            orientation: this._orientation,
+            before: this.findView(index(), -1, isVisible)?.view,
+            after: this.findView(index() + 1, 1, isVisible)?.view,
+            move: (delta) => this.moveSash(index(), delta),
+            even: () => this.evenSashNeighbours(index()),
+        };
+    }
+
+    private canUseSash(sashIndex: number): boolean {
         return (
-            !this._disabled &&
-            !this._sashSettings.disableSashDoubleClick &&
-            sashIndex >= 0 &&
-            sashIndex < this.sashes.length
+            !this._disabled && sashIndex >= 0 && sashIndex < this.sashes.length
         );
     }
 
@@ -1356,6 +1418,9 @@ export class Splitview {
 
     /** @returns whether any size changed */
     private onSashDoubleClick(sash: HTMLElement, shiftKey: boolean): boolean {
+        if (this._sashSettings.disableSashDoubleClick) {
+            return false;
+        }
         if (shiftKey) {
             return this.distributeSashViews();
         }

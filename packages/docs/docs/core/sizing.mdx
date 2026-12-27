@@ -406,6 +406,27 @@ with `api.updateOptions({ disableSashDoubleClick })`. Gridview,
 splitview and paneview take the same option. In a paneview, a double-click looks
 past collapsed panes to the nearest expanded pane on each side.
 
+## Sash context menu
+
+Set `sashContextMenu` to give each sash a context menu, so groups can be resized
+without dragging. Right-click a sash, or press and hold it on a touch screen, to
+open it:
+
+- `Move Left` and `Move Right` (or `Move Up` and `Move Down`) move the sash one
+  step. The menu stays open, so you can choose them again.
+- `Equal Sizes` gives the groups on either side the same size, as a double-click
+  does. It works with `disableSashDoubleClick` set.
+- `Collapse` and `Expand` take the place of `Equal Sizes` on the sash beside an
+  [edge group](/docs/core/groups/edgeGroups).
+
+Each choice is reported like a finished drag. The menu applies to floating and
+popout windows too. It is off by default, a `locked` layout has none, and calling
+`preventDefault()` on the `contextmenu` event stops it from opening.
+
+```ts
+api.updateOptions({ sashContextMenu: true });
+```
+
 ## Hiding borders
 
 By default, Dockview renders thin borders between groups in the grid. The `hideBorders` option removes them. See [Hiding borders](/docs/core/theming#hiding-borders) on the theming page for the full example.

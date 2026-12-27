@@ -66,6 +66,7 @@ Each item wires itself to the panel and group from the builder's params:
 | `'float'`      | Move the panel into a floating group. Disabled when the panel is already floating                  |
 | `'popout'`     | Move the panel into a new browser window. Disabled when already popped out                         |
 | `'pin'`        | Toggle the panel's pinned state. Renders as `Pin tab` / `Unpin tab` (see [Pinned tabs](/docs/core/panels/pinnedTabs)) |
+| `'moveTo'`     | Open a menu of the places the panel can be moved to (see [Moving without dragging](#moving-without-dragging)) |
 | `'separator'`  | Render a visual divider                                                                             |
 
 ```ts
@@ -265,6 +266,7 @@ chip.
 | `'colorPicker'` | A grid of colour swatches to change the tab group colour           |
 | `'collapse'`    | Collapse the tab group. Renders as `Expand` when already collapsed |
 | `'close'`       | Close every panel belonging to the tab group                       |
+| `'moveTo'`      | Open a menu of the places the tab group can be moved to            |
 | `'separator'`   | Render a visual divider                                            |
 
 Custom label, component and element items work the same way as for tabs:
@@ -294,6 +296,25 @@ as described above for tabs.
 
 See [Tab groups](/docs/core/panels/tabGroups#chip-context-menu) for the full
 chip API.
+
+## Moving without dragging
+
+The `'moveTo'` item renders as `Move to…` and opens a second menu in place of the
+first, so a tab or tab group can be moved with clicks alone:
+
+| Item                                                  | What it does                                                    |
+| ----------------------------------------------------- | --------------------------------------------------------------- |
+| `Split Left`, `Split Right`, `Split Up`, `Split Down` | Split the group and move to that side                           |
+| `New Group`                                           | Move to a new group at the right of the layout                  |
+| `Float`                                               | Move to a floating window. For tabs, not tab groups             |
+| Each other visible group                              | Move to that group. Listed by the title of its active panel     |
+
+An item is disabled when it would change nothing, such as splitting a group that
+holds only this tab, or when the group is [locked](/docs/core/groups/locked).
+`Float` is left out while `disableFloatingGroups` is set.
+
+To resize groups without dragging, see
+[Sash context menu](/docs/core/sizing#sash-context-menu).
 
 ## Keyboard
 

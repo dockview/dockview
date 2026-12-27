@@ -4,6 +4,7 @@ import {
     IView,
     LayoutPriority,
     Orientation,
+    SashSettings,
     Splitview,
 } from '../splitview/splitview';
 import { isInDocument, watchElementResize } from '../dom';
@@ -410,20 +411,21 @@ class MiddleColumnView implements IView, IDisposable {
         return this._element;
     }
 
-    constructor(centerView: CenterView, gap = 0) {
+    constructor(centerView: CenterView, gap = 0, sashSettings?: SashSettings) {
         this._element = document.createElement('div');
         this._element.className = 'dv-shell-middle-column';
         this._element.style.height = '100%';
         this._element.style.width = '100%';
 
-        this._splitview = new Splitview(this._element, {
-            orientation: Orientation.VERTICAL,
-            proportionalLayout: false,
-            margin: gap,
-            // every sash here borders an edge group: evening one out would
-            // give a sidebar half the dock
-            disableSashDoubleClick: true,
-        });
+        this._splitview = new Splitview(
+            this._element,
+            {
+                orientation: Orientation.VERTICAL,
+                proportionalLayout: false,
+                margin: gap,
+            },
+            sashSettings
+        );
 
         this._centerIndex = 0;
         this._splitview.addView(centerView, { type: 'distribute' }, 0);
@@ -542,6 +544,12 @@ export class ShellManager implements IDisposable {
     private readonly _middleColumn: MiddleColumnView;
     private readonly _shellElement: HTMLElement;
 
+    /**
+     * Shared by both splitviews. Every sash here borders an edge group:
+     * evening one out would give a sidebar half the dock.
+     */
+    readonly sashSettings: SashSettings = { disableSashDoubleClick: true };
+
     private _topView: EdgeGroupView | undefined;
     private _bottomView: EdgeGroupView | undefined;
     private _leftView: EdgeGroupView | undefined;
@@ -585,15 +593,21 @@ export class ShellManager implements IDisposable {
 
         const centerView = new CenterView(dockviewElement, layoutGrid);
 
-        this._middleColumn = new MiddleColumnView(centerView, gap);
+        this._middleColumn = new MiddleColumnView(
+            centerView,
+            gap,
+            this.sashSettings
+        );
 
-        this._outerSplitview = new Splitview(this._shellElement, {
-            orientation: Orientation.HORIZONTAL,
-            proportionalLayout: false,
-            margin: gap,
-            // edge group sashes, as in the inner splitview
-            disableSashDoubleClick: true,
-        });
+        this._outerSplitview = new Splitview(
+            this._shellElement,
+            {
+                orientation: Orientation.HORIZONTAL,
+                proportionalLayout: false,
+                margin: gap,
+            },
+            this.sashSettings
+        );
         this._middleIndex = 0;
         this._outerSplitview.addView(
             this._middleColumn,

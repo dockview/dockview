@@ -1,10 +1,12 @@
 import { findRelativeZIndexParent } from '../dom';
+import { SashHandle } from '../splitview/splitview';
 import { ContextMenu } from './components/contextMenu/contextMenu';
 import {
     buildColorPicker,
     buildItem,
     buildRenameInput,
     buildSeparator,
+    buildSubmenuItem,
 } from './components/contextMenu/contextMenuItems';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
@@ -19,6 +21,8 @@ import {
 } from './options';
 import { ITabGroup } from './tabGroup';
 import { defineModule } from './modules';
+import { LayoutAction, MoveSource, moveActions } from './moveActions';
+import { sashActions } from './sashActions';
 import { IContextMenuHost, IContextMenuService } from './moduleContracts';
 
 function popoverZIndexFor(
@@ -62,6 +66,17 @@ function isItemConfig(
 function closeEach(panels: readonly IDockviewPanel[]): void {
     for (const panel of activeLast(panels)) {
         panel.api.close();
+    }
+}
+
+function appendActions(
+    menu: ContextMenu,
+    actions: readonly LayoutAction[],
+    options?: { keepOpen: boolean }
+): void {
+    const close = options?.keepOpen ? () => {} : menu.close;
+    for (const { label, run, disabled } of actions) {
+        menu.append(buildItem(label, close, run, disabled));
     }
 }
 
@@ -199,7 +214,8 @@ export class ContextMenuController implements IContextMenuService {
         item: BuiltInContextMenuItem,
         panel: IDockviewPanel,
         group: DockviewGroupPanel,
-        close: () => void
+        close: () => void,
+        openMoveMenu: () => void
     ): HTMLElement | undefined {
         const { messages } = this.accessor.api;
         switch (item) {
@@ -268,6 +284,8 @@ export class ContextMenuController implements IContextMenuService {
                     close,
                     () => panel.api.setPinned(!panel.api.isPinned)
                 );
+            case 'moveTo':
+                return buildSubmenuItem(messages.menuMoveTo(), openMoveMenu);
             default:
                 return undefined;
         }
@@ -318,6 +336,7 @@ export class ContextMenuController implements IContextMenuService {
             return;
         }
 
+        const openMoveMenu = this.moveMenuOpener({ panel, group }, event);
         this.openMenu(
             group,
             event,
@@ -331,7 +350,8 @@ export class ContextMenuController implements IContextMenuService {
                         item,
                         panel,
                         group,
-                        menu.close
+                        menu.close,
+                        openMoveMenu
                     );
                     if (el) {
                         menu.append(el);
@@ -346,7 +366,8 @@ export class ContextMenuController implements IContextMenuService {
         group: DockviewGroupPanel,
         event: MouseEvent,
         addItems: (menu: ContextMenu) => void,
-        panel?: IDockviewPanel
+        panel?: IDockviewPanel,
+        zIndex = popoverZIndexFor(event.target, group)
     ): void {
         const menu = new ContextMenu(
             this.accessor.getPopupServiceForGroup(group)
@@ -358,9 +379,66 @@ export class ContextMenuController implements IContextMenuService {
             throw err;
         }
         menu.open(event, {
-            zIndex: popoverZIndexFor(event.target, group),
+            zIndex,
             focusScope: group.element,
             focusFallback: () => this.focusTabNear(group, panel),
+        });
+    }
+
+    /**
+     * Opens the menu of places `source` can move to, where the menu `event`
+     * opened is and in its place. Call while `event` is being handled: its
+     * target is not there to read later.
+     */
+    private moveMenuOpener(source: MoveSource, event: MouseEvent): () => void {
+        const { group, panel, tabGroup } = source;
+        const zIndex = popoverZIndexFor(event.target, group);
+        return () => {
+            const { splits, windows, groups } = moveActions(
+                this.accessor,
+                source
+            );
+            this.openMenu(
+                group,
+                event,
+                (menu) => {
+                    menu.label = this.accessor.api.messages.menuMoveTo();
+                    appendActions(menu, splits);
+                    menu.append(buildSeparator());
+                    appendActions(menu, windows);
+                    menu.append(buildSeparator());
+                    appendActions(menu, groups);
+                },
+                panel ??
+                    group.panels.find((p) => tabGroup?.containsPanel(p.id)),
+                zIndex
+            );
+        };
+    }
+
+    showForSash(sash: SashHandle, event: MouseEvent): void {
+        const { api } = this.accessor;
+        const views = [sash.before?.element, sash.after?.element];
+        // Any group beside the sash is in its window.
+        const group = api.groups.find((candidate) =>
+            views.some((view) => view?.contains(candidate.element))
+        );
+        if (!group) {
+            return;
+        }
+        // An edge group is itself a view of the splitview it is in.
+        const edgeGroup = api.groups.find(
+            (candidate) =>
+                candidate.api.location.type === 'edge' &&
+                views.includes(candidate.element)
+        );
+        const { resize, others } = sashActions(api.messages, sash, edgeGroup);
+        this.openMenu(group, event, (menu) => {
+            menu.label = api.messages.sashMenu();
+            // The menu stays open, to move the sash more than one step.
+            appendActions(menu, resize, { keepOpen: true });
+            menu.append(buildSeparator());
+            appendActions(menu, others);
         });
     }
 
@@ -402,6 +480,7 @@ export class ContextMenuController implements IContextMenuService {
         }
 
         const { messages } = this.accessor.api;
+        const openMoveMenu = this.moveMenuOpener({ tabGroup, group }, event);
         this.openMenu(group, event, (menu) => {
             for (const item of items) {
                 if (item === 'separator') {
@@ -433,6 +512,10 @@ export class ContextMenuController implements IContextMenuService {
                                 )
                             )
                         )
+                    );
+                } else if (item === 'moveTo') {
+                    menu.append(
+                        buildSubmenuItem(messages.menuMoveTo(), openMoveMenu)
                     );
                 } else if (isItemConfig(item)) {
                     this.appendConfigItem(menu, item, { tabGroup }, group);

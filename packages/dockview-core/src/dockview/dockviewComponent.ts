@@ -65,7 +65,7 @@ import {
     toTarget,
 } from '../gridview/baseComponentGridview';
 import { DockviewApi } from '../api/component.api';
-import { Orientation, Sizing } from '../splitview/splitview';
+import { Orientation, SashHandle, Sizing } from '../splitview/splitview';
 import {
     GroupOptions,
     GroupPanelViewState,
@@ -402,7 +402,7 @@ type MoveGroupOptions = {
     skipSetActive?: boolean;
 };
 
-type MoveGroupOrPanelOptions = {
+export type MoveGroupOrPanelOptions = {
     from: {
         groupId: string;
         panelId?: string;
@@ -1995,6 +1995,7 @@ export class DockviewComponent
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
         this._shellManager.locked = !!options.locked;
+        this.updateSashMenu();
         // The shell wraps the dockview element, so move the popup anchor
         // into the shell so overflow dropdowns in edge groups position correctly
         this.popupService.updateRoot(this._shellManager.element);
@@ -3667,6 +3668,18 @@ export class DockviewComponent
         }
     }
 
+    /** Give every sash a menu, or none, to match `sashContextMenu`. */
+    private updateSashMenu(): void {
+        const openSashMenu = this.options.sashContextMenu
+            ? (sash: SashHandle, event: MouseEvent) =>
+                  this.contextMenuService?.showForSash(sash, event)
+            : undefined;
+        // read by reference by every splitview of the dock, floating and
+        // popout windows included
+        this.gridview.sashSettings.openSashMenu = openSashMenu;
+        this._shellManager!.sashSettings.openSashMenu = openSashMenu;
+    }
+
     /**
      * Creates a group along an outer edge of the grid, at `size` (taken from
      * the group it is added next to) when one is given, otherwise sharing
@@ -3776,6 +3789,10 @@ export class DockviewComponent
         }
 
         this.updateNestedGridviews(options);
+
+        if ('sashContextMenu' in options) {
+            this.updateSashMenu();
+        }
 
         // `className` can apply or remove a theme's drop-preview styling.
         if ('theme' in options || 'className' in options) {

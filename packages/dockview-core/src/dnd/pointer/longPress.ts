@@ -9,6 +9,8 @@ export interface LongPressOptions {
     tolerance?: number;
     /** Default true: mouse users have right-click and don't need this. */
     touchOnly?: boolean;
+    /** Read at each press; `false` ignores it. Default: always on. */
+    isEnabled?: () => boolean;
 }
 
 const DEFAULT_DELAY = 500;
@@ -47,6 +49,9 @@ export class LongPressDetector extends CompositeDisposable {
     }
 
     private _onPointerDown(event: PointerEvent): void {
+        if (this.options.isEnabled?.() === false) {
+            return;
+        }
         const touchOnly = this.options.touchOnly ?? true;
         if (
             touchOnly &&

@@ -28,6 +28,14 @@ export function buildItem(
     return el;
 }
 
+/** An item that opens another menu, which takes the place of this one. */
+export function buildSubmenuItem(label: string, open: () => void): HTMLElement {
+    // Opening the other menu closes this one, so there is nothing to close.
+    const el = buildItem(label, () => {}, open);
+    el.setAttribute('aria-haspopup', 'menu');
+    return el;
+}
+
 export function buildSeparator(): HTMLElement {
     const el = document.createElement('div');
     el.className = 'dv-context-menu-separator';

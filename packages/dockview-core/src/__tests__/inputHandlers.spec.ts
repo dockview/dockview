@@ -1500,6 +1500,45 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'sash right-click menu',
+        event: 'contextmenu',
+        setup(): Scene {
+            const { dockview, g1 } = twoGroups({ sashContextMenu: true });
+            return {
+                dockview,
+                group: g1,
+                fire: () => fireEvent.contextMenu(sash(dockview)),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: 'blocks',
+        locks: ['layout'],
+        options: NOT_CLOSE_OPTION,
+    },
+    {
+        id: 'sash touch long-press menu',
+        event: 'pointerdown',
+        vetoEvent: 'contextmenu',
+        setup(): Scene {
+            useFakeTimers();
+            const { dockview, g1 } = twoGroups({ sashContextMenu: true });
+            return {
+                dockview,
+                group: g1,
+                fire: () => touchLongPress(sash(dockview)),
+                acted: menuOpen,
+            };
+        },
+        veto: 'blocks',
+        otherVetoes: [LONG_PRESS_POINTERDOWN],
+        editable: NOT_KEYBOARD,
+        locked: 'blocks',
+        locks: ['layout'],
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'sash drag Escape cancels',
         event: 'keydown',
         setup(): Scene {
@@ -2108,8 +2147,9 @@ const INVENTORY: Inventory = {
         pointermove: [IN_GESTURE],
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
-        contextmenu: [IN_GESTURE],
+        contextmenu: [IN_GESTURE, 'sash right-click menu'],
         'disableTextSelection(': [IN_GESTURE],
+        'new LongPressDetector(': ['sash touch long-press menu'],
     },
     'overlay/overlay.ts': {
         pointerdown: [

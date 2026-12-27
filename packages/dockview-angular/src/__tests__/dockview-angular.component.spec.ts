@@ -127,6 +127,7 @@ describe('DockviewAngularComponent', () => {
             ['disableDnd', true],
             ['dropSizing', 'distribute'],
             ['disableSashDoubleClick', true],
+            ['sashContextMenu', true],
             ['removeSizing', 'adjacent'],
             ['dndStrategy', 'pointer'],
             ['noPanelsOverlay', 'emptyGroup'],

@@ -53,14 +53,16 @@ export type BuiltInContextMenuItem =
     | 'separator'
     // Toggle the panel's pinned state (PinnedTabs module). Renders as
     // "Pin tab" / "Unpin tab"; a no-op when pinning is not enabled.
-    | 'pin';
+    | 'pin'
+    | 'moveTo';
 
 export type BuiltInChipContextMenuItem =
     | 'separator'
     | 'colorPicker'
     | 'rename'
     | 'collapse'
-    | 'close';
+    | 'close'
+    | 'moveTo';
 
 export interface ContextMenuItemConfig {
     label?: string;
@@ -409,6 +411,14 @@ export interface DockviewOptions {
      * too; never to the sashes beside edge groups.
      */
     disableSashDoubleClick?: boolean;
+    /**
+     * Gives each sash a context menu, on right-click or a touch long-press:
+     * move the sash a step either way, make the groups beside it the same
+     * size or, beside an edge group, collapse or expand it. Applies to
+     * floating and popout windows too, and can be changed at runtime with
+     * `updateOptions`. A `locked` layout has no menu. Default: `false`.
+     */
+    sashContextMenu?: boolean;
     hideBorders?: boolean;
     singleTabMode?: 'fullwidth' | 'default';
     /**
@@ -610,6 +620,8 @@ export interface DockviewOptions {
      * - `'popout'`: move the panel into a new browser window (disabled when
      *   already popped out)
      * - `'pin'`: toggle the panel's pinned state (PinnedTabs module)
+     * - `'moveTo'`: open a menu of the places the panel can be moved to: a
+     *   side of its group, a new group, a floating window or another group
      * - `'separator'`: a divider line
      *
      * If omitted, no context menu is shown.
@@ -628,6 +640,8 @@ export interface DockviewOptions {
      * - `'collapse'`: collapse the tab group (renders as *Expand* when the
      *   group is already collapsed)
      * - `'close'`: close every panel belonging to the tab group
+     * - `'moveTo'`: open a menu of the places the tab group can be moved to:
+     *   a side of its group, a new group or another group
      * - `'separator'`: a divider line
      *
      * If omitted, no context menu is shown on chip right-click.
@@ -947,6 +961,7 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         proportionalLayout: undefined,
         visibilityDistribution: undefined,
         disableSashDoubleClick: undefined,
+        sashContextMenu: undefined,
         hideBorders: undefined,
         singleTabMode: undefined,
         disableFloatingGroups: undefined,

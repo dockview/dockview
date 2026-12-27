@@ -38,6 +38,11 @@ export class ContextMenu implements IDisposable {
         this._element.tabIndex = -1;
     }
 
+    /** Its accessible name. */
+    set label(value: string) {
+        this._element.setAttribute('aria-label', value);
+    }
+
     append(item: HTMLElement): void {
         this._element.appendChild(item);
     }

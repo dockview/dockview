@@ -228,6 +228,7 @@ LocalSelectionTransfer
 MaximizedChanged
 MaximizedViewChanged
 MeasuredValue
+MoveGroupOrPanelOptions
 MovePanelEvent
 MovementOptions
 MovementOptions2
@@ -284,6 +285,7 @@ PositionResolverArgs
 PositionResolverResult
 RendererChangedEvent
 ResolvedDockviewThemeSettings
+SashHandle
 SashSettings
 SashState
 SerializedDockview

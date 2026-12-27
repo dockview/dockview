@@ -81,6 +81,7 @@
                             'maximize',
                             'float',
                             'popout',
+                            'moveTo',
                         ],
                         getTabGroupChipContextMenuItems: () => [
                             'rename',
@@ -88,7 +89,9 @@
                             'separator',
                             'collapse',
                             'close',
+                            'moveTo',
                         ],
+                        sashContextMenu: true,
                         createComponent: (options) => {
                             const element = document.createElement('div');
                             element.className = 'dv-test-panel';
