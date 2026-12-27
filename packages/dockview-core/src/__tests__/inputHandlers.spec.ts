@@ -151,20 +151,17 @@ function touchLongPress(el: HTMLElement): void {
     jest.advanceTimersByTime(500);
 }
 
-/** A command on Ctrl+K, as a feature module registers one. */
-function keyCommandScene(inTextFields: boolean): () => Scene {
+/** A command bound to Ctrl+K, as a feature module does it. */
+function keybindingScene(inTextFields: boolean): () => Scene {
     return () => {
         const { dockview, group } = twoTabs();
         const run = jest.fn();
-        present(dockview.keyCommandService).register([
-            {
-                id: 'test',
-                keys: 'ctrl+k',
-                inTextFields,
-                isEnabled: () => true,
-                run,
-            },
-        ]);
+        present(dockview.commandService).register({ id: 'test', run });
+        present(dockview.keybindingService).register({
+            command: 'test',
+            keys: 'ctrl+k',
+            inTextFields,
+        });
         const key = { key: 'k', ctrlKey: true };
         return {
             dockview,
@@ -1938,18 +1935,18 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
-        id: 'key command',
+        id: 'keybinding',
         event: 'keydown',
-        setup: keyCommandScene(false),
+        setup: keybindingScene(false),
         veto: 'blocks',
         editable: 'blocks',
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
     {
-        id: 'key command that runs from text fields',
+        id: 'keybinding that works in text fields',
         event: 'keydown',
-        setup: keyCommandScene(true),
+        setup: keybindingScene(true),
         veto: 'blocks',
         editable: {
             byDesign: 'marked `inTextFields`, so focus can leave the field',
@@ -1963,7 +1960,7 @@ const ROWS: Row[] = [
         setup(): Scene {
             const { dockview, group } = twoTabs();
             const onKey = jest.fn();
-            present(dockview.keyCommandService).enterMode({
+            present(dockview.keybindingService).enterMode({
                 onKey,
                 onCancel: () => {},
             });
@@ -1988,7 +1985,7 @@ const ROWS: Row[] = [
         setup(): Scene {
             const { dockview, group } = twoTabs();
             const onCancel = jest.fn();
-            present(dockview.keyCommandService).enterMode({
+            present(dockview.keybindingService).enterMode({
                 onKey: () => {},
                 onCancel,
             });
@@ -2052,9 +2049,9 @@ function windowRowIds(suffix: string): string[] {
     );
 }
 
-const KEY_COMMANDS = [
-    'key command',
-    'key command that runs from text fields',
+const KEYBINDINGS = [
+    'keybinding',
+    'keybinding that works in text fields',
     'key mode',
 ];
 
@@ -2231,9 +2228,9 @@ const INVENTORY: Inventory = {
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
     },
-    'dockview/keyCommandService.ts': {
-        keydown: [KEY_COMMANDS],
-        'bindDocumentListeners(': [KEY_COMMANDS],
+    'dockview/keybindingService.ts': {
+        keydown: [KEYBINDINGS],
+        'bindDocumentListeners(': [KEYBINDINGS],
     },
     'dockview/focusLeave.ts': {
         blur: [out('focus tracking; focus events cannot be cancelled')],

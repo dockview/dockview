@@ -7,8 +7,8 @@ import {
     DockviewKeyBinding,
     DockviewKeybindings,
     KeyboardNavigationOptions,
-    KeyCommand,
-    KeyCommandModule,
+    CommandModule,
+    KeybindingModule,
     defineModule,
     eventOrigin,
     IKeyboardNavigationHost,
@@ -17,7 +17,7 @@ import {
     isElement,
     isInPopover,
 } from 'dockview';
-import { readKeyboardNavigation } from './keyboardShared';
+import { addShortcut, readKeyboardNavigation } from './keyboardShared';
 
 const DEFAULT_KEYMAP = {
     nextTab: 'ctrl+]',
@@ -51,8 +51,9 @@ const DEFAULT_KEYMAP = {
  * - **Floating Tab-containment**: Tab wraps within the floating group so focus
  *   doesn't leak to the grid behind it.
  *
- * The shortcuts are key commands, which core dispatches. The floating-group
- * keys act on the element that has focus, so they are listened for here.
+ * Each shortcut is a command and a keybinding for it, which core dispatches.
+ * The floating-group keys act on the element that has focus, so they are
+ * listened for here.
  */
 export class KeyboardNavigationService
     extends CompositeDisposable
@@ -104,13 +105,13 @@ export class KeyboardNavigationService
         const onTab = (e: Event): void =>
             this._onFloatingTab(e as KeyboardEvent);
 
-        const keyCommands = host.keyCommandService;
-        if (keyCommands) {
-            this.addDisposables(
-                keyCommands.useKeymap((id) => this._keysFor(id)),
-                keyCommands.register(this._createCommands())
-            );
+        const keymap = host.keybindingService?.useKeymap((id) =>
+            this._keysFor(id)
+        );
+        if (keymap) {
+            this.addDisposables(keymap);
         }
+        this._registerCommands();
 
         this.addDisposables(
             shadowFocus,
@@ -122,32 +123,31 @@ export class KeyboardNavigationService
         );
     }
 
-    private _createCommands(): KeyCommand[] {
-        const command = (
+    private _registerCommands(): void {
+        const add = (
             id: keyof typeof DEFAULT_KEYMAP,
             run: () => void,
             inTextFields = false
-        ): KeyCommand => ({
-            id,
-            keys: DEFAULT_KEYMAP[id],
-            inTextFields,
-            isEnabled: () => !!this._nav,
-            run,
-        });
-        return [
-            // These work from a text field too, so focus can always leave it.
-            command('focusNextGroup', () => this._cycleGroup(false), true),
-            command('focusPrevGroup', () => this._cycleGroup(true), true),
-            command('nextTab', () => this._switchTab(false)),
-            command('prevTab', () => this._switchTab(true)),
-            command('focusTabs', () => this._focusTabs()),
-            command('togglePin', () => this._togglePin()),
-        ];
+        ): void =>
+            this.addDisposables(
+                addShortcut(
+                    this.host,
+                    { id, run },
+                    { keys: DEFAULT_KEYMAP[id], inTextFields }
+                )
+            );
+        // These work from a text field too, so focus can always leave it.
+        add('focusNextGroup', () => this._cycleGroup(false), true);
+        add('focusPrevGroup', () => this._cycleGroup(true), true);
+        add('nextTab', () => this._switchTab(false));
+        add('prevTab', () => this._switchTab(true));
+        add('focusTabs', () => this._focusTabs());
+        add('togglePin', () => this._togglePin());
     }
 
     /** A mode, such as a keyboard move, gets every key while it runs. */
     private get _isModeActive(): boolean {
-        return this.host.keyCommandService?.isModeActive ?? false;
+        return this.host.keybindingService?.isModeActive ?? false;
     }
 
     private _onFloatingEscape(e: KeyboardEvent): void {
@@ -343,5 +343,5 @@ export const KeyboardNavigationModule: DockviewModule<IKeyboardNavigationHost> =
         options: ['keyboardNavigation'],
         serviceKey: 'keyboardNavigationService',
         create: (host) => new KeyboardNavigationService(host),
-        dependsOn: [KeyCommandModule],
+        dependsOn: [CommandModule, KeybindingModule],
     });

@@ -5,9 +5,9 @@ import {
     DockviewGroupPanel,
     DockviewKeybindings,
     IDockviewPanel,
-    KeyCommand,
-    KeyCommandModule,
-    matchesBinding,
+    CommandModule,
+    DockviewCommand,
+    KeybindingModule,
     resolveMessages,
     defineModule,
     AdvancedDnDModule,
@@ -17,7 +17,7 @@ import {
     type DockviewModule,
 } from 'dockview';
 import { KeyboardNavigationModule } from './keyboardNavigationService';
-import { readKeyboardNavigation } from './keyboardShared';
+import { addShortcut, readKeyboardNavigation } from './keyboardShared';
 
 /** Marks the dockview root element while a keyboard move is in progress. */
 const KEYBOARD_MOVE_ATTRIBUTE = 'data-dv-kbd-moving';
@@ -67,8 +67,9 @@ const DEFAULT_KEYMAP = {
  *   From the target phase, `Ctrl+Shift+F` floats the panel as a terminal
  *   action; `Escape` cancels.
  *
- * The shortcuts are key commands, which core dispatches. A move is a key mode:
- * it gets every key until it ends, and a host listener can't veto one.
+ * Each shortcut is a command and a keybinding for it, which core dispatches. A
+ * move is a key mode: it gets every key until it ends, and a host listener
+ * can't veto one.
  */
 export class KeyboardDockingService
     extends CompositeDisposable
@@ -84,41 +85,43 @@ export class KeyboardDockingService
         super();
 
         this.addDisposables({ dispose: () => this._exit() });
-
-        const keyCommands = host.keyCommandService;
-        if (keyCommands) {
-            this.addDisposables(keyCommands.register(this._createCommands()));
-        }
+        this._registerCommands();
     }
 
-    private _createCommands(): KeyCommand[] {
-        const command = (
+    private _registerCommands(): void {
+        const add = (
             id: keyof typeof DEFAULT_KEYMAP,
-            run: () => void,
-            isEnabled = () => true
-        ): KeyCommand => ({
-            id,
-            keys: DEFAULT_KEYMAP[id],
-            isEnabled: () => this._enabled && isEnabled(),
-            run,
+            command: Omit<DockviewCommand, 'id'>,
+            options?: { inMode: boolean; when: () => boolean }
+        ): void =>
+            this.addDisposables(
+                addShortcut(
+                    this.host,
+                    { id, ...command },
+                    { keys: DEFAULT_KEYMAP[id], ...options }
+                )
+            );
+        add('dock', {
+            // The keys of a move are part of `keyboardNavigation`.
+            isEnabled: () => this._enabled && !this._move && this._canMove(),
+            run: () => this._enterMoveMode(),
         });
-        return [
-            command(
-                'dock',
-                () => this._enterMoveMode(),
-                () => this._canMove()
-            ),
-            command('focusGroupLeft', () =>
-                this._focusGroupInDirection('left')
-            ),
-            command('focusGroupRight', () =>
-                this._focusGroupInDirection('right')
-            ),
-            command('focusGroupUp', () => this._focusGroupInDirection('up')),
-            command('focusGroupDown', () =>
-                this._focusGroupInDirection('down')
-            ),
-        ];
+        // Ends the move in place of picking a target.
+        add(
+            'float',
+            { isEnabled: () => !!this._move, run: () => this._float() },
+            { inMode: true, when: () => this._move?.phase === 'target' }
+        );
+        add('focusGroupLeft', {
+            run: () => this._focusGroupInDirection('left'),
+        });
+        add('focusGroupRight', {
+            run: () => this._focusGroupInDirection('right'),
+        });
+        add('focusGroupUp', { run: () => this._focusGroupInDirection('up') });
+        add('focusGroupDown', {
+            run: () => this._focusGroupInDirection('down'),
+        });
     }
 
     private get _enabled(): boolean {
@@ -186,7 +189,7 @@ export class KeyboardDockingService
             phase: 'target',
             position: 'center',
         };
-        this._mode = this.host.keyCommandService?.enterMode({
+        this._mode = this.host.keybindingService?.enterMode({
             onKey: (e) => this._onMoveKey(e),
             onCancel: () => this._cancelMove(),
         });
@@ -236,17 +239,6 @@ export class KeyboardDockingService
     }
 
     private _onTargetPhaseKey(e: KeyboardEvent, move: MoveState): void {
-        // Float is a terminal action from the target phase: pull the moving
-        // panel out into a new floating group instead of docking it.
-        const floatKeys = this.host.keyCommandService?.keysOf({
-            id: 'float',
-            keys: DEFAULT_KEYMAP.float,
-        });
-        if (matchesBinding(e, floatKeys)) {
-            this._consume(e);
-            this._float();
-            return;
-        }
         const n = move.groups.length;
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
             this._consume(e);
@@ -468,7 +460,8 @@ export const KeyboardDockingModule: DockviewModule<IKeyboardNavigationHost> =
         dependsOn: [
             AdvancedDnDModule,
             LiveRegionModule,
-            KeyCommandModule,
+            CommandModule,
+            KeybindingModule,
             KeyboardNavigationModule,
         ],
     });

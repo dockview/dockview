@@ -133,23 +133,50 @@ export interface IFocusRestoreHost {
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
 }
 
-// --- KeyCommand ---
+// --- Command ---
 
 /**
- * A keyboard shortcut of the dock.
+ * Something the dock can do, whatever asks for it.
  *
  * @internal
  */
-export interface KeyCommand {
-    /** Its name in `keyboardNavigation.keymap`. */
+export interface DockviewCommand {
     readonly id: string;
+    /** Whether it can run now. Always, if left out. */
+    isEnabled?(): boolean;
+    run(): void;
+}
+
+/** @internal */
+export interface ICommandService extends IDisposable {
+    /** Throws if the id is taken. */
+    register(command: DockviewCommand): IDisposable;
+    /** Whether the command exists and is enabled. */
+    canExecute(id: string): boolean;
+    /** Returns whether the command ran. */
+    execute(id: string): boolean;
+}
+
+// --- Keybinding ---
+
+/**
+ * The keys that run a command.
+ *
+ * @internal
+ */
+export interface CommandKeybinding {
+    /** The id of the command, which is its name in
+     *  `keyboardNavigation.keymap`. */
+    readonly command: string;
     /** The default keys. */
     readonly keys: DockviewKeyBinding;
-    /** Whether it also runs from a text field, which otherwise keeps its keys. */
+    /** Whether they also work in a text field, which otherwise keeps its
+     *  keys. */
     readonly inTextFields?: boolean;
+    /** Whether they work during a mode, and only then. */
+    readonly inMode?: boolean;
     /** Read at each key press. While `false` the key is left alone. */
-    isEnabled(): boolean;
-    run(): void;
+    when?(): boolean;
 }
 
 /**
@@ -159,7 +186,8 @@ export interface KeyCommand {
  */
 export interface KeyMode {
     /** Called for each key press in any of the dock's documents, whether or not
-     *  it came from the dock. A key it doesn't consume is left to the page. */
+     *  it came from the dock, unless an `inMode` keybinding takes it. A key it
+     *  doesn't consume is left to the page. */
     onKey(e: KeyboardEvent): void;
     /** Focus left the dock, or another mode took over: the mode has ended.
      *  Leave focus where it is. */
@@ -175,9 +203,10 @@ export interface KeyMode {
 export type KeymapResolver = (id: string) => DockviewKeyBinding | undefined;
 
 /** @internal */
-export interface IKeyCommandHost {
+export interface IKeybindingHost {
     /** The outermost dockview element (the shell). */
     readonly rootElement: HTMLElement;
+    readonly commandService: ICommandService | undefined;
     getPopoutWindows(): Window[];
     readonly onDidChangePopouts: Event<void>;
     /** Whether `node` is in the dock, in any of its windows. */
@@ -185,13 +214,11 @@ export interface IKeyCommandHost {
 }
 
 /** @internal */
-export interface IKeyCommandService extends IDisposable {
-    /** Add commands. Where two share a key, the one registered first runs. */
-    register(commands: readonly KeyCommand[]): IDisposable;
+export interface IKeybindingService extends IDisposable {
+    /** Where two bindings share a key, the one registered first runs. */
+    register(keybinding: CommandKeybinding): IDisposable;
     /** Let the user's keymap replace the default keys of every command. */
     useKeymap(resolver: KeymapResolver): IDisposable;
-    /** The keys a command is bound to now. */
-    keysOf(command: Pick<KeyCommand, 'id' | 'keys'>): DockviewKeyBinding;
     /** Send every key to `mode` until the returned disposable is disposed or
      *  the mode is cancelled. */
     enterMode(mode: KeyMode): IDisposable;
@@ -212,8 +239,10 @@ export interface IKeyboardNavigationHost {
     readonly groups: DockviewGroupPanel[];
     readonly activeGroup: DockviewGroupPanel | undefined;
     readonly activePanel: IDockviewPanel | undefined;
-    /** Undefined when `KeyCommandModule` is not registered. */
-    readonly keyCommandService: IKeyCommandService | undefined;
+    /** Undefined when `CommandModule` is not registered. */
+    readonly commandService: ICommandService | undefined;
+    /** Undefined when `KeybindingModule` is not registered. */
+    readonly keybindingService: IKeybindingService | undefined;
     /**
      * Live popout `Window` handles + a signal when that set changes. Keyboard
      * services attach their document listeners to each popout document too, so
