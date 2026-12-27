@@ -76,6 +76,8 @@ export interface IContextMenuHost {
         from: MoveGroupOrPanelOptions['from'],
         position: Position
     ): void;
+    /** Run `func`, which may call `api`, as something the user did. */
+    withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
 }
 

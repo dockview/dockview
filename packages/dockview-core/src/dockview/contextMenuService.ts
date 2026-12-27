@@ -260,7 +260,10 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem(
                     messages.menuFloat(),
                     close,
-                    () => this.accessor.api.addFloatingGroup(panel),
+                    () =>
+                        this.accessor.withOrigin('user', () =>
+                            this.accessor.api.addFloatingGroup(panel)
+                        ),
                     panel.api.location.type === 'floating'
                 );
             case 'popout':
@@ -269,7 +272,9 @@ export class ContextMenuController implements IContextMenuService {
                     close,
                     () => {
                         // errors are caught and logged inside addPopoutGroup
-                        void this.accessor.api.addPopoutGroup(panel);
+                        void this.accessor.withOrigin('user', () =>
+                            this.accessor.api.addPopoutGroup(panel)
+                        );
                     },
                     panel.api.location.type === 'popout'
                 );

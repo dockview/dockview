@@ -50,6 +50,7 @@ function makeAccessor(
         api: { messages: DEFAULT_MESSAGES, ...overrides.api } as any,
         popupService,
         getPopupServiceForGroup: () => popupService,
+        withOrigin: (_origin, func) => func(),
     });
 
     return { accessor, openPopover, close };
