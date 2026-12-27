@@ -100,6 +100,9 @@ a Close button, so a panel closes from its tab. See
   redo, and a restored layout keeps its maximised group, also when a popout
   window is blocked.
 - Every edge group's header position is saved and restored with the layout.
+- An edge group created by `fromJSON` is removed when you restore a layout
+  without it.
+- <EnterpriseBadge variant="inline" /> Undoing a step that added an edge group removes the group.
 - A panel reports `isVisible` `false` until it is shown, including in
   collapsed edge groups, behind a maximise and in popout windows that haven't
   reopened yet.
