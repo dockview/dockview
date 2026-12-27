@@ -11,13 +11,13 @@ import { defineModule } from './modules';
  * floating one. Those take elements out of the page and put them back, even in
  * a group that only makes room for another.
  */
-const KINDS: readonly DockviewLayoutMutationKind[] = [
+const KINDS: ReadonlySet<DockviewLayoutMutationKind> = new Set([
     'remove',
     'maximize',
     'add',
     'move',
     'float',
-];
+]);
 
 type FocusRoot = Document | ShadowRoot;
 
@@ -64,7 +64,7 @@ export class FocusRestoreService
 
         this.addDisposables(
             host.onWillMutateLayout(({ kind }) => {
-                this._begin(KINDS.includes(kind));
+                this._begin(KINDS.has(kind));
             }),
             host.onDidMutateLayout(() => {
                 this._end();
