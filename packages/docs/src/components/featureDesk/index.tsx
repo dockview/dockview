@@ -51,7 +51,7 @@ function tipFor({ api, containerApi }: IDockviewPanelProps): string {
         return `This tab is in ${tabGroup.label}. Click the label to fold the tabs away.`;
     }
     if (api.location.type === 'floating') {
-        return 'This group is floating. Drag it by its tab bar and it snaps to the edges nearby.';
+        return 'This group is floating. Drag the bar on top and it snaps to edges.';
     }
     if (group.maximumWidth < Number.MAX_SAFE_INTEGER) {
         return `This group can be ${group.minimumWidth} to ${group.maximumWidth} pixels wide.`;
@@ -151,7 +151,7 @@ const LAYOUTS: Layout[] = [
             }).group.locked = 'no-drop-target';
 
             add(api, 15, {
-                floating: { x: 24, y: 152, width: 540, height: 210 },
+                floating: { x: 24, y: 152, width: 540, height: 234 },
             });
             // A floating window can be split up too.
             add(api, 16, {
@@ -220,7 +220,7 @@ const LAYOUTS: Layout[] = [
                 position: { referencePanel: idOf(1), direction: 'right' },
             });
             const width = 280;
-            const height = 190;
+            const height = 214;
             add(api, 3, { floating: { x: 60, y: 70, width, height } });
             add(api, 4, { floating: { x: 380, y: 130, width: 330, height } });
             addTabs(api, 4, [5]);
@@ -228,7 +228,7 @@ const LAYOUTS: Layout[] = [
                 floating: {
                     position: { top: 340, right: 34 },
                     width: 540,
-                    height: 210,
+                    height: 234,
                 },
             });
             add(api, 7, {
@@ -347,6 +347,8 @@ export default function FeatureDesk() {
             defaultTabComponent: DockviewDefaultTab,
             leftHeaderActionsComponent: AddTab,
             dockToEdgeGroups: true,
+            // The other layouts save room by using the tab bar for this.
+            floatingGroupDragHandle: 'titlebar',
             overflow: { mode: overflow, search: true, mru: true },
             pinnedTabs: { enabled: true, mode: pinned },
             smartGuides: {
