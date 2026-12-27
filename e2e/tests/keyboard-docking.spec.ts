@@ -93,4 +93,76 @@ test.describe('cross-window keyboard docking', () => {
             .toBe(before + 1);
         await expect(win.locator('.dv-live-region')).toContainText('beta');
     });
+
+    test('shortcuts work from an element created in the popout', async ({
+        page,
+        context,
+    }) => {
+        const win = await popout(page, context);
+        // What a framework renders in a popout belongs to that window's
+        // classes, not the opener's.
+        await win.evaluate(() => {
+            const button = document.createElement('button');
+            button.id = 'created-in-popout';
+            button.textContent = 'button';
+            document.querySelector('.dv-content-container')!.append(button);
+        });
+
+        await win.locator('#created-in-popout').focus();
+        await win.keyboard.press('Control+m');
+        await expect(win.locator('.dv-live-region')).toContainText(
+            'Moving beta'
+        );
+        await win.keyboard.press('Escape');
+    });
+
+    test("Esc in an app's own dialog in the popout is left to the app", async ({
+        page,
+        context,
+    }) => {
+        const win = await popout(page, context);
+        await win.evaluate(() => {
+            const dialog = document.createElement('div');
+            dialog.setAttribute('role', 'dialog');
+            dialog.innerHTML = '<input id="field">';
+            document.querySelector('.dv-content-container')!.append(dialog);
+            window.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    dialog.dataset.escaped = '';
+                }
+            });
+        });
+
+        await win.locator('#field').focus();
+        await win.keyboard.press('Escape');
+        await expect(win.locator('[data-escaped]')).toHaveCount(1);
+        await expect(win.locator('#field')).toBeFocused();
+    });
+
+    test('Esc in a floating group returns focus within its own window', async ({
+        page,
+        context,
+    }) => {
+        await page.goto('/e2e/fixtures/index.html');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.evaluate(() => {
+            const dv = (window as any).__dv;
+            dv.setupFloating();
+            dv.addPanelAt('beta', 'right');
+        });
+        const [win] = await Promise.all([
+            context.waitForEvent('page'),
+            page.evaluate(() => (window as any).__dv.popoutActiveGroup()),
+        ]);
+        await win.waitForLoadState();
+
+        const invoker = page.locator('.dv-tab', { hasText: 'main' });
+        await invoker.focus();
+        await win.bringToFront();
+        await win.locator('.dv-tab').first().focus();
+        await page.bringToFront();
+        await page.locator('.dv-resize-container .dv-tab').first().focus();
+        await page.keyboard.press('Escape');
+        await expect(invoker).toBeFocused();
+    });
 });

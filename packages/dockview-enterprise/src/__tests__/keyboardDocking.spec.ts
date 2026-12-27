@@ -958,6 +958,30 @@ describe('accessibility: floating group Esc returns focus', () => {
         expect(document.activeElement).toBe(ft); // stayed in the float
     });
 
+    test("leaves Esc and Tab in an app's own dialog alone", () => {
+        make(true);
+        setup();
+        const dialog = document.createElement('div');
+        dialog.setAttribute('role', 'dialog');
+        const field = document.createElement('input');
+        dialog.append(field);
+        mainTab()
+            .closest('.dv-groupview')!
+            .querySelector('.dv-content-container')!
+            .append(dialog);
+        field.focus();
+
+        // `true`: not default-prevented
+        expect(fireEvent.keyDown(field, { key: 'Escape' })).toBe(true);
+        expect(fireEvent.keyDown(field, { key: 'Tab' })).toBe(true);
+        expect(document.activeElement).toBe(field);
+
+        // and it is a control Esc can return to
+        floatTab().focus();
+        fireEvent.keyDown(floatTab(), { key: 'Escape' });
+        expect(document.activeElement).toBe(field);
+    });
+
     test('off when keyboardNavigation is disabled', () => {
         make(false);
         setup();

@@ -1032,6 +1032,14 @@ export function getOverlayParent(node: Node): ParentNode {
     return (node.ownerDocument ?? document).body;
 }
 
+/**
+ * Whether an event target is an element. Not `instanceof`: an element created
+ * in a popout window belongs to that window's classes.
+ */
+export function isElement(target: EventTarget | null): target is HTMLElement {
+    return (target as Partial<Node> | null)?.nodeType === Node.ELEMENT_NODE;
+}
+
 /** Input types that take no typed text, so their keys stay free for the dock. */
 const NON_TEXT_INPUT_TYPES = new Set([
     'button',

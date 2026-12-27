@@ -14,6 +14,7 @@ import {
     IKeyboardNavigationHost,
     IKeyboardNavigationService,
     type DockviewModule,
+    isElement,
     isInPopover,
 } from 'dockview';
 import { readKeyboardNavigation } from './keyboardShared';
@@ -56,7 +57,8 @@ export class KeyboardNavigationService
     extends CompositeDisposable
     implements IKeyboardNavigationService
 {
-    private _lastNonFloatFocus: HTMLElement | undefined;
+    /** By document: focus can't be moved to another window. */
+    private readonly _lastNonFloatFocus = new WeakMap<Document, HTMLElement>();
 
     constructor(private readonly host: IKeyboardNavigationHost) {
         super();
@@ -67,12 +69,12 @@ export class KeyboardNavigationService
         const onFocusIn = (e: Event): void => {
             const t = eventOrigin(e, this.host.rootElement);
             if (
-                t instanceof HTMLElement &&
+                isElement(t) &&
                 this.host.ownsElement(t) &&
                 !isInPopover(t) &&
-                !t.closest('[role="dialog"]')
+                !this._floatAround(t)
             ) {
-                this._lastNonFloatFocus = t;
+                this._lastNonFloatFocus.set(t.ownerDocument, t);
             }
         };
         // A dock inside a shadow root: focus moves within the root never reach
@@ -157,18 +159,18 @@ export class KeyboardNavigationService
             return;
         }
         const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Element)) {
+        if (!isElement(target)) {
             return;
         }
         // Only when focus is inside one of *this* dock's floating groups
         // (in any window).
-        const float = target.closest('[role="dialog"]');
-        if (!float || !this.host.ownsElement(float)) {
+        const float = this._floatAround(target);
+        if (!float) {
             return;
         }
         e.preventDefault();
         e.stopPropagation();
-        this._returnFocusFromFloat();
+        this._returnFocusFromFloat(float);
     }
 
     /** Trap Tab within a floating group so focus doesn't leak to the grid
@@ -192,11 +194,11 @@ export class KeyboardNavigationService
      */
     private _trapFloatTab(e: KeyboardEvent): void {
         const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Element)) {
+        if (!isElement(target)) {
             return;
         }
-        const float = target.closest('[role="dialog"]');
-        if (!float || !this.host.ownsElement(float)) {
+        const float = this._floatAround(target);
+        if (!float) {
             return;
         }
         // Always manage Tab inside a float, never only at the boundary: focus
@@ -210,8 +212,7 @@ export class KeyboardNavigationService
             return;
         }
         const active = getActiveElement(float);
-        const index =
-            active instanceof HTMLElement ? tabbables.indexOf(active) : -1;
+        const index = active ? tabbables.indexOf(active as HTMLElement) : -1;
         const n = tabbables.length;
         const step = e.shiftKey ? -1 : 1;
         let next = index === -1 && e.shiftKey ? n : index;
@@ -242,13 +243,22 @@ export class KeyboardNavigationService
         return Array.from(nodes).filter((el) => el.tabIndex >= 0);
     }
 
-    private _returnFocusFromFloat(): void {
-        const prev = this._lastNonFloatFocus;
+    /** The floating group of this dock that `element` is in. Not by its role:
+     *  panel content can have dialogs of its own. */
+    private _floatAround(element: Element): Element | undefined {
+        const float = element.closest('.dv-resize-container');
+        return float && this.host.ownsElement(float) ? float : undefined;
+    }
+
+    private _returnFocusFromFloat(float: Element): void {
+        const prev = this._lastNonFloatFocus.get(float.ownerDocument);
         if (
             prev &&
             prev.isConnected &&
             this.host.ownsElement(prev) &&
-            !prev.closest('[role="dialog"]') &&
+            // it can have moved to another window or into a float since
+            prev.ownerDocument === float.ownerDocument &&
+            !this._floatAround(prev) &&
             this._tryFocus(prev)
         ) {
             return;

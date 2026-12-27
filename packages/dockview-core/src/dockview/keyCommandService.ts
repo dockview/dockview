@@ -1,4 +1,4 @@
-import { isEditableEvent } from '../dom';
+import { isEditableEvent, isElement } from '../dom';
 import { DockviewKeyBinding, matchesBinding } from '../keybinding';
 import { CompositeDisposable, Disposable, IDisposable } from '../lifecycle';
 import { bindDocumentListeners, eventOrigin } from '../shadowDom';
@@ -114,7 +114,7 @@ export class KeyCommandService
     private _isFromDock(e: KeyboardEvent): boolean {
         const target = eventOrigin(e, this.host.rootElement);
         return (
-            target instanceof Node &&
+            isElement(target) &&
             this.host.ownsElement(target) &&
             !isInPopover(target)
         );

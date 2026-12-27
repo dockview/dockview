@@ -13,6 +13,7 @@ import {
     getHitTestRoot,
     isChildEntirelyVisibleWithinParent,
     isEditableEvent,
+    isElement,
     isEventWithin,
     isFocusLost,
     isInDocument,
@@ -1307,5 +1308,22 @@ describe('isEditableEvent', () => {
         document.body.appendChild(host);
 
         expect(editable(input)).toBe(true);
+    });
+});
+
+describe('isElement', () => {
+    test('holds for an element of another window', () => {
+        const iframe = document.createElement('iframe');
+        document.body.append(iframe);
+        const foreign = iframe.contentDocument!.createElement('div');
+        expect(foreign instanceof Element).toBe(false);
+        expect(isElement(foreign)).toBe(true);
+        iframe.remove();
+    });
+
+    test('does not hold for a document, a window or nothing', () => {
+        expect(isElement(document)).toBe(false);
+        expect(isElement(window)).toBe(false);
+        expect(isElement(null)).toBe(false);
     });
 });
