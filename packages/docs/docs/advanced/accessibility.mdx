@@ -68,6 +68,9 @@ group chip, when the app has provided one. The menu takes focus and is used with
 the arrow keys, `Enter` and `Escape`. See
 [Context menus](/docs/core/panels/contextMenus#keyboard).
 
+Tabs, groups and floating windows can be moved and resized from the keyboard
+too. See [Moving and resizing with the keyboard](#moving-and-resizing-with-the-keyboard).
+
 Broader keyboard operability (switching tabs, cycling groups with `F6`, jumping
 focus to the tab strip, and keyboard-driven docking) is enabled with the
 `keyboardNavigation` option and is documented in full on the
@@ -78,6 +81,40 @@ const options = {
     keyboardNavigation: true,
 };
 ```
+
+## Moving and resizing with the keyboard
+
+These keys are always on. To turn one off, call `preventDefault()` on its
+`keydown` event before it reaches the dock. Each change is announced to screen
+readers.
+
+| Focus on                        | Key                                            | What it does                                                     |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
+| A tab                           | `Alt+Shift+←/→` (`↑/↓` in a vertical strip)    | Move the tab one place along the strip                           |
+| A tab or a panel's content area | `Alt+Shift+R`                                  | Start resizing the group                                         |
+| A floating window's frame       | Arrow keys                                     | Move the window by 10 pixels                                     |
+| A floating window's frame       | `Shift` and an arrow key                       | Resize the window by 10 pixels                                   |
+| A floating window's frame       | `Escape`                                       | Go to the panel                                                  |
+
+A tab moves past a tab group as a whole. A tab in a tab group stays in it, and a
+pinned tab stays among the pinned tabs. Tabs don't move while `disableDnd` is set
+or the group is [locked](/docs/core/groups/locked).
+
+While you resize a group, a dashed outline is drawn around it:
+
+- `→` and `↓` grow it, and `←` and `↑` shrink it, by 10 pixels, or 50 with
+  `Shift`. The space comes from the groups next to it.
+- `Enter` keeps the new size.
+- `Escape` puts every size back. So does any other key, or moving focus away.
+
+A group can't be resized while the layout is
+[locked](/docs/core/locked), while a group is maximized, or while it is a collapsed
+edge group. In a floating window with one group, the window is resized.
+
+A floating window's frame is a tab stop, before the controls inside it.
+Each step is exact: the window does not snap, and
+[`transformFloatingGroupDrag`](/docs/core/groups/floatingGroups#customising-drag-behaviour)
+does not run.
 
 ## Dragging alternatives
 
@@ -91,12 +128,13 @@ Both are off until you turn them on:
   [Sash context menu](/docs/core/sizing#sash-context-menu).
 
 Reordering tabs within a group, and moving or resizing a floating window, have no
-menu yet.
+menu yet. They can be done from the keyboard.
 
 ## Focus indicators
 
 Keyboard focus is drawn with a `:focus-visible` outline on tabs, tab group
-chips, the tab overflow button, context menu items and a panel's content area, so the focus ring
+chips, the tab overflow button, context menu items, a floating window's frame and
+a panel's content area, so the focus ring
 appears when you tab to a control but is suppressed on plain mouse clicks. It is
 themeable through the theme's CSS custom properties, and honours `:has(:focus-visible)`
 so the ring still shows when a control inside a custom tab is focused by

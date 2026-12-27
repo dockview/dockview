@@ -1385,6 +1385,22 @@ export class Gridview implements IDisposable {
         return nodeToRemove.view;
     }
 
+    /**
+     * Captures the size of every view and returns a function that puts them
+     * back. See {@link Splitview.captureLayout}.
+     * @internal
+     */
+    captureSizes(): () => void {
+        const root = this.root;
+        const putBack = root.captureLayout(true);
+        return () => {
+            if (root === this.root) {
+                putBack();
+                this.layout(this.width, this.height);
+            }
+        };
+    }
+
     public layout(width: number, height: number): void {
         const [size, orthogonalSize] =
             this.root.orientation === Orientation.HORIZONTAL

@@ -111,6 +111,9 @@ export abstract class BaseGrid<T extends IGridPanelView>
     readonly onDidActiveChange: Event<T | undefined> =
         this._onDidActiveChange.event;
 
+    /** Whether sizes are changing one step at a time, to be reported as one
+     *  layout change at the end. */
+    protected isResizing = false;
     protected readonly _bufferOnDidLayoutChange =
         new AsapEvent<LayoutChangeReason>();
     readonly onDidLayoutChange: Event<LayoutChangeEvent> = Event.map(
@@ -216,7 +219,9 @@ export abstract class BaseGrid<T extends IGridPanelView>
             }),
             this.gridview.onDidChange(() => {
                 // sash drag, setSize, maximize: sizes changed
-                this._bufferOnDidLayoutChange.fire('geometry');
+                if (!this.isResizing) {
+                    this._bufferOnDidLayoutChange.fire('geometry');
+                }
             }),
             Event.any(
                 this.onDidAdd,

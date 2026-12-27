@@ -657,6 +657,89 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'tab reorder keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs();
+            const keys = { key: 'ArrowRight', altKey: true, shiftKey: true };
+            return {
+                dockview,
+                group,
+                fire: (init) =>
+                    fireEvent.keyDown(tab(dockview, 'p1'), {
+                        ...keys,
+                        ...init,
+                    }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(tab(dockview, 'p1')), keys),
+                acted: () => group.panels[0].id === 'p2',
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    ...(['tab', 'content'] as const).map(
+        (from): Row => ({
+            id: `keyboard resize from ${from}`,
+            event: 'keydown',
+            setup(): Scene {
+                const { dockview, g1 } = twoGroups();
+                const element =
+                    from === 'tab'
+                        ? tab(dockview, 'p1')
+                        : present(
+                              g1.element.querySelector<HTMLElement>(
+                                  '.dv-content-container'
+                              )
+                          );
+                const keys = { key: 'R', altKey: true, shiftKey: true };
+                return {
+                    dockview,
+                    group: g1,
+                    fire: (init) =>
+                        fireEvent.keyDown(element, { ...keys, ...init }),
+                    fireFromEditable: () =>
+                        fireEvent.keyDown(textField(element), keys),
+                    acted: () =>
+                        g1.element.classList.contains('dv-group-resizing'),
+                };
+            },
+            veto: 'blocks',
+            editable: 'blocks',
+            locked: NOT_CLOSE,
+            options: NOT_CLOSE_OPTION,
+        })
+    ),
+    {
+        id: 'floating window keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { cut, content } = overlay();
+            let moved = false;
+            cut.onDidChangeByKey(() => {
+                moved = true;
+            });
+            return {
+                fire: (init) =>
+                    fireEvent.keyDown(cut.element, {
+                        key: 'ArrowRight',
+                        ...init,
+                    }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(content), {
+                        key: 'ArrowRight',
+                    }),
+                acted: () => moved,
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'tab close keys',
         event: 'keydown',
         setup(): Scene {
@@ -1998,7 +2081,13 @@ function windowRowIds(suffix: string): string[] {
 const INVENTORY: Inventory = {
     'dockview/components/titlebar/tabs.ts': {
         keydown: [
-            ['tab strip arrow keys', 'tab close keys', 'tab Shift+F10 menu'],
+            [
+                'tab strip arrow keys',
+                'tab reorder keys',
+                'keyboard resize from tab',
+                'tab close keys',
+                'tab Shift+F10 menu',
+            ],
         ],
         pointerdown: ['tab strip pointerdown activates the group'],
         wheel: ['tab strip wheel'],
@@ -2074,6 +2163,7 @@ const INVENTORY: Inventory = {
         'new GroupDragSource(': [SAME_DRAG_SOURCE],
     },
     'dockview/dockviewGroupPanelModel.ts': {
+        keydown: ['keyboard resize from content'],
         pointerdown: ['watermark pointerdown activates'],
     },
     'dockview/components/titlebar/tabGroupChip.ts': {
@@ -2103,6 +2193,10 @@ const INVENTORY: Inventory = {
     'paneview/draggablePaneviewPanel.ts': {
         '.createDragSource(': [SAME_DRAG_SOURCE, SAME_DRAG_SOURCE],
         '.createDropTarget(': [DND, DND],
+    },
+    'dockview/keyboardResizeService.ts': {
+        blur: [IN_GESTURE],
+        keydown: [IN_GESTURE],
     },
     'dockview/components/panel/content.ts': {
         '.createDropTarget(': [DND],
@@ -2152,6 +2246,8 @@ const INVENTORY: Inventory = {
         'new LongPressDetector(': ['sash touch long-press menu'],
     },
     'overlay/overlay.ts': {
+        focus: [FOCUS_TRACKING],
+        keydown: ['floating window keys'],
         pointerdown: [
             'floating group drag',
             'floating group shift+drag on content',

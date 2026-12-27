@@ -54,6 +54,50 @@ describe('LayoutHistory undo/redo', () => {
         container.remove();
     });
 
+    test('a keyboard resize is one step, and none when cancelled', async () => {
+        const d = make({ enabled: true, coalesceMs: 0 });
+        const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+        d.addPanel({ id: 'p1', component: 'default' });
+        const { group } = d.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const content = group.element.querySelector<HTMLElement>(
+            '.dv-content-container'
+        )!;
+        const press = async (key: string, init: KeyboardEventInit = {}) => {
+            content.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key,
+                    bubbles: true,
+                    cancelable: true,
+                    ...init,
+                })
+            );
+            await tick();
+        };
+        const resize = async (last: string) => {
+            await press('R', { altKey: true, shiftKey: true });
+            await press('ArrowRight');
+            await press('ArrowRight');
+            await press(last);
+        };
+        content.focus();
+        await tick();
+        d.clearHistory();
+        const { width } = group;
+
+        await resize('Escape');
+        expect(d.canUndo).toBe(false);
+
+        await resize('Enter');
+        expect(group.width).toBe(width + 20);
+        d.undo();
+        expect(d.getGroupPanel('p2')!.group.width).toBe(width);
+        expect(d.canUndo).toBe(false);
+    });
+
     test('undo and redo leave runtime edge group settings alone', () => {
         const d = make({ enabled: true });
         d.addEdgeGroup('left', { id: 'edge-left' });

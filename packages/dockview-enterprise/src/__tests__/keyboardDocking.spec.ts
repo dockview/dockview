@@ -1012,7 +1012,7 @@ describe('accessibility: floating group Tab containment', () => {
         container.remove();
     });
 
-    test('Tab at the last tabbable wraps to the first', () => {
+    test('Tab at the last tabbable wraps to the frame, then the first', () => {
         make(true);
         const t = tabbables();
         expect(t.length).toBeGreaterThan(1);
@@ -1021,10 +1021,13 @@ describe('accessibility: floating group Tab containment', () => {
 
         last.focus();
         fireEvent.keyDown(last, { key: 'Tab', bubbles: true });
+        const frame = container.querySelector<HTMLElement>('[role="dialog"]')!;
+        expect(document.activeElement).toBe(frame);
+        fireEvent.keyDown(frame, { key: 'Tab', bubbles: true });
         expect(document.activeElement).toBe(first);
     });
 
-    test('Shift+Tab at the first tabbable wraps to the last', () => {
+    test('Shift+Tab at the first tabbable wraps to the frame, then the last', () => {
         make(true);
         const t = tabbables();
         const first = t[0];
@@ -1032,6 +1035,9 @@ describe('accessibility: floating group Tab containment', () => {
 
         first.focus();
         fireEvent.keyDown(first, { key: 'Tab', shiftKey: true, bubbles: true });
+        const frame = container.querySelector<HTMLElement>('[role="dialog"]')!;
+        expect(document.activeElement).toBe(frame);
+        fireEvent.keyDown(frame, { key: 'Tab', shiftKey: true, bubbles: true });
         expect(document.activeElement).toBe(last);
     });
 
@@ -1103,7 +1109,9 @@ describe('accessibility: floating group Tab containment', () => {
 
         input.focus();
         fireEvent.keyDown(input, { key: 'Tab', bubbles: true });
-        expect(document.activeElement).toBe(t[0]);
+        expect(document.activeElement).toBe(
+            container.querySelector('[role="dialog"]')
+        );
     });
 
     test('off when keyboardNavigation is disabled', () => {
@@ -1359,6 +1367,8 @@ describe('accessibility: dock inside a shadow root', () => {
 
         last.focus();
         key(last, { key: 'Tab' });
+        expect(shadow.activeElement).toBe(float);
+        key(float, { key: 'Tab' });
         expect(shadow.activeElement).toBe(tabbables[0]);
 
         // Stepping back needs the float's real focused control, not the host

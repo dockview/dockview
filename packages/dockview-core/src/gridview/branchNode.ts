@@ -500,8 +500,8 @@ export class BranchNode extends CompositeDisposable implements IView {
         );
     }
 
-    captureLayout(): () => void {
-        return this.splitview.captureLayout();
+    captureLayout(undoResizes?: boolean): () => void {
+        return this.splitview.captureLayout(undoResizes);
     }
 
     /** The size along this branch's axis held for the child at `index`, if any. */

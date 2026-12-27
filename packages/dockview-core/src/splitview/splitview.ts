@@ -110,10 +110,10 @@ export interface IView extends IBaseView {
     /**
      * Captures the layout of the views inside this one and returns a
      * function that puts it back, for a cancelled sash drag that resized
-     * this view.
+     * this view. See {@link Splitview.captureLayout}.
      * @internal
      */
-    captureLayout?(): () => void;
+    captureLayout?(undoResizes?: boolean): () => void;
 }
 
 interface ISashItem {
@@ -624,10 +624,14 @@ export class Splitview {
      * and keeps any other change (a view added, removed, moved, shown,
      * hidden or resized): the views are then laid out from that change. The
      * views inside are put back the same way, each on its own.
+     *
+     * With `undoResizes` it undoes resizes too, and gives way only to a view
+     * added, removed, moved, shown or hidden.
      * @internal
      */
-    captureLayout(): () => void {
+    captureLayout(undoResizes = false): () => void {
         const items = [...this.viewItems];
+        const visible = items.map((item) => item.visible);
         const sizes = items.map((item) => item.size);
         const cachedSizes = items.map((item) => item.cachedVisibleSize);
         const pendingSizes = new Map(this._pendingSizes);
@@ -637,7 +641,9 @@ export class Splitview {
         const contentSize = this._contentSize;
         const proportions = this._proportions;
         const hiddenProportions = this._hiddenProportions;
-        const inner = items.map((item) => item.view.captureLayout?.());
+        const inner = items.map((item) =>
+            item.view.captureLayout?.(undoResizes)
+        );
 
         return () => {
             items.forEach((item, i) => {
@@ -645,7 +651,14 @@ export class Splitview {
                     inner[i]?.();
                 }
             });
-            if (this._changes !== changes) {
+            const isKept = undoResizes
+                ? this.viewItems.length === items.length &&
+                  this.viewItems.every(
+                      (item, i) =>
+                          item === items[i] && item.visible === visible[i]
+                  )
+                : this._changes === changes;
+            if (!isKept) {
                 return;
             }
             items.forEach((item, i) => {

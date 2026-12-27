@@ -18,7 +18,7 @@ import {
     PositionResolverResult,
 } from '../dnd/droptarget';
 import { SashHandle } from '../splitview/splitview';
-import { Box, LayoutChangeEvent, Size } from '../types';
+import { Box, LayoutChangeEvent, LayoutChangeReason, Size } from '../types';
 import { IDragGhostSpec } from '../dnd/backend';
 import { DockviewApi } from '../api/component.api';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -142,6 +142,35 @@ export interface IFocusRestoreHost {
     ownsElement(node: Node): boolean;
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
+}
+
+// --- KeyboardResize ---
+
+/** @internal */
+export interface IKeyboardResizeHost {
+    readonly options: DockviewComponentOptions;
+    /** Whether the layout is locked, so no group can be resized by the user. */
+    readonly locked: boolean;
+    hasMaximizedGroup(): boolean;
+    /** Resize a group, laid out on return. Fires no layout change: call
+     *  {@link fireLayoutChange} once the user is done. */
+    resizeGroup(
+        group: DockviewGroupPanel,
+        size: { width?: number; height?: number }
+    ): void;
+    /** Capture the sizes in the window `group` is in. The returned function
+     *  puts them back, unless a view was added, removed, shown or hidden. */
+    captureSizes(group: DockviewGroupPanel): () => void;
+    fireLayoutChange(reason: LayoutChangeReason): void;
+    announce(message: string): void;
+    readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
+}
+
+/** @internal */
+export interface IKeyboardResizeService extends IDisposable {
+    /** Start resizing `group` if `event`, a key press on one of its tabs or
+     *  its content area, is the key for it. */
+    start(group: DockviewGroupPanel, event: KeyboardEvent): void;
 }
 
 // --- KeyboardNavigation ---

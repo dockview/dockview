@@ -68,7 +68,9 @@
     }
 
     .dv-content-container:focus-visible::after,
-    .dv-render-overlay--focus-visible::after {
+    .dv-render-overlay--focus-visible::after,
+    .dv-group-resizing::after,
+    .dv-resize-container:focus-visible {
         outline-color: Highlight;
     }
 

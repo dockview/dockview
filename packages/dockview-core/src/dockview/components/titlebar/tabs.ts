@@ -53,6 +53,7 @@ import {
     TabReorderController,
 } from './tabReorderController';
 import { TabListRole } from './tabListRole';
+import { resolveMessages } from '../../accessibilityMessages';
 
 /** A tab either side of a point, by its distance from the point. */
 interface GapCandidate {
@@ -763,6 +764,17 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         const prevKey = isVertical ? 'ArrowUp' : 'ArrowLeft';
         const last = this._tabs.length - 1;
 
+        const step = matchesBinding(event, `alt+shift+${nextKey}`)
+            ? 1
+            : matchesBinding(event, `alt+shift+${prevKey}`)
+              ? -1
+              : undefined;
+        if (step) {
+            event.preventDefault();
+            this._moveTab(index, step);
+            return;
+        }
+
         switch (event.key) {
             case nextKey:
                 event.preventDefault();
@@ -805,9 +817,59 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 ) {
                     event.preventDefault();
                     this._closeTab(index);
+                    break;
                 }
+                this.accessor.keyboardResizeService?.start(this.group, event);
                 break;
         }
+    }
+
+    /**
+     * Move the tab at `index` one place along the strip, past a whole tab
+     * group at a time. It stays in its tab group and in its pinned section.
+     */
+    private _moveTab(index: number, step: 1 | -1): void {
+        const { options } = this.accessor;
+        const { model } = this.group;
+        const { panel } = this._tabs[index].value;
+        const neighbour = this._tabs[index + step]?.value.panel;
+        if (
+            options.disableDnd ||
+            this.group.locked ||
+            !neighbour ||
+            neighbour.api.isPinned !== panel.api.isPinned
+        ) {
+            return;
+        }
+        const tabGroup = model.getTabGroupForPanel(panel.id);
+        const neighbourTabGroup = model.getTabGroupForPanel(neighbour.id);
+        if (tabGroup && tabGroup !== neighbourTabGroup) {
+            return;
+        }
+        const at = tabGroup
+            ? {
+                  tabGroup: tabGroup.id,
+                  index: tabGroup.panelIds.indexOf(panel.id) + step,
+              }
+            : { index: index + step * (neighbourTabGroup?.size ?? 1) };
+
+        this.accessor.withOrigin('user', () =>
+            this.accessor.moveGroupOrPanel({
+                from: { groupId: this.group.id, panelId: panel.id },
+                to: { group: this.group, position: 'center', at },
+                skipSetActive: true,
+            })
+        );
+
+        const movedTo = this._tabs.findIndex((t) => t.value.panel === panel);
+        this._focusTab(movedTo);
+        this.accessor.announce(
+            resolveMessages(options.messages).tabMoved(
+                panel.title ?? panel.id,
+                movedTo + 1,
+                this._tabs.length
+            )
+        );
     }
 
     private get _closeKeys(): DockviewKeyBinding {

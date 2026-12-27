@@ -119,6 +119,21 @@ Dockview kept the stacking order of floating groups in `aria-level`, which is no
 valid on a dialog. It now uses an internal attribute. To order floating groups
 yourself, read their `z-index`.
 
+## New keys for resizing and moving
+
+`Alt+Shift+R` and `Alt+Shift` with an arrow key now do something on a focused tab,
+and `Alt+Shift+R` on a panel's content area. Each floating window's frame is a new
+tab stop that takes the arrow keys. If your app uses one of these keys there, handle
+it in the capture phase and call `preventDefault()`, which turns off Dockview's
+own. See
+[Moving and resizing with the keyboard](/docs/advanced/accessibility#moving-and-resizing-with-the-keyboard).
+
+## The saved size of a floating group leaves out its border
+
+`toJSON()` included the window's border, so a window with a border grew by it each
+time a layout was saved and restored. Layouts you have already saved keep the size
+they were saved with.
+
 ## The tab overflow button is a `<button>`
 
 The tab overflow button (`.dv-tabs-overflow-dropdown-default`) was a `<div>` and

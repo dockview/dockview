@@ -119,6 +119,22 @@
     outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
 }
 
+// The group being resized with the keyboard, dashed to tell it from focus.
+.dv-group-resizing {
+    position: relative;
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        outline: #{dv.ref('focus-ring-width')} dashed
+            #{dv.ref('focus-ring-color')};
+        outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
+    }
+}
+
 .dv-groupview.dv-groupview-edge.dv-edge-collapsed.dv-inactive-group
     > .dv-tabs-and-actions-container
     .dv-tabs-container

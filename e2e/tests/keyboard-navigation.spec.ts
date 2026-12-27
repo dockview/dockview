@@ -432,12 +432,16 @@ test.describe('keyboard navigation (F6)', () => {
         });
         const button = page.getByRole('button', { name: 'Action in search' });
         const tab = page.getByRole('tab', { name: 'Search' });
+        const frame = page.getByRole('dialog').filter({ has: tab });
         await button.focus();
-        for (const key of ['Tab', 'Shift+Tab']) {
-            await page.keyboard.press(key);
-            await expect(tab).toBeFocused();
-            await page.keyboard.press(key);
-            await expect(button).toBeFocused();
+        for (const [key, stops] of [
+            ['Tab', [frame, tab, button]],
+            ['Shift+Tab', [tab, frame, button]],
+        ] as const) {
+            for (const stop of stops) {
+                await page.keyboard.press(key);
+                await expect(stop).toBeFocused();
+            }
         }
     });
 });

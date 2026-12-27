@@ -187,10 +187,9 @@ export class KeyboardNavigationService
         // the grid behind. Drive the cursor through the float's tabbables
         // ourselves and swallow the default so it can't leak out.
         e.preventDefault();
-        const tabbables = this._tabbables(float);
-        if (tabbables.length === 0) {
-            return;
-        }
+        // The window's own frame comes last, which is before the first
+        // control going round: the keys that move the window work there.
+        const tabbables = [...this._tabbables(float), float as HTMLElement];
         const active = getActiveElement(float);
         const index =
             active instanceof HTMLElement ? tabbables.indexOf(active) : -1;

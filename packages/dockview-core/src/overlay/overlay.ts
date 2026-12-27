@@ -27,6 +27,13 @@ export interface OverlayDragContext {
     readonly modifiers: DragModifiers;
 }
 
+export interface OverlayKeyChangeEvent {
+    /** Resized rather than moved. */
+    readonly isResize: boolean;
+    /** The window's box after the change, relative to its container. */
+    readonly box: Box;
+}
+
 /** Stacks floating windows, the last one raised on top. A panel rendered in
  *  its own overlay reads its window's level to sit just above it. */
 class OverlayLevelTracker {
@@ -57,6 +64,16 @@ class OverlayLevelTracker {
     }
 }
 
+/** How far each arrow key moves or resizes the window, across and down. */
+const KEY_STEP = 10;
+const ARROW_STEPS: ReadonlyMap<string, readonly [x: number, y: number]> =
+    new Map([
+        ['ArrowLeft', [-KEY_STEP, 0]],
+        ['ArrowRight', [KEY_STEP, 0]],
+        ['ArrowUp', [0, -KEY_STEP]],
+        ['ArrowDown', [0, KEY_STEP]],
+    ]);
+
 const overlayLevelTracker = new OverlayLevelTracker();
 
 /**
@@ -79,6 +96,15 @@ export class Overlay extends CompositeDisposable {
     private readonly _onDidStartMoving = new Emitter<void>();
     /** Fires once per drag, the first time the float actually moves. */
     readonly onDidStartMoving: Event<void> = this._onDidStartMoving.event;
+
+    private readonly _onDidChangeByKey = new Emitter<OverlayKeyChangeEvent>();
+    /** Fires after a key moved or resized the window. */
+    readonly onDidChangeByKey: Event<OverlayKeyChangeEvent> =
+        this._onDidChangeByKey.event;
+
+    private readonly _onDidLeaveFrame = new Emitter<void>();
+    /** Fires for Escape on the frame, to put focus back in the window. */
+    readonly onDidLeaveFrame: Event<void> = this._onDidLeaveFrame.event;
 
     private readonly _dragMove = new MutableDisposable();
     private readonly _dragHandle = new MutableDisposable();
@@ -151,8 +177,16 @@ export class Overlay extends CompositeDisposable {
             this._onDidChange,
             this._onDidChangeEnd,
             this._onDidStartMoving,
+            this._onDidChangeByKey,
+            this._onDidLeaveFrame,
             this._dragMove,
-            this._dragHandle
+            this._dragHandle,
+            addDisposableListener(this._element, 'keydown', (event) =>
+                this.onKeyDown(event)
+            ),
+            addDisposableListener(this._element, 'focus', () =>
+                overlayLevelTracker.push(this._element)
+            )
         );
 
         this._element.className = 'dv-resize-container';
@@ -161,6 +195,8 @@ export class Overlay extends CompositeDisposable {
         // itself only needs role + modality here.
         this._element.setAttribute('role', 'dialog');
         this._element.setAttribute('aria-modal', 'false');
+        // a tab stop ahead of the groups, for the keys that move the window
+        this._element.tabIndex = 0;
         this._isVisible = true;
 
         this.setupResize('top');
@@ -497,88 +533,29 @@ export class Overlay extends CompositeDisposable {
                     y: e.clientY - overlayRect.top,
                 };
 
-                const xOffset = Math.max(
-                    0,
-                    this.getMinimumWidth(overlayRect.width)
-                );
-                const yOffset = Math.max(
-                    0,
-                    this.getMinimumHeight(overlayRect.height)
-                );
-
-                let proposedTop = y - offset.y;
-                let proposedLeft = x - offset.x;
-
-                // Let a consumer nudge the proposed position (snapping,
-                // custom bounds) before the container clamp below.
-                if (this.options.transformDragPosition) {
-                    const adjusted = this.options.transformDragPosition({
-                        proposed: {
-                            top: proposedTop,
-                            left: proposedLeft,
-                            width: overlayRect.width,
-                            height: overlayRect.height,
-                        },
-                        container: {
-                            width: containerRect.width,
-                            height: containerRect.height,
-                        },
-                        others: siblingBoxes,
-                        modifiers: {
-                            altKey: e.altKey,
-                            ctrlKey: e.ctrlKey,
-                            metaKey: e.metaKey,
-                            shiftKey: e.shiftKey,
-                        },
-                    });
-                    if (adjusted) {
-                        proposedTop = adjusted.top;
-                        proposedLeft = adjusted.left;
-                    }
-                }
-
-                const maxTop = Math.max(
-                    0,
-                    containerRect.height - overlayRect.height + yOffset
-                );
-                const maxLeft = Math.max(
-                    0,
-                    containerRect.width - overlayRect.width + xOffset
-                );
-
-                const top = clamp(proposedTop, -yOffset, maxTop);
-
-                const bottom = clamp(
-                    containerRect.height - overlayRect.height - proposedTop,
-                    -yOffset,
-                    maxTop
-                );
-
-                const left = clamp(proposedLeft, -xOffset, maxLeft);
-
-                const right = clamp(
-                    containerRect.width - overlayRect.width - proposedLeft,
-                    -xOffset,
-                    maxLeft
-                );
-
-                const bounds: any = {};
-
-                // Anchor to top or to bottom depending on which one is closer
-                if (top <= bottom) {
-                    bounds.top = top;
-                } else {
-                    bounds.bottom = bottom;
-                }
-
-                // Anchor to left or to right depending on which one is closer
-                if (left <= right) {
-                    bounds.left = left;
-                } else {
-                    bounds.right = right;
-                }
-
-                this.setBounds(bounds);
+                const proposed = {
+                    top: y - offset.y,
+                    left: x - offset.x,
+                    width: overlayRect.width,
+                    height: overlayRect.height,
+                };
+                // Let a consumer nudge the proposed position (snapping, custom
+                // bounds) before the container clamp.
+                const adjusted = this.options.transformDragPosition?.({
+                    proposed,
+                    container: {
+                        width: containerRect.width,
+                        height: containerRect.height,
+                    },
+                    others: siblingBoxes,
+                    modifiers: {
+                        altKey: e.altKey,
+                        ctrlKey: e.ctrlKey,
+                        metaKey: e.metaKey,
+                        shiftKey: e.shiftKey,
+                    },
+                });
+                this.moveTo({ ...proposed, ...adjusted }, containerRect);
                 if (!hasMoved) {
                     hasMoved = true;
                     this._onDidStartMoving.fire();
@@ -587,6 +564,125 @@ export class Overlay extends CompositeDisposable {
             addDisposableListener(globalThis.window, 'pointerup', end),
             addDisposableListener(globalThis.window, 'pointercancel', end)
         );
+    }
+
+    /** Move to the top left of a box, kept in the container. */
+    private moveTo(
+        { top, left, width, height }: Box,
+        container: { width: number; height: number }
+    ): void {
+        const xOffset = Math.max(0, this.getMinimumWidth(width));
+        const yOffset = Math.max(0, this.getMinimumHeight(height));
+        const maxTop = Math.max(0, container.height - height + yOffset);
+        const maxLeft = Math.max(0, container.width - width + xOffset);
+
+        this.anchorTo(
+            clamp(top, -yOffset, maxTop),
+            clamp(container.height - height - top, -yOffset, maxTop),
+            clamp(left, -xOffset, maxLeft),
+            clamp(container.width - width - left, -xOffset, maxLeft)
+        );
+    }
+
+    /** The window's box, relative to `container`'s top left. */
+    private boxIn(container: DOMRect): Box {
+        const { left, top, width, height } =
+            this._element.getBoundingClientRect();
+        return {
+            left: left - container.left,
+            top: top - container.top,
+            width,
+            height,
+        };
+    }
+
+    /** Position by whichever of top and bottom, and of left and right, is
+     *  closer to the container's edge. */
+    private anchorTo(
+        top: number,
+        bottom: number,
+        left: number,
+        right: number
+    ): void {
+        this.setBounds({
+            ...(top <= bottom ? { top } : { bottom }),
+            ...(left <= right ? { left } : { right }),
+        });
+    }
+
+    /**
+     * Moves the window with the arrow keys, and resizes it with Shift and the
+     * arrow keys, while its frame has focus.
+     */
+    private onKeyDown(event: KeyboardEvent): void {
+        const step = ARROW_STEPS.get(event.key);
+        if (
+            event.target !== this._element ||
+            event.defaultPrevented ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            !(step || event.key === 'Escape')
+        ) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        if (!step) {
+            this._onDidLeaveFrame.fire();
+            return;
+        }
+
+        const [x, y] = step;
+        const container = this.options.container.getBoundingClientRect();
+        if (event.shiftKey) {
+            this.resizeBy(x, y);
+        } else {
+            const { left, top, width, height } = this.boxIn(container);
+            this.moveTo(
+                { left: left + x, top: top + y, width, height },
+                container
+            );
+        }
+        this._onDidChangeEnd.fire();
+
+        const box = this.boxIn(container);
+        const frame = this.frameSize();
+        this._onDidChangeByKey.fire({
+            isResize: event.shiftKey,
+            box: {
+                ...box,
+                width: box.width - frame.width,
+                height: box.height - frame.height,
+            },
+        });
+    }
+
+    /**
+     * Grow or shrink from the top left, whichever side the window is positioned
+     * by. It gets no larger than the container has room for, but one that hangs
+     * off its edge keeps the size it has.
+     */
+    resizeBy(x: number, y: number): void {
+        const container = this.options.container.getBoundingClientRect();
+        const { left, top, width, height } = this.boxIn(container);
+        const frame = this.frameSize();
+        this.setBounds({
+            left,
+            top,
+            width:
+                clamp(
+                    width + x,
+                    Overlay.MINIMUM_WIDTH,
+                    Math.max(width, container.width - Math.max(0, left))
+                ) - frame.width,
+            height:
+                clamp(
+                    height + y,
+                    Overlay.MINIMUM_HEIGHT,
+                    Math.max(height, container.height - Math.max(0, top))
+                ) - frame.height,
+        });
     }
 
     private setupResize(

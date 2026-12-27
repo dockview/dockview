@@ -118,6 +118,8 @@ import {
     IAutoHideEdgeGroupHost,
     IContextMenuHost,
     IContextMenuService,
+    IKeyboardResizeHost,
+    IKeyboardResizeService,
     IDndCompassHost,
     ILayoutHistoryHost,
     LayoutHistoryChangeEvent,
@@ -757,6 +759,7 @@ export class DockviewComponent
         IAdvancedDnDHost,
         ILiveRegionHost,
         IKeyboardNavigationHost,
+        IKeyboardResizeHost,
         ILayoutHistoryHost,
         IDndCompassHost,
         ISmartGuidesHost,
@@ -1839,6 +1842,83 @@ export class DockviewComponent
     keepFocus<T>(change: () => T): T {
         const service = this._moduleRegistry.services.focusRestoreService;
         return service ? service.keepFocus(change) : change();
+    }
+
+    get keyboardResizeService(): IKeyboardResizeService | undefined {
+        return this._moduleRegistry.services.keyboardResizeService;
+    }
+
+    /** See {@link IKeyboardResizeHost.resizeGroup}. */
+    resizeGroup(
+        group: DockviewGroupPanel,
+        size: { width?: number; height?: number }
+    ): void {
+        const resize = () => {
+            this.isResizing = true;
+            try {
+                this.withOrigin('user', () => group.api.setSize(size));
+            } finally {
+                this.isResizing = false;
+            }
+        };
+        const floating = this.getFloatingWindowForGroup(group);
+        if (!floating) {
+            resize();
+            return;
+        }
+        const { overlay } = floating;
+        this.layoutFloatingWindowAfter(floating, () => {
+            if (this.nestedWindowMembers(group).length === 1) {
+                overlay.resizeBy(
+                    (size.width ?? group.width) - group.width,
+                    (size.height ?? group.height) - group.height
+                );
+                return;
+            }
+            const bounds = overlay.toJSON();
+            resize();
+            // the window takes the size asked for its anchor group, but here
+            // only the split inside it is to change
+            overlay.setBounds(bounds);
+        });
+    }
+
+    /** See {@link IKeyboardResizeHost.captureSizes}. */
+    captureSizes(group: DockviewGroupPanel): () => void {
+        const putBack = this.getGridviewForGroup(group).captureSizes();
+        if (group.api.location.type === 'edge') {
+            const putEdgesBack = this._shellManager?.captureSizes();
+            return () => {
+                putEdgesBack?.();
+                putBack();
+            };
+        }
+        const floating = this.getFloatingWindowForGroup(group);
+        if (!floating) {
+            return putBack;
+        }
+        const bounds = floating.overlay.toJSON();
+        return () => {
+            this.layoutFloatingWindowAfter(floating, () =>
+                floating.overlay.setBounds(bounds)
+            );
+            putBack();
+        };
+    }
+
+    /** Run `change`, which can resize the window, and lay out its groups now
+     *  rather than when the browser reports the resize. */
+    private layoutFloatingWindowAfter(
+        { overlay, gridview }: DockviewFloatingGroupPanel,
+        change: () => void
+    ): void {
+        const before = overlay.element.getBoundingClientRect();
+        change();
+        const after = overlay.element.getBoundingClientRect();
+        gridview.layout(
+            gridview.width + after.width - before.width,
+            gridview.height + after.height - before.height
+        );
     }
 
     /** Whether a middle-click closes a tab in `group` (see

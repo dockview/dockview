@@ -684,6 +684,22 @@ export class DockviewGroupPanelModel
             options.headerPosition ?? accessor.defaultHeaderPosition;
 
         this.addDisposables(
+            addDisposableListener(
+                this.contentContainer.element,
+                'keydown',
+                (event) => {
+                    // the content area itself, not a control in the panel
+                    if (
+                        event.target === event.currentTarget &&
+                        !event.defaultPrevented
+                    ) {
+                        this.accessor.keyboardResizeService?.start(
+                            this.groupPanel,
+                            event
+                        );
+                    }
+                }
+            ),
             // Keep the cached header extent fresh without reading `offset*` on
             // every layout: re-measure only when the header element actually
             // changes size (tabs wrapping, hide/show — ResizeObserver fires on

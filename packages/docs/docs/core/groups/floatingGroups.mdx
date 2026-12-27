@@ -78,7 +78,7 @@ const api = createDockview(element, {
 
 ### Customising drag behaviour
 
-`transformFloatingGroupDrag` lets you adjust a floating group's position while it is being dragged, for snapping to a grid, aligning to other floating groups, or constraining a group to a region. It runs on every pointer-move frame with the proposed top-left (before Dockview's container clamp) and returns an adjusted top-left, or nothing to leave it unchanged. It affects moving only; resizing is unaffected.
+`transformFloatingGroupDrag` lets you adjust a floating group's position while it is being dragged, for snapping to a grid, aligning to other floating groups, or constraining a group to a region. It runs on every pointer-move frame with the proposed top-left (before Dockview's container clamp) and returns an adjusted top-left, or nothing to leave it unchanged. It affects moving only; resizing is unaffected. It does not run when a user [moves the window with the arrow keys](/docs/advanced/accessibility#moving-and-resizing-with-the-keyboard), whose steps are exact.
 
 ```ts
 const api = createDockview(element, {

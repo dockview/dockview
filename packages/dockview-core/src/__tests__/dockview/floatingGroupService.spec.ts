@@ -2,7 +2,9 @@ import {
     FloatingGroupModule,
     FloatingGroupService,
 } from '../../dockview/floatingGroupService';
+import { DockviewComponentOptions } from '../../dockview/options';
 import { Emitter } from '../../events';
+import { Disposable } from '../../lifecycle';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../../constants';
 
 /**
@@ -50,6 +52,8 @@ function createMocks(options?: {
         headerHeight: options?.headerHeight ?? 0,
         onDidChange: emitters.overlayChange.event,
         onDidChangeEnd: emitters.overlayChangeEnd.event,
+        onDidLeaveFrame: () => Disposable.NONE,
+        onDidChangeByKey: () => Disposable.NONE,
         bringToFront: jest.fn(),
         setBounds: jest.fn(),
         toJSON: jest.fn(
@@ -97,14 +101,22 @@ function createMocks(options?: {
         model: { location: { type: 'floating' } },
     };
 
-    const host = { fireLayoutChange: jest.fn() };
+    const host = {
+        options: {} as DockviewComponentOptions,
+        fireLayoutChange: jest.fn(),
+        announce: jest.fn(),
+    };
 
     return { emitters, overlay, gridview, group, host };
 }
 
 describe('FloatingGroupService', () => {
     test('FloatingGroupModule wires the service to its host', () => {
-        const host = { fireLayoutChange: jest.fn() };
+        const host = {
+            options: {} as DockviewComponentOptions,
+            fireLayoutChange: jest.fn(),
+            announce: jest.fn(),
+        };
         expect(FloatingGroupModule.moduleName).toBe('FloatingGroup');
 
         const factory = (FloatingGroupModule.services as any)

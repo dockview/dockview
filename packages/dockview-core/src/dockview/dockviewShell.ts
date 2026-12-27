@@ -820,6 +820,18 @@ export class ShellManager implements IDisposable {
         this._relayout();
     }
 
+    /** Captures the sizes of the edge groups and returns a function that puts
+     *  them back. See {@link Splitview.captureLayout}. */
+    captureSizes(): () => void {
+        const putBack = [this._outerSplitview, this._middleColumn.axis].map(
+            (splitview) => splitview.captureLayout(true)
+        );
+        return () => {
+            putBack.forEach((fn) => fn());
+            this._relayout();
+        };
+    }
+
     /** The splitview `position`'s view sits in. */
     private _axisFor(position: EdgeGroupPosition): Splitview {
         return isHorizontal(position)

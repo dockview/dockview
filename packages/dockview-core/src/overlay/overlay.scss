@@ -171,6 +171,10 @@
     overflow: hidden;
 }
 
+.dv-resize-container:focus-visible {
+    outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
+}
+
 // The title bar already frames the top, so the top inset can differ.
 .dv-resize-container-with-titlebar > .dv-grid-view {
     padding-top: var(

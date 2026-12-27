@@ -16,7 +16,8 @@ import { Overlay } from '../overlay/overlay';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../constants';
 import { DockviewFloatingGroupPanel } from './dockviewFloatingGroupPanel';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
-import { DockviewOptions } from './options';
+import { DockviewComponentOptions, DockviewOptions } from './options';
+import { resolveMessages } from './accessibilityMessages';
 import { SerializedFloatingGroup } from './dockviewComponent';
 import { GroupPanelViewState } from './dockviewGroupPanelModel';
 import { defineModule } from './modules';
@@ -27,7 +28,9 @@ import { LayoutChangeReason } from '../types';
  * component. Keeps the service decoupled from DockviewComponent.
  */
 export interface IFloatingGroupHost {
+    readonly options: DockviewComponentOptions;
     fireLayoutChange(reason: LayoutChangeReason): void;
+    announce(message: string): void;
 }
 
 export interface IFloatingGroupService extends IDisposable {
@@ -148,6 +151,18 @@ export class FloatingGroupService implements IFloatingGroupService {
             ),
             overlay.onDidChange(() => {
                 gridview.layout(gridview.width, gridview.height);
+            }),
+            overlay.onDidLeaveFrame(() =>
+                floatingGroupPanel.group.model.focusContent()
+            ),
+            overlay.onDidChangeByKey(({ isResize, box }) => {
+                const { top, left, width, height } = box;
+                const messages = resolveMessages(this._host.options.messages);
+                this._host.announce(
+                    isResize
+                        ? messages.sizeChanged(width, height)
+                        : messages.floatingMoved(left, top)
+                );
             }),
             overlay.onDidChangeEnd(() => {
                 // the floating group was moved or resized

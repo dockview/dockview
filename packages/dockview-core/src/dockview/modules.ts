@@ -28,6 +28,7 @@ import {
     IContextMenuService,
     IDndCompassService,
     IKeyboardDockingService,
+    IKeyboardResizeService,
     ILayoutHistoryService,
     IMultiRowTabsService,
     IPinnedTabsService,
@@ -49,6 +50,7 @@ export interface ServiceCollection {
     focusRestoreService?: IFocusRestoreService;
     keyboardNavigationService?: IKeyboardNavigationService;
     keyboardDockingService?: IKeyboardDockingService;
+    keyboardResizeService?: IKeyboardResizeService;
     layoutHistoryService?: ILayoutHistoryService;
     dndCompassService?: IDndCompassService;
     smartGuidesService?: ISmartGuidesService;

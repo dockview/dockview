@@ -95,6 +95,22 @@ export interface DockviewMessages {
     /** Expand the collapsed edge group beside the sash. */
     menuSashExpand(): string;
 
+    // --- keyboard resize, reorder and floating window narration ---
+    /** Resizing a group started, and how to proceed. */
+    resizeStarted(group: string): string;
+    /** The size a group or floating window now has, in pixels. */
+    sizeChanged(width: number, height: number): string;
+    /** The group can't be resized any further that way. */
+    resizeLimit(): string;
+    /** Resizing finished with Enter. */
+    resizeCommitted(width: number, height: number): string;
+    /** Resizing cancelled: the sizes are back as they were. */
+    resizeCancelled(): string;
+    /** A tab moved within its tab strip. `position` counts from 1. */
+    tabMoved(tab: string, position: number, total: number): string;
+    /** Where a floating window now is, in pixels from the dock's top left. */
+    floatingMoved(left: number, top: number): string;
+
     // --- keyboard-docking narration ---
     /** Target phase: which group is highlighted, and how to proceed. */
     movePickTarget(
@@ -193,6 +209,18 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
         `${edgeWhere(position, target)}. Arrows to change, Enter to confirm, Escape to go back.`,
     moveCommitted: (source, target, position) =>
         `${source} ${committedWhere(position, target)}.`,
+    resizeStarted: (group) =>
+        `Resizing ${group}. Use the arrow keys to resize, Enter to finish, Escape to cancel.`,
+    sizeChanged: (width, height) =>
+        `${Math.round(width)} by ${Math.round(height)} pixels.`,
+    resizeLimit: () => `Can't be resized further that way.`,
+    resizeCommitted: (width, height) =>
+        `Resized to ${Math.round(width)} by ${Math.round(height)} pixels.`,
+    resizeCancelled: () => `Resize cancelled.`,
+    tabMoved: (tab, position, total) =>
+        `${tab} moved to position ${position} of ${total}.`,
+    floatingMoved: (left, top) =>
+        `${Math.round(left)} pixels from the left, ${Math.round(top)} from the top.`,
     moveCancelled: () => `Move cancelled.`,
     moveNotAllowed: () => `That move is not allowed.`,
     moveFloated: (source) => `${source} floated.`,

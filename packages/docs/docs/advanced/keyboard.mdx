@@ -120,8 +120,10 @@ For a key pressed in a popout window, add the listener to that window.
 ### Tab inside a floating group
 
 With the keymap on, `Tab` and `Shift+Tab` stay inside the floating group that
-has focus: from its last control `Tab` moves to the first, and from its first
-control `Shift+Tab` moves to the last. A control that uses `Tab` itself, such as
+has focus: from its last control `Tab` moves to the window's frame and then the
+first control, and `Shift+Tab` goes the other way. On the frame, the
+[arrow keys move the window](/docs/advanced/accessibility#moving-and-resizing-with-the-keyboard).
+A control that uses `Tab` itself, such as
 a code editor that indents, keeps the key: call `preventDefault()` on the
 `keydown` in the control's own listener and the floating group leaves it alone.
 The floating group handles `Tab` once the event has bubbled to `document`, so a
