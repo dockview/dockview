@@ -1,1 +1,1 @@
-Screenshots for the edge group and tab menu fix PR descriptions.
+Screenshots for the library fix and docs redesign PR descriptions.
