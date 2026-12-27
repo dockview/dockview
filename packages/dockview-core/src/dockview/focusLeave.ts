@@ -7,7 +7,7 @@ import {
     MutableDisposable,
 } from '../lifecycle';
 import { eventOrigin } from '../shadowDom';
-import { IKeyCommandHost } from './moduleContracts';
+import { IKeybindingHost } from './moduleContracts';
 
 type FocusRoot = Document | ShadowRoot;
 
@@ -50,7 +50,7 @@ function onIframeFocus(
  * leaving. Nor is focus on nothing, where a layout change can put it.
  */
 export function watchFocusLeave(
-    host: IKeyCommandHost,
+    host: IKeybindingHost,
     onLeave: () => void
 ): IDisposable {
     const { rootElement } = host;

@@ -416,6 +416,24 @@ describe('accessibility: keyboard docking', () => {
         outside.remove();
     });
 
+    test('a command runs without its keys, and `float` only during a move', () => {
+        make(false);
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        dockview.addPanel({ id: 'p2', component: 'default', title: 'P2' });
+        const commands = dockview.commandService!;
+
+        expect(commands.execute('prevTab')).toBe(true);
+        expect(dockview.activePanel!.id).toBe('p1');
+        expect(commands.execute('dock')).toBe(false);
+
+        dockview.updateOptions({ keyboardNavigation: true });
+        expect(commands.execute('float')).toBe(false);
+        expect(commands.execute('dock')).toBe(true);
+        expect(commands.execute('dock')).toBe(false);
+        expect(commands.execute('float')).toBe(true);
+        expect(dockview.floatingGroups).toHaveLength(1);
+    });
+
     test('float is refused while disableFloatingGroups is set', () => {
         make(true);
         dockview.updateOptions({ disableFloatingGroups: true });

@@ -227,7 +227,8 @@ export {
 } from './dockview/modules';
 export {
     type IKeyboardNavigationHost,
-    type KeyCommand,
+    type CommandKeybinding,
+    type DockviewCommand,
     type IKeyboardNavigationService,
     type IAdvancedDnDHost,
     type IAdvancedDnDService,
@@ -294,7 +295,8 @@ export {
     ContextMenuModule,
 } from './dockview/contextMenuService';
 export { OverflowListbox } from './dockview/components/titlebar/overflowListbox';
-export { KeyCommandModule } from './dockview/keyCommandService';
+export { CommandModule } from './dockview/commandService';
+export { KeybindingModule } from './dockview/keybindingService';
 export {
     bindDocumentListeners,
     bindShadowRootListeners,

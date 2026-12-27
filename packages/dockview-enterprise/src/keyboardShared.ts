@@ -1,4 +1,12 @@
-import { DockviewComponentOptions, KeyboardNavigationOptions } from 'dockview';
+import {
+    CommandKeybinding,
+    DockviewCommand,
+    DockviewComponentOptions,
+    DockviewCompositeDisposable as CompositeDisposable,
+    DockviewIDisposable as IDisposable,
+    IKeyboardNavigationHost,
+    KeyboardNavigationOptions,
+} from 'dockview';
 
 /**
  * Resolve the `keyboardNavigation` opt-in to its options object, or `undefined`
@@ -28,4 +36,32 @@ export function isTabKeyTarget(event: Event): boolean {
         typeof target.matches === 'function' &&
         target.matches('.dv-tab')
     );
+}
+
+/**
+ * Register a command and the keybinding that runs it. The keys work only while
+ * `keyboardNavigation` is on; the command itself doesn't depend on it.
+ */
+export function addShortcut(
+    host: IKeyboardNavigationHost,
+    command: DockviewCommand,
+    keybinding: Omit<CommandKeybinding, 'command'>
+): IDisposable {
+    const disposables = new CompositeDisposable();
+    const registrations = [
+        host.commandService?.register(command),
+        host.keybindingService?.register({
+            ...keybinding,
+            command: command.id,
+            when: () =>
+                !!readKeyboardNavigation(host.options) &&
+                (keybinding.when?.() ?? true),
+        }),
+    ];
+    for (const registration of registrations) {
+        if (registration) {
+            disposables.addDisposables(registration);
+        }
+    }
+    return disposables;
 }

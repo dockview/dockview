@@ -723,13 +723,18 @@ const INVENTORY: Inventory = {
         focusin: [FOCUS_TRACKING, FOCUS_TRACKING],
         'bindDocumentListeners(': [FLOAT_KEYS],
         'bindShadowRootListeners(': [FOCUS_TRACKING],
-        'keyCommands.register(': [
-            ['keymap shortcut (nextTab)', 'keymap F6 (focusNextGroup)'],
+    },
+    'keyboardShared.ts': {
+        'keybindingService?.register(': [
+            [
+                'keymap shortcut (nextTab)',
+                'keymap F6 (focusNextGroup)',
+                'keyboard move start (dock key)',
+            ],
         ],
     },
     'keyboardDockingService.ts': {
-        'keyCommands.register(': ['keyboard move start (dock key)'],
-        'keyCommandService?.enterMode(': [
+        'keybindingService?.enterMode(': [
             'keyboard move keys (Escape cancels)',
         ],
     },
