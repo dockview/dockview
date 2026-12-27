@@ -78,6 +78,7 @@ export interface IContextMenuHost {
     ): void;
     /** Run `func`, which may call `api`, as something the user did. */
     withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
+    isEdgeGroupVisible(position: EdgeGroupPosition): boolean;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
 }
 

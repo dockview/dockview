@@ -244,6 +244,102 @@ describe('Move to and sash menus', () => {
         expect(groupsBefore).toBe(1);
     });
 
+    describe('the layout changes while the menu is open', () => {
+        const split = () => {
+            setup();
+            add('a');
+            add('b');
+            add('c', { position: { direction: 'right' } });
+        };
+
+        test('a group that closed or was locked is not moved to', () => {
+            split();
+            openMoveMenu('a');
+            const toC = item('T-c');
+            api.getPanel('c')!.api.close();
+            toC.click();
+            expect(shape()).toEqual(['a+b']);
+
+            const d = add('d', { position: { direction: 'right' } });
+            openMoveMenu('a');
+            const toD = item('T-d');
+            d.group.locked = true;
+            toD.click();
+            expect(shape()).toEqual(['a+b', 'd']);
+        });
+
+        test.each([
+            'Split Left',
+            'New Group',
+            'Float',
+            'T-c',
+        ])('%s does nothing for a tab that closed', (label) => {
+            split();
+            openMoveMenu('a');
+            const entry = item(label);
+            api.removePanel(api.getPanel('a')!);
+            entry.click();
+            expect(shape()).toEqual(['b', 'c']);
+        });
+
+        test('a dissolved tab group is not moved', async () => {
+            split();
+            const groupId = api.getPanel('a')!.group.id;
+            const { id } = api.createTabGroup({ groupId })!;
+            api.addPanelToTabGroup({ groupId, tabGroupId: id, panelId: 'a' });
+            await Promise.resolve();
+            fireEvent.contextMenu(
+                container.querySelector('.dv-tab-group-chip')!
+            );
+            item('Move to…').click();
+            const entry = item('New Group');
+            api.removePanelFromTabGroup({ groupId, panelId: 'a' });
+            entry.click();
+            expect(shape()).toEqual(['a+b', 'c']);
+        });
+    });
+
+    test('a collapsed edge group is offered, a hidden one is not', () => {
+        setup();
+        add('a');
+        add('b');
+        api.addEdgeGroup('left', { id: 'edge' });
+        add('e', { position: { referenceGroup: 'edge' } });
+        const edge = dockview.getEdgeGroupPanel('left')!;
+        edge.api.collapse();
+        openMoveMenu('a');
+        item('T-e').click();
+        expect(api.getPanel('a')!.group).toBe(edge);
+
+        api.setEdgeGroupVisible('left', false);
+        openMoveMenu('b');
+        expect(labels()).not.toContain('T-e');
+    });
+
+    test('a lone tab can split off a group that stays when empty', () => {
+        setup({ closeEmptyGroups: false });
+        add('a');
+        openMoveMenu('a');
+        item('Split Right').click();
+        expect(shape()).toEqual(['', 'a']);
+    });
+
+    test('Float is a user action, from both menus', () => {
+        setup({ getTabContextMenuItems: () => ['float', 'moveTo'] });
+        add('a');
+        add('b');
+        add('c');
+        const origins: string[] = [];
+        api.onDidMutateLayout((e) => origins.push(`${e.kind} ${e.origin}`));
+        openMoveMenu('a');
+        item('Float').click();
+        fireEvent.contextMenu(
+            api.getPanel('b')!.group.element.querySelector('.dv-tab')!
+        );
+        item('Float').click();
+        expect(origins).toEqual(['float user', 'float user']);
+    });
+
     describe('sash menu', () => {
         const sash = (index = 0) =>
             container.querySelectorAll<HTMLElement>('.dv-sash')[index];
@@ -270,6 +366,26 @@ describe('Move to and sash menus', () => {
 
             api.updateOptions({ sashContextMenu: false });
             expect(fireEvent.contextMenu(sash())).toBe(true);
+        });
+
+        test.each([
+            [true, 1],
+            [undefined, 0],
+        ])('a touch long-press with sashContextMenu %s', (option, count) => {
+            jest.useFakeTimers();
+            try {
+                twoGroups({ sashContextMenu: option });
+                const menu = jest.fn();
+                sash().addEventListener('contextmenu', menu);
+                fireEvent.pointerDown(sash(), {
+                    pointerType: 'touch',
+                    pointerId: 1,
+                });
+                jest.advanceTimersByTime(1000);
+                expect(menu).toHaveBeenCalledTimes(count);
+            } finally {
+                jest.useRealTimers();
+            }
         });
 
         test('moves the sash a step at a time and stays open', () => {

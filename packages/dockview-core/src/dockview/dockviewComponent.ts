@@ -1535,6 +1535,16 @@ export class DockviewComponent
         from: MoveGroupOrPanelOptions['from'],
         position: Position
     ): void {
+        // Something removed since the move began must not leave an empty group.
+        const { panels, model } = this.getPanel(from.groupId) ?? {};
+        if (
+            !model ||
+            (from.panelId && !panels?.some((p) => p.id === from.panelId)) ||
+            (from.tabGroupId &&
+                !model.getTabGroups().some((g) => g.id === from.tabGroupId))
+        ) {
+            return;
+        }
         // One mutation, so the layout reported before it has no empty group.
         this.mutation('move', () =>
             this.moveGroupOrPanel({

@@ -39,54 +39,91 @@ export function moveActions(
         panelId: panel?.id,
         tabGroupId: tabGroup?.id,
     };
-    // everything in the group is moving, so it has nothing to split from
-    const isWholeGroup =
+    // nothing would be left in the group, so it has nothing to split from
+    const isWholeGroup = () =>
+        host.options.closeEmptyGroups !== false &&
         (tabGroup ? tabGroup.panelIds.length : 1) >= group.panels.length;
-    const { type } = group.api.location;
+    const hasSource = () =>
+        api.groups.includes(group) &&
+        (panel
+            ? group.panels.includes(panel)
+            : group.model.getTabGroups().includes(tabGroup));
 
-    const splits = SPLITS.map((position) => ({
-        label: messages.menuMoveSplit(position),
-        disabled:
-            isWholeGroup ||
-            // an edge group has no grid of its own to split
-            type === 'edge' ||
-            !group.model.acceptsUserDrop(position),
-        run: () => host.moveGroupOrPanel({ from, to: { group, position } }),
-    }));
+    // The layout can change while the menu is open, so what is allowed is
+    // checked again when an action runs.
+    const action = (
+        label: string,
+        isAllowed: () => boolean,
+        move: () => void
+    ): LayoutAction => ({
+        label,
+        disabled: !isAllowed(),
+        run: () => {
+            if (hasSource() && isAllowed()) {
+                move();
+            }
+        },
+    });
 
-    const isOnlyGridGroup =
-        type === 'grid' &&
+    const splits = SPLITS.map((position) =>
+        action(
+            messages.menuMoveSplit(position),
+            () =>
+                !isWholeGroup() &&
+                // an edge group has no grid of its own to split
+                group.api.location.type !== 'edge' &&
+                group.model.acceptsUserDrop(position),
+            () => host.moveGroupOrPanel({ from, to: { group, position } })
+        )
+    );
+
+    const isOnlyGridGroup = () =>
+        group.api.location.type === 'grid' &&
         !api.groups.some(
             (other) => other !== group && other.api.location.type === 'grid'
         );
-    const windows: LayoutAction[] = [
-        {
-            label: messages.menuMoveNewGroup(),
-            disabled: isWholeGroup && isOnlyGridGroup,
-            run: () => host.moveToLayoutEdge(from, 'right'),
-        },
+    const windows = [
+        action(
+            messages.menuMoveNewGroup(),
+            () => !(isWholeGroup() && isOnlyGridGroup()),
+            () => host.moveToLayoutEdge(from, 'right')
+        ),
     ];
     if (panel && !host.options.disableFloatingGroups) {
-        windows.push({
-            label: messages.menuFloat(),
-            disabled: isWholeGroup && type === 'floating',
-            run: () => api.addFloatingGroup(panel),
-        });
+        windows.push(
+            action(
+                messages.menuFloat(),
+                () =>
+                    !(isWholeGroup() && group.api.location.type === 'floating'),
+                () => host.withOrigin('user', () => api.addFloatingGroup(panel))
+            )
+        );
     }
 
     const groups = api.groups
-        .filter((other) => other !== group && other.api.isVisible)
-        .map((other) => ({
-            label: messages.menuMoveToGroup(
-                other.activePanel?.title ?? other.id
-            ),
-            disabled: !other.model.acceptsUserDrop('center'),
-            run: () =>
-                host.moveGroupOrPanel({
-                    from,
-                    to: { group: other, position: 'center' },
-                }),
-        }));
+        .filter((other) => other !== group && isShown(host, other))
+        .map((other) =>
+            action(
+                messages.menuMoveToGroup(other.activePanel?.title ?? other.id),
+                () =>
+                    api.groups.includes(other) &&
+                    other.model.acceptsUserDrop('center'),
+                () =>
+                    host.moveGroupOrPanel({
+                        from,
+                        to: { group: other, position: 'center' },
+                    })
+            )
+        );
 
     return { splits, windows, groups };
+}
+
+/** Whether any of the group is on screen: a collapsed edge group reports that
+ *  it isn't visible, but its tabs are. */
+function isShown(host: IContextMenuHost, group: DockviewGroupPanel): boolean {
+    const { location } = group.api;
+    return location.type === 'edge'
+        ? host.isEdgeGroupVisible(location.position)
+        : group.api.isVisible;
 }
