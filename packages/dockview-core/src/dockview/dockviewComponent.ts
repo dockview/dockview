@@ -813,6 +813,11 @@ export class DockviewComponent
     // by the panel api that owns them so a panel reports at most once per
     // transaction. See `deferLocationChange()`.
     private readonly _pendingLocationChanges = new Map<object, () => void>();
+    /** Emptied auto-reveal edge groups the open transaction is to remove. */
+    private readonly _pendingEdgeTeardowns = new Map<
+        DockviewGroupPanel,
+        EdgeGroupPosition
+    >();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
     // every popout window not yet closed, opening or open; updateTheme
@@ -4025,18 +4030,7 @@ export class DockviewComponent
                     return;
                 }
                 if (service.isAutoReveal(group)) {
-                    // Defer the teardown: disposing the group (and its
-                    // onDidRemovePanel emitter) from inside that emitter's own
-                    // dispatch corrupts the emitter / mutation depth. The
-                    // re-check no-ops if a concurrent move re-filled the edge.
-                    queueMicrotask(() => {
-                        if (
-                            group.model.isEmpty &&
-                            this._edgeGroupService?.includes(group)
-                        ) {
-                            this.removeEdgeGroup(position);
-                        }
-                    });
+                    this.scheduleEdgeTeardown(group, position);
                 } else {
                     this.setEdgeGroupCollapsed(group, true);
                 }
@@ -4743,7 +4737,7 @@ export class DockviewComponent
             }
             // Don't persist a transient empty auto-reveal edge (it's
             // mid-teardown to zero footprint, and the deferred removeEdgeGroup
-            // microtask hasn't run yet). Restoring it would recreate an edge
+            // hasn't run yet). Restoring it would recreate an edge
             // that can never tear itself down, since nothing is ever removed
             // from it to fire onDidRemovePanel.
             if (
@@ -6829,6 +6823,10 @@ export class DockviewComponent
         this._mutationDepth++;
 
         return () => {
+            if (this._mutationDepth === 1) {
+                // part of the change that emptied them, so of its undo step
+                this.tearDownEmptiedEdges();
+            }
             this._mutationDepth--;
             if (this._mutationDepth === 0) {
                 this.releaseDisposedActiveGroup();
@@ -6839,6 +6837,35 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             }
         };
+    }
+
+    /**
+     * Removes an emptied auto-reveal edge group once the transaction that
+     * emptied it is done. Disposing it here, inside the dispatch of its own
+     * `onDidRemovePanel`, would corrupt that emitter.
+     */
+    private scheduleEdgeTeardown(
+        group: DockviewGroupPanel,
+        position: EdgeGroupPosition
+    ): void {
+        this._pendingEdgeTeardowns.set(group, position);
+        if (this._mutationDepth === 0) {
+            queueMicrotask(() => this.tearDownEmptiedEdges());
+        }
+    }
+
+    private tearDownEmptiedEdges(): void {
+        const pending = [...this._pendingEdgeTeardowns];
+        this._pendingEdgeTeardowns.clear();
+        for (const [group, position] of pending) {
+            // the same transaction can have filled or removed it since
+            if (
+                group.model.isEmpty &&
+                this._edgeGroupService?.includes(group)
+            ) {
+                this.removeEdgeGroup(position);
+            }
+        }
     }
 
     /**
