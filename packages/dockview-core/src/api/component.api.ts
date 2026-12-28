@@ -960,8 +960,8 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      * The nearest grid group in a spatial direction from `group`, comparing
      * group centre points, e.g. the group visually to the left. Floating and
      * popout groups are ignored, as are hidden ones. Returns `undefined` when
-     * there is no group in that direction. Pair with `group.api.boundingBox` to build your own
-     * spatial navigation.
+     * there is no group in that direction. Pair with `group.api.boundingBox` to
+     * build your own spatial navigation.
      */
     adjacentGroupInDirection(
         group: IDockviewGroupPanel,
