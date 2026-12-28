@@ -448,28 +448,24 @@ function allTagsNamesInclusiveOfShadowDoms(
 ) {
     const iframes: HTMLElement[] = [];
 
-    function findIframesInNode(node: Element) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-            if (tagNames.includes(node.tagName)) {
-                iframes.push(node as HTMLElement);
-            }
+    // A document, a shadow root or an element. Told apart without `instanceof`,
+    // which is false for the nodes of a popout window.
+    function findIframesInNode(node: ParentNode) {
+        const { tagName, shadowRoot } = node as Element;
+        if (tagNames.includes(tagName)) {
+            iframes.push(node as HTMLElement);
+        }
 
-            if (node.shadowRoot) {
-                findIframesInNode(<any>node.shadowRoot);
-            }
+        if (shadowRoot) {
+            findIframesInNode(shadowRoot);
+        }
 
-            for (const child of node.children) {
-                findIframesInNode(child);
-            }
+        for (const child of node.children) {
+            findIframesInNode(child);
         }
     }
 
-    // Document → walk from its root element. Element → walk from itself.
-    const startEl =
-        rootNode instanceof Document
-            ? rootNode.documentElement
-            : (rootNode as Element);
-    findIframesInNode(startEl);
+    findIframesInNode(rootNode);
 
     return iframes;
 }
@@ -565,11 +561,11 @@ const USER_SELECT_PROPERTIES = ['user-select', '-webkit-user-select'];
  * element does not clear one natively, and a pointer drag should not either.
  */
 export function disableTextSelection(rootNode: ParentNode = document) {
-    const doc =
-        rootNode instanceof Document ? rootNode : rootNode.ownerDocument;
-    const root = doc?.documentElement;
+    // a document has no owner
+    const doc = rootNode.ownerDocument ?? (rootNode as Document);
+    const root = doc.documentElement;
 
-    if (!doc || !root) {
+    if (!root) {
         return { release: () => undefined };
     }
 

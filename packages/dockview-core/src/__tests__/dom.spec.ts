@@ -267,6 +267,45 @@ describe('dom', () => {
         expect(popoutIframe.style.pointerEvents).toBe('');
     });
 
+    test('disableIframePointEvents reaches iframes in shadow roots', () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const inner = document.createElement('div');
+        host.attachShadow({ mode: 'open' }).appendChild(inner);
+        const iframe = document.createElement('iframe');
+        inner.attachShadow({ mode: 'open' }).appendChild(iframe);
+
+        const fromDocument = disableIframePointEvents();
+        expect(iframe.style.pointerEvents).toBe('none');
+        fromDocument.release();
+        expect(iframe.style.pointerEvents).toBe('');
+
+        const fromShadowRoot = disableIframePointEvents(host.shadowRoot!);
+        expect(iframe.style.pointerEvents).toBe('none');
+        fromShadowRoot.release();
+        host.remove();
+    });
+
+    test('drag shields work in the document of another window', () => {
+        const frame = document.createElement('iframe');
+        document.body.appendChild(frame);
+        const doc = frame.contentDocument!;
+        expect(doc instanceof Document).toBe(false);
+        const iframe = doc.createElement('iframe');
+        doc.body.appendChild(iframe);
+
+        const iframes = disableIframePointEvents(doc);
+        const selection = disableTextSelection(doc);
+        expect(iframe.style.pointerEvents).toBe('none');
+        expect(doc.documentElement.style.userSelect).toBe('none');
+
+        iframes.release();
+        selection.release();
+        expect(iframe.style.pointerEvents).toBe('');
+        expect(doc.documentElement.style.userSelect).toBe('');
+        frame.remove();
+    });
+
     test('disableIframePointEvents: overlapping shields released in start order restore the original', () => {
         const iframe = document.createElement('iframe');
         document.body.appendChild(iframe);
