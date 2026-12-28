@@ -174,7 +174,9 @@ describe('DnD compass', () => {
 
     // --- widget lifecycle ---
 
-    const groupWithContent = (): {
+    const groupWithContent = (
+        type: 'grid' | 'edge' = 'grid'
+    ): {
         group: DockviewGroupPanel;
         content: HTMLElement;
     } => {
@@ -183,7 +185,11 @@ describe('DnD compass', () => {
         const element = document.createElement('div');
         element.appendChild(content);
         document.body.appendChild(element);
-        return { group: { element } as DockviewGroupPanel, content };
+        const group = {
+            element,
+            api: { location: { type } },
+        } as DockviewGroupPanel;
+        return { group, content };
     };
 
     test('paints the compass over the hovered group, torn down on drop', () => {
@@ -407,6 +413,27 @@ describe('DnD compass', () => {
         // (which can fire onUnhandledDragOver) must run at most once per position.
         expect(gateCalls).toHaveLength(new Set(gateCalls).size);
         expect(gateCalls.length).toBeLessThanOrEqual(5);
+    });
+
+    test('over an edge group, which cannot be split, only its centre and the layout edges', () => {
+        make(true);
+        const { group, content } = groupWithContent('edge');
+        overlayEmitter.fire({
+            kind: 'content',
+            group,
+        } as DockviewWillShowOverlayLocationEvent);
+
+        expect(
+            content.querySelectorAll(
+                '.dv-dnd-compass-cell:not(.dv-dnd-compass-cell-edge)'
+            )
+        ).toHaveLength(1);
+        expect(
+            content.querySelector('.dv-dnd-compass-cell-center')
+        ).not.toBeNull();
+        expect(
+            content.querySelectorAll('.dv-dnd-compass-cell-edge')
+        ).toHaveLength(4);
     });
 
     test('per-cell gating hides cells the drop would reject', () => {

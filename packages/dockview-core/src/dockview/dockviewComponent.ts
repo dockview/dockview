@@ -6833,7 +6833,31 @@ export class DockviewComponent
                 tabGroup
             );
         }
+        const { group, position } = options.to;
+        const isOwnPlace =
+            options.from.groupId === group.id &&
+            !options.from.panelId &&
+            !options.from.tabGroupId;
+        if (!isOwnPlace) {
+            this.validateSplit(group, position);
+        }
         this.mutation('move', () => this._doMoveGroupOrPanel(options));
+    }
+
+    /** Throw, before anything changes, if `group` can't be split. */
+    private validateSplit(
+        group: DockviewGroupPanel,
+        position: Position | undefined
+    ): void {
+        if (
+            position &&
+            position !== 'center' &&
+            group.api.location.type === 'edge'
+        ) {
+            throw new Error(
+                `dockview: cannot move to the ${position} of edge group ${group.id}; edge groups cannot be split`
+            );
+        }
     }
 
     /** Throw, before anything changes, if `tabGroup` can't take the panel. */
@@ -7372,6 +7396,10 @@ export class DockviewComponent
     }
 
     moveGroup(options: MoveGroupOptions): void {
+        const { group, position } = options.to;
+        if (options.from.group !== group) {
+            this.validateSplit(group, position);
+        }
         this.mutation('move', () => this._doMoveGroup(options));
     }
 

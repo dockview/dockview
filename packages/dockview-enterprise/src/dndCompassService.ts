@@ -510,7 +510,10 @@ export class DndCompassService
         // to the tab header. Same element ⟹ clip box, paint box and hit-test
         // box are one.
         const widget = new CompassWidget(outline);
-        const all = new Set(INNER_CELLS);
+        // An edge group can't be split.
+        const all = new Set<Position>(
+            group.api.location.type === 'edge' ? ['center'] : INNER_CELLS
+        );
         const configured = this._configuredZones();
         // Cache the veto per direction: the inner and outer cell of a direction
         // share a position, and `canDropOnGroup` can fire `onUnhandledDragOver`
