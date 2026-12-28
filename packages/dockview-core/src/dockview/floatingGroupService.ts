@@ -125,17 +125,23 @@ export class FloatingGroupService implements IFloatingGroupService {
                     updateDialogLabel(anchor)
                 ),
                 anchor.onDidChange((event) => {
+                    // On an axis the anchor shares with other groups the
+                    // gridview has already resized it, within the window. On
+                    // one it fills alone, the window is resized instead.
+                    const width =
+                        anchor.width < gridview.width
+                            ? undefined
+                            : event?.width;
                     // `event.height` is the anchor's requested *content*
                     // height. When a dedicated title bar is present the
                     // overlay's outer box is taller by the header, so add it
                     // back to preserve the requested content size.
-                    overlay.setBounds({
-                        height:
-                            typeof event?.height === 'number'
-                                ? event.height + overlay.headerHeight
-                                : event?.height,
-                        width: event?.width,
-                    });
+                    const height =
+                        typeof event?.height !== 'number' ||
+                        anchor.height < gridview.height
+                            ? undefined
+                            : event.height + overlay.headerHeight;
+                    overlay.setBounds({ height, width });
                 })
             );
         };
