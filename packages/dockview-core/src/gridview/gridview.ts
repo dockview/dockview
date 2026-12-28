@@ -902,6 +902,7 @@ export class Gridview implements IDisposable {
         }
 
         this.exitMaximizedView();
+        const { width, height } = this;
         oldRoot.element.remove();
 
         const child = oldRoot.removeChild(0); // Remove child to prevent double disposal
@@ -919,6 +920,11 @@ export class Gridview implements IDisposable {
         this.disposable.value = this._root.onDidChange((e) => {
             this._onDidChange.fire(e);
         });
+
+        // a branch held back by a maximum size is smaller than the grid
+        if (this.width !== width || this.height !== height) {
+            this.layout(width, height);
+        }
     }
 
     /**

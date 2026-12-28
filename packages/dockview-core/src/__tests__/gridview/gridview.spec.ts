@@ -2013,6 +2013,30 @@ describe('gridview', () => {
             expect(views.map((v) => v.width)).toEqual([300, 300, 300]);
         });
 
+        test('the grid keeps its size when the promoted branch is smaller', () => {
+            const gridview = new Gridview(
+                true,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(1000, 600);
+
+            const limited = new MockGridview('1');
+            limited.maximumWidth = 350;
+            gridview.addView(limited, Sizing.Distribute, [0]);
+            gridview.addView(new MockGridview('2'), Sizing.Distribute, [0, 1]);
+            expect(limited.width).toBe(350);
+
+            gridview.normalize();
+
+            expect([gridview.width, gridview.height]).toEqual([1000, 600]);
+
+            const added = new MockGridview('3');
+            gridview.insertOrthogonalSplitviewAtRoot();
+            gridview.addView(added, Sizing.Distribute, [1]);
+            expect([limited.width, added.width]).toEqual([350, 650]);
+        });
+
         test('a flipped grid keeps the proportions of its rebuilt branches (#1692)', () => {
             const gridview = new Gridview(
                 true,
