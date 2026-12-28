@@ -1,4 +1,9 @@
-import { getActiveElement, getDeepActiveElement, isFocusLost } from '../dom';
+import {
+    getActiveElement,
+    getDeepActiveElement,
+    isFocusLost,
+    isHidden,
+} from '../dom';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import { DockviewLayoutMutationKind } from './dockviewComponent';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -27,15 +32,6 @@ interface FocusBefore {
     readonly inner: Element;
     readonly root: FocusRoot;
     readonly wasOnTab: boolean;
-}
-
-/** Whether `element` is in the page but not shown. A browser takes focus off
- *  such an element only at its next frame. */
-function isHidden(element: Element): boolean {
-    return (
-        element.isConnected &&
-        element.checkVisibility?.({ visibilityProperty: true }) === false
-    );
 }
 
 export interface IFocusRestoreService extends IDisposable {
@@ -131,9 +127,16 @@ export class FocusRestoreService
     }
 
     private _restore({ element, inner, root, wasOnTab }: FocusBefore): void {
-        const isStranded = (place: FocusRoot) =>
-            isFocusLost(place) ||
-            (place.activeElement === element && isHidden(element));
+        // The change can itself have moved focus, to an element now hidden too.
+        const isStranded = (place: FocusRoot) => {
+            const active = place.activeElement;
+            return (
+                isFocusLost(place) ||
+                (active !== null &&
+                    (active === element || this.host.ownsElement(active)) &&
+                    isHidden(active))
+            );
+        };
         if (!isStranded(root)) {
             return;
         }
