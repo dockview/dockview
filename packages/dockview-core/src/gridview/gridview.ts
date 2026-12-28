@@ -952,6 +952,15 @@ export class Gridview implements IDisposable {
             this.sashSettings
         );
 
+        // what the new root holds is shown only if any of it was
+        const isShown = oldRoot.children.some((_, index) =>
+            oldRoot.isChildVisible(index)
+        );
+        const addBack = (node: Node) =>
+            isShown
+                ? this._root!.addChild(node, Sizing.Distribute, 0)
+                : this._root!.addHiddenChild(node, Sizing.Distribute, 0);
+
         if (oldRoot.children.length === 0) {
             // no data so no need to add anything back in
         } else if (oldRoot.children.length === 1) {
@@ -961,7 +970,7 @@ export class Gridview implements IDisposable {
             child.dispose();
             oldRoot.dispose();
 
-            this._root.addChild(
+            addBack(
                 /**
                  * the child node will have the same orientation as the new root since
                  * we are removing the inbetween node.
@@ -972,12 +981,10 @@ export class Gridview implements IDisposable {
                     childReference,
                     childReference.orthogonalSize,
                     childReference.size
-                ),
-                Sizing.Distribute,
-                0
+                )
             );
         } else {
-            this._root.addChild(oldRoot, Sizing.Distribute, 0);
+            addBack(oldRoot);
         }
 
         this.element.appendChild(this._root.element);
