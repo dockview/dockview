@@ -69,6 +69,7 @@ export interface IContextMenuHost {
      */
     readonly pinnedTabsService: IPinnedTabsService | undefined;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
+    withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
 }
 
 /** @internal */

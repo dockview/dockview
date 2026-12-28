@@ -2057,6 +2057,12 @@ export class DockviewComponent
             this._onWillShowOverlay,
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
+            this.gridview.onDidChange((event) => {
+                if (event?.isLimitChange) {
+                    // a setting, though it may resize groups
+                    this._layoutHistoryService?.absorbResize();
+                }
+            }),
             this.onDidPanelPinnedChange(() =>
                 this.fireLayoutChange('panelPinned')
             ),

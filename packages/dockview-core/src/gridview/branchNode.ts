@@ -42,6 +42,8 @@ export interface GridChangeEvent {
     orthogonalSize?: number;
     /** A sash was dragged, rather than a size or limit set by the app. */
     isSashEnd?: boolean;
+    /** The size limits of a view changed. */
+    isLimitChange?: boolean;
 }
 
 export class BranchNode extends CompositeDisposable implements IView {
@@ -719,6 +721,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 this._onDidChange.fire({
                     size: e.orthogonalSize,
                     isSashEnd: e.isSashEnd,
+                    isLimitChange: e.isLimitChange,
                 });
             }),
             ...this.children.map((c, i) => {
