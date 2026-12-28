@@ -1273,6 +1273,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             return;
         }
 
+        const end = this._endOfTabs;
         const active = this._tabsList.ownerDocument.activeElement;
         let refocus: HTMLElement | undefined;
         for (let i = next.length - 1; i >= 0; i--) {
@@ -1284,7 +1285,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 refocus = active as HTMLElement;
             }
             const refNode =
-                i + 1 < next.length ? next[i + 1].value.element : null;
+                i + 1 < next.length ? next[i + 1].value.element : end;
             this._tabsList.insertBefore(tab.value.element, refNode);
         }
         this._tabs = next;
@@ -1326,6 +1327,17 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._reorder.remeasure();
     }
 
+    /**
+     * What follows the last tab in the list: the tab group underlines, which
+     * stay after the tabs so that tabs next to each other are siblings, as the
+     * dividers between them need.
+     */
+    private get _endOfTabs(): Node | null {
+        return (
+            this._tabs[this._tabs.length - 1]?.value.element.nextSibling ?? null
+        );
+    }
+
     private addTab(
         tab: IValueDisposable<Tab>,
         index: number = this._tabs.length
@@ -1338,7 +1350,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // `children[index]`, because `_tabsList` may contain non-tab children
         // (e.g. group chips, underlines) that shift the DOM indices.
         const refNode =
-            index < this._tabs.length ? this._tabs[index].value.element : null;
+            index < this._tabs.length
+                ? this._tabs[index].value.element
+                : this._endOfTabs;
         this._tabsList.insertBefore(tab.value.element, refNode);
 
         this._tabs = [
