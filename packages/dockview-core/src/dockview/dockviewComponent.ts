@@ -1884,6 +1884,11 @@ export class DockviewComponent
         this._bufferOnDidLayoutChange.fire(reason);
     }
 
+    fireAppResize(): void {
+        this._layoutHistoryService?.absorbResize();
+        this.fireLayoutChange('geometry');
+    }
+
     /**
      * Promise that resolves when all popout groups from the last fromJSON call are restored.
      * Useful for tests that need to wait for delayed popout creation.
@@ -3972,8 +3977,7 @@ export class DockviewComponent
                 const previous = this.getEdgeGroupExpandedSize(position);
                 this._shellManager?.resizeEdgeGroup(position, size);
                 if (this.getEdgeGroupExpandedSize(position) !== previous) {
-                    this._layoutHistoryService?.absorbResize();
-                    this.fireLayoutChange('geometry');
+                    this.fireAppResize();
                 }
             });
 
