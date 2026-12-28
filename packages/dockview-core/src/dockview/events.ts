@@ -36,7 +36,7 @@ export class DockviewWillShowOverlayLocationEvent implements IDockviewEvent {
         return this.options.kind;
     }
 
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     get nativeEvent(): DragEvent | PointerEvent {
         return this.event.nativeEvent;
     }
