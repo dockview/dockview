@@ -1210,6 +1210,8 @@
                             to: { group: floater.api.group, position: 'left' },
                         });
                     },
+                    setEdgeVisible: (position, visible) =>
+                        dockview.api.setEdgeGroupVisible(position, visible),
                     peekEdge: (position, on) =>
                         dockview.api.peekEdgeGroup(position, on),
                     // A two-group centre split (something to redistribute
