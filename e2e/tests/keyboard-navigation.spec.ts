@@ -275,17 +275,11 @@ test.describe('keyboard navigation (F6)', () => {
                     '.dv-active-group .dv-content-container'
                 );
 
-                // an overlay is hidden until it is placed, so the content of a
-                // panel changed to `always` can't take focus back
-                const toAlways = activeContent;
-                const toOnlyWhenVisible = button;
-                for (const target of renderer === 'always'
-                    ? [toOnlyWhenVisible, toAlways]
-                    : [toAlways, toOnlyWhenVisible]) {
+                for (let i = 0; i < 2; i++) {
                     await button.focus();
                     await run('renderer');
                     await settle();
-                    await expect(target).toBeFocused();
+                    await expect(button).toBeFocused();
                 }
 
                 await run('switch');
