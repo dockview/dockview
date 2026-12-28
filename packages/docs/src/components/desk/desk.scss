@@ -248,7 +248,8 @@
         --dv-dropdown-border-radius: 4px;
         --dv-edge-peek-border: 1px solid var(--desk-peek);
         --dv-edge-peek-box-shadow: 0 6px 20px #0003;
-        --dv-activegroup-visiblepanel-tab-background-color: transparent;
+        // Tabs don't use it here, but the label for a dragged group does.
+        --dv-activegroup-visiblepanel-tab-background-color: var(--desk-border);
         --dv-activegroup-hiddenpanel-tab-background-color: transparent;
         --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
         --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
@@ -317,48 +318,6 @@
         flex-direction: column;
         height: auto;
         padding: 2px 0;
-    }
-
-    // Sized by block and inline, as tabs down the side run vertically.
-    .desk-tab {
-        box-sizing: border-box;
-        block-size: 34px;
-        margin-inline: 8px;
-        padding-inline: 1px;
-        border-block-end: 2px solid transparent;
-        color: var(--desk-muted);
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 34px;
-        white-space: nowrap;
-
-        &:hover {
-            color: var(--desk-text);
-        }
-
-        button {
-            width: 16px;
-            height: 16px;
-            margin: 0 -4px 0 4px;
-            border-radius: 3px;
-            vertical-align: middle;
-
-            &:hover {
-                background: var(--desk-border);
-            }
-        }
-
-        svg {
-            display: block;
-            width: 10px;
-            height: 10px;
-            margin: 3px;
-        }
-    }
-
-    .dv-active-tab .desk-tab {
-        color: var(--desk-text);
-        border-color: var(--desk-text);
     }
 
     // The title bar of a panel at the edge, pinned open or peeking.
@@ -508,6 +467,69 @@
 
     .desk-pick {
         cursor: pointer;
+    }
+}
+
+// Sized by block and inline, as tabs down the side run vertically.
+// Not inside `.desk`, as a tab that is dragged is copied out of the layout.
+.desk-tab {
+    box-sizing: border-box;
+    block-size: 34px;
+    margin-inline: 8px;
+    padding-inline: 1px;
+    border-block-end: 2px solid transparent;
+    background: none;
+    color: var(--desk-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 34px;
+    white-space: nowrap;
+
+    &:hover {
+        color: var(--desk-text);
+    }
+
+    button {
+        width: 16px;
+        height: 16px;
+        margin: 0 -4px 0 4px;
+        border-radius: 3px;
+        vertical-align: middle;
+
+        &:hover {
+            background: var(--desk-border);
+        }
+    }
+
+    svg {
+        display: block;
+        width: 10px;
+        height: 10px;
+        margin: 3px;
+    }
+}
+
+.dv-active-tab .desk-tab {
+    color: var(--desk-text);
+    border-color: var(--desk-text);
+}
+
+// The copy that follows the pointer. It has the tab's own styles inline, but
+// lacks what was around it.
+.dv-tab-ghost-drag:has(.desk-tab) {
+    background: none !important;
+    opacity: 1 !important;
+
+    .desk-tab {
+        display: flex;
+        align-items: center;
+        // The tab can be taller, on a phone.
+        block-size: 100%;
+        margin: 0;
+        padding-inline: 9px;
+        border: 1px solid var(--desk-peek);
+        background: var(--desk-background);
+        color: var(--desk-text);
     }
 }
 

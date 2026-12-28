@@ -379,9 +379,7 @@ function Desk(props: {
             },
         }))
     );
-    // A finger hides the squares of the compass on a phone. Without it, a tab
-    // can be dropped anywhere on a panel.
-    const options = { ...OPTIONS, dndCompass: tablet, ...props.options };
+    const options = { ...OPTIONS, ...props.options };
 
     React.useEffect(() => {
         const disposable = api?.onDidLayoutFromJSON(() => {

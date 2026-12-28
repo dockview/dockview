@@ -69,7 +69,7 @@ export function Demo() {
     const [open, setOpen] = React.useState(() => window.innerWidth >= 1100);
     const [slot, setSlot] = React.useState<HTMLElement | null>(null);
     const [drag, setDrag] = React.useState({
-        dndCompass: true,
+        dndCompass: false,
         smartGuides: true,
     });
     const { theme, onTheme } = useDemoTheme();

@@ -421,6 +421,7 @@ export default function FeatureDesk() {
                 components={components}
                 layouts={LAYOUTS}
                 options={options}
+                onOverflowMode={setOverflow}
                 onReady={setApi}
             />
         </div>

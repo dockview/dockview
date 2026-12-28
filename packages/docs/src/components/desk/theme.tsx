@@ -32,7 +32,7 @@ export function DeskTab({
     }, [api]);
 
     return (
-        <div className="desk-tab">
+        <div className="desk desk-tab">
             {api.title}
             {pinned && (
                 <button
