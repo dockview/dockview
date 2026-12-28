@@ -3290,9 +3290,16 @@ export class DockviewComponent
 
             const popoutReferenceGroupId =
                 this._popoutWindowService?.findReferenceGroupId(group);
-            const popoutReferenceGroup = popoutReferenceGroupId
+            const referenceGroup = popoutReferenceGroupId
                 ? this.getPanel(popoutReferenceGroupId)
                 : undefined;
+            // an edge group stays in its edge, and one that still has panels
+            // is not a placeholder
+            const popoutReferenceGroup =
+                referenceGroup?.model.isEmpty &&
+                referenceGroup.api.location.type !== 'edge'
+                    ? referenceGroup
+                    : undefined;
 
             const skip =
                 typeof options?.skipRemoveGroup === 'boolean' &&
