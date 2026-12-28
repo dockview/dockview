@@ -106,4 +106,88 @@ test.describe('tab context menu', () => {
         await expect(page.locator('.dv-context-menu')).toHaveCount(0);
         await expect(page.locator('.dv-tab')).toHaveCount(3);
     });
+
+    test.describe('held open by a finger', () => {
+        test.use({ hasTouch: true });
+
+        const hold = async (page: Page, target: string) => {
+            const box = (await page.locator(target).first().boundingBox())!;
+            const point = {
+                x: box.x + box.width / 2,
+                y: box.y + box.height / 2,
+            };
+            const session = await page.context().newCDPSession(page);
+            await session.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [point],
+            });
+            return {
+                point,
+                release: () =>
+                    session.send('Input.dispatchTouchEvent', {
+                        type: 'touchEnd',
+                        touchPoints: [],
+                    }),
+            };
+        };
+
+        // The release click lands on a menu item only where the menu is moved
+        // to stay in view, so the strip goes to the bottom.
+        for (const heldFor of [0, 700]) {
+            test(`lifting the finger after ${heldFor}ms more presses no item`, async ({
+                page,
+                browserName,
+            }) => {
+                test.skip(browserName !== 'chromium', 'touch goes through CDP');
+                await page.goto(
+                    '/e2e/fixtures/index.html?headerPosition=bottom'
+                );
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate(() => {
+                    for (const id of ['alpha', 'bravo', 'charlie']) {
+                        (window as any).__dv.addPanel(id);
+                    }
+                    (window as any).__clicks = 0;
+                    window.addEventListener(
+                        'click',
+                        () => (window as any).__clicks++,
+                        { capture: true }
+                    );
+                });
+
+                const { point, release } = await hold(page, '.dv-tab');
+                const menu = page.locator('.dv-context-menu');
+                await expect(menu).toBeVisible();
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            ({ x, y }) =>
+                                !!document
+                                    .elementFromPoint(x, y)
+                                    ?.closest('.dv-context-menu-item'),
+                            point
+                        )
+                    )
+                    .toBe(true);
+                await page.waitForTimeout(heldFor);
+                await release();
+
+                // The browser did send the click.
+                await expect
+                    .poll(() => page.evaluate(() => (window as any).__clicks))
+                    .toBe(1);
+                await expect(menu).toBeVisible();
+                await expect(page.locator('.dv-tab')).toHaveCount(3);
+
+                await menu
+                    .locator('.dv-context-menu-item')
+                    .getByText('Close', { exact: true })
+                    .tap();
+                await expect(menu).toHaveCount(0);
+                await expect(page.locator('.dv-tab')).toHaveCount(2);
+            });
+        }
+    });
 });

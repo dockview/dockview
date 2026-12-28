@@ -1,6 +1,10 @@
 import { isEventWithin, retargetInto } from '../../dom';
 import { addDisposableListener } from '../../events';
-import { CompositeDisposable, IDisposable } from '../../lifecycle';
+import {
+    CompositeDisposable,
+    Disposable,
+    type IDisposable,
+} from '../../lifecycle';
 
 export interface LongPressOptions {
     /** Default 500ms. */
@@ -13,6 +17,8 @@ export interface LongPressOptions {
 
 const DEFAULT_DELAY = 500;
 const DEFAULT_TOLERANCE = 8;
+/** How long after the finger lifts its `click` can still arrive, in ms. */
+const RELEASE_CLICK_WAIT = 500;
 
 /**
  * Turns a held press into a `contextmenu` event dispatched at the pressed
@@ -81,12 +87,7 @@ export class LongPressDetector extends CompositeDisposable {
             // later than this timer would open a second menu (and its native
             // one). Swallow it with a one-shot capture-phase guard.
             this._installContextMenuGuard(targetWindow);
-            // When the finger lifts, touch browsers dispatch a `click` to the
-            // element the touch ended on. Consumers wire click to a primary
-            // action (activate a tab, collapse a chip, close a tab from its
-            // close button), which must not run under the open menu. Scoped
-            // to the source element so clicks on menu items still work.
-            this._installClickGuard(targetWindow);
+            this._installClickGuard(targetWindow, event.pointerId);
         }, delay);
 
         this._moveListener = addDisposableListener(
@@ -125,7 +126,7 @@ export class LongPressDetector extends CompositeDisposable {
             'contextmenu',
             () => {
                 this._cancelPending();
-                this._installClickGuard(targetWindow);
+                this._installClickGuard(targetWindow, event.pointerId);
             },
             { capture: true }
         );
@@ -194,24 +195,67 @@ export class LongPressDetector extends CompositeDisposable {
         );
     }
 
-    private _installClickGuard(targetWindow: Window): void {
-        let guard: IDisposable | undefined;
-        const timeout = setTimeout(() => guard?.dispose(), 500);
-        guard = addDisposableListener(
-            targetWindow,
-            'click',
-            (event) => {
-                // Only suppress clicks targeted at the long-pressed element
-                // or its descendants. A user tap on a context menu item (or
-                // anywhere else) still gets through unchanged.
-                if (isEventWithin(event, [this.element])) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                }
-                clearTimeout(timeout);
-                guard?.dispose();
-            },
-            { capture: true }
+    /**
+     * When the finger lifts, touch browsers dispatch a `click` to whatever is
+     * under it: the source, whose click is a primary action (activate a tab,
+     * collapse a chip) that must not run under the open menu, or an item of
+     * the menu, which opens at the finger. Suppress that one click, however
+     * long the press is held. A tap that follows starts with a `pointerdown`,
+     * and gets through.
+     */
+    private _installClickGuard(targetWindow: Window, pointerId: number): void {
+        const guard = new CompositeDisposable();
+        let released = false;
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+
+        const onPressEnd = (event: PointerEvent) => {
+            if (event.pointerId !== pointerId) {
+                return;
+            }
+            // A cancelled press isn't followed by a click.
+            released = event.type === 'pointerup';
+            clearTimeout(timeout);
+            timeout = setTimeout(() => guard.dispose(), RELEASE_CLICK_WAIT);
+        };
+        const capture = { capture: true };
+
+        guard.addDisposables(
+            Disposable.from(() => clearTimeout(timeout)),
+            addDisposableListener(
+                targetWindow,
+                'pointerup',
+                onPressEnd,
+                capture
+            ),
+            addDisposableListener(
+                targetWindow,
+                'pointercancel',
+                onPressEnd,
+                capture
+            ),
+            addDisposableListener(
+                targetWindow,
+                'pointerdown',
+                (event) => {
+                    // Another finger may go down while this one is held.
+                    if (released || event.pointerId === pointerId) {
+                        guard.dispose();
+                    }
+                },
+                capture
+            ),
+            addDisposableListener(
+                targetWindow,
+                'click',
+                (event) => {
+                    if (released || isEventWithin(event, [this.element])) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        guard.dispose();
+                    }
+                },
+                capture
+            )
         );
     }
 

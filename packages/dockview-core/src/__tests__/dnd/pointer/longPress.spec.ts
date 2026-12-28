@@ -3,7 +3,9 @@ import { LongPressDetector } from '../../../dnd/pointer/longPress';
 
 describe('LongPressDetector', () => {
     afterEach(() => {
-        // expire the one-shot window guards so they cannot reach the next test
+        // end the one-shot window guards so they cannot reach the next test
+        fireEvent.pointerCancel(window, { pointerId: 1 });
+        fireEvent.pointerCancel(window, { pointerId: 7 });
         jest.runOnlyPendingTimers();
         jest.useRealTimers();
     });
@@ -448,5 +450,137 @@ describe('LongPressDetector', () => {
 
         cut.dispose();
         document.body.removeChild(element);
+    });
+
+    describe('the click a browser sends when the finger lifts', () => {
+        const click = (target: Element) => {
+            const event = new MouseEvent('click', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+            });
+            target.dispatchEvent(event);
+            return event;
+        };
+
+        // The menu opens at the finger, so the release can land on an item.
+        function setup() {
+            jest.useFakeTimers();
+            const element = document.createElement('div');
+            const item = document.createElement('div');
+            document.body.append(element, item);
+            const onItemClick = jest.fn();
+            item.addEventListener('click', onItemClick);
+            const cut = new LongPressDetector(element, { delay: 500 });
+            return {
+                element,
+                item,
+                onItemClick,
+                dispose: () => {
+                    cut.dispose();
+                    element.remove();
+                    item.remove();
+                },
+            };
+        }
+
+        const openedBy: [string, (element: Element) => void][] = [
+            ['the timer', () => jest.advanceTimersByTime(500)],
+            [
+                "the browser's own contextmenu",
+                (element) => {
+                    jest.advanceTimersByTime(400);
+                    fireEvent.contextMenu(element);
+                },
+            ],
+        ];
+
+        describe.each(openedBy)('opened by %s', (_, open) => {
+            test.each([
+                0, 100, 5000,
+            ])('is suppressed on the menu and on the source, held for %i ms more', (held) => {
+                const { element, item, onItemClick, dispose } = setup();
+
+                for (const target of [item, element]) {
+                    fireEvent.pointerDown(element, pointerInit());
+                    open(element);
+                    jest.advanceTimersByTime(held);
+                    fireEvent.pointerUp(window, pointerInit());
+                    expect(click(target).defaultPrevented).toBe(true);
+                }
+                expect(onItemClick).not.toHaveBeenCalled();
+
+                dispose();
+            });
+
+            test('leaves the tap that follows alone', () => {
+                const { element, item, onItemClick, dispose } = setup();
+
+                fireEvent.pointerDown(element, pointerInit());
+                open(element);
+                fireEvent.pointerUp(window, pointerInit());
+                // no click came for the release
+                fireEvent.pointerDown(item, pointerInit({ pointerId: 2 }));
+                fireEvent.pointerUp(item, pointerInit({ pointerId: 2 }));
+                expect(click(item).defaultPrevented).toBe(false);
+                expect(onItemClick).toHaveBeenCalledTimes(1);
+
+                dispose();
+            });
+
+            test('only one click is suppressed', () => {
+                const { element, item, onItemClick, dispose } = setup();
+
+                fireEvent.pointerDown(element, pointerInit());
+                open(element);
+                fireEvent.pointerUp(window, pointerInit());
+                click(item);
+                click(item);
+                expect(onItemClick).toHaveBeenCalledTimes(1);
+
+                dispose();
+            });
+        });
+
+        test('another finger does not end the wait for the release', () => {
+            const { element, item, onItemClick, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit());
+            jest.advanceTimersByTime(500);
+            const other = pointerInit({ pointerId: 2 });
+            fireEvent.pointerDown(item, other);
+            fireEvent.pointerUp(item, other);
+            expect(click(item).defaultPrevented).toBe(false);
+            fireEvent.pointerUp(window, pointerInit());
+            expect(click(item).defaultPrevented).toBe(true);
+            expect(onItemClick).toHaveBeenCalledTimes(1);
+
+            dispose();
+        });
+
+        test('nothing is suppressed once the wait is over', () => {
+            const { element, item, onItemClick, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit());
+            jest.advanceTimersByTime(500);
+            fireEvent.pointerUp(window, pointerInit());
+            jest.advanceTimersByTime(500);
+            click(item);
+            expect(onItemClick).toHaveBeenCalledTimes(1);
+
+            dispose();
+        });
+
+        test('a cancelled press sends no click, so none is suppressed on the menu', () => {
+            const { element, item, onItemClick, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit());
+            jest.advanceTimersByTime(500);
+            fireEvent.pointerCancel(window, pointerInit());
+            click(item);
+            expect(onItemClick).toHaveBeenCalledTimes(1);
+
+            dispose();
+        });
     });
 });
