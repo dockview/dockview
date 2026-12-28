@@ -1900,7 +1900,7 @@ const INVENTORY: Inventory = {
         pointerdown: [KEEPS_FOCUS],
     },
     'dnd/pointer/longPress.ts': {
-        pointerdown: ['tab touch long-press menu'],
+        pointerdown: ['tab touch long-press menu', IN_GESTURE],
         contextmenu: [
             'tab touch long-press menu',
             IN_GESTURE,
@@ -1908,8 +1908,8 @@ const INVENTORY: Inventory = {
         ],
         click: [out('swallows the release click after a long-press')],
         pointermove: [IN_GESTURE],
-        pointerup: [IN_GESTURE],
-        pointercancel: [IN_GESTURE],
+        pointerup: [IN_GESTURE, IN_GESTURE],
+        pointercancel: [IN_GESTURE, IN_GESTURE],
     },
     'dockview/components/titlebar/voidContainer.ts': {
         pointerdown: [

@@ -2738,7 +2738,7 @@ describe('tab context menu and Enter on the focused tab', () => {
             expect(document.querySelector('.dv-context-menu')).not.toBeNull();
 
             fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
-            fireEvent.click(closeButton);
+            fireEvent.click(closeButton, { detail: 1 });
             expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
             // let the one-shot contextmenu guard expire before the next test
             jest.advanceTimersByTime(500);
