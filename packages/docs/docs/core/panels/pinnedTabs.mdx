@@ -50,7 +50,7 @@ const api = createDockview(element, {
 <DocRef declaration="PinnedTabsOptions" />
 
 - **`enabled`**: the master switch. Leave it unset (or `false`) to keep pinning dormant; the tab strip then behaves identically to the default.
-- **`mode`**: `'inline'` (the default) keeps pinned tabs first within the existing tab strip. `'separate-row'` renders them on their own VS-Code-style row above the main strip; the row collapses when no tab in the group is pinned.
+- **`mode`**: `'inline'` (the default) keeps pinned tabs first within the existing tab strip. `'separate-row'` renders them on their own VS-Code-style row above the main strip, or in a column of their own when the header is on the left or right; it collapses when no tab in the group is pinned.
 - **`compact`**: render pinned tabs icon-only (title and close button hidden), like VS Code and Chrome. Defaults to `false` because Dockview's default tab has no favicon, so pinned tabs stay labelled (with a pin glyph) unless you opt in. Best paired with a custom tab renderer that shows an icon.
 - **`togglePinOnCrossBoundaryDrag`**: when `true`, dragging a tab across the pin boundary toggles its pinned state (VS-Code behaviour). Defaults to `false`: dragging across the boundary is clamped back, matching Chrome, where pinning is an explicit action.
 - **`stickyScroll`**: in `'inline'` mode, keep pinned tabs frozen to the left edge when the strip scrolls horizontally (Chrome-style sticky columns), so they stay visible even once the strip is scrolled. Defaults to `true`; set `false` to let pinned tabs scroll away with the rest. Ignored in `'separate-row'` mode, where the pinned row is always visible.

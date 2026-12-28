@@ -477,8 +477,7 @@ export class TabsContainer
         this._pinnedRow = el;
         if (el) {
             el.classList.add('dv-pinned-row');
-            // `order: -1` (in SCSS) keeps it visually first; the header wraps
-            // it onto its own line above the main strip.
+            // the stylesheet gives it a line of its own before the main strip
             this._element.insertBefore(el, this._element.firstChild);
         }
         toggleClass(
