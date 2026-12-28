@@ -770,19 +770,19 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         switch (event.key) {
             case nextKey:
                 event.preventDefault();
-                this._focusTab(Math.min(index + 1, last));
+                this._focusShownTab(index + 1, 1);
                 break;
             case prevKey:
                 event.preventDefault();
-                this._focusTab(Math.max(index - 1, 0));
+                this._focusShownTab(index - 1, -1);
                 break;
             case 'Home':
                 event.preventDefault();
-                this._focusTab(0);
+                this._focusShownTab(0, 1);
                 break;
             case 'End':
                 event.preventDefault();
-                this._focusTab(last);
+                this._focusShownTab(last, -1);
                 break;
             case 'Enter':
             case ' ':
@@ -839,6 +839,21 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             );
             if (nextIndex > -1) {
                 this._focusTab(nextIndex);
+            }
+        }
+    }
+
+    /** Focus the first tab from `index` on, going by `step`, that is shown: not
+     *  in a collapsed tab group nor in the separate row of pinned tabs. */
+    private _focusShownTab(index: number, step: 1 | -1): void {
+        for (let i = index; i >= 0 && i < this._tabs.length; i += step) {
+            const { element } = this._tabs[i].value;
+            if (
+                !element.classList.contains('dv-tab--group-collapsed') &&
+                element.checkVisibility?.() !== false
+            ) {
+                this._focusTab(i);
+                return;
             }
         }
     }
