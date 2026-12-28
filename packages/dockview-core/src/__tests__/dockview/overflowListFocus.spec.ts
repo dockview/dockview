@@ -80,12 +80,15 @@ describe('overflow list focus', () => {
     });
 
     test('Enter activates the chosen tab and focuses it', async () => {
+        // jsdom has no scrollIntoView
+        const tab = query('.dv-tab[aria-label="p2"]');
+        tab.scrollIntoView = jest.fn();
         fireEvent.click(button());
         await nextFrame();
         press('ArrowDown');
         press('Enter');
         expect(list()).toBeNull();
         expect(dockview.activePanel?.id).toBe('p2');
-        expect(document.activeElement).toBe(query('.dv-tab[aria-label="p2"]'));
+        expect(document.activeElement).toBe(tab);
     });
 });
