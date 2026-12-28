@@ -404,6 +404,7 @@ type MoveGroupOptions = {
     skipSetActive?: boolean;
 };
 
+/** @internal */
 export type MoveGroupOrPanelOptions = {
     from: {
         groupId: string;
@@ -1881,6 +1882,11 @@ export class DockviewComponent
             // only the split inside it is to change
             overlay.setBounds(bounds);
         });
+    }
+
+    /** See {@link IKeyboardResizeHost.beginHistoryResize}. */
+    beginHistoryResize(): (isKept: boolean) => void {
+        return this._layoutHistoryService?.beginResize() ?? (() => undefined);
     }
 
     /** See {@link IKeyboardResizeHost.captureSizes}. */
@@ -4335,6 +4341,15 @@ export class DockviewComponent
         return this._shellManager!.isEdgeGroupVisible(position);
     }
 
+    /** Whether any of `group` is on screen: a collapsed edge group reports
+     *  that it isn't visible, but its tabs are. */
+    isGroupShown(group: DockviewGroupPanel): boolean {
+        const { location, isVisible } = group.api;
+        return location.type === 'edge'
+            ? this.isEdgeGroupVisible(location.position)
+            : isVisible;
+    }
+
     removeEdgeGroup(position: EdgeGroupPosition): void {
         const service = assertModule(
             this._edgeGroupService,
@@ -4373,6 +4388,18 @@ export class DockviewComponent
 
             this.activateFallbackGroupIfRemoved(group);
         });
+    }
+
+    isEdgeGroupRestored(position: EdgeGroupPosition): boolean {
+        const group = this._edgeGroupService?.get(position);
+        return !!group && this._edgeGroupService!.isRestored(group);
+    }
+
+    setEdgeGroupRestored(position: EdgeGroupPosition, value: boolean): void {
+        const group = this._edgeGroupService?.get(position);
+        if (group) {
+            this._edgeGroupService!.setRestored(group, value);
+        }
     }
 
     setEdgeGroupCollapsed(group: DockviewGroupPanel, collapsed: boolean): void {
@@ -4873,6 +4900,10 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
+            // First, as they take room from the grid and a group in `grid` may
+            // have the id of one of them.
+            this.removeRestoredEdgeGroups(data.edgeGroups);
+
             const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
@@ -5334,6 +5365,23 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Remove the edge groups an earlier `fromJSON` created that `edgeGroups`
+     * doesn't have. The restore has emptied them, and nothing else would take
+     * them away. Those the app added itself stay, so a layout saved before the
+     * app had them can still be restored.
+     */
+    private removeRestoredEdgeGroups(
+        edgeGroups: SerializedEdgeGroups | undefined
+    ): void {
+        const service = this._edgeGroupService;
+        for (const [position, group] of Array.from(service?.entries() ?? [])) {
+            if (service?.isRestored(group) && !edgeGroups?.[position]) {
+                this.removeEdgeGroup(position);
+            }
+        }
+    }
+
     private deserializeEdgeGroups(
         edgeGroups: SerializedEdgeGroups,
         panels: Record<string, GroupviewPanelState>,
@@ -5423,6 +5471,7 @@ export class DockviewComponent
                     maximumSize: fixedData.maximumSize,
                     collapsedSize: fixedData.collapsedSize,
                 });
+                this.setEdgeGroupRestored(_position, true);
             }
         }
 

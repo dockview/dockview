@@ -95,6 +95,36 @@ describe('accessibility: keyboard docking', () => {
         expect(region().textContent).toContain('1 of 1');
     });
 
+    test('a collapsed edge group is a target, a hidden one is not', () => {
+        make(true);
+        twoGroups();
+        dockview.addEdgeGroup('left', { id: 'edge', initialSize: 200 });
+        dockview.addPanel({
+            id: 'p3',
+            component: 'default',
+            title: 'P3',
+            position: { referenceGroup: 'edge', direction: 'within' },
+        });
+        dockview.getEdgeGroup('left')!.collapse();
+
+        // it starts on the group of the panel that moves
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        expect(region().textContent).toContain('P3, 3 of 3');
+        fireEvent.keyDown(dockview.element, { key: 'Escape' });
+
+        dockview.getGroupPanel('p1')!.api.setActive();
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowLeft' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        expect(dockview.getGroupPanel('p1')!.group.id).toBe('edge');
+
+        dockview.setEdgeGroupVisible('left', false);
+        dockview.getGroupPanel('p2')!.api.setActive();
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        expect(region().textContent).toContain('1 of 1');
+    });
+
     test('split a tab out of a single group to an edge (creates a group)', () => {
         make(true);
         dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });

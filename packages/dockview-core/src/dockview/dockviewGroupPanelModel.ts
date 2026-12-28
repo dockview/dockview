@@ -1388,8 +1388,8 @@ export class DockviewGroupPanelModel
         }
     }
 
-    focusContent(): void {
-        this.contentContainer.element.focus();
+    focusContent(options?: FocusOptions): void {
+        this.contentContainer.element.focus(options);
     }
 
     focusActiveTab(): void {
