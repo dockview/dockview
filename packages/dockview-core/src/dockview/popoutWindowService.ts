@@ -48,6 +48,7 @@ export interface PopoutGroupEntry {
  */
 export interface IPopoutWindowHost {
     readonly isDisposed: boolean;
+    getPanel(id: string): DockviewGroupPanel | undefined;
 }
 
 export interface IPopoutWindowService extends IDisposable {
@@ -240,6 +241,13 @@ export class PopoutWindowService implements IPopoutWindowService {
         this._restorationCleanups.clear();
     }
 
+    /** Whether a restored window could return its panels to this group: it is
+     *  not when the group was closed, or moved into a popout itself. */
+    private isInMainWindow(groupId: string | undefined): boolean {
+        const group = groupId ? this._host.getPanel(groupId) : undefined;
+        return !!group && group.api.location.type !== 'popout';
+    }
+
     serialize(): SerializedPopoutGroup[] {
         return this._entries.map((entry) => {
             const grid = entry.gridview.serialize();
@@ -250,7 +258,9 @@ export class PopoutWindowService implements IPopoutWindowService {
                     : undefined;
 
             const base = {
-                gridReferenceGroup: entry.referenceGroup,
+                gridReferenceGroup: this.isInMainWindow(entry.referenceGroup)
+                    ? entry.referenceGroup
+                    : undefined,
                 position: entry.window.dimensions(),
                 url,
             };

@@ -158,6 +158,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            fireLayoutChange: jest.fn(),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({
@@ -245,6 +246,7 @@ describe('dockviewPanel', () => {
         const api = fromPartial<DockviewApi>({});
         const accessor = fromPartial<DockviewComponent>({
             rootElement: document.createElement('div'),
+            fireLayoutChange: jest.fn(),
             shouldDeferContent: () => false,
         });
         const group = fromPartial<DockviewGroupPanel>({

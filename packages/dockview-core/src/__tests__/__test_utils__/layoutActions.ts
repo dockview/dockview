@@ -24,7 +24,20 @@ export function layoutActions(dockview: DockviewComponent) {
         position: { referencePanel: id, direction: 'right' as const },
     });
     const group = (id: string) => api.getPanel(id)!.group;
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+    const settle = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await dockview.popoutRestorationPromise;
+    };
+
+    const emptyGroup = () =>
+        api.groups.find(
+            (candidate) => candidate.size === 0 && candidate.api.isVisible
+        )!;
+    /** What stays in the grid, hidden, for the panels of a popout. */
+    const placeholder = () =>
+        api.groups.find(
+            (candidate) => candidate.size === 0 && !candidate.api.isVisible
+        )!;
 
     const tabGroup = () => group('a').model.getTabGroups()[0];
 
@@ -52,7 +65,7 @@ export function layoutActions(dockview: DockviewComponent) {
         },
     };
 
-    const ACTIONS: Record<string, () => void> = {
+    const ACTIONS: Record<string, () => unknown> = {
         'setSize on the first group': () =>
             group('a').api.setSize({ width: 250 }),
         'setSize on the second group': () =>
@@ -112,6 +125,34 @@ export function layoutActions(dockview: DockviewComponent) {
         'maximising a group': () => group('a').api.maximize(),
         'hiding an edge': () => api.setEdgeGroupVisible('left', false),
         'collapsing a group': () => group('a').api.collapse(),
+        'updating a panel': () =>
+            api.getPanel('a')!.update({ params: { y: 1 } }),
+        'closing a group': () => group('b').api.close(),
+        'adding an empty group': () =>
+            api.addGroup({ referenceGroup: group('b'), direction: 'below' }),
+        'moving a group': () =>
+            group('b').api.moveTo({ group: group('a'), position: 'top' }),
+        'merging a group': () => group('b').api.moveTo({ group: group('a') }),
+        'moving an empty group': () =>
+            emptyGroup().api.moveTo({ group: group('b'), position: 'bottom' }),
+        'merging an empty group': () =>
+            emptyGroup().api.moveTo({ group: group('b') }),
+        'moving a placeholder': () =>
+            placeholder().api.moveTo({ group: group('b'), position: 'bottom' }),
+        'merging a placeholder': () =>
+            placeholder().api.moveTo({ group: group('b') }),
+        'floating an empty group': () => api.addFloatingGroup(emptyGroup()),
+        'popping out an empty group': () => api.addPopoutGroup(emptyGroup()),
+        'floating a panel': () => api.addFloatingGroup(api.getPanel('a2')!),
+        'floating a group': () => api.addFloatingGroup(group('a')),
+        'popping out a panel': () => api.addPopoutGroup(api.getPanel('a2')!),
+        'popping out a group': () => api.addPopoutGroup(group('a')),
+        'loading a layout': () => {
+            const layout = JSON.parse(JSON.stringify(api.toJSON()));
+            layout.panels.a.title = 'loaded';
+            api.fromJSON(layout);
+        },
+        clearing: () => api.clear(),
         'splitting a group': () =>
             api.getPanel('a2')!.api.moveTo({
                 group: group('a'),
@@ -125,6 +166,9 @@ export function layoutActions(dockview: DockviewComponent) {
         add('a2', { position: { referencePanel: 'a' } });
         if (TAB_GROUP_ACTIONS.includes(action)) {
             ACTIONS['grouping tabs']();
+        }
+        if (action.includes('an empty group') && !action.startsWith('adding')) {
+            api.addGroup({ referenceGroup: group('b'), direction: 'left' });
         }
         await settle();
     };
@@ -149,6 +193,17 @@ const NO_OPS = [
     ['edge', 'maximising a group'],
     // only the grid and windows can be split
     ['edge', 'splitting a group'],
+    ['grid', 'moving a placeholder'],
+    ['floating', 'moving a placeholder'],
+    ['edge', 'moving a placeholder'],
+    ['grid', 'merging a placeholder'],
+    ['floating', 'merging a placeholder'],
+    ['edge', 'merging a placeholder'],
+    // moveMatrix.spec.ts has where a group beside an edge goes
+    ['edge', 'moving a group'],
+    // an edge group stays in its edge
+    ['edge', 'floating a group'],
+    ['edge', 'popping out a group'],
     // sized as the rest of the grid, which has no other group
     ['edge', 'setSize on the second group'],
     // a popout group cannot be hidden

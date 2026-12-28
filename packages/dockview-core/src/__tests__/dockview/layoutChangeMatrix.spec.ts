@@ -41,7 +41,7 @@ describe('onDidLayoutChange fires for every change toJSON sees', () => {
             saved = read();
         });
 
-        ACTIONS[action]();
+        await ACTIONS[action]();
         await settle();
 
         expect(read()).not.toBe(before);
