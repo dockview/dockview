@@ -1,4 +1,4 @@
-import { forceReflow, toggleClass } from '../../../dom';
+import { forceReflow, getActiveElement, toggleClass } from '../../../dom';
 import { themeSettingsOf } from '../../themeSettings';
 import { addDisposableListener } from '../../../events';
 import {
@@ -848,6 +848,13 @@ export class TabGroupManager {
         });
         if (open.length === 0) {
             return false;
+        }
+        const focused = getActiveElement(this._ctx.tabsList);
+        if (open.some((el) => el.contains(focused))) {
+            // the chip stands for the tabs it collapses
+            this._chipRenderers
+                .get(tg.id)
+                ?.chip.element.focus({ preventScroll: true });
         }
 
         if (this._skipNextCollapseAnimation) {
