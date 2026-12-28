@@ -173,6 +173,46 @@ test.describe('keyboard navigation (F6)', () => {
             });
         }
 
+        for (const state of ['expanded', 'collapsed']) {
+            test(`closing the last panel of an ${state} edge group keeps focus in the dock (a11y.html${query})`, async ({
+                page,
+            }) => {
+                await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate((state) => {
+                    const { api } = (window as any).__a11y;
+                    const edge = api.addEdgeGroup('left', { id: 'edge' });
+                    api.getPanel('search').api.moveTo({
+                        group: api.groups.find((g: any) => g.id === 'edge'),
+                    });
+                    if (state === 'collapsed') {
+                        edge.collapse();
+                    } else {
+                        edge.expand();
+                    }
+                }, state);
+                const tab = page.getByRole('tab', {
+                    name: 'Search',
+                    exact: true,
+                });
+                await tab.focus();
+                await page.keyboard.press('Delete');
+                await expect(tab).toHaveCount(0);
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            () =>
+                                document.activeElement!.closest(
+                                    '.dv-active-group .dv-tab, .dv-active-group .dv-content-container'
+                                ) !== null
+                        )
+                    )
+                    .toBe(true);
+            });
+        }
+
         for (const renderer of ['onlyWhenVisible', 'always']) {
             test(`switching tabs, hiding and collapsing keep focus in the dock (a11y.html${query}, ${renderer})`, async ({
                 page,

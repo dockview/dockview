@@ -125,6 +125,8 @@ export interface IFocusRestoreHost {
     readonly activeGroup: DockviewGroupPanel | undefined;
     readonly groups: DockviewGroupPanel[];
     doSetGroupActive(group: DockviewGroupPanel): void;
+    /** Whether any of `group` is on screen, if only its tabs. */
+    isGroupShown(group: DockviewGroupPanel): boolean;
     getPopoutWindows(): Window[];
     /** Whether `node` is in the dock, in any of its windows. */
     ownsElement(node: Node): boolean;

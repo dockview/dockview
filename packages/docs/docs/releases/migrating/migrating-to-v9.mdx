@@ -136,15 +136,17 @@ works, but a global `button` style in your app now applies to it too.
 When the element with keyboard focus goes away because its panel closes or is
 switched away from, its group is hidden, or another group is maximized, focus now
 moves to the active group without the `keyboardNavigation` option. Hiding the group
-with focus makes another group active, so `onDidActiveGroupChange` fires. A hidden
-group that didn't have focus stays active, as before.
+with focus makes another group active, so `onDidActiveGroupChange` and
+`onDidActivePanelChange` fire. A hidden group that didn't have focus stays active, as before.
 
 To send focus elsewhere, move it during the change, for example in
 `onDidRemovePanel`, and Dockview leaves it there. With `keyboardNavigation`, focus
 that was on a tab now goes to the active tab, where before it went to the content.
 
 Focus also stays where it was when a panel or group is added, moved or floated.
-If a new panel covers the one with focus, focus moves to the active group.
+If a new panel covers the one with focus, focus moves to the active group. The
+exception is a panel or group that moves to a popout window: the browser decides
+which window has focus, and focus is not put back on the element that had it.
 
 ## A focus ring around panel content
 

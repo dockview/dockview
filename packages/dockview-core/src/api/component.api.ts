@@ -1345,7 +1345,9 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      * Set the visibility of an edge group.
      */
     setEdgeGroupVisible(position: EdgeGroupPosition, visible: boolean): void {
-        this.component.setEdgeGroupVisible(position, visible);
+        this.component.withOrigin('api', () =>
+            this.component.setEdgeGroupVisible(position, visible)
+        );
     }
 
     /**
