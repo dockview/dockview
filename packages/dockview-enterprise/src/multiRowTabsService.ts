@@ -121,7 +121,10 @@ function measureRows(
     maxRows: number | undefined,
     isVertical: boolean
 ): RowMeasurement {
-    const tabs = Array.from(list.querySelectorAll<HTMLElement>('.dv-tab'));
+    // a tab that is not displayed (pinned, in the separate row) is on no line
+    const tabs = Array.from(
+        list.querySelectorAll<HTMLElement>('.dv-tab')
+    ).filter((tab) => tab.checkVisibility?.() !== false);
     if (tabs.length === 0) {
         return { rows: 0, surplus: [] };
     }
@@ -541,7 +544,8 @@ class WrapController extends CompositeDisposable {
         }
         const lineSize = this.readLineSize(list);
         if (lineSize > 0) {
-            header.style.width = `${columns * lineSize}px`;
+            // a pinned row has a column of its own
+            header.style.width = `calc(${columns * lineSize}px + var(--dv-pinned-row-width, 0px))`;
         }
     }
 

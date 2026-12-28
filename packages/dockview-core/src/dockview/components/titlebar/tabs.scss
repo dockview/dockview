@@ -619,20 +619,79 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 }
 
 // Pinned tabs, second-row mode (`mode: 'separate-row'`). The pinned row is
-// mounted into the header by the module via the `setPinnedRow` seam; the header
-// wraps it onto its own full-width line above the main strip and grows to fit.
+// mounted into the header by the module via the `setPinnedRow` seam. It takes a
+// line of its own before the main strip (above it, or to its left in a vertical
+// header) and the header grows to fit. A grid keeps the rest of the header on
+// one line: the tabs give way to the actions, as they do without the row.
 // Double class = higher specificity than the base
 // `.dv-tabs-and-actions-container { height: var(...) }`, so `height: auto` wins
 // regardless of stylesheet order and the header can grow to two rows.
 .dv-tabs-and-actions-container.dv-tabs-and-actions-container--pinned-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, auto) auto minmax(0, 1fr) auto;
     height: auto;
     min-height: #{dv.ref('tabs-and-actions-container-height')};
-    align-content: flex-start;
 
-    .dv-pinned-row {
-        flex: 0 0 100%;
-        order: -1;
+    > .dv-pinned-row {
+        grid-area: 1 / 1 / 2 / -1;
+    }
+
+    > .dv-pre-actions-container {
+        grid-area: 2 / 1;
+    }
+
+    // the strip, inside its scrollbar when it has a custom one
+    > .dv-scrollable,
+    > .dv-tabs-container {
+        grid-area: 2 / 2;
+    }
+
+    > .dv-left-actions-container {
+        grid-area: 2 / 3;
+    }
+
+    > .dv-void-container {
+        grid-area: 2 / 4;
+    }
+
+    > .dv-right-actions-container {
+        grid-area: 2 / 5;
+    }
+
+    &.dv-groupview-header-vertical {
+        grid-template-columns: auto auto;
+        grid-template-rows: auto minmax(0, auto) auto minmax(0, 1fr) auto;
+        // added to the width the header is given for wrapped tabs
+        --dv-pinned-row-width: #{dv.ref('tabs-and-actions-container-height')};
+        width: auto;
+        min-width: #{dv.ref('tabs-and-actions-container-height')};
+
+        > .dv-pinned-row {
+            grid-area: 1 / 1 / -1 / 2;
+        }
+
+        > .dv-pre-actions-container {
+            grid-area: 1 / 2;
+        }
+
+        > .dv-scrollable,
+        > .dv-tabs-container {
+            grid-area: 2 / 2;
+        }
+
+        > .dv-left-actions-container {
+            grid-area: 3 / 2;
+        }
+
+        > .dv-void-container {
+            grid-area: 4 / 2;
+            // whatever the tabs leave, not the one row wrapped tabs give it
+            height: auto;
+        }
+
+        > .dv-right-actions-container {
+            grid-area: 5 / 2;
+        }
     }
 
     // Pinned tabs live in the pinned row; hide their (still-present) copies in
@@ -647,11 +706,19 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     align-items: center;
     gap: 2px;
     box-sizing: border-box;
-    width: 100%;
-    min-height: #{dv.ref('tabs-and-actions-container-height')};
-    padding: 2px 4px;
+    inline-size: 100%;
+    min-block-size: #{dv.ref('tabs-and-actions-container-height')};
+    padding-block: 2px;
+    padding-inline: 4px;
     background-color: #{dv.ref('tabs-and-actions-container-background-color')};
     border-bottom: 1px solid #{dv.ref('separator-border')};
+
+    // runs down the header, reading as the tabs of a vertical strip do
+    .dv-groupview-header-vertical > & {
+        writing-mode: vertical-rl;
+        border-bottom: none;
+        border-right: 1px solid #{dv.ref('separator-border')};
+    }
 }
 
 .dv-pinned-tab {
@@ -659,7 +726,8 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
-    padding: 0.25rem 0.5rem;
+    padding-block: 0.25rem;
+    padding-inline: 0.5rem;
     font-size: var(--dv-tab-font-size);
     cursor: pointer;
     user-select: none;
@@ -672,7 +740,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     }
 
     .dv-pinned-tab-label {
-        max-width: 120px;
+        max-inline-size: 120px;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
@@ -701,9 +769,8 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         &::after {
             content: '';
             position: absolute;
-            top: 0;
-            bottom: 0;
-            width: 2px;
+            inset-block: 0;
+            inline-size: 2px;
             z-index: 10;
             pointer-events: none;
             background-color: #{dv.ref('drag-over-border-color')};
@@ -711,11 +778,11 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     }
 
     &.dv-pinned-tab--drop-before::after {
-        left: 0;
+        inset-inline-start: 0;
     }
 
     &.dv-pinned-tab--drop-after::after {
-        right: 0;
+        inset-inline-end: 0;
     }
 }
 
