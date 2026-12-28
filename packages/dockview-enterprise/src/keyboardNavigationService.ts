@@ -8,6 +8,7 @@ import {
     IKeyboardNavigationHost,
     IKeyboardNavigationService,
     type DockviewModule,
+    isElement,
 } from 'dockview';
 import {
     KEYBOARD_MOVE_ATTRIBUTE,
@@ -83,7 +84,7 @@ export class KeyboardNavigationService
         const onFocusIn = (e: Event): void => {
             const t = eventOrigin(e, this.host.rootElement);
             if (
-                t instanceof HTMLElement &&
+                isElement(t) &&
                 this.host.ownsElement(t) &&
                 !t.closest('[role="dialog"]')
             ) {
@@ -186,7 +187,7 @@ export class KeyboardNavigationService
 
     private _isFocusInside(): boolean {
         const active = this._activeElement();
-        return active instanceof Node && this.host.ownsElement(active);
+        return isElement(active) && this.host.ownsElement(active);
     }
 
     private _onFloatingEscape(e: KeyboardEvent): void {
@@ -199,7 +200,7 @@ export class KeyboardNavigationService
             return;
         }
         const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Element)) {
+        if (!isElement(target)) {
             return;
         }
         // Only when focus is inside one of *this* dock's floating groups
@@ -234,7 +235,7 @@ export class KeyboardNavigationService
      */
     private _trapFloatTab(e: KeyboardEvent): void {
         const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Element)) {
+        if (!isElement(target)) {
             return;
         }
         const float = target.closest('[role="dialog"]');
@@ -252,8 +253,7 @@ export class KeyboardNavigationService
             return;
         }
         const active = getActiveElement(float);
-        const index =
-            active instanceof HTMLElement ? tabbables.indexOf(active) : -1;
+        const index = isElement(active) ? tabbables.indexOf(active) : -1;
         const n = tabbables.length;
         let next: number;
         if (index === -1) {
@@ -310,7 +310,7 @@ export class KeyboardNavigationService
         }
         // Only act on events originating inside *this* dockview (any window).
         const target = eventOrigin(e, this.host.rootElement);
-        if (!(target instanceof Node) || !this.host.ownsElement(target)) {
+        if (!isElement(target) || !this.host.ownsElement(target)) {
             return;
         }
         const keymap = this._keymap;

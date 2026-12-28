@@ -1,4 +1,4 @@
-import { findRelativeZIndexParent } from '../dom';
+import { findRelativeZIndexParent, isElement } from '../dom';
 import { CompositeDisposable } from '../lifecycle';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
@@ -31,7 +31,7 @@ function popoverZIndexFor(
     if (group.api?.isPeeking?.()) {
         return 'calc(var(--dv-overlay-z-index, 999) + 100)';
     }
-    if (!(target instanceof HTMLElement)) {
+    if (!isElement(target)) {
         return undefined;
     }
     // Floating overlays live in the shell as siblings of the popover anchor

@@ -51,13 +51,13 @@ export interface TabDropIndexEvent {
 }
 
 export interface TabDragEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     readonly nativeEvent: DragEvent | PointerEvent;
     readonly panel: IDockviewPanel;
 }
 
 export interface GroupDragEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     readonly nativeEvent: DragEvent | PointerEvent;
     readonly group: DockviewGroupPanel;
 }
