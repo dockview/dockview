@@ -1047,6 +1047,11 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         font-family: inherit;
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
         background-color: #{dv.ref('group-view-background-color')};
+
+        &::placeholder {
+            color: #{dv.ref('inactivegroup-visiblepanel-tab-color')};
+            opacity: 1;
+        }
     }
 
     .dv-tabs-overflow-list {

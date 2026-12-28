@@ -110,6 +110,10 @@ for (const theme of THEMES) {
                 groupLines: Math.min(
                     ...colors.map((color) => ratio(color, strip))
                 ),
+                searchHint: ratio(
+                    token('inactivegroup-visiblepanel-tab-color'),
+                    canvas
+                ),
                 chipLabels: Math.min(
                     ...colors.map((color) => ratio(color, 'white'))
                 ),
@@ -126,7 +130,33 @@ for (const theme of THEMES) {
         ] as const) {
             expect(ratios[name], name).toBeGreaterThanOrEqual(3);
         }
-        expect(ratios.chipLabels, 'chipLabels').toBeGreaterThanOrEqual(4.5);
+        for (const name of ['chipLabels', 'searchHint'] as const) {
+            expect(ratios[name], name).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    test(`${theme}: the overflow search hint uses the color measured above`, async ({
+        page,
+    }) => {
+        await page.goto(
+            `/e2e/fixtures/a11y.html?theme=${theme}&overflow=advanced`
+        );
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.getByRole('button', { name: 'more tabs' }).click();
+        const colors = await page
+            .locator('.dv-tabs-overflow-search')
+            .evaluate((search) => {
+                const probe = search.parentElement!.appendChild(
+                    document.createElement('i')
+                );
+                probe.style.color =
+                    'var(--dv-inactivegroup-visiblepanel-tab-color)';
+                const hint = getComputedStyle(search, '::placeholder').color;
+                const measured = getComputedStyle(probe).color;
+                probe.remove();
+                return { hint, measured };
+            });
+        expect(colors.hint).toBe(colors.measured);
     });
 }
 
