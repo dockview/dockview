@@ -83,8 +83,15 @@ Check the change against each of these it can reach, and list what you
 checked:
 
 - **Where the group is:** grid, floating, popout, edge (collapsed, peeking,
-  pinned), maximised. `instanceof` fails for a popout's nodes. A peeking edge
-  group shows its active panel while `group.api.isVisible` is false.
+  pinned), maximised. `instanceof` fails for a popout's document and events
+  and for elements a framework creates there: check `nodeType` or
+  `event.type`. A peeking edge group shows its active panel while
+  `group.api.isVisible` is false.
+- **How its header is laid out:** top, bottom, left and right; one strip,
+  wrapped tabs and a separate pinned row; a spaced theme as well as the
+  default. Tabs in a collapsed tab group or the separate pinned row are in the
+  tab list but not shown, so code that counts, measures or focuses tabs leaves
+  them out.
 - **What is happening to it:** add, move between groups and places, remove,
   dispose, and failure part way (a renderer or `init` that throws). Panel
   location events are deferred until an enclosing operation ends, which for a
@@ -92,6 +99,12 @@ checked:
 - **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
   `reuseExistingPanels`, which undo and redo use and which stages reused
   panels in temporary groups.
+- **What reports it:** a change to anything `toJSON` returns fires
+  `onDidLayoutChange`. If it doesn't, an app that saves on the event loses the
+  change, and undoing a later step reverts it. `geometry` and `structure` make
+  an undo step; the other reasons don't.
+- **When it can't be done:** a move or resize that isn't possible throws
+  before it changes anything, with an error that says why.
 
 Check these together, not only one at a time: the change in each state its
 code can be in (maximised, peeking, popped out) through each operation that
@@ -99,6 +112,23 @@ can reach it (undo and redo, `fromJSON`, moving a group). Most bugs that
 survive review here sit where two of these meet. Where a feature has many
 such combinations, ask for one table-driven test that checks the same
 invariants in every cell rather than one test per case.
+
+These tables exist. A change that adds to one of their axes (a place for a
+group, a kind of move, an action, a header arrangement, a renderer) adds it to
+the table, and a bug in a combination they leave out adds the row that would
+have caught it:
+
+- `moveMatrix.spec.ts`: each kind of move, from and to every place and side.
+- `layoutChangeMatrix.spec.ts` and `layoutRoundTripMatrix.spec.ts`: each layout
+  change in every place fires the event, is restored, and is undone alone.
+- `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
+- `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+- `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
+  `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
+
+Mark a cell that fails for a known bug with `test.failing`, so that the fix has
+to take the mark off. jsdom has no layout, no `ResizeObserver` and one window: a
+rule about sizes, focus or popouts needs its cells in e2e.
 
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
