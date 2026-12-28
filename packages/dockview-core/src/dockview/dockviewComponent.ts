@@ -2045,6 +2045,9 @@ export class DockviewComponent
             this._onWillShowOverlay,
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
+            this.onDidPanelPinnedChange(() =>
+                this.fireLayoutChange('panelPinned')
+            ),
             this._onDidAddPanel,
             this._onDidRemovePanel,
             this._onDidLayoutFromJSON,
@@ -7913,6 +7916,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidPanelParametersChange(() => {
                     this._bufferOnDidLayoutChange.fire('panelParameters');
+                }),
+                view.model.onDidPanelRendererChange(() => {
+                    this._bufferOnDidLayoutChange.fire('panelRenderer');
+                }),
+                view.model.onDidSettingsChange(() => {
+                    this._bufferOnDidLayoutChange.fire('groupSettings');
                 })
             );
 

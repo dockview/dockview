@@ -66,6 +66,7 @@ describe('dockviewGroupPanel', () => {
                     onDidTitleChange: jest.fn(),
                     onDidParametersChange: jest.fn(),
                     onDidChangePinned: jest.fn(),
+                    onDidRendererChange: jest.fn(),
                 },
                 layout: jest.fn(),
                 runEvents: jest.fn(),

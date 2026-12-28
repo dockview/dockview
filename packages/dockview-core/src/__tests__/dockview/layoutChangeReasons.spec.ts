@@ -1,5 +1,6 @@
 import { DockviewApi } from '../../api/component.api';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { DockviewPanel } from '../../dockview/dockviewPanel';
 import { IContentRenderer } from '../../dockview/types';
 import { LayoutChangeEvent, LayoutChangeReason } from '../../types';
 
@@ -53,6 +54,23 @@ describe('onDidLayoutChange reasons', () => {
         expect(pings[0]).toContain('structure');
         expect(pings[0]).toContain('activePanel');
         expect(pings[0]).not.toContain('geometry');
+    });
+
+    test.each<[LayoutChangeReason, (p1: DockviewPanel) => void]>([
+        ['panelRenderer', (p1) => p1.api.setRenderer('always')],
+        ['groupSettings', (p1) => (p1.group.locked = true)],
+        ['groupSettings', (p1) => (p1.group.header.hidden = true)],
+        ['groupSettings', (p1) => p1.group.api.setHeaderPosition('left')],
+    ])('pings with exactly %s, once', async (reason, change) => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        await flush();
+        pings.length = 0;
+
+        change(p1 as DockviewPanel);
+        await flush();
+        change(p1 as DockviewPanel);
+        await flush();
+        expect(pings).toEqual([[reason]]);
     });
 
     test('activating another panel pings with exactly activePanel', async () => {
