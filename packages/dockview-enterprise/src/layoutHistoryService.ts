@@ -303,6 +303,20 @@ export class LayoutHistoryService
         );
     }
 
+    absorbResize(): void {
+        const opts = this._opts;
+        if (
+            this._applying ||
+            !opts.enabled ||
+            !opts.recordResize ||
+            opts.undoableProgrammaticMutations
+        ) {
+            return;
+        }
+        this._finalizeResize();
+        this._mutationSettlePending = true;
+    }
+
     /** Close an open resize run, pushing one entry for the whole drag. */
     private _finalizeResize(): void {
         this._clearResizeTimer();
@@ -388,7 +402,17 @@ export class LayoutHistoryService
             // asynchronously and re-fire the mutation boundary on the root once
             // their window loads. Hold the guard until that settles, or the
             // re-open records a spurious entry.
-            this._host.popoutRestorationPromise.then(release, release);
+            const settle = (): void => {
+                release();
+                if (!this._applying && !this.isDisposed) {
+                    // its trailing ping came while the guard was held
+                    this._mutationSettlePending = false;
+                    this._baseline = this._opts.enabled
+                        ? this._snapshot()
+                        : undefined;
+                }
+            };
+            this._host.popoutRestorationPromise.then(settle, settle);
         } else {
             // Common case: nothing async, release now so a user mutation made
             // right after undo/redo is still recorded.

@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/dom';
 import { DockviewApi } from '../../api/component.api';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { DockviewPanel } from '../../dockview/dockviewPanel';
@@ -71,6 +72,46 @@ describe('onDidLayoutChange reasons', () => {
         change(p1 as DockviewPanel);
         await flush();
         expect(pings).toEqual([[reason]]);
+    });
+
+    test.each([
+        'left',
+        'right',
+        'top',
+        'bottom',
+    ] as const)('dragging the sash of a %s edge group pings with geometry', async (position) => {
+        document.body.append(container);
+        const group = dockview.api.addEdgeGroup(position, { id: 'edge' });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge' },
+        });
+        group.expand();
+        await flush();
+        pings.length = 0;
+
+        for (const sash of document.querySelectorAll('.dv-sash')) {
+            fireEvent.pointerDown(sash, { clientX: 300, clientY: 300 });
+            fireEvent.pointerMove(document, { clientX: 330, clientY: 330 });
+            fireEvent.pointerUp(document);
+        }
+        await flush();
+        container.remove();
+        expect(pings).toEqual([['geometry']]);
+    });
+
+    test('an edge group set to the size or visibility it has does not ping', async () => {
+        const group = dockview.api.addEdgeGroup('left', { id: 'edge' });
+        group.setSize({ width: 250 });
+        await flush();
+        pings.length = 0;
+
+        group.setSize({ width: 250 });
+        dockview.api.setEdgeGroupVisible('left', true);
+        dockview.api.setEdgeGroupVisible('top', true);
+        await flush();
+        expect(pings).toEqual([]);
     });
 
     test('activating another panel pings with exactly activePanel', async () => {

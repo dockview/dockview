@@ -3492,7 +3492,12 @@ export class DockviewComponent
             this.gridview.sashSettings
         );
         // sizes inside a floating or popout window are serialized too
-        gridview.onDidChange(() => this.fireLayoutChange('geometry'));
+        gridview.onDidChange((event) => {
+            if (!event?.isSashEnd) {
+                this._layoutHistoryService?.absorbResize();
+            }
+            this.fireLayoutChange('geometry');
+        });
         return gridview;
     }
 
@@ -3957,8 +3962,12 @@ export class DockviewComponent
                     // cross axis, which the shell splitview does not own
                     return;
                 }
+                const previous = this.getEdgeGroupExpandedSize(position);
                 this._shellManager?.resizeEdgeGroup(position, size);
-                this.fireLayoutChange('geometry');
+                if (this.getEdgeGroupExpandedSize(position) !== previous) {
+                    this._layoutHistoryService?.absorbResize();
+                    this.fireLayoutChange('geometry');
+                }
             });
 
             // When the group becomes empty: an auto-reveal edge tears down to
@@ -4168,11 +4177,11 @@ export class DockviewComponent
         }
         const didChange = this.isEdgeGroupVisible(position) !== visible;
         this._shellManager!.setEdgeGroupVisible(position, visible);
-        if (didChange) {
-            this.fireLayoutChange('edgeGroupSettings');
-        }
         const group = this._edgeGroupService?.get(position);
         if (group) {
+            if (didChange) {
+                this.fireLayoutChange('edgeGroupSettings');
+            }
             this.syncEdgeGroupVisibility(group);
             // a collapsed group is already hidden, so only a peeking panel
             // changes here and the group fires nothing

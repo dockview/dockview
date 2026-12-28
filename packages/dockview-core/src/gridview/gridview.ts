@@ -13,7 +13,7 @@ import {
 } from '../splitview/splitview';
 import { tail } from '../array';
 import { LeafNode } from './leafNode';
-import { type AdoptedChild, BranchNode } from './branchNode';
+import { type AdoptedChild, BranchNode, GridChangeEvent } from './branchNode';
 import { Node } from './types';
 import { Emitter, Event } from '../events';
 import { IDisposable, MutableDisposable } from '../lifecycle';
@@ -429,12 +429,8 @@ export class Gridview implements IDisposable {
         | undefined = undefined;
     private readonly disposable: MutableDisposable = new MutableDisposable();
 
-    private readonly _onDidChange = new Emitter<{
-        size?: number;
-        orthogonalSize?: number;
-    }>();
-    readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }> =
-        this._onDidChange.event;
+    private readonly _onDidChange = new Emitter<GridChangeEvent>();
+    readonly onDidChange: Event<GridChangeEvent> = this._onDidChange.event;
 
     private readonly _onDidViewVisibilityChange = new Emitter<void>();
     readonly onDidViewVisibilityChange = this._onDidViewVisibilityChange.event;
