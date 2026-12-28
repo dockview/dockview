@@ -1020,6 +1020,15 @@ export function focusElement(element: HTMLElement): void {
     element.focus({ preventScroll: true });
 }
 
+/** Whether `element` is in the page but not shown. A browser takes focus off
+ *  such an element only at its next frame. */
+export function isHidden(element: Element): boolean {
+    return (
+        element.isConnected &&
+        element.checkVisibility?.({ visibilityProperty: true }) === false
+    );
+}
+
 /** Where to append a floating element (e.g. a drag ghost) for `node`: its
  *  shadow root when it lives in one, so styles scoped there still apply,
  *  otherwise the body of its own document (which may be a popout's). */
