@@ -1872,6 +1872,13 @@ export class DockviewComponent
         );
     }
 
+    /** How many popout windows of a loaded layout are opening. */
+    private _restoringPopouts = 0;
+
+    get isRestoringPopouts(): boolean {
+        return this._restoringPopouts > 0;
+    }
+
     /** Ping `onDidLayoutChange` (coalesced) with why the layout changed. */
     fireLayoutChange(reason: LayoutChangeReason): void {
         this._bufferOnDidLayoutChange.fire(reason);
@@ -5470,6 +5477,9 @@ export class DockviewComponent
             return [];
         }
 
+        // the windows open later, but as part of what loads the layout
+        const origin = this._origin;
+
         // Queue popup group creation with delays to avoid browser blocking
         return serialized.flatMap((serializedPopoutGroup, index) => {
             const { data, grid, position, gridReferenceGroup, url } =
@@ -5500,20 +5510,28 @@ export class DockviewComponent
 
             return popoutService.scheduleRestoration(
                 index * DESERIALIZATION_POPOUT_DELAY_MS,
-                () =>
-                    this.addPopoutGroup(group, {
-                        position: position ?? undefined,
-                        overridePopoutGroup: gridReferenceGroup
-                            ? group
-                            : undefined,
-                        overridePopoutGridview,
-                        referenceGroup: gridReferenceGroup
-                            ? this.getPanel(gridReferenceGroup)
-                            : undefined,
-                        popoutUrl: url,
-                        skipActiveGroup: true,
-                        behindMaximizedGroup: true,
-                    }),
+                async () => {
+                    this._restoringPopouts++;
+                    try {
+                        await this.withOrigin(origin, () =>
+                            this.addPopoutGroup(group, {
+                                position: position ?? undefined,
+                                overridePopoutGroup: gridReferenceGroup
+                                    ? group
+                                    : undefined,
+                                overridePopoutGridview,
+                                referenceGroup: gridReferenceGroup
+                                    ? this.getPanel(gridReferenceGroup)
+                                    : undefined,
+                                popoutUrl: url,
+                                skipActiveGroup: true,
+                                behindMaximizedGroup: true,
+                            })
+                        );
+                    } finally {
+                        this._restoringPopouts--;
+                    }
+                },
                 () => {
                     // The group was registered in _groups synchronously but the
                     // timer that would parent it into the popout window never
@@ -5567,6 +5585,10 @@ export class DockviewComponent
         }
 
         for (const group of groups) {
+            if (this._groups.get(group.id)?.value !== group) {
+                // gone with the popout that it held the place of
+                continue;
+            }
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself
                 for (const panel of activeLast(group.panels)) {
@@ -6732,6 +6754,8 @@ export class DockviewComponent
                 this.releaseDisposedActiveGroup();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
+                // here rather than in each operation, so none goes unreported
+                this.fireLayoutChange('structure');
             }
         };
     }

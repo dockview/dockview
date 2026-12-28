@@ -10,6 +10,7 @@ const NOT_STEPS = [
     'switching tabs',
     'changing a title',
     'changing parameters',
+    'updating a panel',
     'changing the renderer',
     'making a panel lazy',
     'moving the header',
@@ -20,6 +21,12 @@ const NOT_STEPS = [
     'hiding an edge',
     'collapsing a group',
 ];
+
+/** Creating the tab group is a step, and so is adding the tab to it. */
+const TWO_STEPS = ['grouping tabs'];
+
+/** These start the undo history again. */
+const RESETS = ['loading a layout', 'clearing'];
 
 const CELLS = layoutCells({ isEnterprise: true });
 
@@ -71,7 +78,7 @@ describe('layout changes there and back', () => {
         dockview.onDidLayoutChange(() => {
             saved = read(dockview);
         });
-        ACTIONS[action]();
+        await ACTIONS[action]();
         await settle();
         expect(read(dockview)).not.toEqual(before);
         expect(saved).toEqual(read(dockview));
@@ -80,7 +87,7 @@ describe('layout changes there and back', () => {
     test.each(CELLS)('%s: %s is restored', async (location, action) => {
         const { dockview, ACTIONS, setup, settle } = make();
         await setup(location, action);
-        ACTIONS[action]();
+        await ACTIONS[action]();
         await settle();
         const saved = read(dockview);
 
@@ -92,27 +99,44 @@ describe('layout changes there and back', () => {
     });
 
     test.each(
-        CELLS.filter(([, action]) => !NOT_STEPS.includes(action))
+        CELLS.filter(
+            ([, action]) => ![...NOT_STEPS, ...RESETS].includes(action)
+        )
     )('%s: %s is undone and redone', async (location, action) => {
         const { dockview, ACTIONS, setup, settle } = make();
         await setup(location, action);
         dockview.clearHistory();
         const before = read(dockview);
-        ACTIONS[action]();
+        await ACTIONS[action]();
         await settle();
         const after = read(dockview);
 
-        expect(dockview.canUndo).toBe(true);
-        while (dockview.canUndo) {
+        const steps = TWO_STEPS.includes(action) ? 2 : 1;
+        for (let step = 0; step < steps; step++) {
+            expect(dockview.canUndo).toBe(true);
             dockview.undo();
             await settle();
         }
+        expect(dockview.canUndo).toBe(false);
         expect(read(dockview)).toEqual(before);
-        while (dockview.canRedo) {
+        for (let step = 0; step < steps; step++) {
+            expect(dockview.canRedo).toBe(true);
             dockview.redo();
             await settle();
         }
+        expect(dockview.canRedo).toBe(false);
         expect(read(dockview)).toEqual(after);
+    });
+
+    test.each(
+        CELLS.filter(([, action]) => RESETS.includes(action))
+    )('%s: %s starts the undo history again', async (location, action) => {
+        const { dockview, ACTIONS, setup, settle } = make();
+        await setup(location, action);
+        expect(dockview.canUndo).toBe(true);
+        await ACTIONS[action]();
+        await settle();
+        expect(dockview.canUndo).toBe(false);
     });
 
     test.each(
@@ -121,7 +145,7 @@ describe('layout changes there and back', () => {
         const { dockview, ACTIONS, setup, settle } = make();
         await setup(location, action);
         dockview.clearHistory();
-        ACTIONS[action]();
+        await ACTIONS[action]();
         await settle();
         expect(dockview.canUndo).toBe(false);
         const before = read(dockview);

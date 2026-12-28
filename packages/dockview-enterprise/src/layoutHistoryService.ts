@@ -120,6 +120,9 @@ export class LayoutHistoryService
     /** Set when a boundary mutation just ran, so its trailing layout ping is
      *  treated as a settle, not the start of a resize. */
     private _mutationSettlePending = false;
+    /** A mutation is running. One that waits for a popout window to open can be
+     *  heard changing the layout before it is done. */
+    private _isMutating = false;
 
     private readonly _onDidChangeHistory =
         new Emitter<LayoutHistoryChangeEvent>();
@@ -172,7 +175,7 @@ export class LayoutHistoryService
         if (!opts.enabled || this._applying) {
             return false;
         }
-        if (!DISCRETE.has(e.kind)) {
+        if (!DISCRETE.has(e.kind) || this._host.isRestoringPopouts) {
             return false;
         }
         // A programmatic (`api.*`) mutation is the app's own state management;
@@ -181,6 +184,7 @@ export class LayoutHistoryService
     }
 
     private _onWill(e: DockviewLayoutMutationEvent): void {
+        this._isMutating = true;
         if (this._applying) {
             return;
         }
@@ -204,6 +208,7 @@ export class LayoutHistoryService
     }
 
     private _onDid(e: DockviewLayoutMutationEvent): void {
+        this._isMutating = false;
         if (this._applying) {
             return;
         }
@@ -259,7 +264,7 @@ export class LayoutHistoryService
     // --- resize coalescing ---
 
     private _onLayoutChange(e: LayoutChangeEvent): void {
-        if (this._applying) {
+        if (this._applying || this._isMutating) {
             return;
         }
         const opts = this._opts;
