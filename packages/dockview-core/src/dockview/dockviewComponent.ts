@@ -5957,40 +5957,38 @@ export class DockviewComponent
 
         let panel: DockviewPanel;
 
-        if (referenceGroup) {
+        if (options.floating) {
+            const group = this.createGroup();
+            this._onDidAddGroup.fire(group);
+
+            this.addFloatingGroup(group, {
+                ...(typeof options.floating === 'object'
+                    ? options.floating
+                    : {}),
+                inDragMode: false,
+                skipRemoveGroup: true,
+                skipActiveGroup: true,
+            });
+
+            panel = this.createPanel(options, group);
+            group.model.openPanel(panel, {
+                skipSetActive: shouldSkipSetActive(group),
+                skipSetGroupActive: options.inactive,
+                at,
+            });
+
+            if (!options.inactive) {
+                this.doSetGroupAndPanelActive(group);
+            }
+        } else if (referenceGroup) {
             const target = toTarget(
                 <Direction>options.position?.direction || 'within'
             );
             const isWithinGroup =
-                !options.floating &&
-                (referenceGroup.api.location.type === 'edge' ||
-                    target === 'center');
+                referenceGroup.api.location.type === 'edge' ||
+                target === 'center';
 
-            if (options.floating) {
-                const group = this.createGroup();
-                this._onDidAddGroup.fire(group);
-
-                const floatingGroupOptions =
-                    typeof options.floating === 'object' &&
-                    options.floating !== null
-                        ? options.floating
-                        : {};
-
-                this.addFloatingGroup(group, {
-                    ...floatingGroupOptions,
-                    inDragMode: false,
-                    skipRemoveGroup: true,
-                    skipActiveGroup: true,
-                });
-
-                panel = this.createPanel(options, group);
-
-                group.model.openPanel(panel, {
-                    skipSetActive: shouldSkipSetActive(group),
-                    skipSetGroupActive: options.inactive,
-                    at,
-                });
-            } else if (isWithinGroup) {
+            if (isWithinGroup) {
                 panel = this.createPanel(options, referenceGroup);
                 referenceGroup.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(referenceGroup),
@@ -6042,29 +6040,6 @@ export class DockviewComponent
                     this.doSetGroupAndPanelActive(group);
                 }
             }
-        } else if (options.floating) {
-            const group = this.createGroup();
-            this._onDidAddGroup.fire(group);
-
-            const coordinates =
-                typeof options.floating === 'object' &&
-                options.floating !== null
-                    ? options.floating
-                    : {};
-
-            this.addFloatingGroup(group, {
-                ...coordinates,
-                inDragMode: false,
-                skipRemoveGroup: true,
-                skipActiveGroup: true,
-            });
-
-            panel = this.createPanel(options, group);
-            group.model.openPanel(panel, {
-                skipSetActive: shouldSkipSetActive(group),
-                skipSetGroupActive: options.inactive,
-                at,
-            });
         } else {
             const group = this.createGroupAtLocation(
                 [0],
