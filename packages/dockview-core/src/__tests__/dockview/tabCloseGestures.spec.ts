@@ -191,6 +191,22 @@ describe('tabCloseGestures', () => {
             expect(document.activeElement).toBe(tab);
         });
 
+        test('the strip keeps a Tab stop when the tab that holds it goes', () => {
+            const dockview = createDockview();
+            const active = dockview.activePanel!;
+            const tab = tabOf(dockview, active.id);
+            tab.focus();
+            fireEvent.keyDown(tab, { key: 'ArrowLeft' });
+            const other = dockview.panels.find(
+                ({ id }) => tabOf(dockview, id).tabIndex === 0
+            )!;
+            expect(other).not.toBe(active);
+
+            other.api.close();
+            expect(dockview.activePanel).toBe(active);
+            expect(tab.tabIndex).toBe(0);
+        });
+
         test('locked root stops keyboard close', () => {
             const dockview = createDockview({ locked: true });
             fireEvent.keyDown(tabOf(dockview, 'p2'), { key: 'Delete' });

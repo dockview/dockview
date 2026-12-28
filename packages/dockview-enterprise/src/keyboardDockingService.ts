@@ -219,7 +219,9 @@ export class KeyboardDockingService
     /** The groups a panel can be moved to: a hidden one can't show the
      *  preview. */
     private _targets(): DockviewGroupPanel[] {
-        return this.host.groups.filter((group) => group.api.isVisible);
+        return this.host.groups.filter((group) =>
+            this.host.isGroupShown(group)
+        );
     }
 
     private _enterMoveMode(e: KeyboardEvent): void {
