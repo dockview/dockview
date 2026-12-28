@@ -127,16 +127,8 @@ export class FocusRestoreService
     }
 
     private _restore({ element, inner, root, wasOnTab }: FocusBefore): void {
-        // The change can itself have moved focus, to an element now hidden too.
-        const isStranded = (place: FocusRoot) => {
-            const active = place.activeElement;
-            return (
-                isFocusLost(place) ||
-                (active !== null &&
-                    (active === element || this.host.ownsElement(active)) &&
-                    isHidden(active))
-            );
-        };
+        const isStranded = (place: FocusRoot) =>
+            this._isStranded(place, element);
         if (!isStranded(root)) {
             return;
         }
@@ -152,20 +144,41 @@ export class FocusRestoreService
             if (!isStranded(place)) {
                 return;
             }
-            if (!wasOnTab) {
-                group.model.focusContent({ preventScroll: true });
+            this._focusGroup(group, wasOnTab, () => isStranded(place));
+            if (!isStranded(place)) {
+                if (group !== this.host.activeGroup) {
+                    this.host.doSetGroupActive(group);
+                }
+                return;
             }
-            // The content of a collapsed edge group can't take focus.
-            if (wasOnTab || isStranded(place)) {
-                group.model.focusActiveTab();
-            }
-            if (isStranded(place)) {
-                continue;
-            }
-            if (group !== this.host.activeGroup) {
-                this.host.doSetGroupActive(group);
-            }
-            return;
+        }
+    }
+
+    /** Whether nothing shown has focus. The change can itself have moved focus,
+     *  to an element of the dock that is now hidden too. */
+    private _isStranded(place: FocusRoot, before: Element): boolean {
+        if (isFocusLost(place)) {
+            return true;
+        }
+        const active = place.activeElement;
+        return (
+            active !== null &&
+            (active === before || this.host.ownsElement(active)) &&
+            isHidden(active)
+        );
+    }
+
+    private _focusGroup(
+        group: DockviewGroupPanel,
+        isOnTab: boolean,
+        isStranded: () => boolean
+    ): void {
+        if (!isOnTab) {
+            group.model.focusContent({ preventScroll: true });
+        }
+        // The content of a collapsed edge group can't take focus.
+        if (isOnTab || isStranded()) {
+            group.model.focusActiveTab();
         }
     }
 
