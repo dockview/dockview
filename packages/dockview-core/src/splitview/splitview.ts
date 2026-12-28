@@ -1895,6 +1895,32 @@ export class Splitview {
         }
     }
 
+    /**
+     * Lays the views out again if one is outside its limits, or could take
+     * space that is left over, as the limits of a view that holds others
+     * change with those it holds.
+     */
+    settle(): void {
+        if (this.layoutSize <= 0) {
+            return;
+        }
+        for (const item of this.viewItems) {
+            if (
+                item.visible &&
+                (item.size < item.minimumSize || item.size > item.maximumSize)
+            ) {
+                this.onDidChange(item, undefined);
+            }
+        }
+        const used = this.viewItems.reduce((sum, { size }) => sum + size, 0);
+        if (
+            this.layoutSize - used > 1e-6 &&
+            this.viewItems.some((i) => i.visible && i.size < i.maximumSize)
+        ) {
+            this.relayout();
+        }
+    }
+
     private relayout(
         lowPriorityIndexes?: number[],
         highPriorityIndexes?: number[]

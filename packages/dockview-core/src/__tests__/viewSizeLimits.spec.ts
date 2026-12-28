@@ -125,3 +125,53 @@ describe.each(Object.keys(VIEWS))('size limits in a %s', (view) => {
         expect(JSON.stringify(api.toJSON())).toBe(before);
     });
 });
+
+describe.each([
+    ['HORIZONTAL', 'width', 'maximumWidth', ['above', 'below'], 'right'],
+    ['VERTICAL', 'height', 'maximumHeight', ['left', 'right'], 'below'],
+])('the only panel of a %s gridview, at its maximum %s', (orientation, dimension, maximum, across, along) => {
+    function capped(): Api {
+        const api = VIEWS.gridview();
+        api.updateOptions({ orientation });
+        api.layout(1000, 1000);
+        add(api, 'a', { [maximum as string]: 200 });
+        expect(api.getPanel('a')[dimension as string]).toBe(200);
+        return api;
+    }
+
+    test('keeps to it when split', () => {
+        for (const direction of across) {
+            const api = capped();
+            add(api, 'b', { position: { referencePanel: 'a', direction } });
+            expect(api.getPanel('a')[dimension as string]).toBe(200);
+        }
+    });
+
+    test.each(['removed', 'hidden'])('gives the space back when %s', (how) => {
+        const api = capped();
+        for (const id of ['b', 'c']) {
+            add(api, id, {
+                position: { referencePanel: 'a', direction: across[0] },
+            });
+        }
+        if (how === 'removed') {
+            api.removePanel(api.getPanel('a'));
+        } else {
+            api.getPanel('a').api.setVisible(false);
+        }
+        expect(api.getPanel('b')[dimension as string]).toBe(1000);
+    });
+
+    test('leaves the rest to a panel that can take it', () => {
+        const api = capped();
+        add(api, 'b', {
+            position: { referencePanel: 'a', direction: across[0] },
+        });
+        add(api, 'c', {
+            position: { referencePanel: 'a', direction: along },
+        });
+        expect(
+            ['a', 'b', 'c'].map((id) => api.getPanel(id)[dimension as string])
+        ).toEqual([200, 1000, 800]);
+    });
+});

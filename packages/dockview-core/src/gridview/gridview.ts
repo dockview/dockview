@@ -1115,6 +1115,7 @@ export class Gridview implements IDisposable {
         this._onDidViewVisibilityChange.fire();
 
         parent.setChildVisible(index, visible);
+        this.root.settle();
     }
 
     public moveView(parentLocation: number[], from: number, to: number): void {
@@ -1234,11 +1235,9 @@ export class Gridview implements IDisposable {
             } else {
                 newParent.addChild(node, size, index);
             }
-            // The branch held no view when it replaced the leaf, so the
-            // grandparent has not yet asked its parent for the room the new
-            // views need.
-            grandParent.relayoutIfOverConstrained();
         }
+
+        this.root.settle();
     }
 
     /**
@@ -1273,6 +1272,12 @@ export class Gridview implements IDisposable {
             this.exitMaximizedView();
         }
 
+        const view = this.doRemoveView(location, sizing);
+        this.root.settle();
+        return view;
+    }
+
+    private doRemoveView(location: number[], sizing?: Sizing): IGridView {
         const [rest, index] = tail(location);
         const [pathToParent, parent] = this.getNode(rest);
 
