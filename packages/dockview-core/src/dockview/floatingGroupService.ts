@@ -12,6 +12,7 @@ import {
     ISerializedLeafNode,
     isGridBranchNode,
 } from '../gridview/gridview';
+import { Orientation } from '../splitview/splitview';
 import { Overlay } from '../overlay/overlay';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../constants';
 import { DockviewFloatingGroupPanel } from './dockviewFloatingGroupPanel';
@@ -128,17 +129,22 @@ export class FloatingGroupService implements IFloatingGroupService {
                     // On an axis the anchor shares with other groups the
                     // gridview has already resized it, within the window. On
                     // one it fills alone, the window is resized instead.
-                    const width =
-                        anchor.width < gridview.width
-                            ? undefined
-                            : event?.width;
+                    const width = gridview.isViewAlone(
+                        anchor.element,
+                        Orientation.HORIZONTAL
+                    )
+                        ? event?.width
+                        : undefined;
                     // `event.height` is the anchor's requested *content*
                     // height. When a dedicated title bar is present the
                     // overlay's outer box is taller by the header, so add it
                     // back to preserve the requested content size.
                     const height =
                         typeof event?.height !== 'number' ||
-                        anchor.height < gridview.height
+                        !gridview.isViewAlone(
+                            anchor.element,
+                            Orientation.VERTICAL
+                        )
                             ? undefined
                             : event.height + overlay.headerHeight;
                     overlay.setBounds({ height, width });

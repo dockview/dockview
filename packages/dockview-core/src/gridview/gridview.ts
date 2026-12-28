@@ -542,6 +542,17 @@ export class Gridview implements IDisposable {
         return this._maximizedNode?.leaf.view;
     }
 
+    /** Whether no other shown view shares the grid with it along `orientation`. */
+    isViewAlone(element: HTMLElement, orientation: Orientation): boolean {
+        const [path] = this.getNode(getGridLocation(element));
+        return path.every(
+            (branch) =>
+                branch.orientation !== orientation ||
+                branch.children.filter((_, i) => branch.isChildVisible(i))
+                    .length < 2
+        );
+    }
+
     hasMaximizedView(): boolean {
         return this._maximizedNode !== undefined;
     }
