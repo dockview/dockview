@@ -125,6 +125,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   Testing Library for React component testing
 -   Coverage reporting with SonarCloud integration
 -   Each Jest package has its own jest.config.ts extending root configuration
+-   Browser tests (`e2e/`) wait for the layout to settle before they scroll,
+    measure or drag: poll for the expected state instead of sleeping for a
+    fixed time
 
 ### Code Quality
 
