@@ -14,8 +14,12 @@ import { test, expect, Page, BrowserContext } from '@playwright/test';
  * cover what happens to the layout afterwards.
  */
 test.describe('cross-window popout lifecycle', () => {
-    const twoPanelPopout = async (page: Page, context: BrowserContext) => {
-        await page.goto('/e2e/fixtures/index.html');
+    const twoPanelPopout = async (
+        page: Page,
+        context: BrowserContext,
+        query = ''
+    ) => {
+        await page.goto('/e2e/fixtures/index.html' + query);
         await page.waitForFunction(() => (window as any).__ready === true);
         await page.evaluate(() => {
             (window as any).__dv.addPanel('alpha');
@@ -185,4 +189,44 @@ test.describe('cross-window popout lifecycle', () => {
         // to leave the onlyWhenVisible content detached, so nothing rendered.
         await expect(restored.locator('.dv-test-panel')).toContainText('beta');
     });
+
+    for (const end of ['pointerup', 'pointercancel']) {
+        test(`a quick tab drag in a popout ended by ${end} leaves the tab in view`, async ({
+            page,
+            context,
+        }) => {
+            const win = await twoPanelPopout(page, context, '?smooth=1');
+            const tab = win.locator('.dv-tab').first();
+            const width = (await tab.boundingBox())!.width;
+
+            // the whole gesture inside one frame
+            await tab.evaluate(async (element, end) => {
+                const { x, y } = element.getBoundingClientRect();
+                const fire = (type: string, dx: number) =>
+                    element.dispatchEvent(
+                        new PointerEvent(type, {
+                            bubbles: true,
+                            cancelable: true,
+                            clientX: x + 5 + dx,
+                            clientY: y + 5,
+                            pointerId: 1,
+                            pointerType: 'mouse',
+                            isPrimary: true,
+                            buttons: type === 'pointermove' ? 1 : 0,
+                        })
+                    );
+                fire('pointerdown', 0);
+                fire('pointermove', 15);
+                fire(end, 15);
+                for (let i = 0; i < 3; i++) {
+                    await new Promise((r) => requestAnimationFrame(r));
+                }
+            }, end);
+
+            await expect(tab).not.toHaveClass(/dv-tab--dragging/);
+            await expect
+                .poll(async () => (await tab.boundingBox())!.width)
+                .toBeCloseTo(width, 0);
+        });
+    }
 });

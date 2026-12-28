@@ -211,7 +211,8 @@ export class Tab extends CompositeDisposable {
                 // gets no `dragend` to strip the class again.
                 if (
                     !event.defaultPrevented &&
-                    !(event instanceof PointerEvent) &&
+                    // not `instanceof`: a popout's events are of its own window
+                    event.type === 'dragstart' &&
                     themeSettingsOf(this.accessor.options.theme)
                         .tabAnimation === 'smooth'
                 ) {
