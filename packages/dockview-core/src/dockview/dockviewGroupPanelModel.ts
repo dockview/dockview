@@ -914,7 +914,7 @@ export class DockviewGroupPanelModel
                     if (isCollapsed) {
                         this._handleGroupCollapse(tabGroup);
                     } else {
-                        this._handleGroupExpand(tabGroup);
+                        this.showPanelIfNone();
                     }
                     this._onDidTabGroupCollapsedChange.fire({
                         tabGroup,
@@ -1116,6 +1116,7 @@ export class DockviewGroupPanelModel
         } else {
             apply();
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1149,6 +1150,7 @@ export class DockviewGroupPanelModel
             after.notifyPanelChange(panelId, 'add');
             this._onDidAddPanelToTabGroup.fire({ tabGroup: after, panelId });
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1242,6 +1244,10 @@ export class DockviewGroupPanelModel
         return this._strip.tabGroupOf(panelId);
     }
 
+    private _isInCollapsedTabGroup(panelId: string): boolean {
+        return !!this._findTabGroupForPanel(panelId)?.collapsed;
+    }
+
     private _removeTabGroupInternal(tabGroup: TabGroup): void {
         const index = this._tabGroups.indexOf(tabGroup);
         if (index !== -1) {
@@ -1258,6 +1264,9 @@ export class DockviewGroupPanelModel
                 );
             }
             this._applyStrip();
+            if (!this.isDisposed) {
+                this.showPanelIfNone();
+            }
 
             this._onDidDestroyTabGroup.fire({ tabGroup });
 
@@ -1291,6 +1300,21 @@ export class DockviewGroupPanelModel
             this._findTabGroupForPanel(this._activePanel.id);
         if (tabGroup?.collapsed) {
             this._handleGroupCollapse(tabGroup);
+        }
+    }
+
+    /** Every tab was in a collapsed tab group, so the group shows no panel:
+     *  show the first one that no longer is. */
+    showPanelIfNone(): void {
+        if (this._activePanel) {
+            return;
+        }
+        const panel = this._panels.find(
+            ({ id }) => !this._isInCollapsedTabGroup(id)
+        );
+        if (panel) {
+            this.doSetActivePanel(panel);
+            this.updateContainer();
         }
     }
 
@@ -1331,23 +1355,6 @@ export class DockviewGroupPanelModel
         this.contentContainer.closePanel();
         this.doSetActivePanel(undefined);
         this.updateContainer();
-    }
-
-    private _handleGroupExpand(tabGroup: TabGroup): void {
-        if (this._activePanel) {
-            return;
-        }
-
-        // Watermark is showing because all groups were collapsed.
-        // Activate the first panel in the newly expanded group.
-        const firstPanelId = tabGroup.panelIds[0];
-        if (firstPanelId) {
-            const panel = this._panels.find((p) => p.id === firstPanelId);
-            if (panel) {
-                this.doSetActivePanel(panel);
-                this.updateContainer();
-            }
-        }
     }
 
     /** Restore tab groups from serialized data (used by fromJSON) */
@@ -1661,6 +1668,8 @@ export class DockviewGroupPanelModel
 
         if (!skipSetActive) {
             this.doSetActivePanel(panel);
+            // the active tab is never a hidden one
+            this._findTabGroupForPanel(panel.id)?.expand();
         }
 
         if (!options.skipSetGroupActive) {
@@ -1796,16 +1805,7 @@ export class DockviewGroupPanelModel
 
         this.tabsContainer.setActive(this.isActive);
 
-        if (!this._activePanel && this.panels.length > 0) {
-            const candidate = this._panels.find((p) => {
-                const tg = this._findTabGroupForPanel(p.id);
-                return !tg?.collapsed;
-            });
-            if (candidate) {
-                this.doSetActivePanel(candidate);
-            }
-        }
-
+        this.showPanelIfNone();
         this.updateContainer();
     }
 
@@ -1970,11 +1970,17 @@ export class DockviewGroupPanelModel
         this.invalidateHeaderSize();
 
         if (isActivePanel && this.panels.length > 0) {
-            const nextPanel = this.mostRecentlyUsed[0];
-            this.openPanel(nextPanel, {
-                skipSetActive: options?.skipSetActive,
-                skipSetGroupActive: options?.skipSetActiveGroup,
-            });
+            const nextPanel = this.mostRecentlyUsed.find(
+                ({ id }) => !this._isInCollapsedTabGroup(id)
+            );
+            if (nextPanel) {
+                this.openPanel(nextPanel, {
+                    skipSetActive: options?.skipSetActive,
+                    skipSetGroupActive: options?.skipSetActiveGroup,
+                });
+            } else if (!options?.skipSetActive) {
+                this.doSetActivePanel(undefined);
+            }
         }
 
         if (!options?.skipSetActive) {
