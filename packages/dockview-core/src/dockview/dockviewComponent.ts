@@ -3242,12 +3242,7 @@ export class DockviewComponent
         item: DockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptionsInternal
     ): void {
-        this.mutation('float', () => {
-            this._doAddFloatingGroup(item, options);
-            // floating the only group in the grid resizes nothing and, when
-            // it is empty, moves no panel
-            this.fireLayoutChange('structure');
-        });
+        this.mutation('float', () => this._doAddFloatingGroup(item, options));
     }
 
     private _doAddFloatingGroup(
@@ -4679,12 +4674,7 @@ export class DockviewComponent
     ): void {
         // One 'load' transaction for the whole deserialization; the many
         // nested add/remove mutations join it via the depth counter.
-        this.mutation('load', () => {
-            this._doFromJSON(data, options);
-            // the layout may differ only in what changes no group or panel,
-            // such as the size of an edge
-            this.fireLayoutChange('structure');
-        });
+        this.mutation('load', () => this._doFromJSON(data, options));
     }
 
     private _doFromJSON(
@@ -6733,9 +6723,6 @@ export class DockviewComponent
             return await func();
         } finally {
             close();
-            // a change reported while the work went on may have been heard
-            // before it was done
-            this.fireLayoutChange('structure');
         }
     }
 
@@ -6767,6 +6754,8 @@ export class DockviewComponent
                 this.releaseDisposedActiveGroup();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
+                // here rather than in each operation, so none goes unreported
+                this.fireLayoutChange('structure');
             }
         };
     }
@@ -7784,8 +7773,6 @@ export class DockviewComponent
         (mergedPanels ?? source.panels).forEach((panel) => {
             this.fireDidMovePanel(panel, from);
         });
-        // an empty group has no panel to report
-        this.fireLayoutChange('structure');
 
         this.debouncedUpdateAllPositions();
 

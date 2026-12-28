@@ -1042,16 +1042,12 @@ export class DockviewGroupPanelModel
             }
         }
 
-        const before = this._panels.map(({ id }) => id).join();
         this._bracketTabGroupMutation(() => {
             this._strip.moveTabGroup(
                 tabGroup,
                 Math.max(0, targetIndex - membersBefore)
             );
             this._applyStrip();
-            if (this._panels.map(({ id }) => id).join() !== before) {
-                this.accessor.fireLayoutChange?.('structure');
-            }
         });
 
         this.tabsContainer.updateTabGroups();
