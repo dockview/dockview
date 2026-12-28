@@ -1621,3 +1621,170 @@ describe('pinned tabs: separate-row mode', () => {
         expect(z.api.group.model.panels.map((p) => p.id)).toEqual(['a', 'z']);
     });
 });
+
+describe('pinned tabs: the separate row is part of the tab strip', () => {
+    let container: HTMLElement;
+    let dockview: DockviewComponent;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+    });
+    afterEach(() => {
+        dockview.dispose();
+        container.remove();
+    });
+
+    /** `a` and `b` pinned, then `c` and `d`. */
+    const make = (
+        active: string,
+        options: Partial<DockviewComponent['options']> = {}
+    ) => {
+        dockview = new DockviewComponent(container, {
+            createComponent: () => new TestPanel(),
+            pinnedTabs: { enabled: true, mode: 'separate-row' },
+            ...options,
+        });
+        dockview.layout(1000, 1000);
+        const ids = ['a', 'b', 'c', 'd'];
+        ids.forEach((id) =>
+            dockview.addPanel({ id, title: `T-${id}`, component: 'default' })
+        );
+        ['a', 'b'].forEach((id) => panel(id).api.setPinned(true));
+        panel(active).api.setActive();
+    };
+    const panel = (id: string) => dockview.getGroupPanel(id)!;
+    const rowTab = (id: string) =>
+        container.querySelector<HTMLElement>(
+            `.dv-pinned-tab[data-panel-id="${id}"]`
+        );
+    const stripTab = (id: string) =>
+        container.querySelector<HTMLElement>(
+            `.dv-tab[data-tab-panel-id="${id}"]`
+        );
+    const shown = (id: string) => (rowTab(id) ?? stripTab(id))!;
+    const order = () => dockview.panels.map(({ id }) => id);
+    /** The panel whose tab, as shown on screen, has focus. */
+    const focused = () =>
+        order().find((id) => shown(id) === document.activeElement);
+    const press = (key: string, init: object = {}) =>
+        fireEvent.keyDown(document.activeElement!, { key, ...init });
+
+    test('one tablist holds both rows', () => {
+        make('a');
+        const lists = container.querySelectorAll('[role="tablist"]');
+        expect(lists).toHaveLength(1);
+        expect(lists[0].getAttribute('aria-owns')).toBe(
+            ['a', 'b', 'c', 'd'].map((id) => shown(id).id).join(' ')
+        );
+
+        ['a', 'b'].forEach((id) => panel(id).api.setPinned(false));
+        const list = container.querySelector('[role="tablist"]')!;
+        expect(list.contains(shown('a'))).toBe(true);
+        expect(list.hasAttribute('aria-owns')).toBe(false);
+    });
+
+    test('a row tab has the semantics of the tab it stands in for', () => {
+        make('b');
+        const read = (id: string) =>
+            [
+                'role',
+                'aria-label',
+                'aria-selected',
+                'aria-description',
+                'aria-controls',
+                'tabindex',
+            ].map((name) => rowTab(id)!.getAttribute(name));
+        const content = container.querySelector('.dv-content-container')!.id;
+        expect(read('a')).toEqual([
+            'tab',
+            'T-a',
+            'false',
+            'Pinned',
+            content,
+            '-1',
+        ]);
+        expect(read('b')).toEqual([
+            'tab',
+            'T-b',
+            'true',
+            'Pinned',
+            content,
+            '0',
+        ]);
+        panel('a').api.setActive();
+        panel('a').api.setTitle('new');
+        expect(read('a').slice(1, 3)).toEqual(['new', 'true']);
+    });
+
+    test('arrow keys go through both rows, with one tab stop', () => {
+        make('a');
+        panel('a').group.model.focusActiveTab();
+        const visited = ['ArrowRight', 'ArrowRight', 'End', 'Home'].map(
+            (key) => {
+                press(key);
+                expect(
+                    order().filter((id) => shown(id).tabIndex === 0)
+                ).toEqual([focused()]);
+                return focused();
+            }
+        );
+        expect(visited).toEqual(['b', 'c', 'd', 'a']);
+
+        press('ArrowRight');
+        press('Enter');
+        expect(panel('b').api.isActive).toBe(true);
+    });
+
+    test('Delete closes, and focus goes to the next tab', () => {
+        make('b');
+        rowTab('b')!.focus();
+        press('Delete');
+        expect(order()).toEqual(['a', 'c', 'd']);
+        expect(focused()).toBe('c');
+    });
+
+    test('Alt+Shift and an arrow reorder within the row', () => {
+        make('c');
+        rowTab('a')!.focus();
+        press('ArrowRight', { altKey: true, shiftKey: true });
+        expect(order()).toEqual(['b', 'a', 'c', 'd']);
+        expect(focused()).toBe('a');
+        press('ArrowRight', { altKey: true, shiftKey: true });
+        expect(order()).toEqual(['b', 'a', 'c', 'd']);
+    });
+
+    test('pinning leaves focus elsewhere alone', () => {
+        make('a');
+        panel('d').group.model.focusContent();
+        const before = document.activeElement;
+        panel('d').api.setPinned(true);
+        expect(document.activeElement).toBe(before);
+    });
+
+    test('Shift+F10 opens the menu of the tab, and can unpin it', async () => {
+        make('c', { getTabContextMenuItems: () => ['pin'] });
+        rowTab('a')!.focus();
+        press('F10', { shiftKey: true });
+        const items = () =>
+            Array.from(
+                container.querySelectorAll('[role="menuitem"]'),
+                (item) => item.textContent
+            );
+        // once, though the app lists it as well
+        expect(items()).toEqual(['Unpin tab']);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(document.activeElement!.textContent).toBe('Unpin tab');
+        press('Enter');
+        expect(panel('a').api.isPinned).toBe(false);
+        expect(focused()).toBe('a');
+    });
+
+    test('what the user does in the row is done as the user', () => {
+        make('c');
+        const origins: string[] = [];
+        dockview.onDidActivePanelChange((e) => origins.push(e.origin));
+        fireEvent.click(rowTab('a')!);
+        expect(origins.slice(-1)).toEqual(['user']);
+    });
+});

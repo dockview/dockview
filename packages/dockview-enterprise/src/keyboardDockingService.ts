@@ -387,7 +387,7 @@ export class KeyboardDockingService
         const m = this._messages;
         // A locked group refuses the move; stay in move mode to pick again.
         if (!group.model.acceptsUserDrop(position)) {
-            this.host.announce(m.moveNotAllowed());
+            this.host.announce(m.moveNotAllowed(), 'assertive');
             this._showHint(m.moveNotAllowed());
             return;
         }
@@ -398,7 +398,7 @@ export class KeyboardDockingService
                 m.moveCommitted(this._label(source), name, position)
             );
         } catch {
-            this.host.announce(m.moveNotAllowed());
+            this.host.announce(m.moveNotAllowed(), 'assertive');
         }
         // The move re-renders the grid; pull focus back into the dock so the
         // keymap keeps working without a click.
@@ -412,7 +412,7 @@ export class KeyboardDockingService
             this.host.floatPanel(source);
         } catch {
             // Refused; stay in move mode to pick a target, as for a locked group.
-            this.host.announce(m.moveNotAllowed());
+            this.host.announce(m.moveNotAllowed(), 'assertive');
             this._showHint(m.moveNotAllowed());
             return;
         }

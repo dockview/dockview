@@ -27,13 +27,22 @@ interface IPinnedRowHost {
     /** Whether a middle-click closes a row tab in `group`, as it would the
      *  same tab in the main strip. */
     middleClickCloses(group: DockviewGroupPanel): boolean;
+    /** Open the menu of a panel's tab. */
+    showContextMenu(
+        panel: IDockviewPanel,
+        group: DockviewGroupPanel,
+        event: MouseEvent
+    ): void;
+    /** Run `func`, which calls an api, as something the user did. */
+    asUser(func: () => void): void;
 }
 
 /**
  * The pinned second row (`mode: 'separate-row'`). Renders each pinned panel as
  * a lightweight tab in a strip mounted above the main tab bar via the core
  * `setPinnedRow` seam; the main strip hides its (still-present) pinned tabs via
- * CSS. Click a row tab to activate its panel; click its pin glyph to unpin
+ * CSS. Core gives the row's tabs the role, name, focus and keys of the strip's
+ * own, so both rows are one tab strip. Click a row tab to activate its panel; click its pin glyph to unpin
  * (which returns it to the main strip). The row collapses (unmounts) when the
  * group has no pinned panels.
  *
@@ -80,11 +89,12 @@ class SecondRowController extends CompositeDisposable {
             if (!panel) {
                 return;
             }
-            if ((event.target as HTMLElement).closest('.dv-pinned-tab-unpin')) {
-                panel.api.setPinned(false);
-            } else {
-                panel.api.setActive();
-            }
+            const isUnpin = (event.target as HTMLElement).closest(
+                '.dv-pinned-tab-unpin'
+            );
+            this._host.asUser(() =>
+                isUnpin ? panel.api.setPinned(false) : panel.api.setActive()
+            );
         };
         this._row.addEventListener('click', onClick);
 
@@ -112,10 +122,17 @@ class SecondRowController extends CompositeDisposable {
                 return;
             }
             event.preventDefault();
-            panel.api.close();
+            this._host.asUser(() => panel.api.close());
+        };
+        const onContextMenu = (event: MouseEvent) => {
+            const panel = this._tabPanel(event);
+            if (panel && !event.defaultPrevented) {
+                this._host.showContextMenu(panel, this.group, event);
+            }
         };
         this._row.addEventListener('mousedown', onMouseDown);
         this._row.addEventListener('auxclick', onAuxClick);
+        this._row.addEventListener('contextmenu', onContextMenu);
 
         const onDragStart = (event: DragEvent) => this._onDragStart(event);
         const onDragOver = (event: DragEvent) => this._onDragOver(event);
@@ -135,6 +152,7 @@ class SecondRowController extends CompositeDisposable {
                     this._row.removeEventListener('click', onClick);
                     this._row.removeEventListener('mousedown', onMouseDown);
                     this._row.removeEventListener('auxclick', onAuxClick);
+                    this._row.removeEventListener('contextmenu', onContextMenu);
                     this._row.removeEventListener('dragstart', onDragStart);
                     this._row.removeEventListener('dragover', onDragOver);
                     this._row.removeEventListener('dragleave', onDragLeave);
@@ -170,18 +188,15 @@ class SecondRowController extends CompositeDisposable {
         // pair 'a','b' and silently skip a rebuild.
         const key = pinned.map((p) => p.id).join('\x1f');
 
-        // Rebuild the DOM + title subscriptions only when the pinned set/order
-        // actually changes; otherwise just re-sync the active class.
-        if (key !== this._renderedKey) {
+        const isChanged = key !== this._renderedKey;
+        if (isChanged) {
             this._renderedKey = key;
+            const tabEls = pinned.map((p): [string, HTMLElement] => [
+                p.id,
+                this._tabEls.get(p.id) ?? this._buildTab(p),
+            ]);
             this._tabEls.clear();
-            this._row.replaceChildren(
-                ...pinned.map((p) => {
-                    const el = this._buildTab(p);
-                    this._tabEls.set(p.id, el);
-                    return el;
-                })
-            );
+            tabEls.forEach(([id, el]) => this._tabEls.set(id, el));
             this._titleSubs.value = new CompositeDisposable(
                 ...pinned.map((p) =>
                     p.api.onDidTitleChange((e) =>
@@ -193,10 +208,10 @@ class SecondRowController extends CompositeDisposable {
 
         this._syncActive();
 
-        if (pinned.length > 0) {
-            this._mount();
-        } else {
+        if (pinned.length === 0) {
             this._unmount();
+        } else if (isChanged) {
+            this._mount();
         }
     }
 
@@ -350,10 +365,12 @@ class SecondRowController extends CompositeDisposable {
                     // the first N of the strip); `skipSetActive` keeps a reorder
                     // from stealing activation. The strip keeps this manual
                     // order, and `render()` reconciles the row on dragend.
-                    panel?.api.moveTo({
-                        index: targetIndex,
-                        skipSetActive: true,
-                    });
+                    this._host.asUser(() =>
+                        panel?.api.moveTo({
+                            index: targetIndex,
+                            skipSetActive: true,
+                        })
+                    );
                 }
             }
             this._endDrag();
@@ -372,13 +389,15 @@ class SecondRowController extends CompositeDisposable {
         this._clearIndicator();
         // Pinning appends the panel to the pinned block and re-renders the
         // row; move it to the drop slot within the block.
-        incoming.api.setPinned(true);
-        const pinnedCount = this.group.model.panels.filter(
-            (p) => p.api.isPinned
-        ).length;
-        incoming.api.moveTo({
-            index: Math.min(slot, pinnedCount - 1),
-            skipSetActive: true,
+        this._host.asUser(() => {
+            incoming.api.setPinned(true);
+            const pinnedCount = this.group.model.panels.filter(
+                (p) => p.api.isPinned
+            ).length;
+            incoming.api.moveTo({
+                index: Math.min(slot, pinnedCount - 1),
+                skipSetActive: true,
+            });
         });
     }
 
@@ -468,11 +487,12 @@ class SecondRowController extends CompositeDisposable {
         this.render();
     }
 
+    /** Show the row, with its current tabs. */
     private _mount(): void {
+        this.group.model.header.setPinnedRow(this._row, this._tabEls);
         if (this._mounted) {
             return;
         }
-        this.group.model.header.setPinnedRow(this._row);
         this._mounted = true;
         // The header grew by a row, so reflow content for the new height.
         this.group.model.relayout();
@@ -610,6 +630,18 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
 
     middleClickCloses(group: DockviewGroupPanel): boolean {
         return this._host.middleClickClosesTab(group);
+    }
+
+    showContextMenu(
+        panel: IDockviewPanel,
+        group: DockviewGroupPanel,
+        event: MouseEvent
+    ): void {
+        this._host.contextMenuService?.show(panel, group, event);
+    }
+
+    asUser(func: () => void): void {
+        this._host.withOrigin('user', func);
     }
 
     beginRowDrag(panelId: string): void {

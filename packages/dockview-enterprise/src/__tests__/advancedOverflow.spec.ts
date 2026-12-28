@@ -43,28 +43,25 @@ function makeFakeContext(activateSpy?: (id: string) => void) {
     const opened: { body?: HTMLElement } = {};
     const closed = { count: 0 };
     const context = {
-        buildRow: (panelId: string) => {
-            const element = document.createElement('div');
-            element.className = 'dv-tab';
-            element.dataset.panelId = panelId;
-            element.textContent = panelId;
-            liveRows.add(element);
-            return {
-                element,
-                panel: { id: panelId } as any,
-                activate: () => activateSpy?.(panelId),
-                dispose: () => liveRows.delete(element),
-            };
-        },
-        buildGroupHeader: () => undefined,
-        buildPinnedHeader: () => {
-            const el = document.createElement('div');
-            el.className =
-                'dv-tabs-overflow-group-header dv-tabs-overflow-pinned-header';
-            el.textContent = 'Pinned';
-            return el;
-        },
-        overflowGroupIdForPanel: () => undefined,
+        renderRows: (
+            list: HTMLElement,
+            ids: { pinned: string[]; others: string[] }
+        ) =>
+            [...ids.pinned, ...ids.others].map((panelId) => {
+                const element = document.createElement('div');
+                element.className = 'dv-tab';
+                element.dataset.panelId = panelId;
+                element.dataset.pinned = String(ids.pinned.includes(panelId));
+                element.textContent = panelId;
+                list.appendChild(element);
+                liveRows.add(element);
+                return {
+                    element,
+                    panel: { id: panelId } as any,
+                    activate: () => activateSpy?.(panelId),
+                    dispose: () => liveRows.delete(element),
+                };
+            }),
         open: (body: HTMLElement) => {
             opened.body = body;
             document.body.appendChild(body);
@@ -104,6 +101,11 @@ function optionRows(body: HTMLElement | undefined): string[] {
         body.querySelectorAll<HTMLElement>('[role="option"]')
     ).map((el) => el.dataset.panelId!);
 }
+
+const pinnedRows = (body: HTMLElement | undefined): string[] =>
+    Array.from(
+        body?.querySelectorAll<HTMLElement>('[data-pinned="true"]') ?? []
+    ).map((el) => el.dataset.panelId!);
 
 describe('matchesQuery', () => {
     test('case-insensitive substring; empty query matches all', () => {
@@ -210,32 +212,9 @@ describe('OverflowListView: pinned overflow section', () => {
         );
         view.open();
 
-        const header = opened.body!.querySelector(
-            '.dv-tabs-overflow-pinned-header'
-        );
-        expect(header).toBeTruthy();
-        expect(header!.textContent).toContain('Pinned');
+        expect(pinnedRows(opened.body)).toEqual(['a', 'b']);
         // Pinned rows first (strip order), then the regular overflow row.
         expect(optionRows(opened.body)).toEqual(['a', 'b', 'c']);
-        view.dispose();
-    });
-
-    test('no orphan "Pinned" header when the pinned rows fail to build', () => {
-        const { context, opened } = makeFakeContext();
-        // Every row fails to build (e.g. its panel closed just before render).
-        context.buildRow = () => undefined as any;
-        const view = new OverflowListView(
-            makeParams([{ id: 'a', title: 'alpha' }], [], context, ['a']),
-            { search: { scope: 'overflow' } },
-            new MruTracker(),
-            false
-        );
-        view.open();
-
-        expect(
-            opened.body!.querySelector('.dv-tabs-overflow-pinned-header')
-        ).toBeNull();
-        expect(optionRows(opened.body)).toEqual([]);
         view.dispose();
     });
 
@@ -264,7 +243,7 @@ describe('OverflowListView: pinned overflow section', () => {
         view.dispose();
     });
 
-    test('search filters the pinned section; the header hides when nothing matches', () => {
+    test('search filters the pinned section', () => {
         jest.useFakeTimers();
         try {
             const { context, opened } = makeFakeContext();
@@ -288,15 +267,47 @@ describe('OverflowListView: pinned overflow section', () => {
             input.dispatchEvent(new Event('input'));
             jest.advanceTimersByTime(80);
 
-            // Only the non-pinned 'gamma' survives; the Pinned header is gone.
             expect(optionRows(opened.body)).toEqual(['c']);
-            expect(
-                opened.body!.querySelector('.dv-tabs-overflow-pinned-header')
-            ).toBeNull();
+            expect(pinnedRows(opened.body)).toEqual([]);
             view.dispose();
         } finally {
             jest.useRealTimers();
         }
+    });
+});
+
+describe('OverflowListView: the search field', () => {
+    test.each([
+        ['by default', true, undefined, 'Search tabs', 'Search tabs'],
+        [
+            'translated',
+            true,
+            { overflowTabsSearch: () => 'Rechercher' },
+            'Rechercher',
+            'Rechercher',
+        ],
+        [
+            'with a placeholder of its own',
+            { placeholder: 'e.g. main.ts' },
+            undefined,
+            'Search tabs',
+            'e.g. main.ts',
+        ],
+    ])('has a name, %s', (_, search, messages, name, placeholder) => {
+        const { context, opened } = makeFakeContext();
+        const view = new OverflowListView(
+            makeParams([{ id: 'a', title: 'alpha' }], ['a'], context),
+            { search },
+            new MruTracker(),
+            false,
+            messages
+        );
+        view.open();
+        const input = opened.body!.querySelector('input')!;
+        expect(input.getAttribute('aria-label')).toBe(name);
+        expect(input.placeholder).toBe(placeholder);
+        view.dispose();
+        opened.body!.remove();
     });
 });
 

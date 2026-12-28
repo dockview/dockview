@@ -140,6 +140,10 @@ The tab overflow button (`.dv-tabs-overflow-dropdown-default`) was a `<div>` and
 is now a `<button>`. It keeps its class, so CSS that selects the class still
 works, but a global `button` style in your app now applies to it too.
 
+In the list it opens, the rows of a tab group and the pinned rows are now inside a
+`.dv-tabs-overflow-section` with their heading. Update CSS that expects every row to
+be a child of the list.
+
 ## The tablist of a strip with tab group chips
 
 A chip is not a tab, so a tab strip that has one is no longer the

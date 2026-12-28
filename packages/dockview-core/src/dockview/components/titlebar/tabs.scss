@@ -659,6 +659,8 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
+    min-width: #{dv.ref('control-min-size')};
+    min-height: #{dv.ref('control-min-size')};
     padding: 0.25rem 0.5rem;
     font-size: var(--dv-tab-font-size);
     cursor: pointer;
@@ -678,8 +680,19 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         text-overflow: ellipsis;
     }
 
+    &:focus-visible {
+        outline: #{dv.ref('focus-ring-width')} solid
+            #{dv.ref('focus-ring-color')};
+        outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
+    }
+
     .dv-pinned-tab-unpin {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         flex-shrink: 0;
+        min-width: #{dv.ref('control-min-size')};
+        min-height: #{dv.ref('control-min-size')};
         opacity: 0.6;
 
         &:hover {
@@ -934,6 +947,16 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
     .dv-tab {
         &:not(:last-child) {
+            border-bottom: 1px solid #{dv.ref('tab-divider-color')};
+        }
+    }
+
+    // The tabs of one tab group, or the pinned ones.
+    .dv-tabs-overflow-section {
+        display: flex;
+        flex-direction: column;
+
+        &:not(:last-child) > .dv-tab:last-child {
             border-bottom: 1px solid #{dv.ref('tab-divider-color')};
         }
     }

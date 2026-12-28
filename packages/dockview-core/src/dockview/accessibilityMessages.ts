@@ -34,6 +34,8 @@ export interface DockviewMessages {
     overflowTabs(count: number): string;
     /** Accessible name for the list that button opens. */
     overflowTabsList(): string;
+    /** Accessible name for the field that searches it, and its placeholder. */
+    overflowTabsSearch(): string;
 
     // --- tab groups ---
     /** Accessible name for the chip that collapses and expands a tab group. */
@@ -162,6 +164,7 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     overflowTabs: (count) =>
         count === 1 ? `1 more tab` : `${count} more tabs`,
     overflowTabsList: () => `More tabs`,
+    overflowTabsSearch: () => 'Search tabs',
     tabGroup: (label) => `${label} tab group`,
     tabGroupUnnamed: () => `Tab group`,
     renameTabGroup: () => `Tab group name`,

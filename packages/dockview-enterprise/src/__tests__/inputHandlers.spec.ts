@@ -151,9 +151,10 @@ function outsidePeek(dockview: DockviewComponent): HTMLElement {
 }
 
 /** `a` pinned in the separate pinned row, `b` active. */
-function pinnedRowScene() {
+function pinnedRowScene(options: Partial<DockviewOptions> = {}) {
     const dockview = mount({
         pinnedTabs: { enabled: true, mode: 'separate-row' },
+        ...options,
     });
     const a = dockview.addPanel({ id: 'a', component: 'default' });
     dockview.addPanel({ id: 'b', component: 'default' });
@@ -439,6 +440,26 @@ const ROWS: Row[] = [
         },
     },
     {
+        id: 'pinned row context menu',
+        event: 'contextmenu',
+        setup(): Scene {
+            const { dockview, group, rowTab } = pinnedRowScene({
+                getTabContextMenuItems: () => ['close'],
+            });
+            return {
+                dockview,
+                group,
+                fire: () => fireEvent.contextMenu(rowTab()),
+                acted: () =>
+                    document.querySelector('.dv-context-menu') !== null,
+            };
+        },
+        veto: 'blocks',
+        editable: NOT_KEYBOARD,
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'pinned row middle-button mousedown',
         event: 'mousedown',
         setup(): Scene {
@@ -712,6 +733,7 @@ const INVENTORY: Inventory = {
             ['pinned row click activates', 'pinned row unpin button click'],
         ],
         auxclick: ['pinned row middle-click close'],
+        contextmenu: ['pinned row context menu'],
         mousedown: ['pinned row middle-button mousedown'],
         dragstart: [DND],
         dragover: [DND],

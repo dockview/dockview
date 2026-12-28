@@ -238,8 +238,17 @@ export interface IHeader {
      *  by the PinnedTabs module). Identity default. */
     setDropIndexResolver(fn: TabDropResolver): void;
     /** Mount (or clear, with `undefined`) a second tab row above the main strip
-     *  (PinnedTabs `separate-row` mode). The module owns the element. */
-    setPinnedRow(el: HTMLElement | undefined): void;
+     *  (PinnedTabs `separate-row` mode). The module owns the element.
+     *
+     *  `tabs` are the row's tabs by panel id, in order. They are put in the
+     *  row, and stand in for those panels' own tabs: they get the same role,
+     *  name, focus and keys. */
+    setPinnedRow(
+        el: HTMLElement | undefined,
+        tabs?: ReadonlyMap<string, HTMLElement>
+    ): void;
+    /** Move focus to the tab of a panel, wherever it is shown. */
+    focusTab(panelId: string): void;
 }
 
 export type DockviewGroupPanelLocked = boolean | 'no-drop-target';

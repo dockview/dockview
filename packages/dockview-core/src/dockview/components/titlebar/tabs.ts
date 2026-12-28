@@ -86,6 +86,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
     private readonly _activeTabResize = new MutableDisposable();
+    private readonly _pinnedRowKeys = new MutableDisposable();
     private _activeTab: Tab | undefined;
     private readonly _scrollbar: Scrollbar | null = null;
 
@@ -514,6 +515,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             ...forwarders,
             this._onOverflowTabsChange,
             this._observerDisposable,
+            this._pinnedRowKeys,
             this._pointerActivation,
             this._activeTabResize,
             watchElementResize(this._tabsList, () => this._revealActiveTab()),
@@ -753,7 +755,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // Only a key pressed on a tab element itself, never one typed in a
         // control inside a custom tab renderer.
         const index = this._tabs.findIndex(
-            (tab) => tab.value.element === event.target
+            (tab) => tab.value.control === event.target
         );
         if (index === -1) {
             return;
@@ -807,7 +809,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 break;
             default:
                 if (
-                    openContextMenuOnKey(this._tabs[index].value.element, event)
+                    openContextMenuOnKey(this._tabs[index].value.control, event)
                 ) {
                     break;
                 }
@@ -908,10 +910,36 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     /** Move the roving focus to the tab at `index` (updates tabindex + DOM focus). */
     private _focusTab(index: number): void {
-        for (let i = 0; i < this._tabs.length; i++) {
-            this._tabs[i].value.element.tabIndex = i === index ? 0 : -1;
+        this._tabs.forEach(({ value }, i) => value.setTabStop(i === index));
+        this._tabs[index].value.control.focus();
+    }
+
+    /** Move DOM focus to the tab of a panel. */
+    focusTab(panelId: string): void {
+        const index = this.indexOf(panelId);
+        if (index > -1) {
+            this._focusTab(index);
         }
-        this._tabs[index].value.element.focus();
+    }
+
+    /**
+     * Show some tabs as other elements, in a row of their own, keyed by panel
+     * id. They stay part of this tab strip: one tablist, with one set of keys.
+     */
+    setPinnedRow(
+        row: HTMLElement | undefined,
+        elements: ReadonlyMap<string, HTMLElement> = new Map()
+    ): void {
+        row?.replaceChildren(...elements.values());
+        for (const { value } of this._tabs) {
+            value.setRowElement(elements.get(value.panel.id));
+        }
+        this._pinnedRowKeys.value = row
+            ? addDisposableListener(row, 'keydown', (event) =>
+                  this._onKeyDown(event)
+              )
+            : Disposable.NONE;
+        this._updateTabListRole();
     }
 
     /** Move DOM focus to the active tab, the entry point into the tablist. */
@@ -1562,8 +1590,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     private _updateTabListRole(): void {
         this._tabListRole.update(
-            this._tabs.map(({ value }) => value.element.id),
-            this._tabGroupManager.hasChipInStrip
+            this._tabs.map(({ value }) => value.control.id),
+            this._tabGroupManager.hasChipInStrip ||
+                this._tabs.some(({ value }) => value.control !== value.element)
         );
     }
 

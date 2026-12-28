@@ -105,7 +105,11 @@ export interface ITabsContainer extends IDisposable {
     refreshOverflow(): void;
     setDropIndexResolver(fn: TabDropResolver): void;
     resolveDrop(panelId: string, index: number): TabDropResolution;
-    setPinnedRow(el: HTMLElement | undefined): void;
+    setPinnedRow(
+        el: HTMLElement | undefined,
+        tabs?: ReadonlyMap<string, HTMLElement>
+    ): void;
+    focusTab(panelId: string): void;
 }
 
 export class TabsContainer
@@ -443,6 +447,10 @@ export class TabsContainer
         this.tabs.focusActiveTab();
     }
 
+    focusTab(panelId: string): void {
+        this.tabs.focusTab(panelId);
+    }
+
     openPanel(panel: IDockviewPanel, index: number = this.tabs.size): void {
         this.tabs.openPanel(panel, index);
         this.updateClassnames();
@@ -464,25 +472,26 @@ export class TabsContainer
         this.tabs.refreshOverflow();
     }
 
-    setPinnedRow(el: HTMLElement | undefined): void {
-        if (this._pinnedRow === el) {
-            return;
+    setPinnedRow(
+        el: HTMLElement | undefined,
+        tabs?: ReadonlyMap<string, HTMLElement>
+    ): void {
+        if (this._pinnedRow !== el) {
+            this._pinnedRow?.remove();
+            this._pinnedRow = el;
+            if (el) {
+                el.classList.add('dv-pinned-row');
+                // `order: -1` (in SCSS) keeps it visually first; the header
+                // wraps it onto its own line above the main strip.
+                this._element.insertBefore(el, this._element.firstChild);
+            }
+            toggleClass(
+                this._element,
+                'dv-tabs-and-actions-container--pinned-row',
+                !!el
+            );
         }
-        if (this._pinnedRow) {
-            this._pinnedRow.remove();
-        }
-        this._pinnedRow = el;
-        if (el) {
-            el.classList.add('dv-pinned-row');
-            // `order: -1` (in SCSS) keeps it visually first; the header wraps
-            // it onto its own line above the main strip.
-            this._element.insertBefore(el, this._element.firstChild);
-        }
-        toggleClass(
-            this._element,
-            'dv-tabs-and-actions-container--pinned-row',
-            !!el
-        );
+        this.tabs.setPinnedRow(el, tabs);
     }
 
     setDropIndexResolver(fn: TabDropResolver): void {
@@ -617,9 +626,7 @@ export class TabsContainer
         const allTabGroups = this.group.model.getTabGroups();
         type OverflowTabGroup = (typeof allTabGroups)[number];
         const panelToGroup = new Map<string, OverflowTabGroup>();
-        const groupById = new Map<string, OverflowTabGroup>();
         for (const tg of allTabGroups) {
-            groupById.set(tg.id, tg);
             if (overflowGroupSet.has(tg.id)) {
                 for (const pid of tg.panelIds) {
                     panelToGroup.set(pid, tg);
@@ -645,6 +652,8 @@ export class TabsContainer
         const buildGroupHeader = (tg: OverflowTabGroup): HTMLElement => {
             const groupHeader = document.createElement('div');
             groupHeader.className = 'dv-tabs-overflow-group-header';
+            // its section carries the name
+            groupHeader.setAttribute('aria-hidden', 'true');
 
             const colorDot = document.createElement('span');
             colorDot.className = 'dv-tabs-overflow-group-color';
@@ -687,102 +696,150 @@ export class TabsContainer
             return groupHeader;
         };
 
-        const context: IAdvancedOverflowRenderContext = {
-            overflowGroupIdForPanel: (panelId) => panelToGroup.get(panelId)?.id,
-            buildGroupHeader: (tabGroupId) => {
-                const tg = groupById.get(tabGroupId);
-                if (!tg || !overflowGroupSet.has(tg.id)) {
-                    return undefined;
+        const buildPinnedHeader = (): HTMLElement => {
+            const header = document.createElement('div');
+            header.className =
+                'dv-tabs-overflow-group-header dv-tabs-overflow-pinned-header';
+            header.setAttribute('aria-hidden', 'true');
+
+            const glyph = createPinButton();
+            glyph.classList.add('dv-tabs-overflow-pinned-icon');
+            header.appendChild(glyph);
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'dv-tabs-overflow-group-label';
+            labelSpan.textContent = this.accessor.api.messages.pinnedTabs();
+            header.appendChild(labelSpan);
+
+            return header;
+        };
+
+        const buildRow = (panelId: string): IOverflowRow | undefined => {
+            const panel = this.group.panels.find((p) => p.id === panelId);
+            if (!panel) {
+                return undefined;
+            }
+            const tab = this.tabs.tabs.find((t) => t.panel.id === panelId);
+            const tg = panelToGroup.get(panelId);
+
+            const tabComponent = panel.view.createTabRenderer('headerOverflow');
+            let rowDisposed = false;
+            const disposeRow = Disposable.from(() => {
+                if (!rowDisposed) {
+                    rowDisposed = true;
+                    tabComponent.dispose?.();
                 }
-                return buildGroupHeader(tg);
-            },
-            buildPinnedHeader: () => {
-                const header = document.createElement('div');
-                header.className =
-                    'dv-tabs-overflow-group-header dv-tabs-overflow-pinned-header';
+            });
+            if (rowRenderers.isDisposed) {
+                // built after the popover closed
+                disposeRow.dispose();
+            } else {
+                rowRenderers.addDisposables(disposeRow);
+            }
+            const child = tabComponent.element;
 
-                const glyph = createPinButton();
-                glyph.classList.add('dv-tabs-overflow-pinned-icon');
-                header.appendChild(glyph);
+            const wrapper = document.createElement('div');
+            toggleClass(wrapper, 'dv-tab', true);
+            toggleClass(wrapper, 'dv-active-tab', panel.api.isActive);
+            toggleClass(wrapper, 'dv-inactive-tab', !panel.api.isActive);
+            if (tg) {
+                toggleClass(wrapper, 'dv-tab--grouped', true);
+            }
 
-                const labelSpan = document.createElement('span');
-                labelSpan.className = 'dv-tabs-overflow-group-label';
-                labelSpan.textContent = this.accessor.api.messages.pinnedTabs();
-                header.appendChild(labelSpan);
-
-                return header;
-            },
-            buildRow: (panelId) => {
-                const panel = this.group.panels.find((p) => p.id === panelId);
-                if (!panel) {
-                    return undefined;
+            const doActivate = (): void => {
+                if (tg?.collapsed) {
+                    tg.expand();
                 }
-                const tab = this.tabs.tabs.find((t) => t.panel.id === panelId);
-                const tg = panelToGroup.get(panelId);
-
-                const tabComponent =
-                    panel.view.createTabRenderer('headerOverflow');
-                let rowDisposed = false;
-                const disposeRow = Disposable.from(() => {
-                    if (!rowDisposed) {
-                        rowDisposed = true;
-                        tabComponent.dispose?.();
-                    }
+                // `block: 'nearest'` keeps this from scrolling ancestor
+                // scroll containers (incl. the page) vertically; a bare
+                // scrollIntoView() defaults to `block: 'start'`, which
+                // yanks the whole dockview up when it sits low in a
+                // scrollable page. We only want to reveal the tab
+                // horizontally within the tab strip.
+                tab?.element.scrollIntoView({
+                    block: 'nearest',
+                    inline: 'nearest',
                 });
-                if (rowRenderers.isDisposed) {
-                    // built after the popover closed
+                this.accessor.withOrigin('user', () => panel.api.setActive());
+            };
+
+            wrapper.addEventListener('click', (event) => {
+                if (event.defaultPrevented) {
+                    popup().close();
+                    return;
+                }
+                closeAndActivate(doActivate);
+            });
+            wrapper.appendChild(child);
+
+            return {
+                element: wrapper,
+                panel,
+                activate: () => closeAndActivate(doActivate),
+                dispose: () => {
+                    rowRenderers.removeDisposable(disposeRow);
                     disposeRow.dispose();
-                } else {
-                    rowRenderers.addDisposables(disposeRow);
+                },
+            };
+        };
+
+        const renderRows: IAdvancedOverflowRenderContext['renderRows'] = (
+            list,
+            { pinned, others }
+        ) => {
+            const rows: IOverflowRow[] = [];
+            const headed = new Set<OverflowTabGroup>();
+            let section: HTMLElement | undefined;
+            let sectionOf: OverflowTabGroup | 'pinned' | undefined;
+
+            const append = (
+                panelId: string,
+                owner: OverflowTabGroup | 'pinned' | undefined
+            ) => {
+                const row = buildRow(panelId);
+                if (!row) {
+                    return;
                 }
-                const child = tabComponent.element;
-
-                const wrapper = document.createElement('div');
-                toggleClass(wrapper, 'dv-tab', true);
-                toggleClass(wrapper, 'dv-active-tab', panel.api.isActive);
-                toggleClass(wrapper, 'dv-inactive-tab', !panel.api.isActive);
-                if (tg) {
-                    toggleClass(wrapper, 'dv-tab--grouped', true);
+                if (!owner) {
+                    section = undefined;
+                } else if (owner !== sectionOf) {
+                    section = document.createElement('div');
+                    section.className = 'dv-tabs-overflow-section';
+                    section.setAttribute('role', 'group');
+                    if (owner === 'pinned') {
+                        section.setAttribute(
+                            'aria-label',
+                            this.accessor.api.messages.pinnedTabs()
+                        );
+                        section.appendChild(buildPinnedHeader());
+                    } else {
+                        section.setAttribute(
+                            'aria-label',
+                            owner.label || owner.id
+                        );
+                        // Tabs of other groups can be in between, as in a list
+                        // ordered by last use.
+                        if (!headed.has(owner)) {
+                            headed.add(owner);
+                            section.appendChild(buildGroupHeader(owner));
+                        }
+                    }
+                    list.appendChild(section);
                 }
+                sectionOf = owner;
+                (section ?? list).appendChild(row.element);
+                rows.push(row);
+            };
 
-                const doActivate = (): void => {
-                    if (tg?.collapsed) {
-                        tg.expand();
-                    }
-                    // `block: 'nearest'` keeps this from scrolling ancestor
-                    // scroll containers (incl. the page) vertically; a bare
-                    // scrollIntoView() defaults to `block: 'start'`, which
-                    // yanks the whole dockview up when it sits low in a
-                    // scrollable page. We only want to reveal the tab
-                    // horizontally within the tab strip.
-                    tab?.element.scrollIntoView({
-                        block: 'nearest',
-                        inline: 'nearest',
-                    });
-                    this.accessor.withOrigin('user', () =>
-                        panel.api.setActive()
-                    );
-                };
+            pinned.forEach((panelId) => append(panelId, 'pinned'));
+            others.forEach((panelId) =>
+                append(panelId, panelToGroup.get(panelId))
+            );
+            return rows;
+        };
 
-                wrapper.addEventListener('click', (event) => {
-                    if (event.defaultPrevented) {
-                        popup().close();
-                        return;
-                    }
-                    closeAndActivate(doActivate);
-                });
-                wrapper.appendChild(child);
-
-                return {
-                    element: wrapper,
-                    panel,
-                    activate: () => closeAndActivate(doActivate),
-                    dispose: () => {
-                        rowRenderers.removeDisposable(disposeRow);
-                        disposeRow.dispose();
-                    },
-                };
-            },
+        const context: IAdvancedOverflowRenderContext = {
+            renderRows,
             open: (body) => {
                 popup().openPopover(body, anchor, {
                     trigger: trigger.element,
@@ -824,47 +881,12 @@ export class TabsContainer
         const el = document.createElement('div');
         el.style.overflow = 'auto';
         el.className = 'dv-tabs-overflow-container';
-        const rows: IOverflowRow[] = [];
-
-        // Pinned tabs that clipped out of the strip render first, under a
-        // dedicated "Pinned" header, so an overflowing pinned block stays
-        // reachable ahead of the regular overflow rows. Build the rows first and
-        // only add the header if at least one survived (a panel can close
-        // between the overflow event and this click), avoiding an orphan header.
-        const pinnedRows = this._overflowPinnedTabs
-            .map((panelId) => context.buildRow(panelId))
-            .filter((row): row is NonNullable<typeof row> => row != null);
-        if (pinnedRows.length > 0) {
-            el.appendChild(context.buildPinnedHeader());
-            for (const row of pinnedRows) {
-                el.appendChild(row.element);
-            }
-            rows.push(...pinnedRows);
-        }
-
-        const renderedGroups = new Set<string>();
-
-        for (const tab of this.tabs.tabs.filter((tab) =>
-            this._overflowTabs.includes(tab.panel.id)
-        )) {
-            const tgId = context.overflowGroupIdForPanel(tab.panel.id);
-
-            // If this tab belongs to an overflow group, render the group header
-            // before its first member tab.
-            if (tgId && !renderedGroups.has(tgId)) {
-                renderedGroups.add(tgId);
-                const header = context.buildGroupHeader(tgId);
-                if (header) {
-                    el.appendChild(header);
-                }
-            }
-
-            const row = context.buildRow(tab.panel.id);
-            if (row) {
-                rows.push(row);
-                el.appendChild(row.element);
-            }
-        }
+        const rows = context.renderRows(el, {
+            pinned: this._overflowPinnedTabs,
+            others: this.tabs.tabs
+                .map((tab) => tab.panel.id)
+                .filter((id) => this._overflowTabs.includes(id)),
+        });
 
         const listbox = new OverflowListbox({
             body: el,

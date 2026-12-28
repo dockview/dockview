@@ -2088,6 +2088,7 @@ const INVENTORY: Inventory = {
                 'tab close keys',
                 'tab Shift+F10 menu',
             ],
+            out('the same handler, on the pinned row'),
         ],
         pointerdown: ['tab strip pointerdown activates the group'],
         wheel: ['tab strip wheel'],

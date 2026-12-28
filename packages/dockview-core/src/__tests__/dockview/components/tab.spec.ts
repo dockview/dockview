@@ -79,22 +79,20 @@ describe('tab', () => {
         const groupMock = jest.fn();
 
         let titleListener: ((e: { title: string }) => void) | undefined;
-        const cut = new Tab(
-            fromPartial<IDockviewPanel>({
-                id: 'panelId',
-                title: 'Initial',
-                api: fromPartial({
-                    onDidTitleChange: (fn: (e: { title: string }) => void) => {
-                        titleListener = fn;
-                        return { dispose: jest.fn() };
-                    },
-                }),
+        const panel = fromPartial<{ title: string } & IDockviewPanel>({
+            id: 'panelId',
+            title: 'Initial',
+            api: fromPartial({
+                onDidTitleChange: (fn: (e: { title: string }) => void) => {
+                    titleListener = fn;
+                    return { dispose: jest.fn() };
+                },
             }),
-            accessor,
-            new groupMock()
-        );
+        });
+        const cut = new Tab(panel, accessor, new groupMock());
 
         expect(cut.element.getAttribute('aria-label')).toBe('Initial');
+        panel.title = 'Renamed';
         titleListener?.({ title: 'Renamed' });
         expect(cut.element.getAttribute('aria-label')).toBe('Renamed');
     });

@@ -217,7 +217,7 @@ export interface IKeyboardNavigationHost {
         direction: GroupNavigationDirection
     ): DockviewGroupPanel | undefined;
     showDropPreview(group: DockviewGroupPanel, position: Position): IDisposable;
-    announce(message: string): void;
+    announce(message: string, politeness?: 'polite' | 'assertive'): void;
     dockPanel(
         panel: IDockviewPanel,
         group: DockviewGroupPanel,
@@ -585,7 +585,7 @@ export interface IAutoHideEdgeGroupHost {
     ): void;
     /** Announce a message to assistive technology via the shared live region
      *  (no-op when no live-region service / `announcements: false`). */
-    announce(message: string): void;
+    announce(message: string, politeness?: 'polite' | 'assertive'): void;
 }
 
 /** @internal */
@@ -750,6 +750,9 @@ export interface IPinnedTabsHost {
      *  row follows `tabCloseGestures.middleClick` and locking as the main
      *  strip does. */
     middleClickClosesTab(group: DockviewGroupPanel): boolean;
+    /** Opens the menu of a tab in the pinned second row, when registered. */
+    readonly contextMenuService: IContextMenuService | undefined;
+    withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
 }
 
 /**
@@ -800,26 +803,26 @@ export interface IOverflowRow {
 }
 
 /**
- * Core-provided builders handed to {@link IAdvancedOverflowService.renderOverflow}
- * so the module can rebuild the free dropdown body (rows + group headers) in a
- * custom order (search-filtered, MRU-ordered) without re-implementing the row
- * DOM, the group-header DOM, or the window-bound popover open/close. The popover
- * control stays in core so it renders in the correct document for popped-out
- * groups (a `getPopupServiceForGroup(group)`-bound `PopupService`).
+ * What core provides to {@link IAdvancedOverflowService.renderOverflow}, so the
+ * module can show the rows in an order of its own (search-filtered, MRU-ordered)
+ * without re-implementing them or the popover. The popover control stays in core
+ * so it renders in the correct document for popped-out groups (a
+ * `getPopupServiceForGroup(group)`-bound `PopupService`).
  */
 export interface IAdvancedOverflowRenderContext {
-    /** Build a single overflow row for a panel id, or `undefined` if the panel
-     *  no longer exists in the group. */
-    buildRow(panelId: string): IOverflowRow | undefined;
-    /** Build the group-header element for an overflow tab-group id, or
-     *  `undefined` when it is not an overflow group. */
-    buildGroupHeader(tabGroupId: string): HTMLElement | undefined;
-    /** Build the "Pinned" section header shown above the pinned overflow rows
-     *  (see {@link AdvancedOverflowRenderParams.pinnedOverflowTabs}). */
-    buildPinnedHeader(): HTMLElement;
-    /** The overflow tab-group id a panel belongs to, or `undefined`. Used to
-     *  interleave group headers against the filtered set (same rule as free). */
-    overflowGroupIdForPanel(panelId: string): string | undefined;
+    /**
+     * Fill `list` with the rows of these panels, and return them in order.
+     * `pinned` come first, under a heading of their own. Of the others, those
+     * in an overflowing tab group are labelled with it, and its heading is
+     * above the first. A panel no longer in the group is left out.
+     */
+    renderRows(
+        list: HTMLElement,
+        panelIds: {
+            readonly pinned: readonly string[];
+            readonly others: readonly string[];
+        }
+    ): IOverflowRow[];
     /** Open `body` in the group's window-bound popover at the overflow button. */
     open(body: HTMLElement): void;
     /** Close the popover. Focus in it goes back to the overflow button. */

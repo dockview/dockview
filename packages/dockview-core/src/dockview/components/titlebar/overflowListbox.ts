@@ -1,6 +1,8 @@
 import { addDisposableListener } from '../../../events';
 import { CompositeDisposable } from '../../../lifecycle';
 
+let _listboxId = 0;
+
 /** A row of the list, in display order. */
 export interface OverflowListboxOption {
     readonly element: HTMLElement;
@@ -34,7 +36,7 @@ export class OverflowListbox extends CompositeDisposable {
         super();
 
         const { body, list, focusTarget, label } = params;
-        list.id = 'dv-tabs-overflow-listbox';
+        list.id = `dv-tabs-overflow-listbox-${_listboxId++}`;
         list.setAttribute('role', 'listbox');
         list.setAttribute('aria-label', label);
         if (focusTarget === list) {
@@ -56,7 +58,7 @@ export class OverflowListbox extends CompositeDisposable {
     setOptions(options: readonly OverflowListboxOption[]): void {
         this._options = options;
         options.forEach(({ element }, index) => {
-            element.id = `dv-tabs-overflow-option-${index}`;
+            element.id = `${this.params.list.id}-option-${index}`;
             element.setAttribute('role', 'option');
         });
         this._highlight(0);

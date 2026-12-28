@@ -83,6 +83,13 @@ dragged across that boundary toggle its pinned state instead.
 
 ## Keyboard
 
+`Shift+F10` on a pinned tab opens its context menu, which has the "Unpin" item.
+
+In `'separate-row'` mode the two rows are one tab strip: the arrow keys go from the
+last pinned tab to the first unpinned one and back, and the other
+[tab strip keys](/docs/advanced/accessibility#keyboard-navigation) work in both.
+A right-click opens the context menu in the pinned row too.
+
 With the [keyboard keymap](/docs/advanced/keyboard) enabled, `Ctrl+Shift+Enter` pins
 or unpins the active panel's tab. The binding is rebindable through
 `keyboardNavigation.keymap.togglePin` and is inert unless `pinnedTabs.enabled` is

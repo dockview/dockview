@@ -1,9 +1,9 @@
 import { DockviewHeaderDirection } from '../../options';
 
 /**
- * Gives a tab strip its `tablist` role. The strip has it itself until it holds
- * a tab group chip: a `tablist` may only have tabs in it, and a chip is a
- * button. The role then moves to an empty element that owns the tabs through
+ * Gives a tab strip its `tablist` role. The strip has it itself, as long as all
+ * its tabs are in it and nothing else is: a tab group chip is a button, and
+ * pinned tabs can be in a row of their own. The role then moves to an empty element that owns the tabs through
  * `aria-owns`, so the tabs and chips stay where they are in the DOM.
  */
 export class TabListRole {
@@ -19,9 +19,9 @@ export class TabListRole {
         this._apply(this._owner ?? this._strip);
     }
 
-    /** Call when the tabs, their order or the chips in the strip change. */
-    update(tabIds: readonly string[], hasChips: boolean): void {
-        if (!hasChips) {
+    /** Call when the tabs, their order or place, or the chips change. */
+    update(tabIds: readonly string[], needsOwner: boolean): void {
+        if (!needsOwner) {
             if (this._owner) {
                 this._owner.remove();
                 this._owner = undefined;

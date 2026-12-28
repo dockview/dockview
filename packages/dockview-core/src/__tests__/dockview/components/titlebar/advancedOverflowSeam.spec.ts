@@ -91,6 +91,57 @@ describe('advanced overflow seam: free fallback (no module)', () => {
         dockview.dispose();
     });
 
+    test('labels each run of rows with its tab group or as pinned', () => {
+        const dockview = make();
+        const panels = ['p', 'a', 'x', 'b'].map((id) =>
+            dockview.addPanel({ id, component: 'default', title: id })
+        );
+        const { model } = panels[0].group;
+        const tabGroup = model.createTabGroup({ label: 'Work' });
+        ['a', 'b'].forEach((id) => model.addPanelToTabGroup(tabGroup.id, id));
+        (model.header as any).toggleDropdown({
+            tabs: ['a', 'x', 'b'],
+            tabGroups: [tabGroup.id],
+            pinnedTabs: ['p'],
+            reset: false,
+        });
+        fireEvent.click(
+            container.querySelector('.dv-tabs-overflow-dropdown-root')!
+        );
+        const body = container.querySelector('.dv-tabs-overflow-container')!;
+        const children = Array.from(body.children).map((el) => [
+            el.getAttribute('role'),
+            el.getAttribute('aria-label'),
+            el.querySelectorAll('[role="option"]').length,
+        ]);
+        expect(children).toEqual([
+            ['group', 'Pinned', 1],
+            ['group', 'Work', 2],
+            ['option', null, 0],
+        ]);
+
+        // the ids are this list's own
+        const other = make();
+        const { group } = other.addPanel({ id: 'z', component: 'default' });
+        (group.model.header as any).toggleDropdown({
+            tabs: ['z'],
+            tabGroups: [],
+            pinnedTabs: [],
+            reset: false,
+        });
+        fireEvent.click(
+            container.querySelector('.dv-tabs-overflow-dropdown-root')!
+        );
+        const ids = Array.from(
+            document.querySelectorAll('[role="listbox"], [role="option"]')
+        ).map((el) => el.id);
+        expect(ids).toHaveLength(7);
+        expect(new Set(ids).size).toBe(7);
+        body.closest('.dockview')?.remove();
+        dockview.dispose();
+        other.dispose();
+    });
+
     test('renders a "Pinned" section (header + rows) at the top for clipped pinned tabs', () => {
         const dockview = make();
         const panels = ['a', 'b', 'c'].map((id) =>

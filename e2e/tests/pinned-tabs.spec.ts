@@ -27,6 +27,57 @@ test.describe('pinned tabs', () => {
     const box = (page: Page, selector: string) =>
         page.locator(selector).first().boundingBox();
 
+    test('separate-row: the keyboard goes through both rows', async ({
+        page,
+    }) => {
+        await setup(page, { mode: 'separate-row' });
+        await page.evaluate(() =>
+            (window as any).__dv.setupPinned(['a', 'b', 'c', 'd'], ['a', 'b'])
+        );
+        await page
+            .locator('.dv-pinned-tab-label', { hasText: 'a' })
+            .click();
+        const focused = () =>
+            page.evaluate(() => {
+                const el = document.activeElement as HTMLElement;
+                return [
+                    el.getAttribute('aria-label'),
+                    el.classList.contains('dv-pinned-tab'),
+                ];
+            });
+        expect(await focused()).toEqual(['a', true]);
+        await page.keyboard.press('ArrowRight');
+        expect(await focused()).toEqual(['b', true]);
+        await expect(page.locator(':focus')).toHaveCSS(
+            'outline-style',
+            'solid'
+        );
+        await page.keyboard.press('ArrowRight');
+        expect(await focused()).toEqual(['c', false]);
+
+        // one tab stop for the two rows
+        await page.keyboard.press('Shift+Tab');
+        expect((await focused())[1]).toBe(false);
+        expect(await focused()).not.toEqual(['c', false]);
+        await page.keyboard.press('Tab');
+        expect(await focused()).toEqual(['c', false]);
+
+        // focus follows the tab from one row to the other
+        await page.evaluate(() => (window as any).__dv.setPinned('c', true));
+        expect(await focused()).toEqual(['c', true]);
+        await page.keyboard.press('Alt+Shift+ArrowLeft');
+        await expect(page.locator('.dv-pinned-tab')).toHaveText([
+            'a',
+            'c',
+            'b',
+        ]);
+        expect(await focused()).toEqual(['c', true]);
+        await page.keyboard.press('Delete');
+        expect(await focused()).toEqual(['b', true]);
+        await page.evaluate(() => (window as any).__dv.setPinned('b', false));
+        expect(await focused()).toEqual(['b', false]);
+    });
+
     test('separate-row: the pinned row grows the header and reflows content', async ({
         page,
     }) => {

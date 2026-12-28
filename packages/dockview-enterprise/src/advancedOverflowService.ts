@@ -2,6 +2,7 @@ import {
     DockviewCompositeDisposable as CompositeDisposable,
     DockviewIDisposable as IDisposable,
     DockviewGroupPanel,
+    DockviewMessages,
     DockviewOverflowOptions,
     DockviewActivePanelChangeEvent,
     IOverflowRow,
@@ -10,6 +11,7 @@ import {
     IAdvancedOverflowHost,
     IAdvancedOverflowService,
     defineModule,
+    resolveMessages,
     type DockviewModule,
 } from 'dockview';
 import { MruTracker } from './mruTracker';
@@ -24,7 +26,7 @@ const LIST_CLASS = 'dv-tabs-overflow-list';
 interface ResolvedSearch {
     readonly enabled: boolean;
     readonly scope: 'group' | 'overflow';
-    readonly placeholder: string;
+    readonly placeholder: string | undefined;
 }
 
 /** Resolve the `overflow.search` option into a concrete config. */
@@ -33,16 +35,16 @@ function resolveSearch(
 ): ResolvedSearch {
     const search = overflow?.search;
     if (search === true) {
-        return { enabled: true, scope: 'group', placeholder: 'Search tabs' };
+        return { enabled: true, scope: 'group', placeholder: undefined };
     }
     if (typeof search === 'object' && search !== null) {
         return {
             enabled: true,
             scope: search.scope === 'overflow' ? 'overflow' : 'group',
-            placeholder: search.placeholder ?? 'Search tabs',
+            placeholder: search.placeholder,
         };
     }
-    return { enabled: false, scope: 'overflow', placeholder: '' };
+    return { enabled: false, scope: 'overflow', placeholder: undefined };
 }
 
 /**
@@ -86,7 +88,8 @@ export class OverflowListView extends CompositeDisposable {
         private readonly params: AdvancedOverflowRenderParams,
         overflow: DockviewOverflowOptions | undefined,
         private readonly mru: MruTracker,
-        private readonly mruEnabled: boolean
+        private readonly mruEnabled: boolean,
+        messages?: Partial<DockviewMessages>
     ) {
         super();
 
@@ -116,7 +119,9 @@ export class OverflowListView extends CompositeDisposable {
             this._input = document.createElement('input');
             this._input.type = 'text';
             this._input.className = SEARCH_CLASS;
-            this._input.placeholder = this._search.placeholder;
+            const label = resolveMessages(messages).overflowTabsSearch();
+            this._input.placeholder = this._search.placeholder ?? label;
+            this._input.setAttribute('aria-label', label);
             this._input.setAttribute('role', 'combobox');
             this._input.setAttribute('aria-autocomplete', 'list');
             this._input.setAttribute('aria-expanded', 'true');
@@ -197,63 +202,19 @@ export class OverflowListView extends CompositeDisposable {
         return result;
     }
 
-    /** Build a row for `id` and append it to the list. */
-    private _appendRow(id: string): void {
-        const row = this.params.context.buildRow(id);
-        if (!row) {
-            return;
-        }
-        this._list.appendChild(row.element);
-        this._rows.push(row);
-    }
-
     private _renderList(query: string): void {
-        const { context } = this.params;
-
-        while (this._list.firstChild) {
-            this._list.firstChild.remove();
-        }
+        this._list.replaceChildren();
         for (const row of this._rows) {
             row.dispose();
         }
-        this._rows = [];
 
-        // Pinned tabs that clipped out of the strip render first, under a
-        // dedicated "Pinned" header, filtered by the same query. They keep
-        // their pinned (strip) order rather than joining the MRU sort. Append
-        // the rows first, then add the header only if at least one survived
-        // (a panel can close between the overflow event and this render), so
-        // there's no orphan header.
-        const pinnedMatches = this._pinnedIds.filter((id) =>
-            matchesQuery(this._titleOf.get(id) ?? id, query)
-        );
-        for (const id of pinnedMatches) {
-            this._appendRow(id);
-        }
-        if (this._rows.length > 0) {
-            this._list.insertBefore(
-                context.buildPinnedHeader(),
-                this._rows[0].element
-            );
-        }
-
-        const filtered = this._orderedIds().filter((id) =>
-            matchesQuery(this._titleOf.get(id) ?? id, query)
-        );
-
-        const renderedGroups = new Set<string>();
-        for (const id of filtered) {
-            const tgId = context.overflowGroupIdForPanel(id);
-            if (tgId && !renderedGroups.has(tgId)) {
-                renderedGroups.add(tgId);
-                const header = context.buildGroupHeader(tgId);
-                if (header) {
-                    this._list.appendChild(header);
-                }
-            }
-
-            this._appendRow(id);
-        }
+        const matches = (id: string): boolean =>
+            matchesQuery(this._titleOf.get(id) ?? id, query);
+        // Pinned tabs keep their strip order rather than joining the MRU sort.
+        this._rows = this.params.context.renderRows(this._list, {
+            pinned: this._pinnedIds.filter(matches),
+            others: this._orderedIds().filter(matches),
+        });
 
         this._listbox.setOptions(this._rows);
     }
@@ -319,7 +280,8 @@ export class AdvancedOverflowService
             params,
             this.host.options.overflow,
             this._mru,
-            this.host.options.overflow?.mru === true
+            this.host.options.overflow?.mru === true,
+            this.host.options.messages
         );
         this._activeView = view;
         view.open();

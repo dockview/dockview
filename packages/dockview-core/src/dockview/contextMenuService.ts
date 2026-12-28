@@ -1,4 +1,4 @@
-import { findRelativeZIndexParent } from '../dom';
+import { findRelativeZIndexParent, isFocusLost } from '../dom';
 import { SashHandle } from '../splitview/splitview';
 import { ContextMenu } from './components/contextMenu/contextMenu';
 import {
@@ -451,14 +451,20 @@ export class ContextMenuController implements IContextMenuService {
     }
 
     /**
-     * Focus the active tab of the group the menu's panel is now in, else of
-     * the menu's own group, else of the active group.
+     * Focus the tab of the menu's panel, else the active tab of the menu's own
+     * group, else of the active group.
      */
     private focusTabNear(
         group: DockviewGroupPanel,
         panel: IDockviewPanel | undefined
     ): void {
-        [panel?.group, group, this.accessor.api.activeGroup]
+        if (panel?.group.element.isConnected) {
+            panel.group.model.header.focusTab(panel.id);
+            if (!isFocusLost(panel.group.element.getRootNode() as Document)) {
+                return;
+            }
+        }
+        [group, this.accessor.api.activeGroup]
             .find(
                 (candidate) =>
                     candidate?.element.isConnected &&

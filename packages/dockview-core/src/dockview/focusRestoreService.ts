@@ -24,7 +24,8 @@ type FocusRoot = Document | ShadowRoot;
 interface FocusBefore {
     readonly element: Element;
     readonly root: FocusRoot;
-    readonly wasOnTab: boolean;
+    /** The panel whose tab it was, if any. */
+    readonly tabOf: string | undefined;
 }
 
 /** Whether `element` is in the page but not shown. A browser takes focus off
@@ -45,8 +46,8 @@ export interface IFocusRestoreService extends IDisposable {
 /**
  * Keeps keyboard focus in the dock when a layout change takes away the element
  * that has it, which would otherwise leave focus on the page's `<body>`. Focus
- * goes back to that element if it is still shown, as after a move. If not, it
- * goes to the active group, or to another if that one is hidden: to its active
+ * goes back to that element if it is still shown, as after a move, or to the
+ * same panel's tab if that is another element now. If neither is shown, it goes to the active group, or to another if that one is hidden: to its active
  * tab if a tab had focus or the content is collapsed, or else to its content.
  *
  * Focus outside the dock, or moved by the app during the change, is left alone.
@@ -108,7 +109,8 @@ export class FocusRestoreService
         return {
             element,
             root: element.getRootNode() as FocusRoot,
-            wasOnTab: element.closest('.dv-tab') !== null,
+            tabOf: element.closest<HTMLElement>('[data-tab-panel-id]')?.dataset
+                .tabPanelId,
         };
     }
 
@@ -126,7 +128,7 @@ export class FocusRestoreService
         return getActiveElement(this.host.rootElement);
     }
 
-    private _restore({ element, root, wasOnTab }: FocusBefore): void {
+    private _restore({ element, root, tabOf }: FocusBefore): void {
         const isStranded = (place: FocusRoot) =>
             isFocusLost(place) ||
             (place.activeElement === element && isHidden(element));
@@ -137,6 +139,15 @@ export class FocusRestoreService
             focusElement(element as HTMLElement);
             return;
         }
+        // the same tab, shown as another element now
+        if (tabOf !== undefined) {
+            this.host.groups
+                .find(({ panels }) => panels.some(({ id }) => id === tabOf))
+                ?.model.header.focusTab(tabOf);
+            if (!isStranded(root)) {
+                return;
+            }
+        }
         const group = this._target(root);
         // The active group can be in another window, with focus of its own.
         if (!group || !isStranded(group.element.getRootNode() as FocusRoot)) {
@@ -145,11 +156,11 @@ export class FocusRestoreService
         if (group !== this.host.activeGroup) {
             this.host.doSetGroupActive(group);
         }
-        if (!wasOnTab) {
+        if (tabOf === undefined) {
             group.model.focusContent();
         }
         // The content of a collapsed edge group can't take focus.
-        if (wasOnTab || isStranded(root)) {
+        if (tabOf !== undefined || isStranded(root)) {
             group.model.focusActiveTab();
         }
     }

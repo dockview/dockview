@@ -1,3 +1,4 @@
+import { IAdvancedOverflowRenderContext } from '../../../../dockview/moduleContracts';
 import { DEFAULT_MESSAGES } from '../../../../dockview/accessibilityMessages';
 import {
     LocalSelectionTransfer,
@@ -1550,6 +1551,12 @@ describe('tabsContainer', () => {
                 ...overrides,
             });
 
+        const renderRow = (context: IAdvancedOverflowRenderContext) =>
+            context.renderRows(document.createElement('div'), {
+                pinned: [],
+                others: ['panel-a'],
+            })[0];
+
         const makeOverflowMockTabs = (tabs: any[]): any => ({
             focusActiveTab: jest.fn(),
             tabs,
@@ -2027,17 +2034,23 @@ describe('tabsContainer', () => {
 
             expect(capturedContext).toBeTruthy();
 
-            // overflowGroupIdForPanel resolves overflow-group membership
-            expect(capturedContext.overflowGroupIdForPanel('panel-a')).toBe(
-                'tg1'
-            );
+            const list = document.createElement('div');
+            const [row, ...others] = capturedContext.renderRows(list, {
+                pinned: ['missing'],
+                others: ['panel-a', 'missing'],
+            });
+            // no row for a panel that is gone, nor a heading over nothing
+            expect(others).toEqual([]);
             expect(
-                capturedContext.overflowGroupIdForPanel('unknown')
-            ).toBeUndefined();
+                Array.from(list.children).map((el) =>
+                    el.getAttribute('aria-label')
+                )
+            ).toEqual(['Group One']);
+            const section = row.element.parentElement!;
+            expect(section).toBe(list.firstChild);
+            expect(section.getAttribute('role')).toBe('group');
 
-            // buildGroupHeader for an overflow group
-            const header = capturedContext.buildGroupHeader('tg1');
-            expect(header).toBeTruthy();
+            const header = section.firstElementChild!;
             expect(
                 header.querySelector('.dv-tabs-overflow-group-label')
                     ?.textContent
@@ -2047,10 +2060,6 @@ describe('tabsContainer', () => {
                 header.querySelector('.dv-tabs-overflow-group-collapsed-badge')
                     ?.textContent
             ).toBe('1');
-            // a non-overflow group returns undefined
-            expect(
-                capturedContext.buildGroupHeader('does-not-exist')
-            ).toBeUndefined();
 
             // clicking a group header closes the popup, expands and activates
             fireEvent.click(header);
@@ -2058,24 +2067,12 @@ describe('tabsContainer', () => {
             expect(expand).toHaveBeenCalled();
             expect(mockSetActive).toHaveBeenCalled();
 
-            // pinned header
-            const pinnedHeader = capturedContext.buildPinnedHeader();
-            expect(
-                pinnedHeader.querySelector('.dv-tabs-overflow-group-label')
-                    ?.textContent
-            ).toBe('Pinned');
-
-            // buildRow for a grouped panel
-            const row = capturedContext.buildRow('panel-a');
             expect(row).toBeTruthy();
             expect(row.element.classList.contains('dv-tab')).toBe(true);
             expect(row.element.classList.contains('dv-tab--grouped')).toBe(
                 true
             );
             expect(row.panel).toBe(mockPanel);
-            // an unknown panel has no row
-            expect(capturedContext.buildRow('missing')).toBeUndefined();
-
             // activating via the row handle
             expand.mockClear();
             mockSetActive.mockClear();
@@ -2161,7 +2158,7 @@ describe('tabsContainer', () => {
                 cut.element.querySelector('.dv-tabs-overflow-dropdown-root')!
             );
 
-            capturedContext.buildRow('panel-a');
+            renderRow(capturedContext);
             capturedContext.open(document.createElement('div'));
             expect(renderers[0].dispose).not.toHaveBeenCalled();
 
@@ -2169,7 +2166,7 @@ describe('tabsContainer', () => {
             expect(renderers[0].dispose).toHaveBeenCalledTimes(1);
 
             // e.g. a debounced search re-rendering after the popover closed
-            capturedContext.buildRow('panel-a');
+            renderRow(capturedContext);
             expect(renderers[1].dispose).toHaveBeenCalledTimes(1);
         });
 
@@ -2187,7 +2184,7 @@ describe('tabsContainer', () => {
                     ({ openPopover: jest.fn(), close: jest.fn() }) as any,
                 advancedOverflowService: {
                     renderOverflow: (args: any) => {
-                        args.context.buildRow('panel-a');
+                        renderRow(args.context);
                         throw new Error('render failed');
                     },
                 } as any,
@@ -2289,7 +2286,7 @@ describe('tabsContainer', () => {
                 cut.element.querySelector('.dv-tabs-overflow-dropdown-root')!
             );
 
-            const row = capturedContext.buildRow('panel-a');
+            const row = renderRow(capturedContext);
             capturedContext.open(document.createElement('div'));
 
             row.dispose();

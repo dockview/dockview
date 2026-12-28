@@ -57,7 +57,9 @@ Pass an object to tune the input:
   dropdown becomes a switcher for the whole group, not just the clipped tabs.
   `'overflow'` restricts the filter to the tabs that are actually hidden behind the
   chevron.
-- **`placeholder`**: the input's placeholder text. Defaults to `"Search tabs"`.
+- **`placeholder`**: the input's placeholder text. Defaults to `"Search tabs"`, the
+  `overflowTabsSearch` [message](/docs/advanced/accessibility), which is also the
+  input's accessible name.
 
 ```tsx
 const api = createDockview(element, {

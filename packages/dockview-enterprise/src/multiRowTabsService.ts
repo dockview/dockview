@@ -427,9 +427,10 @@ class WrapController extends CompositeDisposable {
             return;
         }
         const focused = event.target as HTMLElement;
+        // A pinned tab in a row of its own is hidden here.
         const tabs = Array.from(
             list.querySelectorAll<HTMLElement>(`.${TAB_CLASS}`)
-        );
+        ).filter((tab) => tab.checkVisibility?.() !== false);
         const target = findVerticalNeighbour(
             tabs,
             focused,
@@ -442,12 +443,10 @@ class WrapController extends CompositeDisposable {
         // handler doesn't also see it.
         event.preventDefault();
         event.stopPropagation();
-        // Move the roving tabindex the way core's `_focusTab` does: the target
-        // becomes the sole tab-stop, then takes DOM focus.
-        for (const tab of tabs) {
-            tab.tabIndex = tab === target ? 0 : -1;
+        const panelId = target.dataset.tabPanelId;
+        if (panelId !== undefined) {
+            this.group.model.header.focusTab(panelId);
         }
-        target.focus();
     }
 
     private scheduleMeasure(list: HTMLElement): void {

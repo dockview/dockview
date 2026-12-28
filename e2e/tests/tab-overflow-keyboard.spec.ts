@@ -25,7 +25,7 @@ const open = async (page: Page, query: string) => {
                 document.activeElement?.getAttribute('aria-activedescendant')
             )
         )
-        .toBe('dv-tabs-overflow-option-0');
+        .toMatch(/-option-0$/);
     return { trigger, list };
 };
 
@@ -80,7 +80,7 @@ for (const [name, query] of Object.entries(LISTS)) {
             const { list } = await open(page, query);
             await page.keyboard.press('ArrowDown');
             const option = list.getByRole('option', { selected: true });
-            await expect(option).toHaveId('dv-tabs-overflow-option-1');
+            await expect(option).toHaveId(/-option-1$/);
             const title = (await option.textContent())!.trim();
             await page.keyboard.press('Enter');
             await expect(list).toHaveCount(0);

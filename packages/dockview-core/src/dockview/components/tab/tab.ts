@@ -45,6 +45,9 @@ export class Tab extends CompositeDisposable {
         LocalSelectionTransfer.getInstance<PanelTransfer>();
     private _direction: DockviewHeaderDirection = 'horizontal';
     private _pinIndicator: HTMLElement | undefined = undefined;
+    private _rowElement: HTMLElement | undefined;
+    private _isActive = false;
+    private _isTabStop = false;
 
     private readonly _onPointDown = new Emitter<MouseEvent>();
     readonly onPointerDown: Event<MouseEvent> = this._onPointDown.event;
@@ -67,6 +70,12 @@ export class Tab extends CompositeDisposable {
         return this._element;
     }
 
+    /** The element on screen that takes focus and keys: the tab's own, or the
+     *  one standing in for it in the pinned row. */
+    public get control(): HTMLElement {
+        return this._rowElement ?? this._element;
+    }
+
     constructor(
         public readonly panel: IDockviewPanel,
         private readonly accessor: DockviewComponent,
@@ -78,25 +87,9 @@ export class Tab extends CompositeDisposable {
 
         this._element = document.createElement('div');
         this._element.className = 'dv-tab';
-        // Roving tabindex (WAI-ARIA Tabs pattern): only the active tab is in
-        // the tab order; `setActive` flips this. Inactive tabs are reachable
-        // via arrow keys, handled by the tab strip.
-        this._element.tabIndex = -1;
         this._element.draggable = caps.html5;
-        // WAI-ARIA Tabs pattern. `aria-controls` points at the group's single
-        // tabpanel (the content container); `aria-selected` tracks activation.
         this._element.id = nextTabId();
-        this._element.setAttribute('role', 'tab');
-        this._element.setAttribute('aria-selected', 'false');
-        // Give the tab an explicit accessible name (the panel title) so its
-        // WAI-ARIA name isn't computed from its subtree. Otherwise it would
-        // swallow whatever a custom tab holds, and the tabpanel (which is
-        // `aria-labelledby` this tab) would inherit that clutter.
-        // Kept in sync with `onDidTitleChange` below.
-        this._element.setAttribute(
-            'aria-label',
-            this.panel.title ?? this.panel.id
-        );
+        this._updateSemantics();
         // Panel identity on the tab element so the multi-row wrap controller can
         // map a wrapped tab (read for its `offsetTop` row) back to its panel id
         // when computing the surplus set that spills to the overflow dropdown.
@@ -104,11 +97,6 @@ export class Tab extends CompositeDisposable {
         // `[data-panel-id]` lookups elsewhere (e.g. the overlay render container).
         // `dataset.tabPanelId` maps to the `data-tab-panel-id` attribute.
         this._element.dataset.tabPanelId = this.panel.id;
-        const contentContainerId = this.group?.model?.contentContainerId;
-        if (contentContainerId) {
-            this._element.setAttribute('aria-controls', contentContainerId);
-        }
-
         toggleClass(this.element, 'dv-inactive-tab', true);
 
         // Pinned tabs get a marker class (and, unless disabled, a compact
@@ -266,11 +254,8 @@ export class Tab extends CompositeDisposable {
             this.panel.api?.onDidChangePinned?.(() => {
                 this._updatePinnedClasses();
             }) ?? { dispose: () => {} },
-            this.panel.api?.onDidTitleChange?.((event) => {
-                this._element.setAttribute(
-                    'aria-label',
-                    event.title ?? this.panel.id
-                );
+            this.panel.api?.onDidTitleChange?.(() => {
+                this._updateSemantics();
             }) ?? { dispose: () => {} },
             addDisposableListener(this._element, 'dragend', () => {
                 // The shared onDragEnd handler already fires _onDragEnd via
@@ -347,16 +332,7 @@ export class Tab extends CompositeDisposable {
         toggleClass(this.element, 'dv-tab--pinned', pinned);
         toggleClass(this.element, 'dv-tab--pinned-compact', compact);
 
-        // The glyph is hidden from assistive technology, and a custom tab may
-        // not show one, so the tab itself says it is pinned.
-        if (pinned) {
-            this._element.setAttribute(
-                'aria-description',
-                this.accessor.api.messages.pinnedTab()
-            );
-        } else {
-            this._element.removeAttribute('aria-description');
-        }
+        this._updateSemantics();
 
         // A real inline pin glyph (inherits `currentColor` via `.dv-svg`),
         // more robust and themeable than a CSS mask, and the only visual
@@ -380,13 +356,57 @@ export class Tab extends CompositeDisposable {
     public setActive(isActive: boolean): void {
         toggleClass(this.element, 'dv-active-tab', isActive);
         toggleClass(this.element, 'dv-inactive-tab', !isActive);
-        this._element.setAttribute(
-            'aria-selected',
-            isActive ? 'true' : 'false'
-        );
-        // Roving tabindex anchors to the active tab; arrow-key navigation in
-        // the tab strip moves the rover from there.
-        this._element.tabIndex = isActive ? 0 : -1;
+        this._isActive = isActive;
+        // The roving tab stop starts at the active tab; the arrow keys move it
+        // from there.
+        this._isTabStop = isActive;
+        this._updateSemantics();
+    }
+
+    /** Make this the strip's one tab stop, or not. */
+    public setTabStop(isTabStop: boolean): void {
+        this._isTabStop = isTabStop;
+        this._updateSemantics();
+    }
+
+    /** Show the tab as `element`, in the pinned row, in place of its own. */
+    public setRowElement(element: HTMLElement | undefined): void {
+        this._rowElement = element;
+        if (element) {
+            element.id = `${this._element.id}-pinned`;
+            element.dataset.tabPanelId = this.panel.id;
+            this._updateSemantics();
+        }
+    }
+
+    /** WAI-ARIA Tabs pattern, on the tab's own element and in the pinned row. */
+    private _updateSemantics(): void {
+        const { panel } = this;
+        const contentId = this.group?.model?.contentContainerId;
+        for (const element of [this._element, this._rowElement]) {
+            if (!element) {
+                continue;
+            }
+            element.tabIndex = this._isTabStop ? 0 : -1;
+            element.setAttribute('role', 'tab');
+            element.setAttribute('aria-selected', String(this._isActive));
+            // Named by its title, not by all that a custom tab holds. The
+            // tabpanel takes its name from here too.
+            element.setAttribute('aria-label', panel.title ?? panel.id);
+            if (contentId) {
+                element.setAttribute('aria-controls', contentId);
+            }
+            // The pin glyph is hidden from assistive technology, and a custom
+            // tab may not show one, so the tab itself says it is pinned.
+            if (panel.api?.isPinned) {
+                element.setAttribute(
+                    'aria-description',
+                    this.accessor.api.messages.pinnedTab()
+                );
+            } else {
+                element.removeAttribute('aria-description');
+            }
+        }
     }
 
     public setContent(part: ITabRenderer): void {

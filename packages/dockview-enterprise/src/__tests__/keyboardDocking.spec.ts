@@ -60,6 +60,9 @@ describe('accessibility: keyboard docking', () => {
 
     const region = (): HTMLElement =>
         container.querySelector('.dv-live-region') as HTMLElement;
+    /** Said at once, not after what is being read. */
+    const urgent = (): HTMLElement =>
+        container.querySelector('.dv-live-region-assertive') as HTMLElement;
 
     afterEach(() => {
         dockview.dispose();
@@ -132,7 +135,7 @@ describe('accessibility: keyboard docking', () => {
             expect(container.querySelector('.dv-drop-target')).toBeNull();
             fireEvent.keyDown(dockview.element, { key: 'Enter' });
 
-            expect(region().textContent).toBe('That move is not allowed.');
+            expect(urgent().textContent).toBe('That move is not allowed.');
             expect(
                 container.querySelector('.dv-keyboard-docking-hint')
                     ?.textContent
@@ -165,7 +168,7 @@ describe('accessibility: keyboard docking', () => {
             fireEvent.keyDown(dockview.element, { key: 'ArrowLeft' });
             fireEvent.keyDown(dockview.element, { key: 'Enter' });
 
-            expect(region().textContent).toBe('That move is not allowed.');
+            expect(urgent().textContent).toBe('That move is not allowed.');
             expect(dockview.getGroupPanel('p2')!.group).toBe(p2Group);
         });
     });
@@ -392,7 +395,7 @@ describe('accessibility: keyboard docking', () => {
             shiftKey: true,
         });
 
-        expect(region().textContent).toBe('That move is not allowed.');
+        expect(urgent().textContent).toBe('That move is not allowed.');
         expect(
             container.querySelector('.dv-keyboard-docking-hint')?.textContent
         ).toBe('That move is not allowed.');

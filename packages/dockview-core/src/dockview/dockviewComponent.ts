@@ -1808,8 +1808,11 @@ export class DockviewComponent
         );
     }
 
-    announce(message: string): void {
-        this._moduleRegistry.services.liveRegionService?.announce(message);
+    announce(message: string, politeness?: 'polite' | 'assertive'): void {
+        this._moduleRegistry.services.liveRegionService?.announce(
+            message,
+            politeness
+        );
     }
 
     dockPanel(
@@ -1963,8 +1966,11 @@ export class DockviewComponent
             return;
         }
 
-        panel.setPinned(pinned);
-        this._onDidPanelPinnedChange.fire({ panel, isPinned: pinned });
+        // the tab can go to another row
+        this.keepFocus(() => {
+            panel.setPinned(pinned);
+            this._onDidPanelPinnedChange.fire({ panel, isPinned: pinned });
+        });
     }
 
     get mountElement(): HTMLElement {
