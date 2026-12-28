@@ -681,13 +681,6 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         background-position: bottom;
     }
 
-    .dv-inactive-group &.dv-pinned-tab--active {
-        background-image: linear-gradient(
-            var(--dv-inactivegroup-tab-marker-color),
-            var(--dv-inactivegroup-tab-marker-color)
-        );
-    }
-
     .dv-pinned-tab-label {
         max-width: 120px;
         overflow: hidden;
@@ -708,7 +701,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         flex-shrink: 0;
         min-width: #{dv.ref('control-min-size')};
         min-height: #{dv.ref('control-min-size')};
-        opacity: 0.6;
+        opacity: 0.75;
 
         &:hover {
             opacity: 1;
@@ -745,6 +738,18 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     &.dv-pinned-tab--drop-after::after {
         right: 0;
     }
+}
+
+// Child selectors, as a panel can hold a dock of its own.
+.dv-inactive-group > .dv-tabs-and-actions-container > .dv-pinned-row > .dv-pinned-tab--active {
+    background-image: linear-gradient(
+        var(--dv-inactivegroup-tab-marker-color),
+        var(--dv-inactivegroup-tab-marker-color)
+    );
+}
+
+.dv-groupview-header-bottom > .dv-tabs-and-actions-container > .dv-pinned-row > .dv-pinned-tab--active {
+    background-position: top;
 }
 
 // Tab group chip
@@ -1085,6 +1090,11 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         font-family: inherit;
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
         background-color: #{dv.ref('group-view-background-color')};
+
+        &::placeholder {
+            color: #{dv.ref('inactivegroup-visiblepanel-tab-color')};
+            opacity: 1;
+        }
     }
 
     .dv-tabs-overflow-list {

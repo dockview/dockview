@@ -333,6 +333,10 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
         return this._group.model.headerPosition;
     }
 
+    override setVisible(isVisible: boolean): void {
+        this.accessor.withOrigin('api', () => super.setVisible(isVisible));
+    }
+
     moveTo(options: DockviewGroupMoveParams): void {
         if (!this._group) {
             throw new Error(NOT_INITIALIZED_MESSAGE);

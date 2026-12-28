@@ -38,6 +38,21 @@ test.describe('keyboard navigation (F6)', () => {
         await expect.poll(() => activeGroupId(page)).toBe(ids.first);
     });
 
+    test('a popup of the header stays above the content', async ({ page }) => {
+        await setup(page);
+        const isOnTop = await page.evaluate(() => {
+            const popup = document.createElement('div');
+            popup.style.cssText =
+                'position:absolute;width:100px;height:100px;top:0;right:0';
+            document
+                .querySelector('.dv-tabs-and-actions-container')!
+                .append(popup);
+            const { left, bottom } = popup.getBoundingClientRect();
+            return document.elementFromPoint(left + 5, bottom - 5) === popup;
+        });
+        expect(isOnTop).toBe(true);
+    });
+
     test('F6 moves DOM focus into the newly-active group', async ({ page }) => {
         const ids = await setup(page);
 
@@ -155,6 +170,46 @@ test.describe('keyboard navigation (F6)', () => {
                         await expect(target, action).toBeFocused();
                     }
                 }
+            });
+        }
+
+        for (const state of ['expanded', 'collapsed']) {
+            test(`closing the last panel of an ${state} edge group keeps focus in the dock (a11y.html${query})`, async ({
+                page,
+            }) => {
+                await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await page.evaluate((state) => {
+                    const { api } = (window as any).__a11y;
+                    const edge = api.addEdgeGroup('left', { id: 'edge' });
+                    api.getPanel('search').api.moveTo({
+                        group: api.groups.find((g: any) => g.id === 'edge'),
+                    });
+                    if (state === 'collapsed') {
+                        edge.collapse();
+                    } else {
+                        edge.expand();
+                    }
+                }, state);
+                const tab = page.getByRole('tab', {
+                    name: 'Search',
+                    exact: true,
+                });
+                await tab.focus();
+                await page.keyboard.press('Delete');
+                await expect(tab).toHaveCount(0);
+                await expect
+                    .poll(() =>
+                        page.evaluate(
+                            () =>
+                                document.activeElement!.closest(
+                                    '.dv-active-group .dv-tab, .dv-active-group .dv-content-container'
+                                ) !== null
+                        )
+                    )
+                    .toBe(true);
             });
         }
 

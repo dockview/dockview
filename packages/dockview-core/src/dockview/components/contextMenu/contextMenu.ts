@@ -17,7 +17,9 @@ export interface OpenContextMenuOptions {
     readonly zIndex?: string;
     /** An element in the document or shadow root to put focus back in. */
     readonly focusScope: Node;
-    /** Focus something nearby when the element that had focus is gone. */
+    /** Whether focus may go back to the element that had it, if still there. */
+    readonly canRestore: (previous: Element) => boolean;
+    /** Focus something nearby when it may not, or the element is gone. */
     readonly focusFallback: () => void;
 }
 
@@ -74,6 +76,7 @@ export class ContextMenu implements IDisposable {
         this.own(
             attachMenuKeyboard(this._element, previous, {
                 close: this.close,
+                canRestore: options.canRestore,
                 focusFallback: options.focusFallback,
                 // On touch, focusing a field brings up the on-screen keyboard
                 // over a menu the user may only want to tap.

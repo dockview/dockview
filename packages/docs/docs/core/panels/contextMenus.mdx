@@ -313,6 +313,10 @@ An item is disabled when it would change nothing, such as splitting a group that
 holds only this tab, or when the group is [locked](/docs/core/groups/locked).
 `Float` is left out while `disableFloatingGroups` is set.
 
+This is not a drag, so `onWillDragPanel`, `onWillDragGroup` and `onWillDrop` are not
+called, and the item still works with `disableDnd`. If your app uses those to stop some
+moves, leave `'moveTo'` out of the menu for those tabs.
+
 To resize groups without dragging, see
 [Sash context menu](/docs/core/sizing#sash-context-menu).
 
@@ -331,6 +335,9 @@ group if that one is gone.
 | `Enter` / `Space`           | Choose the item                                        |
 | `Escape` / `Tab`            | Close the menu                                         |
 
+The `'rename'` field has focus first if there is one, or else the first item. On a
+touch device no field takes focus by itself, so the on-screen keyboard stays away.
+
 Disabled items are skipped. In the `'rename'` field, `Enter` closes the menu,
 and the other keys type and move the caret, except `ArrowUp` and `ArrowDown`,
 which leave the field.
@@ -342,7 +349,8 @@ bubble phase do not run.
 Your own component and element items are included when they have the
 `dv-context-menu-item` class, a `role="menuitem"`, or a control that can take
 focus, such as a button. `Enter` and `Space` send an item a `click`, so a click
-handler is all it needs. Give it `role="menuitem"` too, so a screen reader reads
+handler on the item itself is all it needs. A button inside such an item is not
+reached with the arrow keys. Give it `role="menuitem"` too, so a screen reader reads
 it as part of the menu.
 
 ## Suppressing the menu
@@ -365,7 +373,8 @@ browser's own menu through, as an empty array does.
 
 :::info Pinning adds an item even without a builder
 When `pinnedTabs` is enabled (and `pinnedTabs.contextMenuItem` is left at its
-default), a built-in `'pin'` item is prepended to the tab menu automatically, so
+default), a built-in `'pin'` item is added at the top of the tab menu, unless your
+builder already returns one, so
 the menu still opens even when the builder returns an empty array or is omitted.
 Set `pinnedTabs.contextMenuItem: false` to drop it and restore full suppression.
 This applies to the tab menu only; the chip menu is unaffected.

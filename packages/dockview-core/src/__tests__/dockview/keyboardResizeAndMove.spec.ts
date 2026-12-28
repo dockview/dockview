@@ -207,6 +207,30 @@ describe('resizing and moving with the keyboard', () => {
             ]);
         });
 
+        test('from the content of an `always` panel', () => {
+            three();
+            const { api: panel, view } = api.getPanel('b')!;
+            panel.setRenderer('always');
+            const before = width('b');
+            start(view.content.element.closest('.dv-render-overlay')!);
+            press('ArrowRight');
+            expect(width('b')).toBe(before + 10);
+            press('Escape');
+            expect(width('b')).toBe(before);
+        });
+
+        test('the start key does nothing while resizing', () => {
+            three();
+            const before = width('b');
+            start(content('b'));
+            press('ArrowRight');
+            announced.length = 0;
+            start(content('b'));
+            expect(announced).toEqual([]);
+            press('Escape');
+            expect(width('b')).toBe(before);
+        });
+
         test('losing focus cancels', () => {
             three();
             const before = widths();
@@ -237,6 +261,9 @@ describe('resizing and moving with the keyboard', () => {
             add('d');
             expect(isResizing()).toBe(false);
             expect(width('b')).toBe(before + 10);
+            expect(
+                announced.filter((text) => text.startsWith('Resized to'))
+            ).toHaveLength(1);
         });
 
         test('the group closing or the dock going away ends it', () => {

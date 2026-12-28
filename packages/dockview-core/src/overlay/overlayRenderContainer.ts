@@ -801,6 +801,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
             panel.api.onDidLocationChange(() => {
                 correctLayerPosition();
             }),
+            addDisposableListener(focusContainer, 'keydown', (event) => {
+                // as for the content area this covers
+                if (
+                    event.target === event.currentTarget &&
+                    !event.defaultPrevented
+                ) {
+                    this.accessor.keyboardResizeService?.start(
+                        panel.group,
+                        event
+                    );
+                }
+            }),
             addDisposableListener(
                 referenceContainer.element,
                 'focus',
