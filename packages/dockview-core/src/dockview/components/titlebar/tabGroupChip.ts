@@ -30,7 +30,7 @@ export class TabGroupChip
     private readonly _element: HTMLElement;
     private readonly _label: HTMLSpanElement;
     private _tabGroup: ITabGroup | undefined;
-    private _messages: DockviewMessages = DEFAULT_MESSAGES;
+    private _api: DockviewApi | undefined;
 
     private readonly _onClick = new Emitter<MouseEvent>();
     readonly onClick: Event<MouseEvent> = this._onClick.event;
@@ -96,9 +96,13 @@ export class TabGroupChip
         }
     }
 
+    private get _messages(): DockviewMessages {
+        return this._api?.messages ?? DEFAULT_MESSAGES;
+    }
+
     init(params: { tabGroup: ITabGroup; api: DockviewApi }): void {
         this._tabGroup = params.tabGroup;
-        this._messages = params.api.messages ?? DEFAULT_MESSAGES;
+        this._api = params.api;
         this.updateColor(params.tabGroup.color);
         this.updateLabel(params.tabGroup.label);
         this.updateCollapsed(params.tabGroup.collapsed);
