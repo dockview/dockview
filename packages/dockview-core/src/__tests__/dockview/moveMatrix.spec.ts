@@ -124,6 +124,29 @@ describe('moving panels and groups', () => {
         expect(checkGridviewInvariants((dockview as any).gridview)).toEqual([]);
     };
 
+    test.each(
+        PLACES.flatMap((to) =>
+            // an edge group cannot be split
+            (to === 'edge' ? (['center'] as const) : POSITIONS).map(
+                (position) => [to, position] as const
+            )
+        )
+    )('a group moved with skipSetActive: false is active, to %s, %s', async (to, position) => {
+        add('s1', { position: { direction: 'right' } });
+        await place('target', to, 'right');
+        api.getPanel('other')!.api.setActive();
+
+        api.getPanel('s1')!.group.api.moveTo({
+            group: api.getPanel('target')!.group,
+            position,
+            skipSetActive: false,
+        });
+
+        const { group } = api.getPanel('s1')!;
+        expect(api.activeGroup).toBe(group);
+        expect(api.activePanel).toBe(group.activePanel);
+    });
+
     describe.each(PLACES)('from %s', (from) => {
         describe.each([...PLACES, 'itself'] as const)('to %s', (to) => {
             test.each(

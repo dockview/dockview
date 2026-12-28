@@ -7913,10 +7913,9 @@ export class DockviewComponent
 
         // Ensure group becomes active after move
         if (options.skipSetActive === false) {
-            // Only activate when explicitly requested (skipSetActive: false)
-            // Use 'to' group for non-center moves since 'from' may have been destroyed
-            const targetGroup = to ?? from;
-            this.doSetGroupAndPanelActive(targetGroup);
+            // Only activate when explicitly requested (skipSetActive: false):
+            // the group that now holds the moved panels
+            this.doSetGroupAndPanelActive(target === 'center' ? to : source);
         } else if (source !== from && options.skipSetActive !== true) {
             // Edge group moves create a fresh `source` group; activate it
             // by default so the moved panels receive focus.
