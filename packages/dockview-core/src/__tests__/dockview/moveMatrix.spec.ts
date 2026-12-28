@@ -169,6 +169,7 @@ describe('moving panels and groups', () => {
                 expectSound(panels);
                 if (where === 'edge' && position !== 'center') {
                     if (move === 'a group' && to === 'itself') {
+                        expect(error).toBeUndefined();
                         return;
                     }
                     expect(error?.message).toMatch(
