@@ -187,10 +187,10 @@ test.describe('floating groups', () => {
 
         // Geometry is preserved across the round-trip.
         const after = (await overlay.boundingBox())!;
-        expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(2);
+        expect(after.x).toBeCloseTo(before.x);
+        expect(after.y).toBeCloseTo(before.y);
+        expect(after.width).toBeCloseTo(before.width);
+        expect(after.height).toBeCloseTo(before.height);
     });
 
     test('setSize on the first group of a shared window resizes that group, not the window', async ({
