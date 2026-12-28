@@ -17,6 +17,8 @@ const NOT_STEPS = [
     'hiding the header',
     'changing auto-hide',
     'pinning a tab',
+    'hiding an edge',
+    'collapsing a group',
 ];
 
 const CELLS = layoutCells({ isEnterprise: true });

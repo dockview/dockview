@@ -110,6 +110,7 @@ export function layoutActions(dockview: DockviewComponent) {
         'changing auto-hide': () => group('a').api.setAutoHide(true),
         'pinning a tab': () => api.getPanel('a2')!.api.setPinned(true),
         'maximising a group': () => group('a').api.maximize(),
+        'hiding an edge': () => api.setEdgeGroupVisible('left', false),
         'collapsing a group': () => group('a').api.collapse(),
         'splitting a group': () =>
             api.getPanel('a2')!.api.moveTo({
@@ -152,6 +153,9 @@ const NO_OPS = [
     ['edge', 'setSize on the second group'],
     // a popout group cannot be hidden
     ['popout', 'hiding a group'],
+    ['grid', 'hiding an edge'],
+    ['floating', 'hiding an edge'],
+    ['popout', 'hiding an edge'],
     // only edge groups hide themselves
     ['grid', 'changing auto-hide'],
     ['floating', 'changing auto-hide'],

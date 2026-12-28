@@ -4166,7 +4166,11 @@ export class DockviewComponent
                 false
             );
         }
+        const didChange = this.isEdgeGroupVisible(position) !== visible;
         this._shellManager!.setEdgeGroupVisible(position, visible);
+        if (didChange) {
+            this.fireLayoutChange('edgeGroupSettings');
+        }
         const group = this._edgeGroupService?.get(position);
         if (group) {
             this.syncEdgeGroupVisibility(group);
@@ -4270,7 +4274,7 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
-        this.fireLayoutChange('geometry');
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {
