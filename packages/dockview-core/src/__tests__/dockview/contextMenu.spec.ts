@@ -1,3 +1,4 @@
+import type { DockviewOrigin } from '../../dockview/dockviewComponent';
 import { fireEvent } from '@testing-library/dom';
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
@@ -45,6 +46,7 @@ function makeAccessor(
         api: overrides.api ?? ({} as any),
         popupService,
         getPopupServiceForGroup: () => popupService,
+        withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
     });
 
     return { accessor, openPopover, close };
@@ -1355,6 +1357,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 tabGroupColorPalette: palette,
             });
             return { accessor, openPopover };
@@ -1586,6 +1589,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover };
         }
@@ -1817,6 +1821,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 pinnedTabsService:
                     overrides.hasService === false ? undefined : ({} as any),
             });
@@ -1993,6 +1998,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 tabGroupColorPalette: palette,
             });
             return { accessor, openPopover };
@@ -2085,6 +2091,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             const controller = new ContextMenuController(accessor);
 
@@ -2163,6 +2170,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover, close };
         }
@@ -2368,6 +2376,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover };
         }
