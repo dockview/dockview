@@ -349,6 +349,23 @@ describe('layout mutation events', () => {
         expect(did).toEqual(['maximize']);
     });
 
+    test('a maximise that changes nothing reports nothing', () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        will.length = 0;
+
+        dockview.exitMaximizedGroup();
+        expect(will).toEqual([]);
+
+        dockview.maximizeGroup(p1.group);
+        dockview.maximizeGroup(p1.group);
+        expect(will).toEqual(['maximize']);
+    });
+
     test('maximize state survives a toJSON/fromJSON round-trip', () => {
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addPanel({

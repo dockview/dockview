@@ -7549,10 +7549,16 @@ export class DockviewComponent
     // When the exit is a side-effect of another bracketed operation (e.g. a
     // move that activates a different group) the depth counter folds it in.
     override maximizeGroup(panel: DockviewGroupPanel): void {
+        if (this.isMaximizedGroup(panel)) {
+            return;
+        }
         this.mutation('maximize', () => super.maximizeGroup(panel));
     }
 
     override exitMaximizedGroup(): void {
+        if (!this.hasMaximizedGroup()) {
+            return;
+        }
         this.mutation('maximize', () => super.exitMaximizedGroup());
     }
 
