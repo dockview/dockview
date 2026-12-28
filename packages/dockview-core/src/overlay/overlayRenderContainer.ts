@@ -715,9 +715,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     const element = floatingGroup.overlay.element;
 
                     const update = () => {
-                        const level = Number(
-                            element.getAttribute('data-dv-overlay-level')
-                        );
+                        const level = Number(element.dataset.dvOverlayLevel);
                         focusContainer.style.zIndex = `calc(var(--dv-overlay-z-index, 999) + ${
                             level * 2 + 1
                         })`;

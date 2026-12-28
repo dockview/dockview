@@ -35,7 +35,7 @@ function popoverZIndexFor(
         return undefined;
     }
     // Floating overlays live in the shell as siblings of the popover anchor
-    // and the AriaLevelTracker sets their inline z-index. Without this, a
+    // and the OverlayLevelTracker sets their inline z-index. Without this, a
     // popover opened from inside a floating group would render behind it
     // because they share the shell stacking context.
     const relativeParent = findRelativeZIndexParent(target);

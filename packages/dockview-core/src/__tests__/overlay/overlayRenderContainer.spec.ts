@@ -245,7 +245,6 @@ describe('overlayRenderContainer', () => {
 
         const element = document.createElement('div');
         element.setAttribute('data-dv-overlay-level', '2');
-        const spy = jest.spyOn(element, 'getAttribute');
 
         const floatingGroup = {
             group,
@@ -296,7 +295,6 @@ describe('overlayRenderContainer', () => {
 
         await exhaustMicrotaskQueue();
 
-        expect(spy).toHaveBeenCalledWith('data-dv-overlay-level');
         expect(panelContentEl.parentElement!.style.zIndex).toBe(
             'calc(var(--dv-overlay-z-index, 999) + 5)'
         );
