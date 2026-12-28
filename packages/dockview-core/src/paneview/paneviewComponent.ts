@@ -1,6 +1,6 @@
 import { PaneviewApi } from '../api/component.api';
 import { Emitter, Event } from '../events';
-import { LayoutChangeEvent } from '../types';
+import { LayoutChangeEvent, LayoutChangeReason } from '../types';
 import {
     CompositeDisposable,
     IDisposable,
@@ -186,9 +186,7 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
             this._paneview.onDidChange(() => {
                 // one signal for sash drag, pane expand / collapse and
                 // add / remove view; all of them relayout the panes
-                this._onDidLayoutChange.fire({
-                    reasons: new Set(['geometry']),
-                });
+                this.fireLayoutChange('geometry');
             }),
             this._paneview.onDidAddView((e) => this._onDidAddView.fire(e)),
             this._paneview.onDidRemoveView((e) => this._onDidRemoveView.fire(e))
@@ -264,6 +262,11 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
     setVisible(panel: PaneviewPanel, visible: boolean): void {
         const index = this.panels.indexOf(panel);
         this.paneview.setViewVisible(index, visible);
+        this.fireLayoutChange('geometry');
+    }
+
+    private fireLayoutChange(reason: LayoutChangeReason): void {
+        this._onDidLayoutChange.fire({ reasons: new Set([reason]) });
     }
 
     focus(): void {
@@ -512,24 +515,13 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
         queue.forEach((f) => f());
 
         this._onDidLayoutfromJSON.fire();
+        this.fireLayoutChange('structure');
     }
 
     clear(): void {
-        for (const [_, value] of this._viewDisposables.entries()) {
-            value.dispose();
+        for (const panel of [...this.panels]) {
+            this.removePanel(panel);
         }
-        this._viewDisposables.clear();
-
-        const width = this.width;
-        const height = this.height;
-
-        this.paneview.dispose();
-        this.paneview = new Paneview(
-            this.element,
-            { orientation: Orientation.VERTICAL },
-            this._sashSettings
-        );
-        this.layout(width, height);
     }
 
     private doAddPanel(panel: PaneFramework): void {
@@ -539,7 +531,9 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
             }),
             panel.onUnhandledDragOver((event) => {
                 this._onUnhandledDragOver.fire(event);
-            })
+            }),
+            panel.api.onDidSizeChange(() => this.fireLayoutChange('geometry')),
+            panel.onDidUpdate(() => this.fireLayoutChange('panelParameters'))
         );
 
         this._viewDisposables.set(panel.id, disposable);
