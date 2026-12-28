@@ -1851,6 +1851,7 @@ const INVENTORY: Inventory = {
         dragend: [DND],
     },
     'dockview/components/tab/tab.ts': {
+        dragstart: ['tab HTML5 dragstart'],
         auxclick: ['tab middle-click close'],
         mousedown: ['tab middle-button mousedown'],
         contextmenu: ['tab context menu'],
