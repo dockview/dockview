@@ -1247,7 +1247,15 @@ export class ShellManager implements IDisposable {
     }
 
     fromJSON(data: SerializedEdgeGroups): void {
-        for (const position of EDGE_POSITIONS) {
+        // the open groups last, once the others are out of their way: a group
+        // that has to make room for another does not get it back
+        const isOpen = (position: EdgeGroupPosition) =>
+            !!data[position]?.visible && !data[position]?.collapsed;
+        const positions = [
+            ...EDGE_POSITIONS.filter((position) => !isOpen(position)),
+            ...EDGE_POSITIONS.filter(isOpen),
+        ];
+        for (const position of positions) {
             const state = data[position];
             const view = this._getView(position);
             if (!state || !view) {

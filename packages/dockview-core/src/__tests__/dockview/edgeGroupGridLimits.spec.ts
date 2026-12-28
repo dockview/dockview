@@ -16,9 +16,8 @@ describe('edge groups and the limits of the grid', () => {
     let dockview: DockviewComponent;
     let api: DockviewApi;
 
-    beforeEach(() => {
-        container = document.createElement('div');
-        document.body.append(container);
+    /** An empty dock in place of the one there is. */
+    const create = () => {
         dockview = new DockviewComponent(container, {
             createComponent: () => ({
                 element: document.createElement('div'),
@@ -28,6 +27,12 @@ describe('edge groups and the limits of the grid', () => {
         });
         dockview.layout(WIDTH, HEIGHT);
         api = dockview.api;
+    };
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.append(container);
+        create();
         api.addPanel({ id: 'a', component: 'default' });
     });
 
@@ -171,6 +176,28 @@ describe('edge groups and the limits of the grid', () => {
         const { grid, edge: size, total } = sizes(one);
         expect(grid).toBe(Math.min(600, total - 2 * (60 + GAP)));
         expect(size + sizes(other).edge).toBe(total - 2 * GAP - grid);
+    });
+
+    test('a layout with no room to spare loads as it was saved', () => {
+        const strip = 35;
+        api.addPanel({
+            id: 'tall',
+            component: 'default',
+            minimumHeight: HEIGHT - 300 - strip - 2 * GAP,
+            position: { referencePanel: 'a' },
+        });
+        addEdge('bottom', { collapsedSize: strip }).collapse();
+        addEdge('top', { initialSize: 300 });
+        api.getPanel('tall')!.api.setActive();
+        const layout = JSON.parse(JSON.stringify(api.toJSON()));
+        expect(sizes('top').edge).toBe(300);
+
+        dockview.dispose();
+        create();
+        api.fromJSON(layout);
+
+        expect(sizes('top').edge).toBe(300);
+        expect(JSON.parse(JSON.stringify(api.toJSON()))).toEqual(layout);
     });
 
     test('a change to the grid that needs no more room leaves the edge group', () => {
