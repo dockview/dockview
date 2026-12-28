@@ -1,4 +1,4 @@
-import { focusElement, isFocusLost } from '../../../dom';
+import { focusElement, isFocusLost, isHidden } from '../../../dom';
 import { addDisposableListener } from '../../../events';
 import {
     CompositeDisposable,
@@ -30,6 +30,7 @@ function findStops(menu: HTMLElement): HTMLElement[] {
     return Array.from(menu.querySelectorAll<HTMLElement>(STOPS)).filter(
         (element) =>
             !element.matches(DISABLED) &&
+            !isHidden(element) &&
             // a control inside a menu item belongs to that item
             !element.parentElement?.closest(MENU_ITEM)
     );
@@ -67,8 +68,11 @@ function fieldKeeps(target: Element, key: string): boolean {
             return false;
         }
         // Up and Down do nothing in a single-line text field, so the menu
-        // takes them. `selectionStart` is null for the other input types.
-        const isText = (target as HTMLInputElement).selectionStart !== null;
+        // takes them. `selectionStart` is null for email and for the types that
+        // are not text.
+        const isText =
+            target.matches('[type="email"]') ||
+            (target as HTMLInputElement).selectionStart !== null;
         return !isText || (key !== 'ArrowUp' && key !== 'ArrowDown');
     }
     return (
