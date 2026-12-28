@@ -2041,10 +2041,18 @@ export class Splitview {
             this._proportions = this.viewItems.map((i) =>
                 i.visible ? i.size / contentSize : undefined
             );
+            // visible views that are all at their maximum need not fill the
+            // space that a hidden one has its share of
+            const isCapped = this.viewItems.every(
+                (i) => !i.visible || i.size >= i.maximumSize
+            );
+            const space = isCapped
+                ? Math.max(contentSize, this.layoutSize)
+                : contentSize;
             this._hiddenProportions = this.viewItems.map((i) =>
                 i.visible || i.cachedVisibleSize === undefined
                     ? undefined
-                    : i.cachedVisibleSize / contentSize
+                    : i.cachedVisibleSize / space
             );
         }
     }

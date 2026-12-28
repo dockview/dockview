@@ -221,6 +221,13 @@ export class GridviewComponent
                         id: data.id,
                         name: data.component,
                     });
+                    // the views are laid out before they are initialised
+                    view.api.setConstraints({
+                        minimumWidth: data.minimumWidth,
+                        maximumWidth: data.maximumWidth,
+                        minimumHeight: data.minimumHeight,
+                        maximumHeight: data.maximumHeight,
+                    });
 
                     queue.push(() =>
                         view.init({

@@ -426,6 +426,11 @@ export class SplitviewComponent
                         id: data.id,
                         name: data.component,
                     });
+                    // the views are laid out before they are initialised
+                    panel.api.setConstraints({
+                        minimumSize: data.minimumSize,
+                        maximumSize: data.maximumSize,
+                    });
 
                     queue.push(() => {
                         panel.init({
