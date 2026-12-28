@@ -770,19 +770,19 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         switch (event.key) {
             case nextKey:
                 event.preventDefault();
-                this._focusTab(Math.min(index + 1, last));
+                this._focusShownTab(index + 1, 1);
                 break;
             case prevKey:
                 event.preventDefault();
-                this._focusTab(Math.max(index - 1, 0));
+                this._focusShownTab(index - 1, -1);
                 break;
             case 'Home':
                 event.preventDefault();
-                this._focusTab(0);
+                this._focusShownTab(0, 1);
                 break;
             case 'End':
                 event.preventDefault();
-                this._focusTab(last);
+                this._focusShownTab(last, -1);
                 break;
             case 'Enter':
             case ' ':
@@ -837,10 +837,26 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             const nextIndex = this._tabs.findIndex(
                 (t) => t.value.panel.id === neighbourId
             );
-            if (nextIndex > -1) {
-                this._focusTab(nextIndex);
+            if (nextIndex > -1 && !this._focusShownTab(nextIndex, 1)) {
+                this._focusShownTab(nextIndex, -1);
             }
         }
+    }
+
+    /** Focus the first tab from `index` on, going by `step`, that is shown: not
+     *  in a collapsed tab group nor in the separate row of pinned tabs. */
+    private _focusShownTab(index: number, step: 1 | -1): boolean {
+        for (let i = index; i >= 0 && i < this._tabs.length; i += step) {
+            const { element } = this._tabs[i].value;
+            if (
+                !element.classList.contains('dv-tab--group-collapsed') &&
+                element.checkVisibility?.() !== false
+            ) {
+                this._focusTab(i);
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Move the roving focus to the tab at `index` (updates tabindex + DOM focus). */
