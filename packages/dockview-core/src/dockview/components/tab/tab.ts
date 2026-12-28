@@ -35,6 +35,7 @@ let _tabId = 0;
 const nextTabId = (): string => `dv-tab-${_tabId++}`;
 
 export class Tab extends CompositeDisposable {
+    private _collapseFrame = 0;
     private readonly _element: HTMLElement;
     private readonly dropTarget: IDropTarget;
     private readonly pointerDropTarget: IDropTarget;
@@ -218,12 +219,14 @@ export class Tab extends CompositeDisposable {
                 ) {
                     // Delay collapse to next frame so the browser
                     // captures the full drag image first.
-                    requestAnimationFrame(() => {
+                    this._collapseFrame = requestAnimationFrame(() => {
                         toggleClass(this.element, 'dv-tab--dragging', true);
                     });
                 }
             },
             onDragEnd: (event) => {
+                // the drag may end before that frame
+                cancelAnimationFrame(this._collapseFrame);
                 this._onDragEnd.fire(event);
             },
         };
