@@ -123,6 +123,25 @@ describe('LayoutHistory undo/redo', () => {
             expect(group().width).toBe(width + 20);
         });
 
+        test('a change to a panel meanwhile is not part of the step', async () => {
+            const { width } = group();
+            const panel = d.getGroupPanel('p1')!;
+            await start();
+            panel.api.setTitle('new');
+            panel.api.updateParameters({ file: 'new' });
+            await press('Enter');
+            d.undo();
+            expect(group().width).toBe(width);
+            expect(panel.title).toBe('new');
+            expect(panel.params).toEqual({ file: 'new' });
+
+            // nothing resized, so no step at all
+            await press('R', { altKey: true, shiftKey: true });
+            panel.api.setTitle('newer');
+            await press('Enter');
+            expect(d.canUndo).toBe(false);
+        });
+
         test('is a step of its own when another change ends it', async () => {
             const { width } = group();
             await start();

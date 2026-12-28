@@ -69,6 +69,15 @@ function resolveOptions(options: DockviewComponentOptions): {
     };
 }
 
+type Panels = SerializedDockview['panels'];
+
+/** `panels` with their titles, parameters and settings as in `latest`. */
+function withLatest(panels: Panels, latest: Panels): Panels {
+    return Object.fromEntries(
+        Object.entries(panels).map(([id, panel]) => [id, latest[id] ?? panel])
+    );
+}
+
 /**
  * Undo / redo for layout mutations. Snapshot strategy: each recorded mutation
  * keeps a full `toJSON()` pre-image (`before`) and post-image (`after`); undo
@@ -338,8 +347,12 @@ export class LayoutHistoryService
     private _commitHeldResize(): void {
         if (this._heldResize && this._isRecordingResize) {
             const before = this._heldResize;
-            this._heldResize = this._snapshot();
-            this._commitResize(before, this._heldResize);
+            const after = this._snapshot();
+            this._heldResize = after;
+            this._commitResize(
+                { ...before, panels: withLatest(before.panels, after.panels) },
+                after
+            );
         }
     }
 
