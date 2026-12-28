@@ -13,7 +13,7 @@ import {
 } from '../splitview/splitview';
 import { tail } from '../array';
 import { LeafNode } from './leafNode';
-import { type AdoptedChild, BranchNode } from './branchNode';
+import { type AdoptedChild, BranchNode, GridChangeEvent } from './branchNode';
 import { Node } from './types';
 import { Emitter, Event } from '../events';
 import { IDisposable, MutableDisposable } from '../lifecycle';
@@ -429,12 +429,8 @@ export class Gridview implements IDisposable {
         | undefined = undefined;
     private readonly disposable: MutableDisposable = new MutableDisposable();
 
-    private readonly _onDidChange = new Emitter<{
-        size?: number;
-        orthogonalSize?: number;
-    }>();
-    readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }> =
-        this._onDidChange.event;
+    private readonly _onDidChange = new Emitter<GridChangeEvent>();
+    readonly onDidChange: Event<GridChangeEvent> = this._onDidChange.event;
 
     private readonly _onDidViewVisibilityChange = new Emitter<void>();
     readonly onDidViewVisibilityChange = this._onDidViewVisibilityChange.event;
@@ -530,6 +526,15 @@ export class Gridview implements IDisposable {
         this.root.visibilityDistribution = value;
     }
 
+    get styles(): ISplitviewStyles | undefined {
+        return this._styles;
+    }
+
+    set styles(value: ISplitviewStyles | undefined) {
+        this._styles = value;
+        this.root.styles = value;
+    }
+
     get disableSashDoubleClick(): boolean {
         return this.sashSettings.disableSashDoubleClick;
     }
@@ -540,6 +545,17 @@ export class Gridview implements IDisposable {
 
     maximizedView(): IGridView | undefined {
         return this._maximizedNode?.leaf.view;
+    }
+
+    /** Whether no other shown view shares the grid with it along `orientation`. */
+    isViewAlone(element: HTMLElement, orientation: Orientation): boolean {
+        const [path] = this.getNode(getGridLocation(element));
+        return path.every(
+            (branch) =>
+                branch.orientation !== orientation ||
+                branch.children.filter((_, i) => branch.isChildVisible(i))
+                    .length < 2
+        );
     }
 
     hasMaximizedView(): boolean {
@@ -1060,7 +1076,7 @@ export class Gridview implements IDisposable {
 
     constructor(
         proportionalLayout: boolean,
-        readonly styles: ISplitviewStyles | undefined,
+        private _styles: ISplitviewStyles | undefined,
         orientation: Orientation,
         locked?: boolean,
         margin?: number,
@@ -1079,7 +1095,7 @@ export class Gridview implements IDisposable {
         this.root = new BranchNode(
             orientation,
             proportionalLayout,
-            styles,
+            _styles,
             0,
             0,
             this.locked,
@@ -1115,6 +1131,7 @@ export class Gridview implements IDisposable {
         this._onDidViewVisibilityChange.fire();
 
         parent.setChildVisible(index, visible);
+        this.root.settle();
     }
 
     public moveView(parentLocation: number[], from: number, to: number): void {
@@ -1234,11 +1251,9 @@ export class Gridview implements IDisposable {
             } else {
                 newParent.addChild(node, size, index);
             }
-            // The branch held no view when it replaced the leaf, so the
-            // grandparent has not yet asked its parent for the room the new
-            // views need.
-            grandParent.relayoutIfOverConstrained();
         }
+
+        this.root.settle();
     }
 
     /**
@@ -1273,6 +1288,12 @@ export class Gridview implements IDisposable {
             this.exitMaximizedView();
         }
 
+        const view = this.doRemoveView(location, sizing);
+        this.root.settle();
+        return view;
+    }
+
+    private doRemoveView(location: number[], sizing?: Sizing): IGridView {
         const [rest, index] = tail(location);
         const [pathToParent, parent] = this.getNode(rest);
 

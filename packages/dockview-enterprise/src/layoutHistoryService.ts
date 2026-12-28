@@ -15,6 +15,7 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
+import { withLiveSettings } from './layoutSettings';
 
 const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
@@ -120,6 +121,9 @@ export class LayoutHistoryService
     /** Set when a boundary mutation just ran, so its trailing layout ping is
      *  treated as a settle, not the start of a resize. */
     private _mutationSettlePending = false;
+    /** A mutation is running. One that waits for a popout window to open can be
+     *  heard changing the layout before it is done. */
+    private _isMutating = false;
 
     private readonly _onDidChangeHistory =
         new Emitter<LayoutHistoryChangeEvent>();
@@ -172,7 +176,7 @@ export class LayoutHistoryService
         if (!opts.enabled || this._applying) {
             return false;
         }
-        if (!DISCRETE.has(e.kind)) {
+        if (!DISCRETE.has(e.kind) || this._host.isRestoringPopouts) {
             return false;
         }
         // A programmatic (`api.*`) mutation is the app's own state management;
@@ -181,6 +185,7 @@ export class LayoutHistoryService
     }
 
     private _onWill(e: DockviewLayoutMutationEvent): void {
+        this._isMutating = true;
         if (this._applying) {
             return;
         }
@@ -204,6 +209,7 @@ export class LayoutHistoryService
     }
 
     private _onDid(e: DockviewLayoutMutationEvent): void {
+        this._isMutating = false;
         if (this._applying) {
             return;
         }
@@ -259,7 +265,7 @@ export class LayoutHistoryService
     // --- resize coalescing ---
 
     private _onLayoutChange(e: LayoutChangeEvent): void {
-        if (this._applying) {
+        if (this._applying || this._isMutating) {
             return;
         }
         const opts = this._opts;
@@ -301,6 +307,20 @@ export class LayoutHistoryService
             () => this._finalizeResize(),
             opts.coalesceMs
         );
+    }
+
+    absorbResize(): void {
+        const opts = this._opts;
+        if (
+            this._applying ||
+            !opts.enabled ||
+            !opts.recordResize ||
+            opts.undoableProgrammaticMutations
+        ) {
+            return;
+        }
+        this._finalizeResize();
+        this._mutationSettlePending = true;
     }
 
     /** Close an open resize run, pushing one entry for the whole drag. */
@@ -371,7 +391,11 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            const restored = this._withLiveEdgeSettings(snapshot);
+            const restored = withLiveSettings(
+                snapshot,
+                from,
+                this._host.toJSON()
+            );
             this._restoreWithEdges(restored, snapshot, from);
             this._trackRestoredEdges(restored);
             // The applied layout is the new resting state; its trailing layout
@@ -388,7 +412,17 @@ export class LayoutHistoryService
             // asynchronously and re-fire the mutation boundary on the root once
             // their window loads. Hold the guard until that settles, or the
             // re-open records a spurious entry.
-            this._host.popoutRestorationPromise.then(release, release);
+            const settle = (): void => {
+                release();
+                if (!this._applying && !this.isDisposed) {
+                    // its trailing ping came while the guard was held
+                    this._mutationSettlePending = false;
+                    this._baseline = this._opts.enabled
+                        ? this._snapshot()
+                        : undefined;
+                }
+            };
+            this._host.popoutRestorationPromise.then(settle, settle);
         } else {
             // Common case: nothing async, release now so a user mutation made
             // right after undo/redo is still recorded.
@@ -423,35 +457,6 @@ export class LayoutHistoryService
                 );
             }
         }
-    }
-
-    /**
-     * A copy of `snapshot` whose edge groups keep their live auto-hide and
-     * pinned tab position settings. Changing those is not an undo step, so
-     * undo and redo must not revert them, and `fromJSON` restores them onto
-     * existing edge groups.
-     */
-    private _withLiveEdgeSettings(
-        snapshot: SerializedDockview
-    ): SerializedDockview {
-        const saved = snapshot.edgeGroups;
-        const live = saved ? this._host.toJSON().edgeGroups : undefined;
-        if (!saved || !live) {
-            return snapshot;
-        }
-        const edgeGroups = { ...saved };
-        for (const position of EDGES) {
-            const savedGroup = saved[position];
-            const liveGroup = live[position];
-            if (savedGroup && liveGroup) {
-                edgeGroups[position] = {
-                    ...savedGroup,
-                    autoHide: liveGroup.autoHide,
-                    pinnedTabPosition: liveGroup.pinnedTabPosition,
-                };
-            }
-        }
-        return { ...snapshot, edgeGroups };
     }
 
     clear(): void {

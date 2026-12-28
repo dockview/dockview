@@ -1,4 +1,5 @@
 import { test, expect, Locator, Page } from '@playwright/test';
+import { stripSettled } from './stripSettled';
 
 /**
  * Tab group underline in a scrolled tab strip (#1793). The underline is an
@@ -34,6 +35,7 @@ test.describe('tab group underline in a scrolled tab strip (#1793)', () => {
                     (window as any).__dv.setupOverflowingTabGroup(header),
                 header
             );
+            await stripSettled(page);
             // Scroll the strip to its end so the grouped tabs are in view.
             await page.evaluate(() => {
                 const strip = document.querySelector('.dv-tabs-container')!;

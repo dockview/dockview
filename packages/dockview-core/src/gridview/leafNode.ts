@@ -18,9 +18,13 @@ export class LeafNode implements IView {
     private readonly _onDidChange = new Emitter<{
         size?: number;
         orthogonalSize?: number;
+        isLimitChange?: boolean;
     }>();
-    readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }> =
-        this._onDidChange.event;
+    readonly onDidChange: Event<{
+        size?: number;
+        orthogonalSize?: number;
+        isLimitChange?: boolean;
+    }> = this._onDidChange.event;
     private _size: number;
     private _orthogonalSize: number;
     private readonly _disposable: IDisposable;
@@ -120,7 +124,7 @@ export class LeafNode implements IView {
                             : event.width,
                 });
             } else {
-                this._onDidChange.fire({});
+                this._onDidChange.fire({ isLimitChange: true });
             }
         });
     }

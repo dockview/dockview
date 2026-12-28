@@ -187,9 +187,63 @@ test.describe('floating groups', () => {
 
         // Geometry is preserved across the round-trip.
         const after = (await overlay.boundingBox())!;
-        expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.width - before.width)).toBeLessThanOrEqual(2);
-        expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(2);
+        expect(after.x).toBeCloseTo(before.x);
+        expect(after.y).toBeCloseTo(before.y);
+        expect(after.width).toBeCloseTo(before.width);
+        expect(after.height).toBeCloseTo(before.height);
+    });
+
+    test('setSize on the first group of a shared window resizes that group, not the window', async ({
+        page,
+    }) => {
+        await setup(page);
+        const sizes = await page.evaluate(async () => {
+            const api = (window as any).__dockview;
+            const first = api.panels.find(
+                (p: any) => p.api.location.type === 'floating'
+            );
+            const frame = () => new Promise((r) => requestAnimationFrame(r));
+            const settle = async () => {
+                await frame();
+                await frame();
+            };
+            first.group.api.setSize({ width: 400 });
+            await settle();
+            const second = api.addPanel({
+                id: 'beside',
+                component: 'default',
+                position: { referencePanel: first.id, direction: 'right' },
+            });
+            const measure = () => {
+                const round = (el: Element) => {
+                    const { width, height } = el.getBoundingClientRect();
+                    return [Math.round(width), Math.round(height)];
+                };
+                return {
+                    first: round(first.group.element),
+                    second: round(second.group.element),
+                    window: round(
+                        first.group.element.closest('.dv-resize-container')
+                    ),
+                };
+            };
+            await settle();
+            const before = measure();
+            first.group.api.setSize({ width: before.first[0] + 40 });
+            await settle();
+            const wider = measure();
+            first.group.api.setSize({ height: before.first[1] - 40 });
+            await settle();
+            return { before, wider, shorter: measure() };
+        });
+        const { before, wider, shorter } = sizes;
+
+        expect(wider.window).toEqual(before.window);
+        expect(wider.first[0]).toBe(before.first[0] + 40);
+        expect(wider.second[0]).toBe(before.second[0] - 40);
+        // both groups fill the window's height, so the window takes it
+        expect(shorter.first[1]).toBe(before.first[1] - 40);
+        expect(shorter.window[1]).toBe(before.window[1] - 40);
+        expect(shorter.first[0]).toBe(wider.first[0]);
     });
 });

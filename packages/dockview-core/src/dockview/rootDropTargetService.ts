@@ -13,7 +13,7 @@ import {
 } from '../dnd/droptarget';
 import { html5Backend, pointerBackend } from '../dnd/backend';
 import { getPanelData } from '../dnd/dataTransfer';
-import { getHitTestRoot } from '../dom';
+import { getHitTestRoot, isElement } from '../dom';
 import {
     DockviewComponentOptions,
     isAnyEdgeGroupEnabled,
@@ -129,8 +129,7 @@ function isOverGroupHeader(
         ? event.target
         : getHitTestRoot(root).elementFromPoint?.(event.clientX, event.clientY);
     return (
-        element instanceof Element &&
-        element.closest(GROUP_HEADER_SELECTOR) !== null
+        isElement(element) && element.closest(GROUP_HEADER_SELECTOR) !== null
     );
 }
 

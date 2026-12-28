@@ -12,6 +12,7 @@ import {
     ISerializedLeafNode,
     isGridBranchNode,
 } from '../gridview/gridview';
+import { Orientation } from '../splitview/splitview';
 import { Overlay } from '../overlay/overlay';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../constants';
 import { DockviewFloatingGroupPanel } from './dockviewFloatingGroupPanel';
@@ -28,6 +29,8 @@ import { LayoutChangeReason } from '../types';
  */
 export interface IFloatingGroupHost {
     fireLayoutChange(reason: LayoutChangeReason): void;
+    /** Reports a change of size or position that is the app's own. */
+    fireAppResize(): void;
 }
 
 export interface IFloatingGroupService extends IDisposable {
@@ -36,7 +39,8 @@ export interface IFloatingGroupService extends IDisposable {
     add(
         group: DockviewGroupPanel,
         overlay: Overlay,
-        gridview: Gridview
+        gridview: Gridview,
+        dragHandleMode?: 'titlebar' | 'tabbar'
     ): DockviewFloatingGroupPanel;
 
     findByGroup(
@@ -67,12 +71,14 @@ export class FloatingGroupService implements IFloatingGroupService {
     add(
         group: DockviewGroupPanel,
         overlay: Overlay,
-        gridview: Gridview
+        gridview: Gridview,
+        dragHandleMode?: 'titlebar' | 'tabbar'
     ): DockviewFloatingGroupPanel {
         const floatingGroupPanel = new DockviewFloatingGroupPanel(
             group,
             overlay,
-            gridview
+            gridview,
+            dragHandleMode
         );
 
         const disposable = new CompositeDisposable(
@@ -89,12 +95,26 @@ export class FloatingGroupService implements IFloatingGroupService {
                     if (width === lastWidth && height === lastHeight) {
                         return;
                     }
+                    // a hidden window has no size: its groups keep theirs
+                    if (width === 0 || height === 0) {
+                        return;
+                    }
                     lastWidth = width;
                     lastHeight = height;
                     gridview.layout(width, height);
                 });
             })()
         );
+
+        // The observer comes too late for a layout saved in the meantime, so
+        // the changes made here are laid out at once.
+        const layoutWindow = (): void => {
+            const { clientWidth, clientHeight } = gridview.element;
+            gridview.layout(
+                clientWidth || gridview.width,
+                clientHeight || gridview.height
+            );
+        };
 
         // Floating windows are non-modal dialogs (role set in Overlay). Give
         // the dialog an accessible name from the representative group's active
@@ -125,17 +145,28 @@ export class FloatingGroupService implements IFloatingGroupService {
                     updateDialogLabel(anchor)
                 ),
                 anchor.onDidChange((event) => {
+                    // On an axis the anchor shares with other groups the
+                    // gridview has already resized it, within the window. On
+                    // one it fills alone, the window is resized instead.
+                    const width = gridview.isViewAlone(
+                        anchor.element,
+                        Orientation.HORIZONTAL
+                    )
+                        ? event?.width
+                        : undefined;
                     // `event.height` is the anchor's requested *content*
                     // height. When a dedicated title bar is present the
                     // overlay's outer box is taller by the header, so add it
                     // back to preserve the requested content size.
-                    overlay.setBounds({
-                        height:
-                            typeof event?.height === 'number'
-                                ? event.height + overlay.headerHeight
-                                : event?.height,
-                        width: event?.width,
-                    });
+                    const height =
+                        typeof event?.height !== 'number' ||
+                        !gridview.isViewAlone(
+                            anchor.element,
+                            Orientation.VERTICAL
+                        )
+                            ? undefined
+                            : event.height + overlay.headerHeight;
+                    overlay.setBounds({ height, width });
                 })
             );
         };
@@ -146,9 +177,8 @@ export class FloatingGroupService implements IFloatingGroupService {
             floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
                 bindAnchor(anchor)
             ),
-            overlay.onDidChange(() => {
-                gridview.layout(gridview.width, gridview.height);
-            }),
+            overlay.onDidChange(layoutWindow),
+            floatingGroupPanel.onDidPosition(() => this._host.fireAppResize()),
             overlay.onDidChangeEnd(() => {
                 // the floating group was moved or resized
                 this._host.fireLayoutChange('geometry');
@@ -163,6 +193,7 @@ export class FloatingGroupService implements IFloatingGroupService {
         );
 
         this._floatingGroups.push(floatingGroupPanel);
+        layoutWindow();
         return floatingGroupPanel;
     }
 

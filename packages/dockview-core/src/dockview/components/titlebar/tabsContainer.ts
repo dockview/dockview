@@ -51,13 +51,13 @@ export interface TabDropIndexEvent {
 }
 
 export interface TabDragEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     readonly nativeEvent: DragEvent | PointerEvent;
     readonly panel: IDockviewPanel;
 }
 
 export interface GroupDragEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     readonly nativeEvent: DragEvent | PointerEvent;
     readonly group: DockviewGroupPanel;
 }
@@ -96,12 +96,14 @@ export interface ITabsContainer extends IDisposable {
     updateDragAndDropState(): void;
     updateTabGroups(): void;
     refreshTabGroupAccent(): void;
+    recreateTabGroupChips(): void;
     setForcedOverflow(fn: (panelId: string) => boolean): void;
     setPinnedSticky(enabled: boolean): void;
     refreshOverflow(): void;
     setDropIndexResolver(fn: TabDropResolver): void;
     resolveDrop(panelId: string, index: number): TabDropResolution;
     setPinnedRow(el: HTMLElement | undefined): void;
+    readonly onDidHiddenChange: Event<void>;
 }
 
 export class TabsContainer
@@ -119,6 +121,8 @@ export class TabsContainer
     private leftActions: HTMLElement | undefined;
     private preActions: HTMLElement | undefined;
 
+    private readonly _onDidHiddenChange = new Emitter<void>();
+    readonly onDidHiddenChange: Event<void> = this._onDidHiddenChange.event;
     private _hidden = false;
     private _direction: DockviewHeaderDirection = 'horizontal';
     /**
@@ -169,8 +173,12 @@ export class TabsContainer
     }
 
     set hidden(value: boolean) {
+        const didChange = value !== this._hidden;
         this._hidden = value;
         this.element.style.display = value ? 'none' : '';
+        if (didChange) {
+            this._onDidHiddenChange.fire();
+        }
     }
 
     get direction(): DockviewHeaderDirection {
@@ -213,11 +221,7 @@ export class TabsContainer
         this._element = document.createElement('div');
         this._element.className = 'dv-tabs-and-actions-container';
 
-        toggleClass(
-            this._element,
-            'dv-full-width-single-tab',
-            this.accessor.options.singleTabMode === 'fullwidth'
-        );
+        this.updateSingleTabMode();
 
         this.rightActionsContainer = document.createElement('div');
         this.rightActionsContainer.className = 'dv-right-actions-container';
@@ -249,11 +253,14 @@ export class TabsContainer
             accessor.onDidOptionsChange(() => {
                 this.tabs.showTabsOverflowControl =
                     !accessor.options.disableTabsOverflowList;
+                this.updateSingleTabMode();
+                this.tabs.updateScrollbars();
             }),
             this.tabs.onOverflowTabsChange((event) => {
                 this.toggleDropdown(event);
             }),
             this.tabs,
+            this._onDidHiddenChange,
             this._onWillShowOverlay,
             this._onDrop,
             this._onGroupDragStart,
@@ -470,8 +477,7 @@ export class TabsContainer
         this._pinnedRow = el;
         if (el) {
             el.classList.add('dv-pinned-row');
-            // `order: -1` (in SCSS) keeps it visually first; the header wraps
-            // it onto its own line above the main strip.
+            // the stylesheet gives it a line of its own before the main strip
             this._element.insertBefore(el, this._element.firstChild);
         }
         toggleClass(
@@ -845,6 +851,18 @@ export class TabsContainer
 
     updateTabGroups(): void {
         this.tabs.updateTabGroups();
+    }
+
+    private updateSingleTabMode(): void {
+        toggleClass(
+            this._element,
+            'dv-full-width-single-tab',
+            this.accessor.options.singleTabMode === 'fullwidth'
+        );
+    }
+
+    recreateTabGroupChips(): void {
+        this.tabs.recreateTabGroupChips();
     }
 
     refreshTabGroupAccent(): void {

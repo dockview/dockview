@@ -446,7 +446,11 @@ describe('LayoutHistory resize coalescing', () => {
                 return { layoutHistory: opts } as DockviewComponentOptions;
             },
             toJSON(): SerializedDockview {
-                return { n: host.snapshot } as unknown as SerializedDockview;
+                return {
+                    n: host.snapshot,
+                    grid: { root: { type: 'branch', data: [] } },
+                    panels: {},
+                } as unknown as SerializedDockview;
             },
             fromJSON(data: SerializedDockview): void {
                 host.snapshot = (data as unknown as { n: number }).n;

@@ -1,3 +1,4 @@
+import { isElement } from '../dom';
 import { CompositeDisposable, Disposable } from '../lifecycle';
 import { DropTargetTargetModel } from './droptarget';
 
@@ -117,7 +118,7 @@ export class DropTargetAnchorContainer extends CompositeDisposable {
                 container.appendChild(anchor);
                 this.element.appendChild(container);
 
-                if (event?.target instanceof HTMLElement) {
+                if (isElement(event?.target)) {
                     const targetBox = event.target.getBoundingClientRect();
                     const box = this.element.getBoundingClientRect();
 

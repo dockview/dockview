@@ -289,3 +289,34 @@ describe('fromJSON of a maximised layout with a floating or popout group', () =>
         expect(seen.b1).toEqual([false]);
     });
 });
+
+describe('adding a floating panel while a group is maximised', () => {
+    test.each([
+        [false, 'ends the maximise'],
+        [true, 'leaves it'],
+    ])('with inactive: %s %s', (inactive) => {
+        const dockview = create();
+        dockview.addPanel({ id: 'a', component: 'x' });
+        dockview.addPanel({
+            id: 'b',
+            component: 'x',
+            position: { direction: 'right' },
+        });
+        const maximised = groupOf(dockview, 'a');
+        maximised.api.maximize();
+
+        dockview.addPanel({
+            id: 'c',
+            component: 'x',
+            floating: true,
+            inactive,
+        });
+
+        expect(dockview.hasMaximizedGroup()).toBe(inactive);
+        expect(groupOf(dockview, 'b').api.isVisible).toBe(!inactive);
+        expect(dockview.activeGroup).toBe(
+            inactive ? maximised : groupOf(dockview, 'c')
+        );
+        dockview.dispose();
+    });
+});

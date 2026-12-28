@@ -1,4 +1,4 @@
-import { isEventWithin, retargetInto, shadowRootsOf } from './dom';
+import { isElement, isEventWithin, retargetInto, shadowRootsOf } from './dom';
 import { addDisposableListener } from './events';
 import { CompositeDisposable, IDisposable } from './lifecycle';
 
@@ -181,7 +181,7 @@ export function createDismissableLayer(
             }
             seen.add(event);
             const target = event.target;
-            if (!(target instanceof Element)) {
+            if (!isElement(target)) {
                 return;
             }
             // Retarget into the layer's own tree so a custom predicate sees

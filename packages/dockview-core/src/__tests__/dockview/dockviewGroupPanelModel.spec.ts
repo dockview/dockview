@@ -267,6 +267,7 @@ describe('dockviewGroupPanelModel', () => {
             onDidTitleChange: new Emitter().event,
             onDidParametersChange: new Emitter().event,
             onDidChangePinned: new Emitter().event,
+            onDidRendererChange: new Emitter().event,
         });
 
         dockview = fromPartial<DockviewComponent>({

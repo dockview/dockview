@@ -320,6 +320,7 @@ export class DockviewPanel
         this.view.update({
             params: this._params,
         });
+        this.accessor.fireLayoutChange('panelParameters');
     }
 
     updateFromStateModel(state: GroupviewPanelState): void {

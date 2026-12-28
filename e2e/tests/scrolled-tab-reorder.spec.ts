@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { stripSettled } from './stripSettled';
 
 /**
  * Reordering a tab in a strip scrolled so that some tabs are out of view at
@@ -46,6 +47,7 @@ async function setup(page: Page, mode: Mode, vertical: boolean) {
             page.locator('.dv-tabs-container-vertical')
         ).toHaveCount(1);
     }
+    await stripSettled(page);
 }
 
 const order = (page: Page): Promise<string[]> =>

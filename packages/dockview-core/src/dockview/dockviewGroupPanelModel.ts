@@ -402,6 +402,14 @@ export class DockviewGroupPanelModel
     readonly onDidPanelParametersChange: Event<Parameters> =
         this._onDidPanelParametersChange.event;
 
+    private readonly _onDidPanelRendererChange = new Emitter<void>();
+    readonly onDidPanelRendererChange: Event<void> =
+        this._onDidPanelRendererChange.event;
+
+    private readonly _onDidSettingsChange = new Emitter<void>();
+    /** The group's lock, or whether or where its header is shown. */
+    readonly onDidSettingsChange: Event<void> = this._onDidSettingsChange.event;
+
     private readonly _onDidRemovePanel =
         new Emitter<DockviewGroupChangeEvent>();
     readonly onDidRemovePanel: Event<DockviewGroupChangeEvent> =
@@ -497,6 +505,7 @@ export class DockviewGroupPanelModel
     }
 
     set locked(value: DockviewGroupPanelLocked) {
+        const didChange = value !== this._locked;
         this._locked = value;
 
         toggleClass(
@@ -504,6 +513,9 @@ export class DockviewGroupPanelModel
             'dv-locked-groupview',
             value === 'no-drop-target' || value
         );
+        if (didChange) {
+            this._onDidSettingsChange.fire();
+        }
     }
 
     get isActive(): boolean {
@@ -559,6 +571,7 @@ export class DockviewGroupPanelModel
     }
 
     set headerPosition(value: DockviewHeaderPosition) {
+        const didChange = value !== this._headerPosition;
         this._headerPosition = value;
         // the header may have flipped axis (top/bottom <-> left/right), so the
         // cached extent (measured along the old axis) no longer applies
@@ -599,6 +612,9 @@ export class DockviewGroupPanelModel
                 direction,
                 position: value,
             });
+        }
+        if (didChange) {
+            this._onDidSettingsChange.fire();
         }
     }
 
@@ -705,6 +721,11 @@ export class DockviewGroupPanelModel
             // panel's title changes (no-op when a non-active title changes).
             this._onDidPanelTitleChange.event(() =>
                 this.updateAccessibleLabel()
+            ),
+            this._onDidPanelRendererChange,
+            this._onDidSettingsChange,
+            this.tabsContainer.onDidHiddenChange(() =>
+                this._onDidSettingsChange.fire()
             ),
             this._onTabDragStart,
             this._onGroupDragStart,
@@ -893,7 +914,7 @@ export class DockviewGroupPanelModel
                     if (isCollapsed) {
                         this._handleGroupCollapse(tabGroup);
                     } else {
-                        this._handleGroupExpand(tabGroup);
+                        this.showPanelIfNone();
                     }
                     this._onDidTabGroupCollapsedChange.fire({
                         tabGroup,
@@ -1021,11 +1042,13 @@ export class DockviewGroupPanelModel
             }
         }
 
-        this._strip.moveTabGroup(
-            tabGroup,
-            Math.max(0, targetIndex - membersBefore)
-        );
-        this._applyStrip();
+        this._bracketTabGroupMutation(() => {
+            this._strip.moveTabGroup(
+                tabGroup,
+                Math.max(0, targetIndex - membersBefore)
+            );
+            this._applyStrip();
+        });
 
         this.tabsContainer.updateTabGroups();
     }
@@ -1093,6 +1116,7 @@ export class DockviewGroupPanelModel
         } else {
             apply();
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1126,6 +1150,7 @@ export class DockviewGroupPanelModel
             after.notifyPanelChange(panelId, 'add');
             this._onDidAddPanelToTabGroup.fire({ tabGroup: after, panelId });
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1191,6 +1216,10 @@ export class DockviewGroupPanelModel
         this.tabsContainer.refreshTabGroupAccent();
     }
 
+    recreateTabGroupChips(): void {
+        this.tabsContainer.recreateTabGroupChips();
+    }
+
     refreshWatermark(): void {
         if (this.watermark) {
             this.watermark.element.remove();
@@ -1215,6 +1244,10 @@ export class DockviewGroupPanelModel
         return this._strip.tabGroupOf(panelId);
     }
 
+    private _isInCollapsedTabGroup(panelId: string): boolean {
+        return !!this._findTabGroupForPanel(panelId)?.collapsed;
+    }
+
     private _removeTabGroupInternal(tabGroup: TabGroup): void {
         const index = this._tabGroups.indexOf(tabGroup);
         if (index !== -1) {
@@ -1231,6 +1264,9 @@ export class DockviewGroupPanelModel
                 );
             }
             this._applyStrip();
+            if (!this.isDisposed) {
+                this.showPanelIfNone();
+            }
 
             this._onDidDestroyTabGroup.fire({ tabGroup });
 
@@ -1264,6 +1300,21 @@ export class DockviewGroupPanelModel
             this._findTabGroupForPanel(this._activePanel.id);
         if (tabGroup?.collapsed) {
             this._handleGroupCollapse(tabGroup);
+        }
+    }
+
+    /** Every tab was in a collapsed tab group, so the group shows no panel:
+     *  show the first one that no longer is. */
+    showPanelIfNone(): void {
+        if (this._activePanel) {
+            return;
+        }
+        const panel = this._panels.find(
+            ({ id }) => !this._isInCollapsedTabGroup(id)
+        );
+        if (panel) {
+            this.doSetActivePanel(panel);
+            this.updateContainer();
         }
     }
 
@@ -1304,23 +1355,6 @@ export class DockviewGroupPanelModel
         this.contentContainer.closePanel();
         this.doSetActivePanel(undefined);
         this.updateContainer();
-    }
-
-    private _handleGroupExpand(tabGroup: TabGroup): void {
-        if (this._activePanel) {
-            return;
-        }
-
-        // Watermark is showing because all groups were collapsed.
-        // Activate the first panel in the newly expanded group.
-        const firstPanelId = tabGroup.panelIds[0];
-        if (firstPanelId) {
-            const panel = this._panels.find((p) => p.id === firstPanelId);
-            if (panel) {
-                this.doSetActivePanel(panel);
-                this.updateContainer();
-            }
-        }
     }
 
     /** Restore tab groups from serialized data (used by fromJSON) */
@@ -1634,6 +1668,8 @@ export class DockviewGroupPanelModel
 
         if (!skipSetActive) {
             this.doSetActivePanel(panel);
+            // the active tab is never a hidden one
+            this._findTabGroupForPanel(panel.id)?.expand();
         }
 
         if (!options.skipSetGroupActive) {
@@ -1769,16 +1805,7 @@ export class DockviewGroupPanelModel
 
         this.tabsContainer.setActive(this.isActive);
 
-        if (!this._activePanel && this.panels.length > 0) {
-            const candidate = this._panels.find((p) => {
-                const tg = this._findTabGroupForPanel(p.id);
-                return !tg?.collapsed;
-            });
-            if (candidate) {
-                this.doSetActivePanel(candidate);
-            }
-        }
-
+        this.showPanelIfNone();
         this.updateContainer();
     }
 
@@ -1943,11 +1970,17 @@ export class DockviewGroupPanelModel
         this.invalidateHeaderSize();
 
         if (isActivePanel && this.panels.length > 0) {
-            const nextPanel = this.mostRecentlyUsed[0];
-            this.openPanel(nextPanel, {
-                skipSetActive: options?.skipSetActive,
-                skipSetGroupActive: options?.skipSetActiveGroup,
-            });
+            const nextPanel = this.mostRecentlyUsed.find(
+                ({ id }) => !this._isInCollapsedTabGroup(id)
+            );
+            if (nextPanel) {
+                this.openPanel(nextPanel, {
+                    skipSetActive: options?.skipSetActive,
+                    skipSetGroupActive: options?.skipSetActiveGroup,
+                });
+            } else if (!options?.skipSetActive) {
+                this.doSetActivePanel(undefined);
+            }
         }
 
         if (!options?.skipSetActive) {
@@ -2047,6 +2080,9 @@ export class DockviewGroupPanelModel
                 ),
                 panel.api.onDidParametersChange((event) =>
                     this._onDidPanelParametersChange.fire(event)
+                ),
+                panel.api.onDidRendererChange(() =>
+                    this._onDidPanelRendererChange.fire()
                 ),
                 panel.api.onDidChangePinned(() => {
                     if (this._pinChangesBatched) {
@@ -2170,9 +2206,17 @@ export class DockviewGroupPanelModel
     /**
      * Whether a user gesture may move panels into this group at `position`.
      * `locked: true` allows only the splits around it, `'no-drop-target'`
-     * nothing. API calls are not limited by `locked`.
+     * nothing. API calls are not limited by `locked`. An edge group can't be
+     * split.
      */
     acceptsUserDrop(position: Position): boolean {
+        return (
+            (position === 'center' || this.location.type !== 'edge') &&
+            this._isUnlocked(position)
+        );
+    }
+
+    private _isUnlocked(position: Position): boolean {
         if (this.locked === 'no-drop-target') {
             return false;
         }
@@ -2189,7 +2233,8 @@ export class DockviewGroupPanelModel
         event: DragEvent | PointerEvent,
         position: Position
     ): boolean {
-        if (!this.acceptsUserDrop(position)) {
+        // Only the lock: `position` can be one on the edge of the whole layout.
+        if (!this._isUnlocked(position)) {
             return false;
         }
 

@@ -59,6 +59,18 @@ export class TabGroupChip
                 }
                 this._onClick.fire(event);
             }),
+            addDisposableListener(this._element, 'keydown', (event) => {
+                if (
+                    !event.defaultPrevented &&
+                    event.target === this._element &&
+                    (event.key === 'Enter' || event.key === ' ')
+                ) {
+                    if (event.key === ' ') {
+                        event.preventDefault();
+                    }
+                    this._element.click();
+                }
+            }),
             addDisposableListener(this._element, 'contextmenu', (event) => {
                 if (event.defaultPrevented) {
                     return;

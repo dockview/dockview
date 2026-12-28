@@ -69,6 +69,7 @@ export interface IContextMenuHost {
      */
     readonly pinnedTabsService: IPinnedTabsService | undefined;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
+    withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
 }
 
 /** @internal */
@@ -261,6 +262,9 @@ export interface ILayoutHistoryHost {
      *  completes. Popouts re-open asynchronously, so undo/redo holds its guard
      *  until this resolves. Already-resolved when nothing is restoring. */
     readonly popoutRestorationPromise: Promise<void>;
+    /** Whether a popout window of a loaded layout is opening, which is part of
+     *  the load rather than a step of its own. */
+    readonly isRestoringPopouts: boolean;
     /** Whether the edge group at `position` came from a restored layout rather
      *  than the app. `fromJSON` removes one that did when the layout lacks it,
      *  and marks each one it creates, so undo/redo puts back what it was. */
@@ -292,6 +296,9 @@ export interface ILayoutHistoryService extends IDisposable {
     redo(): void;
     /** Drop both stacks (e.g. on document switch). */
     clear(): void;
+    /** The layout change about to be reported is the app's own resize: an undo
+     *  step only with `undoableProgrammaticMutations`. */
+    absorbResize(): void;
 }
 
 // --- DndCompass ---

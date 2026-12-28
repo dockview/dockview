@@ -37,6 +37,15 @@ function keptSizing(shownSize: number): Sizing {
     return Sizing.Invisible(Math.max(1, shownSize));
 }
 
+export interface GridChangeEvent {
+    size?: number;
+    orthogonalSize?: number;
+    /** A sash was dragged, rather than a size or limit set by the app. */
+    isSashEnd?: boolean;
+    /** The size limits of a view changed. */
+    isLimitChange?: boolean;
+}
+
 export class BranchNode extends CompositeDisposable implements IView {
     readonly element: HTMLElement;
     private readonly splitview: Splitview;
@@ -61,12 +70,8 @@ export class BranchNode extends CompositeDisposable implements IView {
     private _cachedMaximumSize: number | undefined;
     private _cachedPriority: LayoutPriority | undefined;
 
-    private readonly _onDidChange = new Emitter<{
-        size?: number;
-        orthogonalSize?: number;
-    }>();
-    readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }> =
-        this._onDidChange.event;
+    private readonly _onDidChange = new Emitter<GridChangeEvent>();
+    readonly onDidChange: Event<GridChangeEvent> = this._onDidChange.event;
 
     private readonly _onDidVisibilityChange = new Emitter<{
         visible: boolean;
@@ -213,6 +218,21 @@ export class BranchNode extends CompositeDisposable implements IView {
         this.splitview.disabled = value;
     }
 
+    get styles(): ISplitviewStyles | undefined {
+        return this._styles;
+    }
+
+    set styles(value: ISplitviewStyles | undefined) {
+        this._styles = value;
+        this.splitview.style(value);
+
+        this.children.forEach((child) => {
+            if (child instanceof BranchNode) {
+                child.styles = value;
+            }
+        });
+    }
+
     get margin(): number {
         return this.splitview.margin;
     }
@@ -258,7 +278,7 @@ export class BranchNode extends CompositeDisposable implements IView {
     constructor(
         readonly orientation: Orientation,
         proportionalLayout: boolean,
-        readonly styles: ISplitviewStyles | undefined,
+        private _styles: ISplitviewStyles | undefined,
         size: number,
         orthogonalSize: number,
         disabled: boolean,
@@ -296,7 +316,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                     orientation: this.orientation,
                     descriptor,
                     proportionalLayout,
-                    styles,
+                    styles: _styles,
                     margin,
                     visibilityDistribution,
                 },
@@ -308,7 +328,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 {
                     orientation: this.orientation,
                     proportionalLayout,
-                    styles,
+                    styles: _styles,
                     margin,
                     visibilityDistribution,
                 },
@@ -324,7 +344,7 @@ export class BranchNode extends CompositeDisposable implements IView {
             this._onDidVisibilityChange,
             this._onDidInvalidateSizes,
             this.splitview.onDidSashEnd(() => {
-                this._onDidChange.fire({});
+                this._onDidChange.fire({ isSashEnd: true });
             })
         );
 
@@ -366,10 +386,6 @@ export class BranchNode extends CompositeDisposable implements IView {
             (!visible && areAllChildrenHidden)
         ) {
             this._onDidVisibilityChange.fire({ visible });
-        }
-
-        if (visible) {
-            this.relayoutIfOverConstrained();
         }
     }
 
@@ -447,29 +463,17 @@ export class BranchNode extends CompositeDisposable implements IView {
         if (wereAllChildrenHidden && this.hasVisibleChild()) {
             this._onDidVisibilityChange.fire({ visible: true });
         }
-
-        if (!skipLayout) {
-            this.relayoutIfOverConstrained();
-        }
     }
 
-    /**
-     * Asks the parent to lay this branch out again when its children now
-     * need more room than it has on either axis, as a split inside a branch
-     * squeezed to its minimum does: the parent clamps the branch to that
-     * minimum and lays its siblings out around it, and each ancestor does
-     * the same in turn. A branch without room on an axis is hidden, or not
-     * laid out yet, and is left alone.
-     */
-    relayoutIfOverConstrained(): void {
-        const overConstrained =
-            (this.orthogonalSize > 0 &&
-                this.minimumSize > this.orthogonalSize) ||
-            (this.size > 0 && this.minimumOrthogonalSize > this.size);
-
-        if (overConstrained) {
-            this._onDidChange.fire({});
-        }
+    /** Brings the branch and those in it back within the limits of the views
+     *  they hold, from the outside in. */
+    settle(): void {
+        this.splitview.settle();
+        this.children.forEach((child, index) => {
+            if (child instanceof BranchNode && this.isChildVisible(index)) {
+                child.settle();
+            }
+        });
     }
 
     private hasVisibleChild(): boolean {
@@ -646,8 +650,6 @@ export class BranchNode extends CompositeDisposable implements IView {
             this._onDidVisibilityChange.fire({ visible: hasVisibleChild });
         }
 
-        this.relayoutIfOverConstrained();
-
         return removed;
     }
 
@@ -703,7 +705,9 @@ export class BranchNode extends CompositeDisposable implements IView {
         this._childrenDisposable.dispose();
 
         this._childrenDisposable = new CompositeDisposable(
-            Event.any(...this.children.map((c) => c.onDidChange))((e) => {
+            Event.any<GridChangeEvent>(
+                ...this.children.map((c) => c.onDidChange)
+            )((e) => {
                 /**
                  * indicate a change has occured to allows any re-rendering but don't bubble
                  * event because that was specific to this branch
@@ -711,7 +715,11 @@ export class BranchNode extends CompositeDisposable implements IView {
                 // a child's size or constraints changed; our cached aggregate
                 // min/max/priority may no longer be valid
                 this.invalidateCachedSizes();
-                this._onDidChange.fire({ size: e.orthogonalSize });
+                this._onDidChange.fire({
+                    size: e.orthogonalSize,
+                    isSashEnd: e.isSashEnd,
+                    isLimitChange: e.isLimitChange,
+                });
             }),
             ...this.children.map((c, i) => {
                 if (c instanceof BranchNode) {

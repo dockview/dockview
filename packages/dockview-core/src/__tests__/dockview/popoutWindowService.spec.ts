@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn';
 import {
     PopoutWindowService,
     PopoutWindowModule,
@@ -20,7 +21,14 @@ import { OverlayRenderContainer } from '../../overlay/overlayRenderContainer';
 function makeHost(isDisposed = false): IPopoutWindowHost & {
     isDisposed: boolean;
 } {
-    return { isDisposed };
+    return {
+        isDisposed,
+        getPanel: (id) =>
+            fromPartial<DockviewGroupPanel>({
+                id,
+                api: { location: { type: 'grid' } },
+            }),
+    };
 }
 
 /**

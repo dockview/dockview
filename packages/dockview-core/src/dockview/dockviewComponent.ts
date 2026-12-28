@@ -65,7 +65,9 @@ import {
     toTarget,
 } from '../gridview/baseComponentGridview';
 import { DockviewApi } from '../api/component.api';
-import { Orientation, Sizing } from '../splitview/splitview';
+import { ISplitviewStyles, Orientation, Sizing } from '../splitview/splitview';
+import { resolveMessages } from './accessibilityMessages';
+import { DefaultTab } from './components/tab/defaultTab';
 import {
     GroupOptions,
     GroupPanelViewState,
@@ -1001,6 +1003,9 @@ export class DockviewComponent
     readonly onDidAddGroup: Event<DockviewGroupPanel> =
         this._onDidAddGroup.event;
 
+    private readonly _strictEvents =
+        new MutableDisposable<StrictEventsSequencing>();
+
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
@@ -1872,9 +1877,21 @@ export class DockviewComponent
         );
     }
 
+    /** How many popout windows of a loaded layout are opening. */
+    private _restoringPopouts = 0;
+
+    get isRestoringPopouts(): boolean {
+        return this._restoringPopouts > 0;
+    }
+
     /** Ping `onDidLayoutChange` (coalesced) with why the layout changed. */
     fireLayoutChange(reason: LayoutChangeReason): void {
         this._bufferOnDidLayoutChange.fire(reason);
+    }
+
+    fireAppResize(): void {
+        this._layoutHistoryService?.absorbResize();
+        this.fireLayoutChange('geometry');
     }
 
     /**
@@ -1966,6 +1983,10 @@ export class DockviewComponent
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
         this._shellManager.locked = !!options.locked;
+        // the edge groups' sizes are serialized too
+        this._shellManager.onDidSashEnd(() =>
+            this.fireLayoutChange('geometry')
+        );
         // The shell wraps the dockview element, so move the popup anchor
         // into the shell so overflow dropdowns in edge groups position correctly
         this.popupService.updateRoot(this._shellManager.element);
@@ -1999,15 +2020,12 @@ export class DockviewComponent
         this._shellManager.element.appendChild(this._floatingOverlayHost);
 
         toggleClass(this.gridview.element, 'dv-dockview', true);
-        toggleClass(this.element, 'dv-debug', !!options.debug);
+        this.updateDebug();
 
         this.updateTheme();
 
-        if (options.debug) {
-            this.addDisposables(new StrictEventsSequencing(this));
-        }
-
         this.addDisposables(
+            this._strictEvents,
             // Drop any location events still queued for a transaction that will
             // now never close, so the pending callbacks stop retaining their
             // panel apis.
@@ -2041,6 +2059,15 @@ export class DockviewComponent
             this._onWillShowOverlay,
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
+            this.gridview.onDidChange((event) => {
+                if (event?.isLimitChange) {
+                    // a setting, though it may resize groups
+                    this._layoutHistoryService?.absorbResize();
+                }
+            }),
+            this.onDidPanelPinnedChange(() =>
+                this.fireLayoutChange('panelPinned')
+            ),
             this._onDidAddPanel,
             this._onDidRemovePanel,
             this._onDidLayoutFromJSON,
@@ -2346,6 +2373,8 @@ export class DockviewComponent
         if (
             itemToPopout instanceof DockviewPanel &&
             itemToPopout.group.size === 1 &&
+            // an edge group stays, so its last tab goes on its own
+            itemToPopout.group.model.location.type !== 'edge' &&
             this.closeEmptyGroups
         ) {
             return this.addPopoutGroup(itemToPopout.group, options);
@@ -2980,6 +3009,53 @@ export class DockviewComponent
     }
 
     /**
+     * Whether `group` is the empty group that marks where the panels of the
+     * popout window holding `source` came from. It is hidden unless the app
+     * has shown it.
+     */
+    private isPlaceholderOf(
+        group: DockviewGroupPanel,
+        source: DockviewGroupPanel
+    ): boolean {
+        return (
+            group.size === 0 &&
+            this._popoutWindowService?.findByGroup(source)?.referenceGroup ===
+                group.id
+        );
+    }
+
+    /**
+     * Remove `source`, whose last panels are on their way into `target`. When
+     * that is the placeholder they left behind it is kept, and shown.
+     */
+    private removeEmptiedGroup(
+        source: DockviewGroupPanel,
+        target: DockviewGroupPanel
+    ): void {
+        const isPlaceholder = this.isPlaceholderOf(target, source);
+        this.doRemoveGroup(source, {
+            skipActive: true,
+            skipPopoutAssociated: isPlaceholder,
+        });
+        if (isPlaceholder) {
+            this.showGroup(target, this.hasMaximizedGroup());
+        }
+    }
+
+    /**
+     * Show the placeholder of a popout window once it holds a panel. A group
+     * hidden later on stays hidden, whatever is added to it.
+     */
+    private showFilledPlaceholder(group: DockviewGroupPanel): void {
+        const isPlaceholder = this._popoutWindowService?.entries.some(
+            (entry) => entry.referenceGroup === group.id
+        );
+        if (isPlaceholder && group.size === 1) {
+            this.showGroup(group, this.hasMaximizedGroup());
+        }
+    }
+
+    /**
      * Show `group` if it is hidden. With `behindMaximize`, a group in the
      * main grid is shown when the maximise ends instead.
      */
@@ -3231,6 +3307,20 @@ export class DockviewComponent
         this.mutation('float', () => this._doAddFloatingGroup(item, options));
     }
 
+    /** The empty group a popped out `group` left behind to return to. */
+    private findPopoutPlaceholder(
+        group: DockviewGroupPanel
+    ): DockviewGroupPanel | undefined {
+        const id = this._popoutWindowService?.findReferenceGroupId(group);
+        const referenceGroup = id ? this.getPanel(id) : undefined;
+        // an edge group stays in its edge, and one that still has panels is
+        // not a placeholder
+        return referenceGroup?.model.isEmpty &&
+            referenceGroup.api.location.type !== 'edge'
+            ? referenceGroup
+            : undefined;
+    }
+
     private _doAddFloatingGroup(
         item: DockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptionsInternal
@@ -3288,11 +3378,7 @@ export class DockviewComponent
         } else {
             group = item;
 
-            const popoutReferenceGroupId =
-                this._popoutWindowService?.findReferenceGroupId(group);
-            const popoutReferenceGroup = popoutReferenceGroupId
-                ? this.getPanel(popoutReferenceGroupId)
-                : undefined;
+            const popoutReferenceGroup = this.findPopoutPlaceholder(group);
 
             const skip =
                 typeof options?.skipRemoveGroup === 'boolean' &&
@@ -3472,11 +3558,9 @@ export class DockviewComponent
     private createNestedGridview(
         orientation: Orientation = Orientation.HORIZONTAL
     ): Gridview {
-        return new Gridview(
+        const gridview = new Gridview(
             this.gridview.proportionalLayout,
-            this.options.hideBorders
-                ? { separatorBorder: 'transparent' }
-                : undefined,
+            this.gridviewStyles,
             orientation,
             this.gridview.locked,
             this.themeSettings.gap,
@@ -3484,6 +3568,14 @@ export class DockviewComponent
             // shared, so `updateOptions` reaches open windows as it is
             this.gridview.sashSettings
         );
+        // sizes inside a floating or popout window are serialized too
+        gridview.onDidChange((event) => {
+            if (!event?.isSashEnd) {
+                this._layoutHistoryService?.absorbResize();
+            }
+            this.fireLayoutChange('geometry');
+        });
+        return gridview;
     }
 
     /**
@@ -3518,23 +3610,9 @@ export class DockviewComponent
             anchorGroup
         );
 
-        const dragHandleMode =
-            options?.dragHandle ??
-            this.options.floatingGroupDragHandle ??
-            'titlebar';
-
-        // `'titlebar'` renders a dedicated grab bar above the tab bar and uses
-        // it as the move handle; `'tabbar'` falls back to moving via the
-        // tab-bar void container.
-        const titleBar =
-            dragHandleMode === 'titlebar'
-                ? new FloatingTitleBar(this, anchorGroup)
-                : undefined;
-
         const overlay = new Overlay({
             container: this._floatingOverlayHost ?? this.gridview.element,
             content: floatingGridview.element,
-            header: titleBar?.element,
             ...anchoredBox,
             minimumInViewportWidth:
                 this.options.floatingGroupBounds === 'boundedWithinViewport'
@@ -3560,35 +3638,15 @@ export class DockviewComponent
         const floatingGroupPanel = service.add(
             anchorGroup,
             overlay,
-            floatingGridview
+            floatingGridview,
+            options?.dragHandle
         );
+        this.updateFloatingDragHandle(floatingGroupPanel);
         this.fitFloatingWindow(floatingGroupPanel);
 
-        const voidContainerOf = (group: DockviewGroupPanel): HTMLElement => {
-            const element =
-                group.element.querySelector<HTMLElement>('.dv-void-container');
-            if (!element) {
-                throw new Error('dockview: failed to find drag handle');
-            }
-            return element;
-        };
-
-        overlay.setupDrag(
-            titleBar?.element ?? voidContainerOf(floatingGroupPanel.group),
-            {
-                inDragMode:
-                    typeof options?.inDragMode === 'boolean'
-                        ? options.inDragMode
-                        : false,
-            }
-        );
-        if (!titleBar) {
-            floatingGroupPanel.addDisposables(
-                floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
-                    overlay.setDragHandle(voidContainerOf(anchor))
-                )
-            );
-        }
+        overlay.setupDrag(floatingGroupPanel.dragHandle, {
+            inDragMode: options?.inDragMode === true,
+        });
 
         // Surface the start + end of a move drag so the Smart Guides module can
         // (re)build then tear down its per-drag guides. Start (re)sets a clean
@@ -3604,27 +3662,6 @@ export class DockviewComponent
             )
         );
 
-        if (titleBar) {
-            // Tie the title bar's lifetime to the floating window and surface
-            // its redock drag through the same public `onWillDragGroup` event
-            // the tab-bar handle uses. Register it so anchor reassignment (when
-            // the anchor leaves the window or is hidden while another member
-            // is shown) retargets the bar at a group that still lives here.
-            floatingGroupPanel.setTitleBar(titleBar);
-            floatingGroupPanel.addDisposables(
-                titleBar,
-                Disposable.from(() =>
-                    floatingGroupPanel.setTitleBar(undefined)
-                ),
-                titleBar.onDragStart((event) => {
-                    this._onWillDragGroup.fire({
-                        nativeEvent: event,
-                        group: floatingGroupPanel.group,
-                    });
-                })
-            );
-        }
-
         for (const member of members) {
             member.model.location = { type: 'floating' };
         }
@@ -3632,6 +3669,29 @@ export class DockviewComponent
         if (!options?.skipActiveGroup) {
             this.doSetGroupAndPanelActive(anchorGroup);
         }
+    }
+
+    /** Gives a floating window the title bar its drag handle setting asks for,
+     *  or takes it away. */
+    private updateFloatingDragHandle(window: DockviewFloatingGroupPanel): void {
+        const mode =
+            window.dragHandleMode ??
+            this.options.floatingGroupDragHandle ??
+            'titlebar';
+        if ((mode === 'titlebar') === window.hasTitleBar) {
+            return;
+        }
+        if (window.hasTitleBar) {
+            window.setTitleBar(undefined);
+            return;
+        }
+
+        const titleBar = new FloatingTitleBar(this, window.group);
+        // The same public event as a drag from the tab bar's empty space.
+        titleBar.onDragStart((nativeEvent) => {
+            this._onWillDragGroup.fire({ nativeEvent, group: window.group });
+        });
+        window.setTitleBar(titleBar);
     }
 
     /**
@@ -3728,21 +3788,22 @@ export class DockviewComponent
 
         this._rootDropTargetService?.setOptions(options);
 
-        const oldDisableDnd = this.options.disableDnd;
-        const oldDndStrategy = this.options.dndStrategy;
+        const previous = this.options;
         const wasPinningActive = this.isPinningActive;
         this._options = { ...this.options, ...options };
         const newDisableDnd = this.options.disableDnd;
         const newDndStrategy = this.options.dndStrategy;
 
         if (
-            oldDisableDnd !== newDisableDnd ||
-            oldDndStrategy !== newDndStrategy
+            previous.disableDnd !== newDisableDnd ||
+            previous.dndStrategy !== newDndStrategy
         ) {
             this.updateDragAndDropState();
         }
 
         this.updateNestedGridviews(options);
+
+        this.updateCreationOptions(options, previous);
 
         // `className` can apply or remove a theme's drop-preview styling.
         if ('theme' in options || 'className' in options) {
@@ -3947,7 +4008,11 @@ export class DockviewComponent
                     // cross axis, which the shell splitview does not own
                     return;
                 }
+                const previous = this.getEdgeGroupExpandedSize(position);
                 this._shellManager?.resizeEdgeGroup(position, size);
+                if (this.getEdgeGroupExpandedSize(position) !== previous) {
+                    this.fireAppResize();
+                }
             });
 
             // When the group becomes empty: an auto-reveal edge tears down to
@@ -4155,9 +4220,13 @@ export class DockviewComponent
                 false
             );
         }
+        const didChange = this.isEdgeGroupVisible(position) !== visible;
         this._shellManager!.setEdgeGroupVisible(position, visible);
         const group = this._edgeGroupService?.get(position);
         if (group) {
+            if (didChange) {
+                this.fireLayoutChange('edgeGroupSettings');
+            }
             this.syncEdgeGroupVisibility(group);
             // a collapsed group is already hidden, so only a peeking panel
             // changes here and the group fires nothing
@@ -4259,6 +4328,8 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        // The collapsed state is serialized, so it persists as a layout change.
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {
@@ -4438,10 +4509,76 @@ export class DockviewComponent
         this.fireLayoutChange('edgeGroupSettings');
     }
 
+    /** Applies the options that are read when something is created to what
+     *  already exists. */
+    private updateCreationOptions(
+        options: Partial<DockviewComponentOptions>,
+        previous: DockviewComponentOptions
+    ): void {
+        if ('hideBorders' in options) {
+            const styles = this.gridviewStyles;
+            for (const gridview of [this.gridview, ...this.nestedGridviews()]) {
+                gridview.styles = styles;
+            }
+        }
+
+        if ('floatingGroupDragHandle' in options) {
+            for (const window of this._floatingGroupService?.floatingGroups ??
+                []) {
+                this.updateFloatingDragHandle(window);
+            }
+        }
+
+        if ('messages' in options) {
+            this.updateTabMessages();
+        }
+
+        if (
+            this.options.createTabGroupChipComponent !==
+            previous.createTabGroupChipComponent
+        ) {
+            for (const group of this.groups) {
+                group.model.recreateTabGroupChips();
+            }
+        }
+
+        if ('debug' in options) {
+            this.updateDebug();
+        }
+    }
+
+    private updateTabMessages(): void {
+        const messages = resolveMessages(this.options.messages);
+        for (const { view } of this.panels) {
+            if (view.tab instanceof DefaultTab) {
+                view.tab.setMessages(messages);
+            }
+        }
+    }
+
+    private get gridviewStyles(): ISplitviewStyles | undefined {
+        return this.options.hideBorders
+            ? { separatorBorder: 'transparent' }
+            : undefined;
+    }
+
+    private updateDebug(): void {
+        const isDebug = !!this.options.debug;
+        toggleClass(this.element, 'dv-debug', isDebug);
+        if (isDebug !== !!this._strictEvents.value) {
+            this._strictEvents.value = isDebug
+                ? new StrictEventsSequencing(this)
+                : undefined;
+        }
+    }
+
     private updateDragAndDropState(): void {
-        // Update draggable state for all tabs and void containers
+        // Update draggable state for all tabs, void containers and title bars
         for (const group of this.groups) {
             group.model.updateDragAndDropState();
+        }
+        for (const window of this._floatingGroupService?.floatingGroups ?? []) {
+            window.updateDragAndDropState();
         }
     }
 
@@ -4829,14 +4966,7 @@ export class DockviewComponent
                     group.model.restoreTabGroups(data.tabGroups);
                 }
 
-                if (!group.activePanel && group.panels.length > 0) {
-                    group.model.openPanel(
-                        group.panels[group.panels.length - 1],
-                        {
-                            skipSetGroupActive: true,
-                        }
-                    );
-                }
+                this.openFallbackPanel(group);
 
                 return group;
             };
@@ -5372,13 +5502,22 @@ export class DockviewComponent
                     edgeGroup.model.restoreTabGroups(groupState.tabGroups);
                 }
 
-                if (!edgeGroup.activePanel && edgeGroup.panels.length > 0) {
-                    edgeGroup.model.openPanel(
-                        edgeGroup.panels[edgeGroup.panels.length - 1],
-                        { skipSetGroupActive: true }
-                    );
-                }
+                this.openFallbackPanel(edgeGroup);
             }
+        }
+    }
+
+    /** Open the last tab of a restored group that has no active one. Tabs in a
+     *  collapsed tab group are hidden, so none of those. */
+    private openFallbackPanel(group: DockviewGroupPanel): void {
+        if (group.activePanel) {
+            return;
+        }
+        const panel = [...group.panels]
+            .reverse()
+            .find(({ id }) => !group.model.getTabGroupForPanel(id)?.collapsed);
+        if (panel) {
+            group.model.openPanel(panel, { skipSetGroupActive: true });
         }
     }
 
@@ -5444,6 +5583,9 @@ export class DockviewComponent
             return [];
         }
 
+        // the windows open later, but as part of what loads the layout
+        const origin = this._origin;
+
         // Queue popup group creation with delays to avoid browser blocking
         return serialized.flatMap((serializedPopoutGroup, index) => {
             const { data, grid, position, gridReferenceGroup, url } =
@@ -5474,20 +5616,28 @@ export class DockviewComponent
 
             return popoutService.scheduleRestoration(
                 index * DESERIALIZATION_POPOUT_DELAY_MS,
-                () =>
-                    this.addPopoutGroup(group, {
-                        position: position ?? undefined,
-                        overridePopoutGroup: gridReferenceGroup
-                            ? group
-                            : undefined,
-                        overridePopoutGridview,
-                        referenceGroup: gridReferenceGroup
-                            ? this.getPanel(gridReferenceGroup)
-                            : undefined,
-                        popoutUrl: url,
-                        skipActiveGroup: true,
-                        behindMaximizedGroup: true,
-                    }),
+                async () => {
+                    this._restoringPopouts++;
+                    try {
+                        await this.withOrigin(origin, () =>
+                            this.addPopoutGroup(group, {
+                                position: position ?? undefined,
+                                overridePopoutGroup: gridReferenceGroup
+                                    ? group
+                                    : undefined,
+                                overridePopoutGridview,
+                                referenceGroup: gridReferenceGroup
+                                    ? this.getPanel(gridReferenceGroup)
+                                    : undefined,
+                                popoutUrl: url,
+                                skipActiveGroup: true,
+                                behindMaximizedGroup: true,
+                            })
+                        );
+                    } finally {
+                        this._restoringPopouts--;
+                    }
+                },
                 () => {
                     // The group was registered in _groups synchronously but the
                     // timer that would parent it into the popout window never
@@ -5541,6 +5691,10 @@ export class DockviewComponent
         }
 
         for (const group of groups) {
+            if (this._groups.get(group.id)?.value !== group) {
+                // gone with the popout that it held the place of
+                continue;
+            }
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself
                 for (const panel of activeLast(group.panels)) {
@@ -5805,40 +5959,38 @@ export class DockviewComponent
 
         let panel: DockviewPanel;
 
-        if (referenceGroup) {
+        if (options.floating) {
+            const group = this.createGroup();
+            this._onDidAddGroup.fire(group);
+
+            this.addFloatingGroup(group, {
+                ...(typeof options.floating === 'object'
+                    ? options.floating
+                    : {}),
+                inDragMode: false,
+                skipRemoveGroup: true,
+                skipActiveGroup: true,
+            });
+
+            panel = this.createPanel(options, group);
+            group.model.openPanel(panel, {
+                skipSetActive: shouldSkipSetActive(group),
+                skipSetGroupActive: options.inactive,
+                at,
+            });
+
+            if (!options.inactive) {
+                this.doSetGroupAndPanelActive(group);
+            }
+        } else if (referenceGroup) {
             const target = toTarget(
                 <Direction>options.position?.direction || 'within'
             );
             const isWithinGroup =
-                !options.floating &&
-                (referenceGroup.api.location.type === 'edge' ||
-                    target === 'center');
+                referenceGroup.api.location.type === 'edge' ||
+                target === 'center';
 
-            if (options.floating) {
-                const group = this.createGroup();
-                this._onDidAddGroup.fire(group);
-
-                const floatingGroupOptions =
-                    typeof options.floating === 'object' &&
-                    options.floating !== null
-                        ? options.floating
-                        : {};
-
-                this.addFloatingGroup(group, {
-                    ...floatingGroupOptions,
-                    inDragMode: false,
-                    skipRemoveGroup: true,
-                    skipActiveGroup: true,
-                });
-
-                panel = this.createPanel(options, group);
-
-                group.model.openPanel(panel, {
-                    skipSetActive: shouldSkipSetActive(group),
-                    skipSetGroupActive: options.inactive,
-                    at,
-                });
-            } else if (isWithinGroup) {
+            if (isWithinGroup) {
                 panel = this.createPanel(options, referenceGroup);
                 referenceGroup.model.openPanel(panel, {
                     skipSetActive: shouldSkipSetActive(referenceGroup),
@@ -5890,29 +6042,6 @@ export class DockviewComponent
                     this.doSetGroupAndPanelActive(group);
                 }
             }
-        } else if (options.floating) {
-            const group = this.createGroup();
-            this._onDidAddGroup.fire(group);
-
-            const coordinates =
-                typeof options.floating === 'object' &&
-                options.floating !== null
-                    ? options.floating
-                    : {};
-
-            this.addFloatingGroup(group, {
-                ...coordinates,
-                inDragMode: false,
-                skipRemoveGroup: true,
-                skipActiveGroup: true,
-            });
-
-            panel = this.createPanel(options, group);
-            group.model.openPanel(panel, {
-                skipSetActive: shouldSkipSetActive(group),
-                skipSetGroupActive: options.inactive,
-                at,
-            });
         } else {
             const group = this.createGroupAtLocation(
                 [0],
@@ -6134,11 +6263,7 @@ export class DockviewComponent
             group.model.restoreTabGroups(tabGroups);
         }
 
-        if (!group.activePanel && group.panels.length > 0) {
-            group.model.openPanel(group.panels[group.panels.length - 1], {
-                skipSetGroupActive: true,
-            });
-        }
+        this.openFallbackPanel(group);
 
         if (!options?.skipSetActive) {
             this.doSetGroupAndPanelActive(group);
@@ -6706,6 +6831,8 @@ export class DockviewComponent
                 this.releaseDisposedActiveGroup();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
+                // here rather than in each operation, so none goes unreported
+                this.fireLayoutChange('structure');
             }
         };
     }
@@ -6833,7 +6960,31 @@ export class DockviewComponent
                 tabGroup
             );
         }
+        const { group, position } = options.to;
+        const isOwnPlace =
+            options.from.groupId === group.id &&
+            !options.from.panelId &&
+            !options.from.tabGroupId;
+        if (!isOwnPlace) {
+            this.validateSplit(group, position);
+        }
         this.mutation('move', () => this._doMoveGroupOrPanel(options));
+    }
+
+    /** Throw, before anything changes, if `group` can't be split. */
+    private validateSplit(
+        group: DockviewGroupPanel,
+        position: Position | undefined
+    ): void {
+        if (
+            position &&
+            position !== 'center' &&
+            group.api.location.type === 'edge'
+        ) {
+            throw new Error(
+                `dockview: cannot move to the ${position} of edge group ${group.id}; edge groups cannot be split`
+            );
+        }
     }
 
     /** Throw, before anything changes, if `tabGroup` can't take the panel. */
@@ -6927,7 +7078,7 @@ export class DockviewComponent
 
         if (!this.keepEmptyGroups(options) && sourceGroup.model.size === 0) {
             // remove the group and do not set a new group as active
-            this.doRemoveGroup(sourceGroup, { skipActive: true });
+            this.removeEmptiedGroup(sourceGroup, destinationGroup);
         }
 
         // Check if destination group is empty - if so, force render the component
@@ -7074,7 +7225,8 @@ export class DockviewComponent
                      * 1. remove the panel from the group without triggering any events
                      * 2. remove the popout group; this may cascade-remove the empty
                      *    reference group it left behind in the main grid (see
-                     *    doRemoveGroup for popout groups), which can shift grid indices
+                     *    doRemoveGroup for popout groups), which can shift grid indices.
+                     *    A reference group that is the target goes last instead
                      * 3. recompute the target location now that the grid is stable
                      * 4. create a new group at the recomputed location and add that panel
                      *
@@ -7099,7 +7251,14 @@ export class DockviewComponent
                             )
                         );
 
-                    this.doRemoveGroup(sourceGroup, { skipActive: true });
+                    const isTargetPlaceholder = this.isPlaceholderOf(
+                        destinationGroup,
+                        sourceGroup
+                    );
+                    this.doRemoveGroup(sourceGroup, {
+                        skipActive: true,
+                        skipPopoutAssociated: isTargetPlaceholder,
+                    });
 
                     const updatedTargetLocation = getRelativeLocation(
                         destinationGridview.orientation,
@@ -7120,6 +7279,11 @@ export class DockviewComponent
                             skipSetActive: true,
                         })
                     );
+                    if (isTargetPlaceholder) {
+                        this.doRemoveGroup(destinationGroup, {
+                            skipActive: true,
+                        });
+                    }
                     this.doSetGroupAndPanelActive(newGroup);
 
                     this.fireDidMovePanel(
@@ -7365,13 +7529,17 @@ export class DockviewComponent
             sourceGroup.model.size === 0 &&
             sourceGroup !== targetGroup
         ) {
-            this.doRemoveGroup(sourceGroup, { skipActive: true });
+            this.removeEmptiedGroup(sourceGroup, targetGroup);
         }
 
         addPanelsToGroup(targetGroup);
     }
 
     moveGroup(options: MoveGroupOptions): void {
+        const { group, position } = options.to;
+        if (options.from.group !== group) {
+            this.validateSplit(group, position);
+        }
         this.mutation('move', () => this._doMoveGroup(options));
     }
 
@@ -7449,7 +7617,7 @@ export class DockviewComponent
             );
 
             if (from?.model.size === 0) {
-                this.doRemoveGroup(from, { skipActive: true });
+                this.removeEmptiedGroup(from, to);
             }
 
             this.movingLock(() => {
@@ -7529,6 +7697,9 @@ export class DockviewComponent
                         getDirectionOrientation(target)
                 );
             })();
+
+            // the target cannot go until the group is placed beside it
+            const isTargetPlaceholder = this.isPlaceholderOf(to, from);
 
             // The room the moved group takes along the branch when shown: a
             // hidden group has none, so it carries the size kept for it.
@@ -7662,13 +7833,17 @@ export class DockviewComponent
                         // the service first to prevent automatic restoration.
                         this._popoutWindowService?.remove(selectedPopoutGroup);
 
-                        // Clean up the reference group (ghost) if it exists and is hidden
-                        if (selectedPopoutGroup.referenceGroup) {
+                        // Clean up the reference group (ghost) if it exists, is hidden
+                        // and holds no panels
+                        if (
+                            selectedPopoutGroup.referenceGroup &&
+                            !isTargetPlaceholder
+                        ) {
                             const referenceGroup = this.getPanel(
                                 selectedPopoutGroup.referenceGroup
                             );
                             if (
-                                referenceGroup &&
+                                referenceGroup?.size === 0 &&
                                 !referenceGroup.api.isVisible
                             ) {
                                 this.doRemoveGroup(referenceGroup, {
@@ -7717,6 +7892,16 @@ export class DockviewComponent
 
                 destGridview.addView(source, size, dropLocation);
                 this.setGroupLocationForRoot(source, destGridview);
+
+                if (
+                    isTargetPlaceholder &&
+                    !to.api.isVisible &&
+                    !this._popoutWindowService?.entries.some(
+                        (entry) => entry.referenceGroup === to.id
+                    )
+                ) {
+                    this.doRemoveGroup(to, { skipActive: true });
+                }
             }
         }
 
@@ -7872,6 +8057,7 @@ export class DockviewComponent
                     this._onUnhandledDragOver.fire(event);
                 }),
                 view.model.onDidAddPanel((event) => {
+                    this.showFilledPlaceholder(view);
                     if (this._moving) {
                         return;
                     }
@@ -7904,6 +8090,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidPanelParametersChange(() => {
                     this._bufferOnDidLayoutChange.fire('panelParameters');
+                }),
+                view.model.onDidPanelRendererChange(() => {
+                    this._bufferOnDidLayoutChange.fire('panelRenderer');
+                }),
+                view.model.onDidSettingsChange(() => {
+                    this._bufferOnDidLayoutChange.fire('groupSettings');
                 })
             );
 
