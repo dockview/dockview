@@ -49,8 +49,11 @@ To move a tab into a tab group in one step, use
 
 `panel.api.moveTo({ position: 'right' })` splits the panel off to the right of
 its own group. In v8 the `position` was ignored unless you also passed a
-`group`, so the panel stayed where it was. In an edge group, which can't be
-split, it now throws.
+`group`, so the panel stayed in its group. A panel that is alone in its group
+still stays where it is, but is no longer made active by the call.
+
+It now throws, as it does with a `group`, if the panel is in an edge group,
+which can't be split, or if `at` names a tab group.
 
 If you relied on the panel staying in its group, leave out `position`:
 
