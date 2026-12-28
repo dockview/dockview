@@ -1285,6 +1285,11 @@ export class DockviewGroupPanelModel
     }
 
     private _handleGroupCollapse(tabGroup: TabGroup): void {
+        this.accessor.keepFocus(() => this._leaveCollapsedGroup(tabGroup));
+    }
+
+    /** Make a panel outside `tabGroup` active, if the active one is in it. */
+    private _leaveCollapsedGroup(tabGroup: TabGroup): void {
         if (!this._activePanel) {
             return;
         }

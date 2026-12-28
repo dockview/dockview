@@ -316,6 +316,63 @@ test.describe('keyboard navigation (F6)', () => {
             });
         }
 
+        for (const renderer of ['onlyWhenVisible', 'always']) {
+            for (const members of ['one tab', 'every tab']) {
+                test(`collapsing a tab group with ${members} keeps focus in the dock (a11y.html${query}, ${renderer})`, async ({
+                    page,
+                }) => {
+                    await page.goto(`/e2e/fixtures/a11y.html${query}`);
+                    await page.waitForFunction(
+                        () => (window as any).__ready === true
+                    );
+                    await page.evaluate((renderer) => {
+                        const { api } = (window as any).__a11y;
+                        const add = (id: string, position: object) =>
+                            api.addPanel({
+                                id,
+                                component: 'default',
+                                renderer,
+                                position,
+                            });
+                        add('second', { direction: 'right' });
+                        add('first', { referencePanel: 'second' });
+                    }, renderer);
+                    await page
+                        .getByRole('button', { name: 'Action in first' })
+                        .focus();
+                    await page.evaluate((members) => {
+                        const { api } = (window as any).__a11y;
+                        const { group } = api.getPanel('first');
+                        const groupId = group.id;
+                        const tabGroup = api.createTabGroup({ groupId });
+                        const ids =
+                            members === 'one tab'
+                                ? ['first']
+                                : ['first', 'second'];
+                        for (const panelId of ids) {
+                            api.addPanelToTabGroup({
+                                groupId,
+                                tabGroupId: tabGroup.id,
+                                panelId,
+                            });
+                        }
+                        tabGroup.collapse();
+                    }, members);
+                    await page.waitForTimeout(100);
+                    const focused = await page.evaluate(() => {
+                        const active = document.activeElement!;
+                        return {
+                            isInDock: active.closest('.dv-dockview') !== null,
+                            isShown: active.checkVisibility({
+                                visibilityProperty: true,
+                            }),
+                        };
+                    });
+                    expect(focused).toEqual({ isInDock: true, isShown: true });
+                });
+            }
+        }
+
         test(`closing a panel in a popout window keeps focus there (a11y.html${query})`, async ({
             page,
             context,

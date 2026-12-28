@@ -84,6 +84,10 @@ export class KeyboardResizeService
         }
         event.preventDefault();
         event.stopPropagation();
+        if (this._resizing) {
+            // still under way in another window, which kept its focus
+            this._cancel();
+        }
 
         this._resizing = {
             group,

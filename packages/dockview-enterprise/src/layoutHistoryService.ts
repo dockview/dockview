@@ -117,8 +117,9 @@ export class LayoutHistoryService
         | { before: SerializedDockview; after: SerializedDockview }
         | undefined;
     private _resizeTimer: ReturnType<typeof setTimeout> | undefined;
-    /** Whether {@link beginResize} is under way: it takes its own snapshots. */
-    private _isHoldingResize = false;
+    /** The pre-image of the {@link beginResize} under way: it takes its own
+     *  snapshots. */
+    private _heldResize: SerializedDockview | undefined;
     /** Set when a boundary mutation just ran, so its trailing layout ping is
      *  treated as a settle, not the start of a resize. */
     private _mutationSettlePending = false;
@@ -272,7 +273,7 @@ export class LayoutHistoryService
             this._pendingResize = undefined;
             return;
         }
-        if (this._isHoldingResize) {
+        if (this._heldResize) {
             return;
         }
         // The ping that trails a boundary mutation (or the initial layout) is a
@@ -310,25 +311,36 @@ export class LayoutHistoryService
 
     beginResize(): (isKept: boolean) => void {
         this._finalizeResize();
-        const { enabled, recordResize } = this._opts;
-        if (!enabled || !recordResize) {
+        if (!this._isRecordingResize) {
             return () => undefined;
         }
-        const before = this._snapshot();
-        this._isHoldingResize = true;
+        this._heldResize = this._snapshot();
         return (isKept) => {
-            this._isHoldingResize = false;
-            if (this._applying) {
-                return;
+            if (this._isRecordingResize && !this._applying) {
+                // the layout ping that follows is a settle, not a resize
+                this._mutationSettlePending = true;
+                if (isKept) {
+                    this._commitHeldResize();
+                } else {
+                    this._baseline = this._snapshot();
+                }
             }
-            const after = this._snapshot();
-            if (isKept) {
-                this._pendingResize = { before, after };
-                this._finalizeResize();
-            } else {
-                this._baseline = after;
-            }
+            this._heldResize = undefined;
         };
+    }
+
+    private get _isRecordingResize(): boolean {
+        const { enabled, recordResize } = this._opts;
+        return enabled && recordResize;
+    }
+
+    /** Make what has been resized since {@link beginResize} an undo step. */
+    private _commitHeldResize(): void {
+        if (this._heldResize && this._isRecordingResize) {
+            const before = this._heldResize;
+            this._heldResize = this._snapshot();
+            this._commitResize(before, this._heldResize);
+        }
     }
 
     /** Close an open resize run, pushing one entry for the whole drag. */
@@ -339,16 +351,23 @@ export class LayoutHistoryService
         if (!pending) {
             return;
         }
-        this._baseline = pending.after;
+        this._commitResize(pending.before, pending.after);
+    }
+
+    private _commitResize(
+        before: SerializedDockview,
+        after: SerializedDockview
+    ): void {
+        this._baseline = after;
         // A drag that nets no change (e.g. settled back) isn't an undo step.
-        if (JSON.stringify(pending.before) === JSON.stringify(pending.after)) {
+        if (JSON.stringify(before) === JSON.stringify(after)) {
             return;
         }
         this._push({
             kind: 'resize',
             origin: 'user',
-            before: pending.before,
-            after: pending.after,
+            before,
+            after,
             timestamp: Date.now(),
         });
     }
@@ -361,8 +380,9 @@ export class LayoutHistoryService
     }
 
     undo(): void {
-        // A pending resize drag is a real step, so commit it before undoing it.
+        // A resize under way is a real step, so commit it before undoing it.
         this._finalizeResize();
+        this._commitHeldResize();
         const entry = this._undo.pop();
         if (!entry) {
             return;
@@ -374,6 +394,7 @@ export class LayoutHistoryService
 
     redo(): void {
         this._finalizeResize();
+        this._commitHeldResize();
         const entry = this._redo.pop();
         if (!entry) {
             return;

@@ -48,6 +48,28 @@ test.describe('auto-hide edge groups (peek)', () => {
         await expect(overlay).toHaveCount(0);
     });
 
+    test('hiding the edge group while a peek has focus keeps focus in the dock', async ({
+        page,
+    }) => {
+        await setup(page);
+        await edgeTab(page).click();
+        await expect(page.locator('.dv-edge-peek')).toBeVisible();
+        // focus outside the visible part of a peek closes it, so let it slide out
+        const content = page.locator('.dv-edge-peek .dv-content-container');
+        await expect
+            .poll(async () => (await content.boundingBox())!.x)
+            .toBeGreaterThan(30);
+        await content.focus();
+        await page.evaluate(() =>
+            (window as any).__dv.setEdgeVisible('left', false)
+        );
+        await expect(page.locator('.dv-edge-peek')).toHaveCount(0);
+        await page.waitForTimeout(100);
+        await expect(
+            page.locator('.dv-active-group .dv-content-container')
+        ).toBeFocused();
+    });
+
     test("an 'always'-rendered panel also slides out over the peek", async ({
         page,
     }) => {
