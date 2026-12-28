@@ -3242,7 +3242,12 @@ export class DockviewComponent
         item: DockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptionsInternal
     ): void {
-        this.mutation('float', () => this._doAddFloatingGroup(item, options));
+        this.mutation('float', () => {
+            this._doAddFloatingGroup(item, options);
+            // floating the only group in the grid resizes nothing and, when
+            // it is empty, moves no panel
+            this.fireLayoutChange('structure');
+        });
     }
 
     private _doAddFloatingGroup(
@@ -4674,7 +4679,12 @@ export class DockviewComponent
     ): void {
         // One 'load' transaction for the whole deserialization; the many
         // nested add/remove mutations join it via the depth counter.
-        this.mutation('load', () => this._doFromJSON(data, options));
+        this.mutation('load', () => {
+            this._doFromJSON(data, options);
+            // the layout may differ only in what changes no group or panel,
+            // such as the size of an edge
+            this.fireLayoutChange('structure');
+        });
     }
 
     private _doFromJSON(
