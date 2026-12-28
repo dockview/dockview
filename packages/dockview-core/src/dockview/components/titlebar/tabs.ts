@@ -837,15 +837,15 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             const nextIndex = this._tabs.findIndex(
                 (t) => t.value.panel.id === neighbourId
             );
-            if (nextIndex > -1) {
-                this._focusTab(nextIndex);
+            if (nextIndex > -1 && !this._focusShownTab(nextIndex, 1)) {
+                this._focusShownTab(nextIndex, -1);
             }
         }
     }
 
     /** Focus the first tab from `index` on, going by `step`, that is shown: not
      *  in a collapsed tab group nor in the separate row of pinned tabs. */
-    private _focusShownTab(index: number, step: 1 | -1): void {
+    private _focusShownTab(index: number, step: 1 | -1): boolean {
         for (let i = index; i >= 0 && i < this._tabs.length; i += step) {
             const { element } = this._tabs[i].value;
             if (
@@ -853,9 +853,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 element.checkVisibility?.() !== false
             ) {
                 this._focusTab(i);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     /** Move the roving focus to the tab at `index` (updates tabindex + DOM focus). */
