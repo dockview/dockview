@@ -1978,7 +1978,8 @@ export class DockviewComponent
             this.element,
             (w, h) => this._layoutFromShell(w, h),
             themeSettingsOf(options.theme).gap,
-            themeSettingsOf(options.theme).edgeGroupCollapsedSize
+            themeSettingsOf(options.theme).edgeGroupCollapsedSize,
+            this.gridview
         );
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
@@ -2061,6 +2062,7 @@ export class DockviewComponent
             this._onDidPanelPinnedChange,
             this.gridview.onDidChange((event) => {
                 if (event?.isLimitChange) {
+                    this.settleEdgeGroups();
                     // a setting, though it may resize groups
                     this._layoutHistoryService?.absorbResize();
                 }
@@ -2206,6 +2208,7 @@ export class DockviewComponent
         switch (panel.api.location.type) {
             case 'grid':
                 super.setVisible(panel, visible);
+                this.settleEdgeGroups();
                 break;
             case 'floating': {
                 const item = this.getFloatingWindowForGroup(panel);
@@ -6829,12 +6832,23 @@ export class DockviewComponent
             this._mutationDepth--;
             if (this._mutationDepth === 0) {
                 this.releaseDisposedActiveGroup();
+                this.settleEdgeGroups();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
                 // here rather than in each operation, so none goes unreported
                 this.fireLayoutChange('structure');
             }
         };
+    }
+
+    /**
+     * Has the edge groups make room for what the groups in the grid need. A
+     * transaction does this once, as it closes.
+     */
+    private settleEdgeGroups(): void {
+        if (this._mutationDepth === 0 && !this.isDisposed) {
+            this._shellManager?.settle();
+        }
     }
 
     /** Covers removals with `skipActive` that disposed the active group. */
