@@ -2196,9 +2196,17 @@ export class DockviewGroupPanelModel
     /**
      * Whether a user gesture may move panels into this group at `position`.
      * `locked: true` allows only the splits around it, `'no-drop-target'`
-     * nothing. API calls are not limited by `locked`.
+     * nothing. API calls are not limited by `locked`. An edge group can't be
+     * split.
      */
     acceptsUserDrop(position: Position): boolean {
+        return (
+            (position === 'center' || this.location.type !== 'edge') &&
+            this._isUnlocked(position)
+        );
+    }
+
+    private _isUnlocked(position: Position): boolean {
         if (this.locked === 'no-drop-target') {
             return false;
         }
@@ -2215,7 +2223,8 @@ export class DockviewGroupPanelModel
         event: DragEvent | PointerEvent,
         position: Position
     ): boolean {
-        if (!this.acceptsUserDrop(position)) {
+        // Only the lock: `position` can be one on the edge of the whole layout.
+        if (!this._isUnlocked(position)) {
             return false;
         }
 
