@@ -2346,6 +2346,8 @@ export class DockviewComponent
         if (
             itemToPopout instanceof DockviewPanel &&
             itemToPopout.group.size === 1 &&
+            // an edge group stays, so its last tab goes on its own
+            itemToPopout.group.model.location.type !== 'edge' &&
             this.closeEmptyGroups
         ) {
             return this.addPopoutGroup(itemToPopout.group, options);

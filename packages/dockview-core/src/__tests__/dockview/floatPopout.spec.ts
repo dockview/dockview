@@ -69,7 +69,7 @@ describe('floating a popout', () => {
             what === 'panel' ? dockview.getGroupPanel('a')! : source
         );
         if (!isOpened) {
-            // an edge group itself cannot leave its edge
+            // an edge group stays in its edge
             expect([place, what]).toEqual(['edge', 'group']);
             return;
         }
