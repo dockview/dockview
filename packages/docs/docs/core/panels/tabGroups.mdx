@@ -420,17 +420,27 @@ on the element opens the chip's context menu.
 class MyChipRenderer {
     readonly element = document.createElement('div');
 
-    init({ tabGroup, api }) {
+    init({ tabGroup }) {
         this.element.className = 'my-chip';
-        this.element.textContent = tabGroup.label;
+        this.element.setAttribute('role', 'button');
+        this.element.tabIndex = 0;
+        this.element.addEventListener('click', () => tabGroup.toggle());
+        this.element.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                tabGroup.toggle();
+            }
+        });
+        this.update({ tabGroup });
     }
 
+    // called when the label, colour or collapsed state changes
     update({ tabGroup }) {
         this.element.textContent = tabGroup.label;
+        this.element.setAttribute('aria-expanded', String(!tabGroup.collapsed));
     }
 
     dispose() {}
-
 }
 
 const api = createDockview(parentElement, {
