@@ -751,4 +751,12 @@ describe('groupPanelApi', () => {
 
         disposable.dispose();
     });
+
+    test('setConstraints throws, as constraints apply to groups', () => {
+        const { cut } = createFixture();
+
+        expect(() => cut.setConstraints()).toThrow(
+            'dockview: constraints apply to groups, use panel.group.api.setConstraints'
+        );
+    });
 });

@@ -113,6 +113,17 @@ no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
 Close a panel from its tab or with `panel.api.close()`. CSS that hid
 `.dv-edge-peek-close` can be deleted.
 
+## `panel.api.setConstraints` throws
+
+Constraints apply to groups only. In v8 `setConstraints` was also on a panel's
+API, where it did nothing. In v9 it is gone from the `DockviewPanelApi` type
+and throws if it is called. Set the constraints of the panel's group instead:
+
+```diff
+- panel.api.setConstraints({ minimumWidth: 200 });
++ panel.group.api.setConstraints({ minimumWidth: 200 });
+```
+
 ## Your own panel and panel API implementations
 
 These only matter if you implement dockview's panel interfaces yourself, for
