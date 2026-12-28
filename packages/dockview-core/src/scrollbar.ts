@@ -215,14 +215,12 @@ export class Scrollbar extends CompositeDisposable {
                 this._scrollbar.style.top = `${(clientSize - px) * percentageComplete}px`;
                 this._scrollbar.style.left = '';
             }
+        } else if (this._orientation === 'horizontal') {
+            this._scrollbar.style.width = '0px';
+            this._scrollbar.style.left = '0px';
         } else {
-            if (this._orientation === 'horizontal') {
-                this._scrollbar.style.width = '0px';
-                this._scrollbar.style.left = '0px';
-            } else {
-                this._scrollbar.style.height = '0px';
-                this._scrollbar.style.top = '0px';
-            }
+            this._scrollbar.style.height = '0px';
+            this._scrollbar.style.top = '0px';
         }
         this._requestedOffset = undefined;
     }
