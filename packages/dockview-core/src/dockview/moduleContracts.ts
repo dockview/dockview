@@ -292,6 +292,9 @@ export interface ILayoutHistoryService extends IDisposable {
     redo(): void;
     /** Drop both stacks (e.g. on document switch). */
     clear(): void;
+    /** The layout change about to be reported is the app's own resize: an undo
+     *  step only with `undoableProgrammaticMutations`. */
+    absorbResize(): void;
 }
 
 // --- DndCompass ---

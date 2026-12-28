@@ -1966,6 +1966,10 @@ export class DockviewComponent
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
         this._shellManager.locked = !!options.locked;
+        // the edge groups' sizes are serialized too
+        this._shellManager.onDidSashEnd(() =>
+            this.fireLayoutChange('geometry')
+        );
         // The shell wraps the dockview element, so move the popup anchor
         // into the shell so overflow dropdowns in edge groups position correctly
         this.popupService.updateRoot(this._shellManager.element);
@@ -2041,6 +2045,9 @@ export class DockviewComponent
             this._onWillShowOverlay,
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
+            this.onDidPanelPinnedChange(() =>
+                this.fireLayoutChange('panelPinned')
+            ),
             this._onDidAddPanel,
             this._onDidRemovePanel,
             this._onDidLayoutFromJSON,
@@ -3472,7 +3479,7 @@ export class DockviewComponent
     private createNestedGridview(
         orientation: Orientation = Orientation.HORIZONTAL
     ): Gridview {
-        return new Gridview(
+        const gridview = new Gridview(
             this.gridview.proportionalLayout,
             this.options.hideBorders
                 ? { separatorBorder: 'transparent' }
@@ -3484,6 +3491,14 @@ export class DockviewComponent
             // shared, so `updateOptions` reaches open windows as it is
             this.gridview.sashSettings
         );
+        // sizes inside a floating or popout window are serialized too
+        gridview.onDidChange((event) => {
+            if (!event?.isSashEnd) {
+                this._layoutHistoryService?.absorbResize();
+            }
+            this.fireLayoutChange('geometry');
+        });
+        return gridview;
     }
 
     /**
@@ -3947,7 +3962,12 @@ export class DockviewComponent
                     // cross axis, which the shell splitview does not own
                     return;
                 }
+                const previous = this.getEdgeGroupExpandedSize(position);
                 this._shellManager?.resizeEdgeGroup(position, size);
+                if (this.getEdgeGroupExpandedSize(position) !== previous) {
+                    this._layoutHistoryService?.absorbResize();
+                    this.fireLayoutChange('geometry');
+                }
             });
 
             // When the group becomes empty: an auto-reveal edge tears down to
@@ -4155,9 +4175,13 @@ export class DockviewComponent
                 false
             );
         }
+        const didChange = this.isEdgeGroupVisible(position) !== visible;
         this._shellManager!.setEdgeGroupVisible(position, visible);
         const group = this._edgeGroupService?.get(position);
         if (group) {
+            if (didChange) {
+                this.fireLayoutChange('edgeGroupSettings');
+            }
             this.syncEdgeGroupVisibility(group);
             // a collapsed group is already hidden, so only a peeking panel
             // changes here and the group fires nothing
@@ -4259,6 +4283,8 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        // The collapsed state is serialized, so it persists as a layout change.
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {
@@ -7904,6 +7930,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidPanelParametersChange(() => {
                     this._bufferOnDidLayoutChange.fire('panelParameters');
+                }),
+                view.model.onDidPanelRendererChange(() => {
+                    this._bufferOnDidLayoutChange.fire('panelRenderer');
+                }),
+                view.model.onDidSettingsChange(() => {
+                    this._bufferOnDidLayoutChange.fire('groupSettings');
                 })
             );
 

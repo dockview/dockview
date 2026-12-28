@@ -138,8 +138,13 @@ example in a test double:
 Code that switches over these types exhaustively needs a case for the new
 value:
 
-- `LayoutChangeReason` adds `'edgeGroupSettings'`, reported when an edge
-  group's auto-hide or pinned tab position changes.
+- `LayoutChangeReason` adds:
+  - `'edgeGroupSettings'`: an edge group's auto-hide or pinned tab position
+    changed, or it was collapsed, expanded, hidden or shown.
+  - `'groupSettings'`: a group's lock, or its header's position or visibility,
+    changed.
+  - `'panelRenderer'`: a panel's renderer changed.
+  - `'panelPinned'`: a panel was pinned or unpinned.
 - <EnterpriseBadge variant="inline" /> `DockviewPanelRenderer` adds `'lazy'`. See
   [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
 - `Sizing` adds `{ type: 'adjacent' }` (`Sizing.Adjacent`, for removals) and
