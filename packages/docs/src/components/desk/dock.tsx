@@ -28,16 +28,9 @@ const closeItems = [
     'separator',
 ] as const;
 
-/**
- * Lifting the finger can press whatever the menu put under it, so a menu that
- * was opened by touch has nothing that closes a tab.
- */
-const byTouch = (event: MouseEvent) =>
-    (event as PointerEvent).pointerType === 'touch';
-
 /** Dockview puts "Pin tab" above these. */
 const getTabMenu = (
-    { panel, group, api, event }: GetTabContextMenuItemsParams,
+    { panel, group, api }: GetTabContextMenuItemsParams,
     mode: OverflowMode,
     setMode: (mode: OverflowMode) => void
 ): ReturnType<IDockviewReactProps['getTabContextMenuItems']> => {
@@ -46,7 +39,7 @@ const getTabMenu = (
     const autoHide = group.api.isAutoHide();
     return [
         'separator',
-        ...(byTouch(event) ? [] : closeItems),
+        ...closeItems,
         // A group at the edge can't do these, but can stay open.
         ...(group.api.location.type === 'edge'
             ? [
@@ -94,14 +87,13 @@ const getTabGroupMenu = ({
     tabGroup,
     group,
     api,
-    event,
 }: GetTabGroupChipContextMenuItemsParams): ReturnType<
     IDockviewReactProps['getTabGroupChipContextMenuItems']
 > => [
     'rename',
     'colorPicker',
     'collapse',
-    ...(byTouch(event) ? [] : (['close'] as const)),
+    'close',
     {
         label: 'Ungroup',
         action: () =>
