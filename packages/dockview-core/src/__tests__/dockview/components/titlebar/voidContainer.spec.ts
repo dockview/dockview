@@ -694,5 +694,44 @@ describe('voidContainer', () => {
             cut.dispose();
             jest.useRealTimers();
         });
+
+        test('the default ghost takes its text from the messages option', () => {
+            jest.useFakeTimers();
+
+            const accessor = fromPartial<DockviewComponent>({
+                id: 'accessor_id',
+                options: {
+                    messages: { draggedPanels: (count) => `${count} panneaux` },
+                },
+                doSetGroupActive: jest.fn(),
+            });
+            const group = fromPartial<DockviewGroupPanel>({
+                id: 'g1',
+                api: { location: { type: 'grid' } },
+                size: 4,
+            });
+
+            const cut = new VoidContainer(accessor, group);
+
+            const setDragImage = jest.fn();
+            const event = new Event('dragstart');
+            Object.defineProperty(event, 'dataTransfer', {
+                value: {
+                    setDragImage,
+                    setData: jest.fn(),
+                    items: [],
+                } as unknown as DataTransfer,
+            });
+            fireEvent(cut.element, event);
+
+            expect(setDragImage).toHaveBeenCalledTimes(1);
+            const ghost = setDragImage.mock.calls[0][0] as HTMLElement;
+            expect(ghost.textContent).toBe('4 panneaux');
+
+            jest.runAllTimers();
+
+            cut.dispose();
+            jest.useRealTimers();
+        });
     });
 });

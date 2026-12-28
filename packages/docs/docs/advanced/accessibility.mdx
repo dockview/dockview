@@ -100,7 +100,7 @@ readers.
 
 A tab moves past a tab group as a whole. A tab in a tab group stays in it, and a
 pinned tab stays among the pinned tabs. Tabs don't move while `disableDnd` is set
-or the group is [locked](/docs/core/groups/locked).
+or the group is [locked](/docs/core/locked).
 
 While you resize a group, a dashed outline is drawn around it:
 
@@ -283,6 +283,23 @@ The catalog also holds the text Dockview shows and the names it gives to its
 controls, such as the labels of the built-in context menu items, the tab overflow
 button and the tab group chips.
 
+### Translating the whole dock
+
+`messages` covers the text that is Dockview's own. The rest comes from your app:
+
+| Text                                      | Where to translate it                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| Announcements, menu labels, control names | `messages`                                                                            |
+| Tab titles, and the names built from them | `title` when you add the panel, then `setTitle`                                       |
+| Your own menu items                       | The `label` you return from `getTabContextMenuItems` and the other menu options        |
+| Names of the tab group colours            | The `label` of each entry in [`tabGroupColors`](/docs/core/panels/tabGroups)          |
+
+Set `lang` on your page, or on the element around the dock, so that a screen
+reader uses the right voice. If the user can change language while the app runs,
+pass the new `messages` with `updateOptions` or your component's prop: menus and
+announcements use them from then on. A name already on screen changes when
+Dockview next updates that control.
+
 ### Routing to your own announcer
 
 If your app already manages a screen-reader live region, route Dockview's
@@ -296,6 +313,19 @@ const options = {
         myLiveRegion.announce(event.message, event.politeness),
 };
 ```
+
+## Known limitations
+
+- Reordering tabs within a group, and moving or resizing a floating window, need
+  a drag or the keyboard. There is no way to do them with single clicks.
+- The keys for switching tabs, cycling groups and docking a panel need the
+  [`keyboardNavigation`](/docs/advanced/keyboard) option.
+- Of the built-in themes, only the accessible pair is made for WCAG 2.2 AA contrast and
+  target size. See [Contrast and target size](#contrast-and-target-size).
+- A panel in an `<iframe>` keeps the key presses made inside it, so Dockview's keys do
+  not work there. `Tab` still leaves the frame.
+- Dockview can't check what your app draws: panel content, custom tabs, header
+  actions, watermarks and custom menu items.
 
 ## See also
 

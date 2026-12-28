@@ -924,5 +924,30 @@ describe('auto-hide edge groups', () => {
 
             d.dispose();
         });
+
+        test('takes its text from the messages option', () => {
+            const messages: string[] = [];
+            const d = make(true, {
+                announcer: (e) => messages.push(e.message),
+                messages: {
+                    edgeGroupPin: () => 'Épingler',
+                    edgePanelShown: (title) => `${title} affiché`,
+                    edgePanelPinned: (title) => `${title} épinglé`,
+                },
+            });
+            collapsedEdgeWithPanel(d, 'Explorer');
+
+            d.api.peekEdgeGroup('left', true);
+            const pin =
+                container.querySelector<HTMLElement>('.dv-edge-peek-pin')!;
+            expect(pin.title).toBe('Épingler');
+            expect(pin.getAttribute('aria-label')).toBe('Épingler');
+            pin.click();
+
+            expect(messages).toEqual(
+                expect.arrayContaining(['Explorer affiché', 'Explorer épinglé'])
+            );
+            d.dispose();
+        });
     });
 });

@@ -13,6 +13,7 @@ import {
     getActiveElement,
     isNestedControl,
     prefersReducedMotion,
+    resolveMessages,
     resolveOpaqueBackground,
     IAutoHideEdgeGroupHost,
     IAutoHideEdgeGroupService,
@@ -248,6 +249,10 @@ class EdgeGroupController extends CompositeDisposable {
         return resolveOptions(this.host.options.edgeGroupPeek);
     }
 
+    private get _messages() {
+        return resolveMessages(this.host.options.messages);
+    }
+
     /** Whether this specific edge group is opted into auto-hide. The per-group
      *  flag is resolved against the global option by the host, so a static and
      *  an auto-hiding edge group can co-exist. */
@@ -419,7 +424,7 @@ class EdgeGroupController extends CompositeDisposable {
             // The pushpin here un-pins (auto-hides), the inverse of the peek's.
             // Generic labels: the title element carries the panel name and
             // updates on switch, so the button names never go stale.
-            pinLabel: 'Auto-hide',
+            pinLabel: this._messages.edgeGroupAutoHide(),
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
             background: this._titleBarBackground(),
         });
@@ -526,7 +531,7 @@ class EdgeGroupController extends CompositeDisposable {
         //     overlay; it sits in the top band above the content) ---
         const { element: header, title: titleEl } = this._buildTitleBar({
             title,
-            pinLabel: 'Pin',
+            pinLabel: this._messages.edgeGroupPin(),
             onPin: () => this.pin(),
             background: titleBarBackground,
         });
@@ -565,7 +570,7 @@ class EdgeGroupController extends CompositeDisposable {
         this._animateIn(overlay);
         this._focusPeekContent();
         if (title) {
-            this.host.announce(`${title} shown`);
+            this.host.announce(this._messages.edgePanelShown(title));
         }
     }
 
@@ -837,7 +842,7 @@ class EdgeGroupController extends CompositeDisposable {
         const title = this._peek?.panel.title ?? this.group.activePanel?.title;
         this.host.setEdgeGroupCollapsed(this.group, false);
         if (title) {
-            this.host.announce(`${title} pinned`);
+            this.host.announce(this._messages.edgePanelPinned(title));
         }
     }
 }

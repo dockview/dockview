@@ -1,3 +1,4 @@
+import { resolveMessages } from '../../accessibilityMessages';
 import {
     LocalSelectionTransfer,
     PanelTransfer,
@@ -118,7 +119,9 @@ export class GroupDragSource extends CompositeDisposable {
             // document; a default block-level div would stretch to the
             // body's width and render as a viewport-wide bar.
             ghostEl.style.display = 'inline-block';
-            ghostEl.textContent = `Multiple Panels (${this.group.size})`;
+            ghostEl.textContent = resolveMessages(
+                this.accessor.options.messages
+            ).draggedPanels(this.group.size);
             return ghostEl;
         };
 

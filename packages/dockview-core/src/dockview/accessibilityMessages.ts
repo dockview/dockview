@@ -49,6 +49,20 @@ export interface DockviewMessages {
     /** Accessible name for the set of colours a tab group can take. */
     tabGroupColor(): string;
 
+    // --- auto-hide edge groups ---
+    /** Button that keeps an auto-hidden panel open. */
+    edgeGroupPin(): string;
+    /** Button that hides an edge group until it is needed. */
+    edgeGroupAutoHide(): string;
+    /** Announced when an auto-hidden panel is shown over the layout. */
+    edgePanelShown(title: string): string;
+    /** Announced when it is kept open. */
+    edgePanelPinned(title: string): string;
+
+    // --- dragging ---
+    /** Shown at the pointer while a group is dragged by its header. */
+    draggedPanels(count: number): string;
+
     // --- labels of the built-in context menu items ---
     /** `close` */
     menuClose(): string;
@@ -170,6 +184,13 @@ export const DEFAULT_MESSAGES: DockviewMessages = {
     renameTabGroup: () => `Tab group name`,
     renameTabGroupPlaceholder: () => `Name This Group`,
     tabGroupColor: () => `Tab group color`,
+
+    edgeGroupPin: () => `Pin`,
+    edgeGroupAutoHide: () => `Auto-hide`,
+    edgePanelShown: (title) => `${title} shown`,
+    edgePanelPinned: (title) => `${title} pinned`,
+
+    draggedPanels: (count) => `Multiple Panels (${count})`,
 
     menuClose: () => `Close`,
     menuCloseOthers: () => `Close Others`,
