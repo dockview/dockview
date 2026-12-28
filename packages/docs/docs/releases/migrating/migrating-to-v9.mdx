@@ -113,6 +113,12 @@ no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
 Close a panel from its tab or with `panel.api.close()`. CSS that hid
 `.dv-edge-peek-close` can be deleted.
 
+## Floating windows no longer have `aria-level`
+
+Dockview kept the stacking order of floating windows in `aria-level`, which is
+not valid on a dialog. It now uses an internal attribute. If you read the order
+from `aria-level`, read the computed `z-index` instead.
+
 ## Your own panel and panel API implementations
 
 These only matter if you implement dockview's panel interfaces yourself, for
