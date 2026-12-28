@@ -1191,6 +1191,10 @@ export class DockviewGroupPanelModel
         this.tabsContainer.refreshTabGroupAccent();
     }
 
+    recreateTabGroupChips(): void {
+        this.tabsContainer.recreateTabGroupChips();
+    }
+
     refreshWatermark(): void {
         if (this.watermark) {
             this.watermark.element.remove();

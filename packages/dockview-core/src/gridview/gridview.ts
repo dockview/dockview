@@ -530,6 +530,15 @@ export class Gridview implements IDisposable {
         this.root.visibilityDistribution = value;
     }
 
+    get styles(): ISplitviewStyles | undefined {
+        return this._styles;
+    }
+
+    set styles(value: ISplitviewStyles | undefined) {
+        this._styles = value;
+        this.root.styles = value;
+    }
+
     get disableSashDoubleClick(): boolean {
         return this.sashSettings.disableSashDoubleClick;
     }
@@ -1060,7 +1069,7 @@ export class Gridview implements IDisposable {
 
     constructor(
         proportionalLayout: boolean,
-        readonly styles: ISplitviewStyles | undefined,
+        private _styles: ISplitviewStyles | undefined,
         orientation: Orientation,
         locked?: boolean,
         margin?: number,
@@ -1079,7 +1088,7 @@ export class Gridview implements IDisposable {
         this.root = new BranchNode(
             orientation,
             proportionalLayout,
-            styles,
+            _styles,
             0,
             0,
             this.locked,

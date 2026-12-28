@@ -1796,7 +1796,10 @@ describe('tabsContainer', () => {
             });
 
             const cut = new TabsContainer(accessor, makeGroup());
-            const mockTabs = { showTabsOverflowControl: true };
+            const mockTabs = {
+                showTabsOverflowControl: true,
+                updateScrollbars: jest.fn(),
+            };
             (cut as any).tabs = mockTabs;
 
             options.disableTabsOverflowList = true;

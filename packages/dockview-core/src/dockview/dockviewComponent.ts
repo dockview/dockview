@@ -65,7 +65,9 @@ import {
     toTarget,
 } from '../gridview/baseComponentGridview';
 import { DockviewApi } from '../api/component.api';
-import { Orientation, Sizing } from '../splitview/splitview';
+import { ISplitviewStyles, Orientation, Sizing } from '../splitview/splitview';
+import { resolveMessages } from './accessibilityMessages';
+import { DefaultTab } from './components/tab/defaultTab';
 import {
     GroupOptions,
     GroupPanelViewState,
@@ -1000,6 +1002,9 @@ export class DockviewComponent
     protected readonly _onDidAddGroup = new Emitter<DockviewGroupPanel>();
     readonly onDidAddGroup: Event<DockviewGroupPanel> =
         this._onDidAddGroup.event;
+
+    private readonly _strictEvents =
+        new MutableDisposable<StrictEventsSequencing>();
 
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
@@ -1999,15 +2004,12 @@ export class DockviewComponent
         this._shellManager.element.appendChild(this._floatingOverlayHost);
 
         toggleClass(this.gridview.element, 'dv-dockview', true);
-        toggleClass(this.element, 'dv-debug', !!options.debug);
+        this.updateDebug();
 
         this.updateTheme();
 
-        if (options.debug) {
-            this.addDisposables(new StrictEventsSequencing(this));
-        }
-
         this.addDisposables(
+            this._strictEvents,
             // Drop any location events still queued for a transaction that will
             // now never close, so the pending callbacks stop retaining their
             // panel apis.
@@ -3474,9 +3476,7 @@ export class DockviewComponent
     ): Gridview {
         return new Gridview(
             this.gridview.proportionalLayout,
-            this.options.hideBorders
-                ? { separatorBorder: 'transparent' }
-                : undefined,
+            this.gridviewStyles,
             orientation,
             this.gridview.locked,
             this.themeSettings.gap,
@@ -3518,23 +3518,9 @@ export class DockviewComponent
             anchorGroup
         );
 
-        const dragHandleMode =
-            options?.dragHandle ??
-            this.options.floatingGroupDragHandle ??
-            'titlebar';
-
-        // `'titlebar'` renders a dedicated grab bar above the tab bar and uses
-        // it as the move handle; `'tabbar'` falls back to moving via the
-        // tab-bar void container.
-        const titleBar =
-            dragHandleMode === 'titlebar'
-                ? new FloatingTitleBar(this, anchorGroup)
-                : undefined;
-
         const overlay = new Overlay({
             container: this._floatingOverlayHost ?? this.gridview.element,
             content: floatingGridview.element,
-            header: titleBar?.element,
             ...anchoredBox,
             minimumInViewportWidth:
                 this.options.floatingGroupBounds === 'boundedWithinViewport'
@@ -3560,35 +3546,15 @@ export class DockviewComponent
         const floatingGroupPanel = service.add(
             anchorGroup,
             overlay,
-            floatingGridview
+            floatingGridview,
+            options?.dragHandle
         );
+        this.updateFloatingDragHandle(floatingGroupPanel);
         this.fitFloatingWindow(floatingGroupPanel);
 
-        const voidContainerOf = (group: DockviewGroupPanel): HTMLElement => {
-            const element =
-                group.element.querySelector<HTMLElement>('.dv-void-container');
-            if (!element) {
-                throw new Error('dockview: failed to find drag handle');
-            }
-            return element;
-        };
-
-        overlay.setupDrag(
-            titleBar?.element ?? voidContainerOf(floatingGroupPanel.group),
-            {
-                inDragMode:
-                    typeof options?.inDragMode === 'boolean'
-                        ? options.inDragMode
-                        : false,
-            }
-        );
-        if (!titleBar) {
-            floatingGroupPanel.addDisposables(
-                floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
-                    overlay.setDragHandle(voidContainerOf(anchor))
-                )
-            );
-        }
+        overlay.setupDrag(floatingGroupPanel.dragHandle, {
+            inDragMode: options?.inDragMode === true,
+        });
 
         // Surface the start + end of a move drag so the Smart Guides module can
         // (re)build then tear down its per-drag guides. Start (re)sets a clean
@@ -3604,27 +3570,6 @@ export class DockviewComponent
             )
         );
 
-        if (titleBar) {
-            // Tie the title bar's lifetime to the floating window and surface
-            // its redock drag through the same public `onWillDragGroup` event
-            // the tab-bar handle uses. Register it so anchor reassignment (when
-            // the anchor leaves the window or is hidden while another member
-            // is shown) retargets the bar at a group that still lives here.
-            floatingGroupPanel.setTitleBar(titleBar);
-            floatingGroupPanel.addDisposables(
-                titleBar,
-                Disposable.from(() =>
-                    floatingGroupPanel.setTitleBar(undefined)
-                ),
-                titleBar.onDragStart((event) => {
-                    this._onWillDragGroup.fire({
-                        nativeEvent: event,
-                        group: floatingGroupPanel.group,
-                    });
-                })
-            );
-        }
-
         for (const member of members) {
             member.model.location = { type: 'floating' };
         }
@@ -3632,6 +3577,29 @@ export class DockviewComponent
         if (!options?.skipActiveGroup) {
             this.doSetGroupAndPanelActive(anchorGroup);
         }
+    }
+
+    /** Gives a floating window the title bar its drag handle setting asks for,
+     *  or takes it away. */
+    private updateFloatingDragHandle(window: DockviewFloatingGroupPanel): void {
+        const mode =
+            window.dragHandleMode ??
+            this.options.floatingGroupDragHandle ??
+            'titlebar';
+        if ((mode === 'titlebar') === window.hasTitleBar) {
+            return;
+        }
+        if (window.hasTitleBar) {
+            window.setTitleBar(undefined);
+            return;
+        }
+
+        const titleBar = new FloatingTitleBar(this, window.group);
+        // The same public event as a drag from the tab bar's empty space.
+        titleBar.onDragStart((nativeEvent) => {
+            this._onWillDragGroup.fire({ nativeEvent, group: window.group });
+        });
+        window.setTitleBar(titleBar);
     }
 
     /**
@@ -3730,6 +3698,7 @@ export class DockviewComponent
 
         const oldDisableDnd = this.options.disableDnd;
         const oldDndStrategy = this.options.dndStrategy;
+        const oldCreateChip = this.options.createTabGroupChipComponent;
         const wasPinningActive = this.isPinningActive;
         this._options = { ...this.options, ...options };
         const newDisableDnd = this.options.disableDnd;
@@ -3743,6 +3712,39 @@ export class DockviewComponent
         }
 
         this.updateNestedGridviews(options);
+
+        if ('hideBorders' in options) {
+            const styles = this.gridviewStyles;
+            for (const gridview of [this.gridview, ...this.nestedGridviews()]) {
+                gridview.styles = styles;
+            }
+        }
+
+        if ('floatingGroupDragHandle' in options) {
+            for (const window of this._floatingGroupService?.floatingGroups ??
+                []) {
+                this.updateFloatingDragHandle(window);
+            }
+        }
+
+        if ('messages' in options) {
+            const messages = resolveMessages(this.options.messages);
+            for (const { view } of this.panels) {
+                if (view.tab instanceof DefaultTab) {
+                    view.tab.setMessages(messages);
+                }
+            }
+        }
+
+        if (this.options.createTabGroupChipComponent !== oldCreateChip) {
+            for (const group of this.groups) {
+                group.model.recreateTabGroupChips();
+            }
+        }
+
+        if ('debug' in options) {
+            this.updateDebug();
+        }
 
         // `className` can apply or remove a theme's drop-preview styling.
         if ('theme' in options || 'className' in options) {
@@ -4438,10 +4440,29 @@ export class DockviewComponent
         this.fireLayoutChange('edgeGroupSettings');
     }
 
+    private get gridviewStyles(): ISplitviewStyles | undefined {
+        return this.options.hideBorders
+            ? { separatorBorder: 'transparent' }
+            : undefined;
+    }
+
+    private updateDebug(): void {
+        const isDebug = !!this.options.debug;
+        toggleClass(this.element, 'dv-debug', isDebug);
+        if (isDebug !== !!this._strictEvents.value) {
+            this._strictEvents.value = isDebug
+                ? new StrictEventsSequencing(this)
+                : undefined;
+        }
+    }
+
     private updateDragAndDropState(): void {
-        // Update draggable state for all tabs and void containers
+        // Update draggable state for all tabs, void containers and title bars
         for (const group of this.groups) {
             group.model.updateDragAndDropState();
+        }
+        for (const window of this._floatingGroupService?.floatingGroups ?? []) {
+            window.updateDragAndDropState();
         }
     }
 

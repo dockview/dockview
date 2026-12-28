@@ -96,6 +96,7 @@ export interface ITabsContainer extends IDisposable {
     updateDragAndDropState(): void;
     updateTabGroups(): void;
     refreshTabGroupAccent(): void;
+    recreateTabGroupChips(): void;
     setForcedOverflow(fn: (panelId: string) => boolean): void;
     setPinnedSticky(enabled: boolean): void;
     refreshOverflow(): void;
@@ -213,11 +214,7 @@ export class TabsContainer
         this._element = document.createElement('div');
         this._element.className = 'dv-tabs-and-actions-container';
 
-        toggleClass(
-            this._element,
-            'dv-full-width-single-tab',
-            this.accessor.options.singleTabMode === 'fullwidth'
-        );
+        this.updateSingleTabMode();
 
         this.rightActionsContainer = document.createElement('div');
         this.rightActionsContainer.className = 'dv-right-actions-container';
@@ -249,6 +246,8 @@ export class TabsContainer
             accessor.onDidOptionsChange(() => {
                 this.tabs.showTabsOverflowControl =
                     !accessor.options.disableTabsOverflowList;
+                this.updateSingleTabMode();
+                this.tabs.updateScrollbars();
             }),
             this.tabs.onOverflowTabsChange((event) => {
                 this.toggleDropdown(event);
@@ -845,6 +844,18 @@ export class TabsContainer
 
     updateTabGroups(): void {
         this.tabs.updateTabGroups();
+    }
+
+    private updateSingleTabMode(): void {
+        toggleClass(
+            this._element,
+            'dv-full-width-single-tab',
+            this.accessor.options.singleTabMode === 'fullwidth'
+        );
+    }
+
+    recreateTabGroupChips(): void {
+        this.tabs.recreateTabGroupChips();
     }
 
     refreshTabGroupAccent(): void {
