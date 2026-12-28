@@ -109,6 +109,12 @@ export function layoutActions(dockview: DockviewComponent) {
         'renaming a tab group': () => tabGroup().setLabel('new'),
         'recolouring a tab group': () => tabGroup().setColor('red'),
         'collapsing a tab group': () => tabGroup().collapse(),
+        'moving a tab group': () =>
+            api.moveTabGroup({
+                groupId: group('a').id,
+                tabGroupId: tabGroup().id,
+                index: 2,
+            }),
         'ungrouping tabs': () => {
             const groupId = group('a').id;
             api.dissolveTabGroup({ groupId, tabGroupId: tabGroup().id });
@@ -180,6 +186,7 @@ const TAB_GROUP_ACTIONS = [
     'renaming a tab group',
     'recolouring a tab group',
     'collapsing a tab group',
+    'moving a tab group',
     'ungrouping tabs',
 ];
 

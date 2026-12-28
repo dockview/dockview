@@ -5595,6 +5595,10 @@ export class DockviewComponent
         }
 
         for (const group of groups) {
+            if (this._groups.get(group.id)?.value !== group) {
+                // gone with the popout that it held the place of
+                continue;
+            }
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself
                 for (const panel of activeLast(group.panels)) {

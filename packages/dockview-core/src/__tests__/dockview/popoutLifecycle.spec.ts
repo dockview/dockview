@@ -6,6 +6,7 @@ import {
     setupDeferredMockWindow,
     setupMockWindow,
 } from '../__mocks__/mockWindow';
+import { mockPopoutWindows } from '../__test_utils__/layoutActions';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -314,6 +315,23 @@ describe('popout lifecycle', () => {
 
         expect(() => local.dispose()).not.toThrow();
         expect(removed).toEqual([]);
+    });
+
+    test('clear removes a placeholder that is in the layout after its popout once', async () => {
+        mockPopoutWindows();
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        const [placeholder] = dockview.groups;
+        await dockview.addPopoutGroup(placeholder);
+        const saved = dockview.api.serializeGroup(placeholder);
+        dockview.api.removeGroup(placeholder);
+        dockview.api.addGroupFromJSON(saved);
+        const ids = dockview.groups.map(({ id }) => id);
+        const removed: string[] = [];
+        dockview.onDidRemoveGroup(({ id }) => removed.push(id));
+
+        dockview.clear();
+
+        expect(removed.sort()).toEqual(ids.sort());
     });
 
     test('toJSON captures open popouts and fromJSON round-trips without throwing', async () => {
