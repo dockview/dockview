@@ -360,8 +360,28 @@ export class ContextMenuController implements IContextMenuService {
         menu.open(event, {
             zIndex: popoverZIndexFor(event.target, group),
             focusScope: group.element,
+            canRestore: (previous) => !this.isInactiveContent(previous),
             focusFallback: () => this.focusTabNear(group, panel),
         });
+    }
+
+    /**
+     * Whether `element` is in the content of a group that isn't the active one.
+     * Focusing it would make that group active again, as after a long press on
+     * another group's tab, which leaves focus in the content.
+     */
+    private isInactiveContent(element: Element): boolean {
+        const { groups, activeGroup } = this.accessor.api;
+        const owner = groups.find(({ panels }) =>
+            panels.some(({ view }) => {
+                const content = view.content.element;
+                return (
+                    content.contains(element) ||
+                    content.parentElement === element
+                );
+            })
+        );
+        return owner !== undefined && owner !== activeGroup;
     }
 
     /**
