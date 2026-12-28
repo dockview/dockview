@@ -15,6 +15,7 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
+import { withLiveSettings } from './layoutSettings';
 
 const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
@@ -390,7 +391,11 @@ export class LayoutHistoryService
         };
         let restoresPopout: boolean;
         try {
-            const restored = this._withLiveEdgeSettings(snapshot);
+            const restored = withLiveSettings(
+                snapshot,
+                from,
+                this._host.toJSON()
+            );
             this._restoreWithEdges(restored, snapshot, from);
             this._trackRestoredEdges(restored);
             // The applied layout is the new resting state; its trailing layout
@@ -452,35 +457,6 @@ export class LayoutHistoryService
                 );
             }
         }
-    }
-
-    /**
-     * A copy of `snapshot` whose edge groups keep their live auto-hide and
-     * pinned tab position settings. Changing those is not an undo step, so
-     * undo and redo must not revert them, and `fromJSON` restores them onto
-     * existing edge groups.
-     */
-    private _withLiveEdgeSettings(
-        snapshot: SerializedDockview
-    ): SerializedDockview {
-        const saved = snapshot.edgeGroups;
-        const live = saved ? this._host.toJSON().edgeGroups : undefined;
-        if (!saved || !live) {
-            return snapshot;
-        }
-        const edgeGroups = { ...saved };
-        for (const position of EDGES) {
-            const savedGroup = saved[position];
-            const liveGroup = live[position];
-            if (savedGroup && liveGroup) {
-                edgeGroups[position] = {
-                    ...savedGroup,
-                    autoHide: liveGroup.autoHide,
-                    pinnedTabPosition: liveGroup.pinnedTabPosition,
-                };
-            }
-        }
-        return { ...snapshot, edgeGroups };
     }
 
     clear(): void {
