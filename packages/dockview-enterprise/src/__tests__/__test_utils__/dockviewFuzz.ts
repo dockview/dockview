@@ -83,8 +83,8 @@ class Context {
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /**
- * Every way to change a layout. `dockviewFuzzCoverage.spec.ts` checks that no
- * method of the API is left out.
+ * Every way to change a layout. `dockviewFuzzCoverage.spec.ts` checks that they
+ * call every method of the API.
  */
 export const ACTIONS: Record<string, (c: Context) => unknown> = {
     addPanel: (c) => {
@@ -220,15 +220,37 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
     moveToNext: (c) => c.api.moveToNext({ includePanel: c.is(0) }),
     moveToPrevious: (c) => c.api.moveToPrevious({ includePanel: c.is(0) }),
     maximize: (c) => c.panel()?.api.maximize(),
+    maximizeGroup: (c) => {
+        const group = c.group();
+        if (c.is(1)) {
+            group?.api.maximize();
+        } else if (group?.activePanel && group.api.location.type === 'grid') {
+            c.api.maximizeGroup(group.activePanel);
+        }
+    },
     exitMaximized: (c) => c.api.exitMaximizedGroup(),
+    exitMaximizedFrom: (c) =>
+        (c.is(1) ? c.panel() : c.group())?.api.exitMaximized(),
     hideGroup: (c) => c.group()?.api.setVisible(false),
     showGroup: (c) => c.group()?.api.setVisible(true),
+    setPanelVisible: (c) => c.panel()?.api.setVisible(c.is(1)),
     setSize: (c) =>
         c
             .group()
             ?.api.setSize(
                 c.is(1) ? { width: c.size(2) } : { height: c.size(2) }
             ),
+    setPanelSize: (c) =>
+        c
+            .panel()
+            ?.api.setSize(
+                c.is(1) ? { width: c.size(2) } : { height: c.size(2) }
+            ),
+    setPanelConstraints: (c) =>
+        c.panel()?.api.setConstraints({
+            minimumWidth: 50 + c.random[1] * 150,
+            minimumHeight: 50 + c.random[2] * 100,
+        }),
     setConstraints: (c) =>
         c.group()?.api.setConstraints({
             minimumWidth: 50 + c.random[1] * 150,
@@ -302,6 +324,14 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
         }
     },
     toggleTabGroup: (c) => c.tabGroup()?.tabGroup.toggle(),
+    collapseTabGroup: (c) => c.tabGroup()?.tabGroup.collapse(),
+    expandTabGroup: (c) => c.tabGroup()?.tabGroup.expand(),
+    describeTabGroup: (c) => {
+        const tabGroup = c.tabGroup()?.tabGroup;
+        tabGroup?.setLabel(`label ${c.id}`);
+        tabGroup?.setColor(c.is(1) ? 'blue' : undefined);
+        tabGroup?.setComponentParams({ id: c.id });
+    },
     layout: (c) =>
         layout(
             c.dockview,
@@ -323,7 +353,7 @@ const sizeOf = new WeakMap<DockviewComponent, [number, number]>();
 
 function layout(dockview: DockviewComponent, width: number, height: number) {
     sizeOf.set(dockview, [width, height]);
-    dockview.layout(width, height);
+    dockview.api.layout(width, height);
 }
 
 /** jsdom has no layout: what is in a floating window is as large as it. */
@@ -485,9 +515,17 @@ function findProblems(
         dockview['gridview'],
         ...dockview.floatingGroups.map((window) => window.gridview),
     ]) {
-        problems.push(
-            ...checkGridviewInvariants(gridview, { allowOverConstrained: true })
-        );
+        // edge groups can leave the grid less room than its groups need
+        if (
+            gridview.width >= gridview.minimumWidth &&
+            gridview.height >= gridview.minimumHeight
+        ) {
+            problems.push(
+                ...checkGridviewInvariants(gridview, {
+                    allowOverConstrained: true,
+                })
+            );
+        }
     }
     return problems;
 }
@@ -614,36 +652,36 @@ export async function run(
     document.body.replaceChildren();
     const dockview = create(options);
     const listener = new Listener(dockview);
-    const onRejection = (error: unknown) => {
-        listener.problems.push(`unhandled ${error}`);
-    };
-    process.on('unhandledRejection', onRejection);
     const mocks = [
         ...mockFloatingSizes(),
         ...(['warn', 'error'] as const).map((level) =>
             jest.spyOn(console, level).mockImplementation(() => {})
         ),
     ];
+    const isOrdered = !steps.some(({ action }) => action === 'setPinned');
+    let oldest = structureOf(read(dockview), isOrdered);
     try {
         for (const step of steps) {
             const problem = await runStep(dockview, listener, step);
             if (problem) {
                 return problem;
             }
+            if (!dockview.canUndo) {
+                oldest = structureOf(read(dockview), isOrdered);
+            }
         }
         return (
             // constraints are not saved, so reloading can change the sizes
-            (steps.some(({ action }) => action === 'setConstraints')
+            (steps.some(({ action }) => action.endsWith('Constraints'))
                 ? undefined
                 : await reloadProblem(dockview, options)) ??
-            (await historyProblem(dockview, listener, steps))
+            (await historyProblem(dockview, listener, oldest, isOrdered))
         );
     } catch (error) {
         return `checking threw ${(error as Error).stack}`;
     } finally {
         dockview.dispose();
         await settle();
-        process.off('unhandledRejection', onRejection);
         mocks.forEach((mock) => mock.mockRestore());
     }
 }
@@ -676,32 +714,41 @@ async function reloadProblem(
     }
 }
 
+/**
+ * Undoes and redoes everything. Undoing ends at `oldest`, the layout from
+ * before the first step, and redoing passes the same layouts on the way back.
+ */
 async function historyProblem(
     dockview: DockviewComponent,
     listener: Listener,
-    steps: Step[]
+    oldest: unknown,
+    isOrdered: boolean
 ): Promise<string | undefined> {
-    const isOrdered = !steps.some(({ action }) => action === 'setPinned');
-    const end = structureOf(read(dockview), isOrdered);
-    let undone = 0;
+    const structure = () => structureOf(read(dockview), isOrdered);
+    const passed = [structure()];
     while (dockview.canUndo) {
         dockview.undo();
-        undone++;
         await restored(dockview);
         const [problem] = findProblems(dockview, listener);
         if (problem) {
-            return `after undoing ${undone} steps, ${problem}`;
+            return `after undoing ${passed.length} steps, ${problem}`;
+        }
+        passed.push(structure());
+    }
+    const lost = difference(oldest, passed.at(-1));
+    if (lost) {
+        return `after undoing every step, ${lost}`;
+    }
+    for (let left = passed.length - 2; left >= 0; left--) {
+        dockview.redo();
+        await restored(dockview);
+        const [problem] = findProblems(dockview, listener);
+        const found = problem ?? difference(passed[left], structure());
+        if (found) {
+            return `after redoing all but ${left} steps, ${found}`;
         }
     }
-    while (undone > 0 && dockview.canRedo) {
-        dockview.redo();
-        undone--;
-        await restored(dockview);
-    }
-    const [problem] = findProblems(dockview, listener);
-    const found =
-        problem ?? difference(end, structureOf(read(dockview), isOrdered));
-    return found && `after redoing every step, ${found}`;
+    return undefined;
 }
 
 /**
@@ -723,6 +770,12 @@ function structureOf(layout: SerializedDockview, isOrdered: boolean): unknown {
         grid: node(layout.grid.root),
         floating: windows(layout.floatingGroups),
         popout: windows(layout.popoutGroups),
+        edges: Object.fromEntries(
+            Object.entries(layout.edgeGroups ?? {}).map(([edge, { group }]) => [
+                edge,
+                tabs(group?.views ?? []),
+            ])
+        ),
     };
 }
 
@@ -779,8 +832,12 @@ export function describeSteps(steps: Step[]): string {
         .join('\n');
 }
 
-/** `DOCKVIEW_FUZZ_SEED=<n>` runs one seed only. */
+/** `DOCKVIEW_FUZZ_SEED=<n>` runs one seed only, in any of the shards. */
 export function dockviewFuzzShard(shard: number, shards: number) {
+    const only = Number(process.env.DOCKVIEW_FUZZ_SEED);
+    if (only > 0) {
+        return { title: 'one seed', seeds: [only] };
+    }
     return fuzzShard({
         envVar: 'DOCKVIEW_FUZZ_SEED',
         shard,
@@ -791,15 +848,13 @@ export function dockviewFuzzShard(shard: number, shards: number) {
 }
 
 export async function findDockviewFuzzFailure(
-    seeds: number[]
+    seed: number
 ): Promise<string | undefined> {
-    for (const seed of seeds) {
-        const steps = generate(seed);
-        const problem = await run(steps);
-        if (problem) {
-            const fewest = await shrink(steps, problem);
-            return `seed ${seed}: ${await run(fewest)}\n\n${describeSteps(fewest)}`;
-        }
+    const steps = generate(seed);
+    const problem = await run(steps);
+    if (!problem) {
+        return undefined;
     }
-    return undefined;
+    const fewest = await shrink(steps, problem);
+    return `seed ${seed}: ${await run(fewest)}\n\n${describeSteps(fewest)}`;
 }

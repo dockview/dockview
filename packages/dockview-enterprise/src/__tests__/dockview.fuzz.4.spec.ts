@@ -6,8 +6,9 @@ import {
 
 const { title, seeds } = dockviewFuzzShard(4, 4);
 
-describe('a layout stays sound through random API calls', () => {
-    test(title, async () => {
-        expect(await findDockviewFuzzFailure(seeds)).toBeUndefined();
-    }, 120_000);
+describe(`a layout stays sound through random API calls, ${title}`, () => {
+    // named by seed, so whatever fails says which
+    test.each(seeds)('seed %i', async (seed) => {
+        expect(await findDockviewFuzzFailure(seed)).toBeUndefined();
+    }, 60_000);
 });

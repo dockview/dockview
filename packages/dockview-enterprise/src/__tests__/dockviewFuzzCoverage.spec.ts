@@ -1,10 +1,10 @@
 import '../index';
 import { DockviewComponent } from 'dockview-core';
-import { ACTIONS } from './__test_utils__/dockviewFuzz';
+import { ACTIONS, run, type Step } from './__test_utils__/dockviewFuzz';
 
-/** Public methods and setters, inherited ones included. */
-function methodsOf(target: object): string[] {
-    const names = new Set<string>();
+/** Public methods and setters, inherited ones included, and whose they are. */
+function methodsOf(target: object): Map<string, object> {
+    const methods = new Map<string, object>();
     for (
         let proto = Object.getPrototypeOf(target);
         proto !== Object.prototype;
@@ -17,43 +17,26 @@ function methodsOf(target: object): string[] {
             if (
                 name !== 'constructor' &&
                 !name.startsWith('_') &&
-                (isMethod || descriptor.set)
+                (isMethod || descriptor.set) &&
+                !methods.has(name)
             ) {
-                names.add(name);
+                methods.set(name, proto);
             }
         }
     }
-    return [...names].sort();
+    return methods;
 }
 
-/** The action that calls it, or why it is left out. */
-const READS = { out: 'only reads' };
-const FOCUS = { out: 'moves the focus, not the layout' };
-const INTERNAL = { out: 'not public' };
-type Row = keyof typeof ACTIONS | { out: string };
+/** Why no action calls a method. */
+const READS = 'only reads';
+const FOCUS = 'moves the focus, not the layout';
+const INTERNAL = 'not public';
 
-const API: Record<string, Row> = {
-    activateNext: 'activateNext',
-    activatePrevious: 'activatePrevious',
-    addEdgeGroup: 'addEdgeGroup',
-    addFloatingGroup: 'floatPanel',
-    addGroup: 'addGroup',
-    addGroupFromJSON: 'addGroupFromJSON',
-    addPanel: 'addPanel',
-    addPanelFromJSON: 'addPanelFromJSON',
-    addPanelToTabGroup: 'addPanelToTabGroup',
-    addPopoutGroup: 'popoutPanel',
+const API: Record<string, string> = {
     adjacentGroupInDirection: READS,
-    autoHideEdgeGroup: 'autoHideEdgeGroup',
-    clear: 'clear',
-    clearHistory: { out: 'changes the history, not the layout' },
-    closeAllGroups: 'closeAllGroups',
-    createTabGroup: 'addPanelToTabGroup',
-    dispose: { out: 'every run ends with it' },
-    dissolveTabGroup: 'dissolveTabGroup',
-    exitMaximizedGroup: 'exitMaximized',
+    clearHistory: 'changes the history, not the layout',
+    dispose: 'every run ends with it',
     focus: FOCUS,
-    fromJSON: 'reload',
     getEdgeGroup: READS,
     getGroup: READS,
     getPanel: READS,
@@ -62,65 +45,34 @@ const API: Record<string, Row> = {
     getTabGroups: READS,
     hasMaximizedGroup: READS,
     isEdgeGroupVisible: READS,
-    layout: 'layout',
-    maximizeGroup: 'maximize',
-    moveTabGroup: 'moveTabGroup',
-    moveToNext: 'moveToNext',
-    moveToPrevious: 'moveToPrevious',
-    peekEdgeGroup: 'peekEdgeGroup',
-    pinEdgeGroup: 'pinEdgeGroup',
-    redo: 'redo',
-    removeEdgeGroup: 'removeEdgeGroup',
-    removeGroup: 'addGroupFromJSON',
-    removePanel: 'removePanel',
-    removePanelFromTabGroup: 'removePanelFromTabGroup',
-    revealEdgeGroupWithData: 'revealEdgeGroupWithData',
     serializeGroup: READS,
-    setEdgeGroupVisible: 'setEdgeGroupVisible',
-    setSmartGuidesEnabled: { out: 'runtimeOptionsMatrix.spec.ts has it' },
+    setSmartGuidesEnabled: 'runtimeOptionsMatrix.spec.ts has it',
     toJSON: READS,
-    undo: 'undo',
-    updateOptions: { out: 'runtimeOptionsMatrix.spec.ts has it' },
-    updateSmartGuidesOptions: { out: 'runtimeOptionsMatrix.spec.ts has it' },
+    updateOptions: 'runtimeOptionsMatrix.spec.ts has it',
+    updateSmartGuidesOptions: 'runtimeOptionsMatrix.spec.ts has it',
 };
 
-const PANEL_API: Record<string, Row> = {
+const PANEL_API: Record<string, string> = {
     addDisposables: INTERNAL,
-    close: 'closePanel',
-    createContent: { out: 'the content, not the layout' },
+    createContent: 'the content, not the layout',
     dispose: INTERNAL,
-    exitMaximized: 'exitMaximized',
     fireLocationChange: INTERNAL,
     getParameters: READS,
     getWindow: READS,
     group: INTERNAL,
     initialize: INTERNAL,
     isMaximized: READS,
-    maximize: 'maximize',
-    moveTo: 'movePanel',
-    releaseContent: { out: 'the content, not the layout' },
+    releaseContent: 'the content, not the layout',
     removeDisposable: INTERNAL,
-    setActive: 'activatePanel',
-    setConstraints: 'setConstraints',
-    setPinned: 'setPinned',
-    setRenderer: 'setRenderer',
-    setSize: 'setSize',
-    setTitle: 'setTitle',
-    setVisible: 'hideGroup',
     setWindowVisible: INTERNAL,
     setupGroupEventListeners: INTERNAL,
     trackWindowVisibility: INTERNAL,
-    updateParameters: 'updateParameters',
 };
 
-const GROUP_API: Record<string, Row> = {
+const GROUP_API: Record<string, string> = {
     addDisposables: INTERNAL,
     applyHeldSize: INTERNAL,
-    close: 'closeGroup',
-    collapse: 'collapse',
     dispose: INTERNAL,
-    exitMaximized: 'exitMaximized',
-    expand: 'expand',
     getHeaderPosition: READS,
     getParameters: READS,
     getPinnedTabPosition: READS,
@@ -130,48 +82,140 @@ const GROUP_API: Record<string, Row> = {
     isCollapsed: READS,
     isMaximized: READS,
     isPeeking: READS,
-    locked: 'lock',
-    maximize: 'maximize',
-    moveTo: 'moveGroup',
     removeDisposable: INTERNAL,
-    setActive: 'activateGroup',
-    setAutoHide: 'setAutoHide',
-    setConstraints: 'setConstraints',
-    setHeaderPosition: 'setHeaderPosition',
-    setPinnedTabPosition: 'setPinnedTabPosition',
-    setSize: 'setSize',
-    setVisible: 'hideGroup',
-    updateParameters: { out: 'a group does not save its parameters' },
+    updateParameters: 'a group does not save its parameters',
 };
 
-/** A new method needs a row here, and an action if it changes the layout. */
-describe('the random API calls leave nothing out', () => {
-    let dockview: DockviewComponent;
+const TAB_GROUP: Record<string, string> = {
+    addDisposables: INTERNAL,
+    containsPanel: READS,
+    dispose: INTERNAL,
+    indexOfPanel: READS,
+    insertMember: INTERNAL,
+    notifyPanelChange: INTERNAL,
+    removeDisposable: INTERNAL,
+    removeMember: INTERNAL,
+    toJSON: READS,
+};
 
-    beforeEach(() => {
-        dockview = new DockviewComponent(document.createElement('div'), {
+const LEFT_OUT = {
+    api: API,
+    'panel api': PANEL_API,
+    'group api': GROUP_API,
+    'tab group': TAB_GROUP,
+};
+type Kind = keyof typeof LEFT_OUT;
+
+/** Something for every action to act on. */
+const SETUP: [string, Step['random']][] = [
+    ['addPanel', [0, 0, 0.5]],
+    ['addPanel', [0, 0.9, 0.5]],
+    ['addPanel', [0, 0, 0.5]],
+    ['addPanelToTabGroup', [0, 0.9, 0]],
+    ['addEdgeGroup', [0, 0, 0]],
+];
+
+/**
+ * Notes in `called` which methods of the targets the actions call, leaving out
+ * what dockview calls for them. Returns a function that stops it.
+ */
+function recordCalls(
+    targets: Record<Kind, object>,
+    called: Record<Kind, Set<string>>
+): () => void {
+    const kinds = new Map(
+        Object.entries(targets).map(([kind, target]) => [
+            Object.getPrototypeOf(target),
+            kind as Kind,
+        ])
+    );
+    const undo: (() => void)[] = [];
+    let depth = 0;
+    const record = (proto: object, name: string) => {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+        const key = descriptor.set ? 'set' : 'value';
+        const original = descriptor[key];
+        undo.push(() => Object.defineProperty(proto, name, descriptor));
+        Object.defineProperty(proto, name, {
+            ...descriptor,
+            [key](this: object, ...args: unknown[]) {
+                const kind = kinds.get(Object.getPrototypeOf(this));
+                if (depth === 0 && kind) {
+                    called[kind].add(name);
+                }
+                depth++;
+                try {
+                    return original.apply(this, args);
+                } finally {
+                    depth--;
+                }
+            },
+        });
+    };
+    for (const target of Object.values(targets)) {
+        methodsOf(target).forEach((proto, name) => record(proto, name));
+    }
+    // last first: what two targets inherit is wrapped twice
+    return () => undo.reverse().forEach((restore) => restore());
+}
+
+/** A new method that changes the layout needs an action, any other a reason. */
+describe('the random API calls leave nothing out', () => {
+    const called: Record<Kind, Set<string>> = {
+        api: new Set(),
+        'panel api': new Set(),
+        'group api': new Set(),
+        'tab group': new Set(),
+    };
+    let targets: Record<Kind, object>;
+
+    beforeAll(async () => {
+        const dockview = new DockviewComponent(document.createElement('div'), {
             createComponent: () => ({
                 element: document.createElement('div'),
                 init: () => {},
             }),
         });
-    });
+        const { api, group } = dockview.addPanel({
+            id: 'a',
+            component: 'default',
+        });
+        targets = {
+            api: dockview.api,
+            'panel api': api,
+            'group api': group.api,
+            'tab group': dockview.api.createTabGroup({ groupId: group.id }),
+        };
+        const stop = recordCalls(targets, called);
+        try {
+            for (const action of Object.keys(ACTIONS)) {
+                for (const at of [0.1, 0.9]) {
+                    const steps: typeof SETUP = [
+                        ...SETUP,
+                        [action, [0.1, at, at]],
+                    ];
+                    await run(
+                        steps.map(([name, random], id) => ({
+                            action: name,
+                            random,
+                            id,
+                        }))
+                    );
+                }
+            }
+        } finally {
+            stop();
+            dockview.dispose();
+        }
+    }, 60_000);
 
-    afterEach(() => dockview.dispose());
-
-    test.each<[string, Record<string, Row>, () => object]>([
-        ['the api', API, () => dockview.api],
-        [
-            'the panel api',
-            PANEL_API,
-            () => dockview.addPanel({ id: 'a', component: 'default' }).api,
-        ],
-        ['the group api', GROUP_API, () => dockview.addGroup().api],
-    ])('of %s', (_, rows, target) => {
-        expect(Object.keys(rows).sort()).toEqual(methodsOf(target()));
-        const actions = Object.values(rows).filter(
-            (row) => typeof row === 'string'
+    test.each(Object.keys(LEFT_OUT) as Kind[])('of the %s', (kind) => {
+        const known = new Set([
+            ...called[kind],
+            ...Object.keys(LEFT_OUT[kind]),
+        ]);
+        expect([...known].sort()).toEqual(
+            [...methodsOf(targets[kind]).keys()].sort()
         );
-        expect(Object.keys(ACTIONS)).toEqual(expect.arrayContaining(actions));
     });
 });
