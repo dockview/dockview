@@ -7305,7 +7305,6 @@ export class DockviewComponent
                     );
                     this.movingLock(() =>
                         newGroup.model.openPanel(removedPanel, {
-                            skipSetActive: true,
                             skipSetGroupActive: options.skipSetActive,
                         })
                     );
@@ -7677,10 +7676,15 @@ export class DockviewComponent
                 this.removeEmptiedGroup(from, to);
             }
 
+            // as when moving a panel, `to` goes on showing the panel it shows
+            const keepsActivePanel =
+                !!options.skipSetActive && !!to.activePanel;
+
             this.movingLock(() => {
                 for (const panel of panels) {
                     to.model.openPanel(panel, {
-                        skipSetActive: panel !== activePanel,
+                        skipSetActive:
+                            keepsActivePanel || panel !== activePanel,
                         skipSetGroupActive: true,
                     });
                 }

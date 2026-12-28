@@ -106,6 +106,19 @@ describe('moving with skipSetActive', () => {
         api.getPanel('moved')!.api.setActive();
     };
 
+    const expectEveryGroupShowsAPanel = () => {
+        for (const { panels, activePanel } of api.groups) {
+            if (panels.length === 0) {
+                expect(activePanel).toBeUndefined();
+            } else {
+                expect(panels).toContain(activePanel);
+                expect(
+                    activePanel!.view.content.element.parentElement
+                ).not.toBe(null);
+            }
+        }
+    };
+
     const CASES = Object.keys(MOVES).flatMap((move) =>
         SIZES.flatMap((size) =>
             POSITIONS.map((position) => [move, size, position] as const)
@@ -114,11 +127,14 @@ describe('moving with skipSetActive', () => {
 
     describe.each(PLACES)('from %s', (from) => {
         test.each(
-            CASES
-        )('%s %s, %s: another panel stays active', async (move, size, position) => {
+            CASES.flatMap((row) => [
+                [...row, 'other'] as const,
+                [...row, 'target'] as const,
+            ])
+        )('%s %s, %s: %s stays active', async (move, size, position, active) => {
             await arrange(from, size, move);
-            const other = api.getPanel('other')!;
-            other.api.setActive();
+            const kept = api.getPanel(active)!;
+            kept.api.setActive();
             await settle();
             const reported: unknown[] = [];
             api.onDidActivePanelChange((event) => reported.push(event));
@@ -127,14 +143,15 @@ describe('moving with skipSetActive', () => {
             MOVES[move](position);
             await settle();
 
-            expect(api.activePanel).toBe(other);
-            expect(api.activeGroup).toBe(other.group);
-            expect(other.api.isActive).toBe(true);
-            expect(api.getPanel('moved')!.group.api.isActive).toBe(false);
+            expect(api.activePanel).toBe(kept);
+            expect(api.activeGroup).toBe(kept.group);
+            expect(kept.api.isActive).toBe(true);
+            expect(api.getPanel('moved')!.api.isActive).toBe(false);
+            expectEveryGroupShowsAPanel();
             expect(reported.filter((item) => item === undefined)).toEqual([]);
             expect(
                 reported.filter(
-                    (item: any) => item !== other.group && !item.panel
+                    (item: any) => item !== kept.group && !item.panel
                 )
             ).toEqual([]);
         });
@@ -159,11 +176,7 @@ describe('moving with skipSetActive', () => {
             expect(api.groups.filter((g) => g.api.isActive)).toEqual([
                 activeGroup,
             ]);
-            for (const group of api.groups) {
-                if (group.activePanel) {
-                    expect(group.panels).toContain(group.activePanel);
-                }
-            }
+            expectEveryGroupShowsAPanel();
         });
     });
 });
