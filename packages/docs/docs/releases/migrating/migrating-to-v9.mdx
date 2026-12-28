@@ -98,6 +98,18 @@ and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
 middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
 the `auxclick` event.
 
+## Context menus take focus
+
+A context menu now takes focus when it opens, by right-click as well as from the
+keyboard, and gives it back when it closes. If your app relies on the old behaviour:
+
+- `keydown` listeners in the bubble phase no longer see keys pressed in an open menu.
+  Use a capture listener for a shortcut that must work there.
+- `Tab` closes the menu, also from an item of your own with several fields in it. Use
+  a dialog for a form.
+
+See [Context menu keyboard](/docs/core/panels/contextMenus#keyboard).
+
 ## Double-clicking a sash
 
 Double-clicking a sash now evens out the two views beside it, and
