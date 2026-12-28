@@ -14,7 +14,7 @@ import {
 import { SplitviewComponentOptions } from './options';
 import { BaseComponentOptions, Parameters } from '../panel/types';
 import { Emitter, Event } from '../events';
-import { LayoutChangeEvent } from '../types';
+import { LayoutChangeEvent, LayoutChangeReason } from '../types';
 import { SplitviewPanel, ISplitviewPanel } from './splitviewPanel';
 import { Resizable } from '../resizable';
 import { Classnames } from '../dom';
@@ -105,6 +105,9 @@ export class SplitviewComponent
     readonly onDidLayoutChange: Event<LayoutChangeEvent> =
         this._onDidLayoutChange.event;
 
+    /** Why the layout changed so far in the operation that is running. */
+    private _pendingReasons: Set<LayoutChangeReason> | undefined;
+
     private readonly _classNames: Classnames;
 
     get panels(): SplitviewPanel[] {
@@ -135,15 +138,17 @@ export class SplitviewComponent
         this._splitview = value;
 
         this._splitviewChangeDisposable.value = new CompositeDisposable(
-            this._splitview.onDidSashEnd(() => {
-                this._onDidLayoutChange.fire({
-                    reasons: new Set(['geometry']),
-                });
+            this._splitview.onDidSashEnd(() =>
+                this.fireLayoutChange('geometry')
+            ),
+            this._splitview.onDidAddView((e) => {
+                this.fireLayoutChange('structure');
+                this._onDidAddView.fire(e);
             }),
-            this._splitview.onDidAddView((e) => this._onDidAddView.fire(e)),
-            this._splitview.onDidRemoveView((e) =>
-                this._onDidRemoveView.fire(e)
-            )
+            this._splitview.onDidRemoveView((e) => {
+                this.fireLayoutChange('structure');
+                this._onDidRemoveView.fire(e);
+            })
         );
     }
 
@@ -239,29 +244,55 @@ export class SplitviewComponent
         );
     }
 
+    /**
+     * Run `operation` and report the changes it makes as one layout change
+     * when it is done, so a listener never saves a layout halfway through.
+     */
+    private batchLayoutChanges<T>(operation: () => T): T {
+        if (this._pendingReasons) {
+            return operation();
+        }
+
+        const reasons = new Set<LayoutChangeReason>();
+        this._pendingReasons = reasons;
+        try {
+            return operation();
+        } finally {
+            this._pendingReasons = undefined;
+            if (reasons.size > 0) {
+                this._onDidLayoutChange.fire({ reasons });
+            }
+        }
+    }
+
+    private fireLayoutChange(reason: LayoutChangeReason): void {
+        this.batchLayoutChanges(() => this._pendingReasons!.add(reason));
+    }
+
     focus(): void {
         this._activePanel?.focus();
     }
 
     movePanel(from: number, to: number): void {
-        this.splitview.moveView(from, to);
+        this.batchLayoutChanges(() => this.splitview.moveView(from, to));
     }
 
     setVisible(panel: SplitviewPanel, visible: boolean): void {
         const index = this.panels.indexOf(panel);
         this.splitview.setViewVisible(index, visible);
+        this.fireLayoutChange('geometry');
     }
 
     setActive(panel: SplitviewPanel, skipFocus?: boolean): void {
-        this._activePanel = panel;
+        if (this._activePanel !== panel) {
+            this._activePanel = panel;
+            this.fireLayoutChange('activePanel');
+        }
 
         this.panels
             .filter((v) => v !== panel)
             .forEach((v) => {
                 v.api._onDidActiveChange.fire({ isActive: false });
-                if (!skipFocus) {
-                    v.focus();
-                }
             });
         panel.api._onDidActiveChange.fire({ isActive: true });
         if (!skipFocus) {
@@ -270,6 +301,10 @@ export class SplitviewComponent
     }
 
     removePanel(panel: SplitviewPanel, sizing?: Sizing): void {
+        this.batchLayoutChanges(() => this.doRemovePanel(panel, sizing));
+    }
+
+    private doRemovePanel(panel: SplitviewPanel, sizing?: Sizing): void {
         const item = this._panels.get(panel.id);
 
         if (!item) {
@@ -287,6 +322,8 @@ export class SplitviewComponent
         const panels = this.panels;
         if (panels.length > 0) {
             this.setActive(panels[panels.length - 1]);
+        } else {
+            this._activePanel = undefined;
         }
     }
 
@@ -295,6 +332,12 @@ export class SplitviewComponent
     }
 
     addPanel<T extends object = Parameters>(
+        options: AddSplitviewComponentOptions<T>
+    ): SplitviewPanel {
+        return this.batchLayoutChanges(() => this.doAddPanel(options));
+    }
+
+    private doAddPanel<T extends object = Parameters>(
         options: AddSplitviewComponentOptions<T>
     ): SplitviewPanel {
         if (this._panels.has(options.id)) {
@@ -339,12 +382,19 @@ export class SplitviewComponent
     }
 
     private doAddView(view: SplitviewPanel): void {
-        const disposable = view.api.onDidFocusChange((event) => {
-            if (!event.isFocused) {
-                return;
-            }
-            this.setActive(view, true);
-        });
+        const disposable = new CompositeDisposable(
+            view.api.onDidFocusChange((event) => {
+                if (!event.isFocused) {
+                    return;
+                }
+                this.setActive(view, true);
+            }),
+            view.api.onDidSizeChange(() => this.fireLayoutChange('geometry')),
+            view.api.onDidConstraintsChangeInternal(() =>
+                this.fireLayoutChange('geometry')
+            ),
+            view.onDidUpdate(() => this.fireLayoutChange('panelParameters'))
+        );
 
         this._panels.set(view.id, disposable);
     }
@@ -390,7 +440,12 @@ export class SplitviewComponent
     }
 
     fromJSON(serializedSplitview: SerializedSplitview): void {
+        this.batchLayoutChanges(() => this.doFromJSON(serializedSplitview));
+    }
+
+    private doFromJSON(serializedSplitview: SerializedSplitview): void {
         this.clear();
+        this.fireLayoutChange('structure');
 
         const { views, orientation, size, activeView } = serializedSplitview;
 
@@ -425,6 +480,11 @@ export class SplitviewComponent
                     const panel = this.options.createComponent({
                         id: data.id,
                         name: data.component,
+                    });
+                    // the views are laid out before they are initialised
+                    panel.api.setConstraints({
+                        minimumSize: data.minimumSize,
+                        maximumSize: data.maximumSize,
                     });
 
                     queue.push(() => {
@@ -481,11 +541,16 @@ export class SplitviewComponent
     }
 
     clear(): void {
+        this.batchLayoutChanges(() => this.doClear());
+    }
+
+    private doClear(): void {
         for (const disposable of this._panels.values()) {
             disposable.dispose();
         }
 
         this._panels.clear();
+        this._activePanel = undefined;
 
         while (this.splitview.length > 0) {
             const view = this.splitview.removeView(0, Sizing.Distribute, true);

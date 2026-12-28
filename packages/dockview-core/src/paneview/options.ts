@@ -44,7 +44,7 @@ export const PROPERTY_KEYS_PANEVIEW: (keyof PaneviewOptions)[] = (() => {
 })();
 
 export interface PaneviewDndOverlayEvent extends IAcceptableEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     nativeEvent: DragEvent | PointerEvent;
     position: Position;
     panel: IPaneviewPanel;

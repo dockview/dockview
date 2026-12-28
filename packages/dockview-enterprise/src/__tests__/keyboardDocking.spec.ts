@@ -159,6 +159,27 @@ describe('accessibility: keyboard docking', () => {
         });
     });
 
+    test('a split of an edge group is not allowed, and tab-into is', () => {
+        make(true);
+        dockview.api.addEdgeGroup('left', { id: 'edge' });
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        const edge = dockview.groups.find(({ id }) => id === 'edge')!;
+
+        // from its own group, the only other one is the edge group
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowRight' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowLeft' });
+        expect(container.querySelector('.dv-drop-target')).toBeNull();
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        expect(region().textContent).toBe('That move is not allowed.');
+
+        // still in move mode, to pick again
+        fireEvent.keyDown(dockview.element, { key: 'c' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        expect(dockview.getGroupPanel('p1')!.group).toBe(edge);
+    });
+
     test('Escape cancels without changing the layout', () => {
         make(true);
         twoGroups();

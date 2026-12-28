@@ -9,8 +9,8 @@ export class StrictEventsSequencing extends CompositeDisposable {
     }
 
     private init(): void {
-        const panels = new Set<string>();
-        const groups = new Set<string>();
+        const panels = new Set(this.accessor.panels.map(({ id }) => id));
+        const groups = new Set(this.accessor.groups.map(({ id }) => id));
 
         this.addDisposables(
             this.accessor.onDidAddPanel((panel) => {

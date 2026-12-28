@@ -73,6 +73,59 @@ function dropOnStrip(
 }
 
 describe('tab group placement', () => {
+    // the dividers beside the selected tab reach it as a sibling
+    test.each<
+        [
+            string,
+            (dockview: DockviewComponent, group: DockviewGroupPanel) => void,
+        ]
+    >([
+        [
+            'adding a tab at the end',
+            (dockview) => dockview.addPanel({ id: 'e', component: 'default' }),
+        ],
+        [
+            'moving a tab to the end',
+            (dockview, group) =>
+                dockview
+                    .getGroupPanel('b')!
+                    .api.moveTo({ group, index: group.panels.length - 1 }),
+        ],
+        [
+            'reordering the tabs',
+            (_, group) =>
+                (group.model as any).tabsContainer.tabs.reorder([
+                    'b',
+                    'c',
+                    'd',
+                    'a',
+                ]),
+        ],
+        [
+            'closing the last tab',
+            (dockview) => {
+                dockview.getGroupPanel('d')!.api.close();
+                dockview.addPanel({ id: 'e', component: 'default' });
+            },
+        ],
+    ])('%s leaves the underline after every tab', (_, act) => {
+        const { dockview, group } = setup();
+        createTabGroup(dockview, group, ['a']);
+        // the chips are drawn once the strip is on screen
+        group.model.updateTabGroups();
+
+        act(dockview, group);
+
+        const list = group.element.querySelector('.dv-tabs-container')!;
+        expect(list.querySelectorAll('.dv-tab-group-underline')).toHaveLength(
+            1
+        );
+        expect(
+            list.querySelector('.dv-tab-group-underline ~ .dv-tab')
+        ).toBeNull();
+        dockview.dispose();
+    });
+
     describe('an index never splits a tab group', () => {
         test('moveTo snaps an ungrouped panel to the nearer edge of the group', () => {
             const { dockview, group } = setup();

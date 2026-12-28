@@ -1,4 +1,5 @@
 import { trackFocus } from '../dom';
+import { Emitter, Event } from '../events';
 import { CompositeDisposable } from '../lifecycle';
 import {
     IFrameworkPart,
@@ -35,6 +36,10 @@ export abstract class BasePanelView<T extends PanelApiImpl>
     private readonly _element: HTMLElement;
     protected part?: IFrameworkPart;
     protected _params?: PanelInitParameters;
+
+    private readonly _onDidUpdate = new Emitter<void>();
+    /** The parameters changed. They are part of the saved layout. */
+    readonly onDidUpdate: Event<void> = this._onDidUpdate.event;
 
     // provide an IFrameworkPart that will determine the rendered UI of this view piece.
     protected abstract getComponent(): IFrameworkPart;
@@ -79,7 +84,8 @@ export abstract class BasePanelView<T extends PanelApiImpl>
             focusTracker.onDidBlur(() => {
                 this.api._onDidChangeFocus.fire({ isFocused: false });
             }),
-            focusTracker
+            focusTracker,
+            this._onDidUpdate
         );
     }
 
@@ -135,6 +141,7 @@ export abstract class BasePanelView<T extends PanelApiImpl>
         }
 
         this.part?.update({ params: this._params.params });
+        this._onDidUpdate.fire();
     }
 
     toJSON(): BasePanelViewState {

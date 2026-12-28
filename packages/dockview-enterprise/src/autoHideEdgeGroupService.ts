@@ -19,6 +19,7 @@ import {
     type Box,
     type DockviewModule,
     type Size,
+    isElement,
 } from 'dockview';
 import { isTabKeyTarget } from './keyboardShared';
 
@@ -105,8 +106,7 @@ class EdgeGroupController extends CompositeDisposable {
             // A control inside the tab (the close button, a <button> in a
             // custom renderer) handles its own click. Peeking would
             // preventDefault it, and the close would never run.
-            const tab =
-                target instanceof Element ? target.closest('.dv-tab') : null;
+            const tab = isElement(target) ? target.closest('.dv-tab') : null;
             if (tab && isNestedControl(target, tab)) {
                 return;
             }
@@ -289,7 +289,7 @@ class EdgeGroupController extends CompositeDisposable {
     private _resolveTabPanel(
         target: EventTarget | null
     ): IDockviewPanel | undefined {
-        if (!(target instanceof Element)) {
+        if (!isElement(target)) {
             return undefined;
         }
         return this.group.model.getPanelForTab(target);
@@ -785,7 +785,7 @@ class EdgeGroupController extends CompositeDisposable {
         // focused element, not the shadow host.)
         const active = getActiveElement(this.group.element);
         const restoreFocus =
-            active instanceof Node &&
+            isElement(active) &&
             (peek.overlay.contains(active) || peek.header.contains(active));
         // Restore the content container before removing the overlay.
         peek.content.style.width = '';

@@ -53,26 +53,24 @@ export class CompositeDisposable {
     }
 }
 
-export class MutableDisposable implements IDisposable {
-    private _disposable = Disposable.NONE;
+export class MutableDisposable<T extends IDisposable = IDisposable>
+    implements IDisposable
+{
+    private _disposable: T | undefined;
 
-    get value(): IDisposable | undefined {
-        return this._disposable === Disposable.NONE
-            ? undefined
-            : this._disposable;
+    get value(): T | undefined {
+        return this._disposable;
     }
 
-    set value(disposable: IDisposable) {
-        if (this._disposable) {
-            this._disposable.dispose();
-        }
-        this._disposable = disposable;
+    set value(disposable: T | undefined) {
+        this._disposable?.dispose();
+        // `Disposable.NONE` also clears it
+        this._disposable =
+            disposable === Disposable.NONE ? undefined : disposable;
     }
 
     public dispose(): void {
-        if (this._disposable) {
-            this._disposable.dispose();
-            this._disposable = Disposable.NONE;
-        }
+        this._disposable?.dispose();
+        this._disposable = undefined;
     }
 }

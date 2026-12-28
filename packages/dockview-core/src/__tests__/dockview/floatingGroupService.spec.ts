@@ -23,6 +23,12 @@ interface MockEmitters {
     overlayChangeEnd: Emitter<void>;
 }
 
+function createGroupElement(): HTMLElement {
+    const element = document.createElement('div');
+    element.innerHTML = '<div class="dv-void-container"></div>';
+    return element;
+}
+
 function createMocks(options?: {
     activePanelTitle?: string | undefined;
     headerHeight?: number;
@@ -43,7 +49,7 @@ function createMocks(options?: {
 
     const overlayElement = document.createElement('div');
     const gridviewElement = document.createElement('div');
-    const groupElement = document.createElement('div');
+    const groupElement = createGroupElement();
 
     const overlay: any = {
         element: overlayElement,
@@ -52,6 +58,7 @@ function createMocks(options?: {
         onDidChangeEnd: emitters.overlayChangeEnd.event,
         bringToFront: jest.fn(),
         setBounds: jest.fn(),
+        setDragHandle: jest.fn(),
         toJSON: jest.fn(
             () => options?.toJSON ?? { left: 0, top: 0, width: 0, height: 0 }
         ),
@@ -61,6 +68,7 @@ function createMocks(options?: {
     };
 
     const gridview: any = {
+        isViewAlone: () => true,
         element: gridviewElement,
         width: options?.gridWidth ?? 200,
         height: options?.gridHeight ?? 100,

@@ -11,7 +11,9 @@ import { clamp } from './math';
 export class Scrollbar extends CompositeDisposable {
     private readonly _element: HTMLElement;
     private readonly _scrollbar: HTMLElement;
-    private _scrollOffset: number = 0;
+    /** Where a wheel or a drag of the scrollbar asked to scroll to, until the
+     *  next frame does so. */
+    private _requestedOffset: number | undefined;
     private _animationTimer: any;
     private _pendingStyleFrame: number | undefined;
     private _orientation: 'horizontal' | 'vertical' = 'horizontal';
@@ -28,7 +30,7 @@ export class Scrollbar extends CompositeDisposable {
         if (this._orientation === value) {
             return;
         }
-        this._scrollOffset = 0;
+        this._requestedOffset = undefined;
         this._orientation = value;
         removeClasses(
             this._scrollbar,
@@ -56,8 +58,9 @@ export class Scrollbar extends CompositeDisposable {
 
         this.addDisposables(
             addDisposableListener(this.element, 'wheel', (event) => {
-                this._scrollOffset += event.deltaY * Scrollbar.MouseWheelSpeed;
-                this.scheduleStyleUpdate();
+                this.requestOffset(
+                    this.offset + event.deltaY * Scrollbar.MouseWheelSpeed
+                );
             }),
             addDisposableListener(this._scrollbar, 'pointerdown', (event) => {
                 event.preventDefault();
@@ -72,7 +75,7 @@ export class Scrollbar extends CompositeDisposable {
                     this._orientation === 'horizontal'
                         ? event.clientX
                         : event.clientY;
-                const originalScrollOffset = this._scrollOffset;
+                const originalOffset = this.offset;
 
                 const onPointerMove = (event: PointerEvent) => {
                     const delta =
@@ -90,8 +93,7 @@ export class Scrollbar extends CompositeDisposable {
                             : this.scrollableElement.scrollHeight;
                     const p = clientSize / scrollSize;
 
-                    this._scrollOffset = originalScrollOffset + delta / p;
-                    this.scheduleStyleUpdate();
+                    this.requestOffset(originalOffset + delta / p);
                 };
 
                 const onEnd = () => {
@@ -110,10 +112,6 @@ export class Scrollbar extends CompositeDisposable {
                 this.scheduleStyleUpdate();
             }),
             addDisposableListener(this.scrollableElement, 'scroll', () => {
-                this._scrollOffset =
-                    this._orientation === 'horizontal'
-                        ? this.scrollableElement.scrollLeft
-                        : this.scrollableElement.scrollTop;
                 this.scheduleStyleUpdate();
             }),
             watchElementResize(this.element, () => {
@@ -141,6 +139,20 @@ export class Scrollbar extends CompositeDisposable {
                 }
             })
         );
+    }
+
+    private get offset(): number {
+        return (
+            this._requestedOffset ??
+            (this._orientation === 'horizontal'
+                ? this.scrollableElement.scrollLeft
+                : this.scrollableElement.scrollTop)
+        );
+    }
+
+    private requestOffset(offset: number): void {
+        this._requestedOffset = offset;
+        this.scheduleStyleUpdate();
     }
 
     /**
@@ -184,20 +196,17 @@ export class Scrollbar extends CompositeDisposable {
                 this._scrollbar.style.width = '';
             }
 
-            this._scrollOffset = clamp(
-                this._scrollOffset,
-                0,
-                scrollSize - clientSize
-            );
+            const offset = clamp(this.offset, 0, scrollSize - clientSize);
 
-            if (this._orientation === 'horizontal') {
-                this.scrollableElement.scrollLeft = this._scrollOffset;
-            } else {
-                this.scrollableElement.scrollTop = this._scrollOffset;
+            if (this._requestedOffset !== undefined) {
+                if (this._orientation === 'horizontal') {
+                    this.scrollableElement.scrollLeft = offset;
+                } else {
+                    this.scrollableElement.scrollTop = offset;
+                }
             }
 
-            const percentageComplete =
-                this._scrollOffset / (scrollSize - clientSize);
+            const percentageComplete = offset / (scrollSize - clientSize);
 
             if (this._orientation === 'horizontal') {
                 this._scrollbar.style.left = `${(clientSize - px) * percentageComplete}px`;
@@ -206,15 +215,13 @@ export class Scrollbar extends CompositeDisposable {
                 this._scrollbar.style.top = `${(clientSize - px) * percentageComplete}px`;
                 this._scrollbar.style.left = '';
             }
+        } else if (this._orientation === 'horizontal') {
+            this._scrollbar.style.width = '0px';
+            this._scrollbar.style.left = '0px';
         } else {
-            if (this._orientation === 'horizontal') {
-                this._scrollbar.style.width = '0px';
-                this._scrollbar.style.left = '0px';
-            } else {
-                this._scrollbar.style.height = '0px';
-                this._scrollbar.style.top = '0px';
-            }
-            this._scrollOffset = 0;
+            this._scrollbar.style.height = '0px';
+            this._scrollbar.style.top = '0px';
         }
+        this._requestedOffset = undefined;
     }
 }
