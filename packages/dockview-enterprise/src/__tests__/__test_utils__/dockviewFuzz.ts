@@ -790,15 +790,16 @@ export function dockviewFuzzShard(shard: number, shards: number) {
     });
 }
 
-export async function expectDockviewFuzzSound(seeds: number[]): Promise<void> {
+export async function findDockviewFuzzFailure(
+    seeds: number[]
+): Promise<string | undefined> {
     for (const seed of seeds) {
         const steps = generate(seed);
         const problem = await run(steps);
         if (problem) {
             const fewest = await shrink(steps, problem);
-            throw new Error(
-                `seed ${seed}: ${await run(fewest)}\n\n${describeSteps(fewest)}`
-            );
+            return `seed ${seed}: ${await run(fewest)}\n\n${describeSteps(fewest)}`;
         }
     }
+    return undefined;
 }
