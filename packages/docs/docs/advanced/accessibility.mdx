@@ -188,12 +188,13 @@ focus in the dock instead of losing it to the page:
 
 | Change                                                           | Where focus goes        |
 | ---------------------------------------------------------------- | ----------------------- |
-| Add, move or float a panel or group                              | Stays where it was      |
+| Add, move or float a panel or group, or undo or redo a change    | Stays where it was      |
 | Close the panel or group with focus, or maximize a group over it | The active group        |
 | Switch to another tab                                            | The new panel's content |
-| Change the panel's renderer                                      | Stays in the panel      |
+| Change the panel's renderer                                      | Stays where it was      |
 | Hide the group with focus                                        | Another group           |
 | Collapse the edge group with focus                               | That group's active tab |
+| Collapse the tab group whose tab has focus                       | The tab group's chip    |
 
 In a group, focus goes to the active tab if a tab had focus, or else to the
 content area. Dockview leaves focus alone if it was outside the dock, or if your
