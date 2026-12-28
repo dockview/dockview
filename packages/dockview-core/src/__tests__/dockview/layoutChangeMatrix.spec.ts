@@ -78,6 +78,12 @@ describe('onDidLayoutChange fires for every change toJSON sees', () => {
         'changing a title': () => api.getPanel('a')!.api.setTitle('new'),
         'changing parameters': () =>
             api.getPanel('a')!.api.updateParameters({ x: 1 }),
+        'changing the renderer': () =>
+            api.getPanel('a')!.api.setRenderer('always'),
+        'making a panel lazy': () => api.getPanel('a')!.api.setRenderer('lazy'),
+        'grouping tabs': () => {
+            api.createTabGroup({ groupId: group('a').id });
+        },
         'moving the header': () => group('a').api.setHeaderPosition('bottom'),
         'locking a group': () => {
             group('a').locked = true;
@@ -124,6 +130,8 @@ describe('onDidLayoutChange fires for every change toJSON sees', () => {
         'moving the header',
         'locking a group',
         'hiding the header',
+        'changing the renderer',
+        'making a panel lazy',
     ];
     /** `[location, action]` pairs that change nothing. */
     const NO_OPS = [
