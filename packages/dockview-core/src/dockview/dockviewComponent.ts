@@ -1966,6 +1966,10 @@ export class DockviewComponent
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
         this._shellManager.locked = !!options.locked;
+        // the edge groups' sizes are serialized too
+        this._shellManager.onDidSashEnd(() =>
+            this.fireLayoutChange('geometry')
+        );
         // The shell wraps the dockview element, so move the popup anchor
         // into the shell so overflow dropdowns in edge groups position correctly
         this.popupService.updateRoot(this._shellManager.element);
@@ -3472,7 +3476,7 @@ export class DockviewComponent
     private createNestedGridview(
         orientation: Orientation = Orientation.HORIZONTAL
     ): Gridview {
-        return new Gridview(
+        const gridview = new Gridview(
             this.gridview.proportionalLayout,
             this.options.hideBorders
                 ? { separatorBorder: 'transparent' }
@@ -3484,6 +3488,9 @@ export class DockviewComponent
             // shared, so `updateOptions` reaches open windows as it is
             this.gridview.sashSettings
         );
+        // sizes inside a floating or popout window are serialized too
+        gridview.onDidChange(() => this.fireLayoutChange('geometry'));
+        return gridview;
     }
 
     /**
@@ -3948,6 +3955,7 @@ export class DockviewComponent
                     return;
                 }
                 this._shellManager?.resizeEdgeGroup(position, size);
+                this.fireLayoutChange('geometry');
             });
 
             // When the group becomes empty: an auto-reveal edge tears down to
@@ -4259,6 +4267,7 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        this.fireLayoutChange('geometry');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {
