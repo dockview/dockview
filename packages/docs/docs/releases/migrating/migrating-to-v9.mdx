@@ -107,6 +107,18 @@ users close the focused tab with Delete, or with Close in a
 [context menu](/docs/core/panels/contextMenus) if you provide one. If you turn
 off the close keys with `tabCloseGestures`, give them another way to close a tab.
 
+In React, the old button could also be pressed from the keyboard. Check these cases:
+
+- **You set `closeActionOverride`**, for example to ask about unsaved changes. Delete
+  closes the tab without calling it. Set `tabCloseGestures={{ keys: false }}` and add
+  a context menu item that calls the same function.
+- **The layout or group is locked.** Delete does nothing there, but the close button
+  still works for a pointer. Provide a context menu with `'close'`, or hide the button.
+- **Your users have a screen reader on a phone or tablet**, with no Delete key. Provide a
+  context menu.
+
+Two smaller changes:
+
 - In React, `.dv-default-tab-action` is a `<div>` instead of a `<button>`. Tests
   that find it with `getByRole('button', { name: 'Close tab' })` need the
   class name instead, or can press Delete on the tab.
@@ -147,9 +159,21 @@ own content instead:
 }
 ```
 
-The content area (`.dv-content-container`) is now `position: relative` at all
-times, where before it was only while dragging. Panel content that is
-`position: absolute` is placed in it, not in the group.
+The content area (`.dv-content-container`) is `position: relative` while the ring
+shows, as it already was while dragging. Give panel content that is
+`position: absolute` a positioned parent of its own.
+
+## Context menus take focus
+
+A context menu now takes focus when it opens, by right-click as well as from the
+keyboard, and gives it back when it closes. If your app relies on the old behaviour:
+
+- `keydown` listeners in the bubble phase no longer see keys pressed in an open menu.
+  Use a capture listener for a shortcut that must work there.
+- `Tab` closes the menu, also from an item of your own with several fields in it. Use
+  a dialog for a form.
+
+See [Context menu keyboard](/docs/core/panels/contextMenus#keyboard).
 
 ## Double-clicking a sash
 

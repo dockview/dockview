@@ -245,6 +245,24 @@ describe('TabGroupChip', () => {
         expect(tabGroup.collapsed).toBe(true);
     });
 
+    test('uses messages changed after it was made', () => {
+        const chip = new TabGroupChip(createPalette());
+        const tabGroup = new TabGroup('tg-1', { label: 'Work' });
+        let messages = resolveMessages(undefined);
+        const api = fromPartial<DockviewApi>({
+            get messages() {
+                return messages;
+            },
+        });
+        chip.init({ tabGroup, api });
+        messages = resolveMessages({
+            tabGroup: (label) => `Groupe ${label}`,
+        });
+        chip.update({ tabGroup });
+        expect(chip.element.getAttribute('aria-label')).toBe('Groupe Work');
+        chip.dispose();
+    });
+
     test('fires onContextMenu event on right-click', () => {
         const chip = new TabGroupChip(createPalette());
         const handler = jest.fn();

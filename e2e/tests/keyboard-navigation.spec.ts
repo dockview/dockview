@@ -38,6 +38,21 @@ test.describe('keyboard navigation (F6)', () => {
         await expect.poll(() => activeGroupId(page)).toBe(ids.first);
     });
 
+    test('a popup of the header stays above the content', async ({ page }) => {
+        await setup(page);
+        const isOnTop = await page.evaluate(() => {
+            const popup = document.createElement('div');
+            popup.style.cssText =
+                'position:absolute;width:100px;height:100px;top:0;right:0';
+            document
+                .querySelector('.dv-tabs-and-actions-container')!
+                .append(popup);
+            const { left, bottom } = popup.getBoundingClientRect();
+            return document.elementFromPoint(left + 5, bottom - 5) === popup;
+        });
+        expect(isOnTop).toBe(true);
+    });
+
     test('F6 moves DOM focus into the newly-active group', async ({ page }) => {
         const ids = await setup(page);
 

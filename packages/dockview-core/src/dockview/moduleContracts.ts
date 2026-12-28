@@ -160,6 +160,8 @@ export interface IKeyboardNavigationHost {
      * focus gating recognise events/elements that live in a popout window.
      */
     ownsElement(node: Node): boolean;
+    /** Whether an edge group is shown, also when it is collapsed. */
+    isEdgeGroupVisible(position: EdgeGroupPosition): boolean;
     /**
      * The next / previous group in gridview (spatial) order, wrapping round and
      * skipping hidden groups.
@@ -275,6 +277,11 @@ export interface ILayoutHistoryHost {
      *  completes. Popouts re-open asynchronously, so undo/redo holds its guard
      *  until this resolves. Already-resolved when nothing is restoring. */
     readonly popoutRestorationPromise: Promise<void>;
+    /** Whether the edge group at `position` came from a restored layout rather
+     *  than the app. `fromJSON` removes one that did when the layout lacks it,
+     *  and marks each one it creates, so undo/redo puts back what it was. */
+    isEdgeGroupRestored(position: EdgeGroupPosition): boolean;
+    setEdgeGroupRestored(position: EdgeGroupPosition, value: boolean): void;
 }
 
 /** Entry labels: the mutation kinds plus the synthetic `'resize'` (sash drag,
