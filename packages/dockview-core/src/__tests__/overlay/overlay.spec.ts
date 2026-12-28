@@ -376,6 +376,8 @@ describe('overlay', () => {
             '0'
         );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
+        // not valid on a `role="dialog"`
+        expect(overlay1.element.hasAttribute('aria-level')).toBe(false);
 
         const overlay2 = createOverlay();
         const overlay3 = createOverlay();

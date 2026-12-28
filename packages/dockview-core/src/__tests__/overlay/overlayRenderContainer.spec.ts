@@ -298,6 +298,13 @@ describe('overlayRenderContainer', () => {
         expect(panelContentEl.parentElement!.style.zIndex).toBe(
             'calc(var(--dv-overlay-z-index, 999) + 5)'
         );
+
+        // the window came to the front, or went behind another
+        element.setAttribute('data-dv-overlay-level', '3');
+        await exhaustMicrotaskQueue();
+        expect(panelContentEl.parentElement!.style.zIndex).toBe(
+            'calc(var(--dv-overlay-z-index, 999) + 7)'
+        );
     });
 
     test('that frequent resize calls are batched to prevent shaking (issue #988)', async () => {
