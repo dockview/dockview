@@ -1542,18 +1542,26 @@ const ROWS: Row[] = [
         id: 'custom scrollbar wheel',
         event: 'wheel',
         setup(): Scene {
-            const scrollbar = new Scrollbar(document.createElement('div'));
+            const list = document.createElement('div');
+            Object.defineProperty(list, 'scrollWidth', { value: 1000 });
+            const scrollbar = new Scrollbar(list);
             document.body.appendChild(scrollbar.element);
             cleanups.push(() => {
                 scrollbar.dispose();
                 scrollbar.element.remove();
             });
-            const offset = () =>
-                (scrollbar as unknown as { _scrollOffset: number })
-                    ._scrollOffset;
             return {
-                fire: () => fireEvent.wheel(scrollbar.element, { deltaY: 10 }),
-                acted: () => offset() !== 0,
+                fire: () => {
+                    const frame = jest
+                        .spyOn(window, 'requestAnimationFrame')
+                        .mockImplementation((callback) => {
+                            callback(0);
+                            return 0;
+                        });
+                    fireEvent.wheel(scrollbar.element, { deltaY: 10 });
+                    frame.mockRestore();
+                },
+                acted: () => list.scrollLeft !== 0,
             };
         },
         veto: {

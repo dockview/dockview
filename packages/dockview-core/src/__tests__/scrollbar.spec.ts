@@ -67,6 +67,33 @@ describe('Scrollbar', () => {
         scrollbar.dispose();
     });
 
+    test.each([
+        ['horizontal', 'scrollWidth', 'scrollLeft'],
+        ['vertical', 'scrollHeight', 'scrollTop'],
+    ] as const)('a %s scroll made elsewhere before the frame is kept, and a wheel adds to it', (orientation, size, position) => {
+        const list = document.createElement('div');
+        Object.defineProperty(list, size, { value: 1000 });
+        const scrollbar = new Scrollbar(list);
+        scrollbar.orientation = orientation;
+
+        // a restyle is due, and the scroll event is yet to come
+        list.dispatchEvent(new Event('scroll'));
+        list[position] = 300;
+        flushFrames();
+        expect(list[position]).toBe(300);
+
+        scrollbar.element.dispatchEvent(
+            new WheelEvent('wheel', { deltaY: 10 })
+        );
+        scrollbar.element.dispatchEvent(
+            new WheelEvent('wheel', { deltaY: 10 })
+        );
+        flushFrames();
+        expect(list[position]).toBe(320);
+
+        scrollbar.dispose();
+    });
+
     test('dispose cancels a pending restyle frame', () => {
         const { scrollbar } = create();
 
