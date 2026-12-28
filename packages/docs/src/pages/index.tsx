@@ -5,6 +5,7 @@ import ErrorBoundary from '@docusaurus/ErrorBoundary';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import ThemedImage from '@theme/ThemedImage';
 import CodeBlock from '@theme/CodeBlock';
+import { useTabKeys } from '../components/ui/useTabKeys';
 import './index.scss';
 
 // ─── Frameworks ───────────────────────────────────────────────────────────────
@@ -503,26 +504,6 @@ function HeroDesks() {
             )}
         </div>
     );
-}
-
-/** Arrow keys move between tabs, as the ARIA tabs pattern expects. */
-function useTabKeys(
-    count: number,
-    active: number,
-    select: (index: number) => void
-) {
-    const tabs = React.useRef<(HTMLButtonElement | null)[]>([]);
-    const onKeyDown = (event: React.KeyboardEvent) => {
-        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-        if (!step) {
-            return;
-        }
-        event.preventDefault();
-        const next = (active + step + count) % count;
-        select(next);
-        tabs.current[next]?.focus();
-    };
-    return { tabs, onKeyDown };
 }
 
 function Quickstart() {

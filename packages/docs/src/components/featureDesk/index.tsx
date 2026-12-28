@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import {
     type AddPanelOptions,
     type DockviewApi,
@@ -17,13 +18,15 @@ import {
     LayoutBar,
     usePopoutTheme,
 } from '../desk/layouts';
+import { PlaygroundContext } from '../desk/playground';
 import { useThemePicker } from '../desk/themePicker';
 import '../desk/desk.scss';
 import './featureDesk.scss';
 
 const TIPS = [
     'Drag this tab onto another group, or between two groups.',
-    'Right-click the tab to pin, group or float it.',
+    // The first words depend on the device.
+    'the tab to pin, group or float it.',
     'Drag the line between two groups to resize them.',
     'Drag this tab to the edge of the layout to dock it there.',
 ];
@@ -56,10 +59,15 @@ function tipFor({ api, containerApi }: IDockviewPanelProps): string {
     if (group.maximumWidth < Number.MAX_SAFE_INTEGER) {
         return `This group can be ${group.minimumWidth} to ${group.maximumWidth} pixels wide.`;
     }
-    return TIPS[Number(api.id.slice('panel-'.length)) % TIPS.length];
+    const index = Number(api.id.slice('panel-'.length)) % TIPS.length;
+    if (index === 1) {
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        return `${touch ? 'Hold' : 'Right-click'} ${TIPS[index]}`;
+    }
+    return TIPS[index];
 }
 
-function EmptyPanel(props: IDockviewPanelProps) {
+export function EmptyPanel(props: IDockviewPanelProps) {
     const { api, containerApi } = props;
     const [, redraw] = React.useReducer((count: number) => count + 1, 0);
 
@@ -361,6 +369,37 @@ export default function FeatureDesk() {
         [theme, overflow, pinned, locked]
     );
 
+    const playground = React.useContext(PlaygroundContext);
+    const settings = (
+        <>
+            {picker}
+            <TabSide api={api} />
+            <Choice<typeof overflow>
+                label="Tabs that don't fit"
+                value={overflow}
+                options={{ dropdown: 'In a menu', wrap: 'On more rows' }}
+                onChange={setOverflow}
+            />
+            <Choice<typeof pinned>
+                label="Pinned tabs"
+                value={pinned}
+                options={{
+                    inline: 'With the others',
+                    'separate-row': 'On their own row',
+                }}
+                onChange={setPinned}
+            />
+            <label className="desk-choice">
+                <input
+                    type="checkbox"
+                    checked={locked}
+                    onChange={(event) => setLocked(event.target.checked)}
+                />
+                Lock dividers and tab dragging
+            </label>
+        </>
+    );
+
     return (
         <div
             className="desk desk-frame feature-desk"
@@ -372,33 +411,11 @@ export default function FeatureDesk() {
                 layouts={LAYOUTS}
                 storageKey="dockview-landing-features"
             />
-            <div className="desk-bar">
-                {picker}
-                <TabSide api={api} />
-                <Choice<typeof overflow>
-                    label="Tabs that don't fit"
-                    value={overflow}
-                    options={{ dropdown: 'In a menu', wrap: 'On more rows' }}
-                    onChange={setOverflow}
-                />
-                <Choice<typeof pinned>
-                    label="Pinned tabs"
-                    value={pinned}
-                    options={{
-                        inline: 'With the others',
-                        'separate-row': 'On their own row',
-                    }}
-                    onChange={setPinned}
-                />
-                <label className="desk-choice">
-                    <input
-                        type="checkbox"
-                        checked={locked}
-                        onChange={(event) => setLocked(event.target.checked)}
-                    />
-                    Lock dividers and tab dragging
-                </label>
-            </div>
+            {playground ? (
+                playground.slot && createPortal(settings, playground.slot)
+            ) : (
+                <div className="desk-bar">{settings}</div>
+            )}
             <DeskDock
                 name="feature-desk"
                 components={components}

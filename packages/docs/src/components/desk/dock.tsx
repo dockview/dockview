@@ -8,6 +8,7 @@ import {
     type IDockviewReactProps,
 } from 'dockview-react';
 import { GroupActions, groupTabs, type Layout } from './layouts';
+import { PlaygroundContext } from './playground';
 import { createDeskTheme, DeskTab } from './theme';
 
 // dockview.dev docs license key. Replace with your own key in production.
@@ -41,7 +42,11 @@ const OPTIONS: Partial<IDockviewReactProps> = {
     rightHeaderActionsComponent: GroupActions,
     floatingGroupDragHandle: 'tabbar',
     getTabContextMenuItems: getTabMenu,
-    getTabGroupChipContextMenuItems: () => ['rename', 'colorPicker', 'collapse'],
+    getTabGroupChipContextMenuItems: () => [
+        'rename',
+        'colorPicker',
+        'collapse',
+    ],
     // Enterprise features
     autoHideEdgeGroups: true,
     edgeGroupPeek: { pinnedTabPosition: 'edge' },
@@ -57,23 +62,32 @@ export function DeskDock(props: {
     name: string;
     components: IDockviewReactProps['components'];
     layouts: Layout[];
+    /** The one to open on, if not the first. */
+    initial?: string;
     /** Changes to what the layouts have in common. */
     options?: Partial<IDockviewReactProps>;
     onReady: (api: DockviewApi) => void;
 }) {
     const [theme] = React.useState(() => createDeskTheme(props.name));
+    const playground = React.useContext(PlaygroundContext);
     return (
         <div className="desk-dock">
             <DockviewReact
                 {...OPTIONS}
                 theme={theme}
                 {...props.options}
+                {...playground?.options}
                 components={props.components}
                 onReady={({ api }) => {
-                    props.layouts[0].build(api);
+                    (
+                        props.layouts.find(
+                            ({ name }) => name === props.initial
+                        ) ?? props.layouts[0]
+                    ).build(api);
                     // The first layout isn't something to undo.
                     api.clearHistory();
                     props.onReady(api);
+                    playground?.onApi?.(api);
                 }}
             />
         </div>

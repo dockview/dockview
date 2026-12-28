@@ -15,8 +15,10 @@ const ICONS = {
     float: 'M1.5 1.5h7v5h-7zM5.5 8.500v2h7v-5h-2',
     dock: 'M1.5 1.5h11v10h-11zM8 1.500v10',
     popout: 'M6 2.500H1.500v9h9V7M8 1.500h4.500V6M12.500 1.500 6.500 7.500',
-    maximise: 'M1.500 5V1.500H5M9 1.500h3.500V5M12.500 8v3.500H9M5 11.500H1.500V8',
-    restore: 'M5 1.500V5H1.500M12.500 5H9V1.500M9 11.500V8h3.500M1.500 8H5v3.500',
+    maximise:
+        'M1.500 5V1.500H5M9 1.500h3.500V5M12.500 8v3.500H9M5 11.500H1.500V8',
+    restore:
+        'M5 1.500V5H1.500M12.500 5H9V1.500M9 11.500V8h3.500M1.500 8H5v3.500',
     undo: 'M4.500 1.500 1.500 4.500l3 3M1.500 4.500H9a3.300 3.300 0 0 1 0 6.600H5',
     redo: 'M9.500 1.500l3 3-3 3M12.500 4.500H5a3.300 3.300 0 0 0 0 6.600h4',
 };
@@ -190,9 +192,16 @@ export function LayoutBar(props: {
     layouts: Layout[];
     /** Where the saved layout is kept in local storage. */
     storageKey: string;
+    /** The layout on show, for a page that also changes it by itself. */
+    shown?: string;
 }) {
-    const { api, layouts, storageKey } = props;
-    const [current, setCurrent] = React.useState(layouts[0].name);
+    const { api, layouts, storageKey, shown } = props;
+    const [current, setCurrent] = React.useState(shown ?? layouts[0].name);
+    React.useEffect(() => {
+        if (shown) {
+            setCurrent(shown);
+        }
+    }, [shown]);
     const [saved, setSaved] = React.useState(() => readSaved(storageKey));
 
     // A change of layout starts the undo history again.

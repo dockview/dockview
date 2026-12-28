@@ -1,6 +1,7 @@
 import React from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
 import {
+    type DockviewTheme,
     themeAbyss,
     themeAbyssSpaced,
     themeCatppuccinMocha,
@@ -12,8 +13,10 @@ import {
     themeNord,
     themeSolarizedLight,
 } from 'dockview-react';
+import { themeConfig } from '../../config/theme.config';
+import { PlaygroundContext } from './playground';
 
-const THEMES = {
+const SOME: Record<string, DockviewTheme> = {
     'Light, spaced': themeLightSpaced,
     Light: themeLight,
     'GitHub Light': themeGithubLight,
@@ -26,28 +29,41 @@ const THEMES = {
     Nord: themeNord,
 };
 
-/** A choice of Dockview's own themes. Follows the site until one is picked. */
+const ALL: typeof SOME = Object.fromEntries(
+    themeConfig.map(({ id, label }) => [label, id])
+);
+
+/**
+ * A choice of Dockview's own themes: a few on the landing page, all of them on
+ * the demo page. Follows the site until one is picked.
+ */
 export function useThemePicker() {
     const { colorMode } = useColorMode();
-    const [picked, setPicked] = React.useState<keyof typeof THEMES>();
-    const name =
-        picked ?? (colorMode === 'dark' ? 'Abyss, spaced' : 'Light, spaced');
+    const playground = React.useContext(PlaygroundContext);
+    const [own, setOwn] = React.useState<string | null>(null);
+    const picked = playground ? playground.theme : own;
+    const pick = playground ? playground.onTheme : setOwn;
+
+    const themes = playground ? ALL : SOME;
+    const theme =
+        Object.values(themes).find(({ name }) => name === picked) ??
+        (colorMode === 'dark' ? themeAbyssSpaced : themeLightSpaced);
 
     const picker = (
         <label className="desk-choice">
             Theme
             <select
-                value={name}
-                onChange={(event) =>
-                    setPicked(event.target.value as keyof typeof THEMES)
-                }
+                value={theme.name}
+                onChange={(event) => pick(event.target.value)}
             >
-                {Object.keys(THEMES).map((option) => (
-                    <option key={option}>{option}</option>
+                {Object.entries(themes).map(([label, { name }]) => (
+                    <option key={name} value={name}>
+                        {label}
+                    </option>
                 ))}
             </select>
         </label>
     );
 
-    return { theme: THEMES[name], picker };
+    return { theme, picker };
 }

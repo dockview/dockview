@@ -671,6 +671,8 @@ html.dv-demo-route body {
 
 html.dv-demo-route #__docusaurus {
     height: 100vh;
+    // Leaves out the browser's own bars on a phone
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
