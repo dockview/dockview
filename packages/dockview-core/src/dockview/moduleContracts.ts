@@ -144,8 +144,8 @@ export interface IKeyboardNavigationHost {
      * focus gating recognise events/elements that live in a popout window.
      */
     ownsElement(node: Node): boolean;
-    /** Whether an edge group is shown, also when it is collapsed. */
-    isEdgeGroupVisible(position: EdgeGroupPosition): boolean;
+    /** Whether any of `group` is on screen, if only its tabs. */
+    isGroupShown(group: DockviewGroupPanel): boolean;
     /**
      * The next / previous group in gridview (spatial) order, wrapping round and
      * skipping hidden groups.
