@@ -519,7 +519,7 @@ export class PaneviewComponent extends Resizable implements IPaneviewComponent {
     }
 
     clear(): void {
-        for (const panel of [...this.panels]) {
+        for (const panel of this.panels) {
             this.removePanel(panel);
         }
     }
