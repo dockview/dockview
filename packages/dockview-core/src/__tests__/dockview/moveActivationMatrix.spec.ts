@@ -114,7 +114,7 @@ describe('moving with skipSetActive', () => {
                 expect(panels).toContain(activePanel);
                 expect(
                     activePanel!.view.content.element.parentElement
-                ).not.toBe(null);
+                ).not.toBeNull();
             }
         }
     };
