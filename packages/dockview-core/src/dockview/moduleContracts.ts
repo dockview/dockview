@@ -280,6 +280,8 @@ export interface ILayoutHistoryHost {
         data: SerializedDockview,
         options?: { reuseExistingPanels: boolean }
     ): void;
+    /** Runs `change` and puts keyboard focus back if it took it away. */
+    keepFocus<T>(change: () => T): T;
     /** Fires before a structural mutation; used to capture the pre-image. */
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */

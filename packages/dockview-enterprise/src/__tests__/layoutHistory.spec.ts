@@ -478,6 +478,7 @@ describe('LayoutHistory resize coalescing', () => {
             onDidMutateLayout: did.event,
             onDidLayoutChange: layout.event,
             popoutRestorationPromise: Promise.resolve(),
+            keepFocus: (change) => change(),
             isEdgeGroupRestored: () => false,
             setEdgeGroupRestored: () => {
                 // noop, this host has no edge groups

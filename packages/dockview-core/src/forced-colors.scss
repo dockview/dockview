@@ -67,7 +67,7 @@
         outline: 2px solid Highlight;
     }
 
-    .dv-content-container:focus-visible::after,
+    .dv-content-container:focus-visible::before,
     .dv-render-overlay--focus-visible::after {
         outline-color: Highlight;
     }

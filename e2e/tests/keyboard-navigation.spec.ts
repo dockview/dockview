@@ -417,17 +417,21 @@ test.describe('keyboard navigation (F6)', () => {
             const ring = () =>
                 content.evaluate((container) => {
                     const box = container.getBoundingClientRect();
+                    const ringOf = (element: Element) =>
+                        getComputedStyle(
+                            element,
+                            element === container ? '::before' : '::after'
+                        );
                     const drawnBy = [
                         container,
                         ...document.querySelectorAll('.dv-render-overlay'),
                     ].filter(
                         (element) =>
-                            getComputedStyle(element, '::after')
-                                .outlineStyle === 'solid' &&
+                            ringOf(element).outlineStyle === 'solid' &&
                             getComputedStyle(element).visibility === 'visible'
                     );
                     return drawnBy.map((element) => {
-                        const style = getComputedStyle(element, '::after');
+                        const style = ringOf(element);
                         return {
                             isOverlay: element !== container,
                             fits:
