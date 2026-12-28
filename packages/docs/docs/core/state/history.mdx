@@ -114,6 +114,11 @@ kept in a closure) is not captured by the snapshot; this is the same constraint
 that [`fromJSON`](/docs/core/state/load) already imposes.
 :::
 
+Settings are not steps: a panel's `title`, `params`, renderer, size limits and
+pin, a group's lock and header, and whether an edge group is collapsed or
+hidden. Undoing or redoing a step leaves them as they are now, unless that step
+changed them.
+
 ### History depth
 
 The stack is a bounded ring. `depth` (default `25`) caps how many undo steps are

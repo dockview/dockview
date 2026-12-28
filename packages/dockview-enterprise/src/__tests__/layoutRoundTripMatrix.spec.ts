@@ -140,6 +140,41 @@ describe('layout changes there and back', () => {
     });
 
     test.each(
+        CELLS.filter(
+            ([, action]) =>
+                NOT_STEPS.includes(action) &&
+                // a step goes back to the tab that was active
+                action !== 'switching tabs'
+        )
+    )('%s: %s stays when an earlier step is undone', async (location, action) => {
+        const { dockview, ACTIONS, setup, settle } = make();
+        await setup(location, action);
+        dockview.clearHistory();
+        dockview.addPanel({
+            id: 'step',
+            component: 'default',
+            position: { referencePanel: 'b' },
+            inactive: true,
+        });
+        await settle();
+        await ACTIONS[action]();
+        await settle();
+        const after = read(dockview);
+
+        const alone = make();
+        await alone.setup(location, action);
+        await alone.ACTIONS[action]();
+        await settle();
+
+        dockview.undo();
+        await settle();
+        expect(read(dockview)).toEqual(read(alone.dockview));
+        dockview.redo();
+        await settle();
+        expect(read(dockview)).toEqual(after);
+    });
+
+    test.each(
         CELLS.filter(([, action]) => NOT_STEPS.includes(action))
     )('%s: %s stays when a later step is undone', async (location, action) => {
         const { dockview, ACTIONS, setup, settle } = make();
