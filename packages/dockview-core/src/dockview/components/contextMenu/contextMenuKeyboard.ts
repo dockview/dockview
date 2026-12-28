@@ -7,6 +7,7 @@ import {
 } from '../../../lifecycle';
 
 const COLOR_PICKER = '.dv-context-menu-color-picker';
+const RENAME_INPUT = '.dv-context-menu-rename-input';
 
 /** Whatever acts as one menu item, the app's own items included. */
 const MENU_ITEM = '[role^="menuitem"], .dv-context-menu-item';
@@ -55,9 +56,16 @@ function rowStops(
     });
 }
 
+/** Input types that have no use for the arrow keys, Home or End. */
+const KEYLESS_INPUT =
+    '[type="button"], [type="checkbox"], [type="color"], [type="file"], [type="image"], [type="reset"], [type="submit"]';
+
 /** A field whose own use of `key` comes before the menu's. */
 function fieldKeeps(target: Element, key: string): boolean {
     if (target.matches('input')) {
+        if (target.matches(KEYLESS_INPUT)) {
+            return false;
+        }
         // Up and Down do nothing in a single-line text field, so the menu
         // takes them. `selectionStart` is null for the other input types.
         const isText = (target as HTMLInputElement).selectionStart !== null;
@@ -137,7 +145,7 @@ function handleKey(
     close: () => void
 ): boolean {
     const target = event.target as HTMLElement;
-    const isInput = target.matches('input');
+    const isInput = target.matches(`input:not(${KEYLESS_INPUT})`);
 
     if (event.key === 'Escape' || (event.key === 'Enter' && isInput)) {
         close();
@@ -164,7 +172,9 @@ function handleKey(
 
 export interface MenuKeyboardOptions {
     readonly close: () => void;
-    /** Focus something nearby when the element that had focus is gone. */
+    /** Whether focus may go back to the element that had it, if still there. */
+    readonly canRestore: (previous: Element) => boolean;
+    /** Focus something nearby when it may not, or the element is gone. */
     readonly focusFallback: () => void;
     /** Whether opening the menu may focus a text field. */
     readonly focusFields: boolean;
@@ -174,6 +184,7 @@ export interface MenuKeyboardOptions {
  * Keyboard use of an open menu. The menu takes focus and keeps every key
  * pressed in it, so none reaches the dock or the app: the arrow keys, Home and
  * End move between items, Enter and Space choose one, Escape and Tab close.
+ * A field to rename with gets focus first, or else the first item.
  * Dispose once the menu has left the DOM, and focus goes back to where it was,
  * unless something else has taken it.
  *
@@ -195,9 +206,11 @@ export function attachMenuKeyboard(
         if (menu.contains(root.activeElement)) {
             return;
         }
-        const first = rowStops(findStops(menu), undefined).find(
+        const stops = rowStops(findStops(menu), undefined).filter(
             (stop) => options.focusFields || !stop.matches('input, textarea')
         );
+        const first =
+            stops.find((stop) => stop.matches(RENAME_INPUT)) ?? stops[0];
         // The menu itself when it has no item to focus.
         focusElement(first ?? menu);
         if (first?.matches('input')) {
@@ -233,7 +246,7 @@ export function attachMenuKeyboard(
             if (!previous || previous === doc.body || !isFocusLost(root)) {
                 return;
             }
-            if (previous.isConnected) {
+            if (previous.isConnected && options.canRestore(previous)) {
                 (previous as HTMLElement).focus({ preventScroll: true });
             }
             if (isFocusLost(root)) {

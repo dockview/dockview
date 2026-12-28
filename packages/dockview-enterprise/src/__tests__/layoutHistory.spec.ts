@@ -6,6 +6,7 @@ import { DockviewEmitter as Emitter } from 'dockview-core';
 import {
     DockviewComponentOptions,
     DockviewLayoutMutationEvent,
+    EdgeGroupPosition,
     LayoutChangeEvent,
     LayoutChangeReason,
     LayoutHistoryOptions,
@@ -51,6 +52,103 @@ describe('LayoutHistory undo/redo', () => {
 
     afterEach(() => {
         container.remove();
+    });
+
+    describe('edge groups', () => {
+        const programmatic = {
+            enabled: true,
+            undoableProgrammaticMutations: true,
+            clearOnFromJSON: false,
+        };
+
+        /** A saved layout with a grid panel and one in each of the edges. */
+        const saved = (...edges: EdgeGroupPosition[]): SerializedDockview => {
+            const source = new DockviewComponent(
+                document.createElement('div'),
+                { createComponent: () => new TestPanel() }
+            );
+            source.layout(800, 600);
+            source.addPanel({ id: 'grid', component: 'default' });
+            for (const edge of edges) {
+                source.addEdgeGroup(edge, { id: edge });
+                source.addPanel({
+                    id: `${edge}-panel`,
+                    component: 'default',
+                    position: { referenceGroup: edge },
+                });
+            }
+            const json = source.toJSON();
+            source.dispose();
+            return json;
+        };
+
+        test('one the app added still stays after undo brings it back', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.removeEdgeGroup('left');
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeDefined();
+        });
+
+        test('one the app added still stays after redo brings it back', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeUndefined();
+            d.redo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeDefined();
+        });
+
+        test('one from a restored layout still goes after undo', () => {
+            const d = make(programmatic);
+            d.fromJSON(saved('left'));
+            d.removeEdgeGroup('left');
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeUndefined();
+        });
+
+        test('redo repeats a removal, however often it is undone', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.removeEdgeGroup('left');
+
+            for (let i = 0; i < 2; i++) {
+                d.undo();
+                expect(d.getEdgeGroup('left')).toBeDefined();
+                d.redo();
+                expect(d.getEdgeGroup('left')).toBeUndefined();
+            }
+        });
+
+        test('one added outside the undone step stays', () => {
+            const d = make({ enabled: true });
+            d.addPanel({ id: 'p1', component: 'default' });
+            d.removePanel(d.panels[0]);
+            // not recorded, as only the user's changes are
+            const edge = d.withOrigin('api', () =>
+                d.addEdgeGroup('left', { id: 'left' })
+            );
+
+            d.undo();
+
+            expect(ids(d)).toEqual(['p1']);
+            expect(d.getEdgeGroup('left')).toBe(edge);
+        });
     });
 
     test('undo and redo leave runtime edge group settings alone', () => {
@@ -357,6 +455,10 @@ describe('LayoutHistory resize coalescing', () => {
             onDidMutateLayout: did.event,
             onDidLayoutChange: layout.event,
             popoutRestorationPromise: Promise.resolve(),
+            isEdgeGroupRestored: () => false,
+            setEdgeGroupRestored: () => {
+                // noop, this host has no edge groups
+            },
             setOptions(o: LayoutHistoryOptions): void {
                 opts = o;
             },
