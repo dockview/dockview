@@ -59,7 +59,7 @@
         outline-color: Highlight !important;
     }
 
-    .dv-content-container:focus-visible::after,
+    .dv-content-container:focus-visible::before,
     .dv-render-overlay--focus-visible::after {
         outline-color: Highlight;
     }
