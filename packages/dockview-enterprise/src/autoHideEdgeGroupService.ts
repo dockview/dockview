@@ -108,8 +108,14 @@ class EdgeGroupController extends CompositeDisposable {
             // custom renderer) handles its own click. Peeking would
             // preventDefault it, and the close would never run.
             const tab =
-                target instanceof Element ? target.closest('.dv-tab') : null;
-            if (tab && isNestedControl(target, tab)) {
+                target instanceof Element
+                    ? target.closest('.dv-tab, .dv-pinned-tab')
+                    : null;
+            if (
+                tab &&
+                (isNestedControl(target, tab) ||
+                    (target as Element).closest('.dv-pinned-tab-unpin'))
+            ) {
                 return;
             }
             e.preventDefault();
@@ -805,11 +811,7 @@ class EdgeGroupController extends CompositeDisposable {
         // container (forceVisible:false lets it hide again, and clears the clip).
         this.host.repositionPanelOverlay(peek.panel, false);
         if (restoreFocus) {
-            const tab =
-                this.group.element.querySelector<HTMLElement>(
-                    '.dv-active-tab'
-                ) ?? this.group.element.querySelector<HTMLElement>('.dv-tab');
-            tab?.focus();
+            this.group.model.focusActiveTab();
         }
     }
 

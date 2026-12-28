@@ -649,6 +649,9 @@ export class TabsContainer
             }
         };
 
+        const groupName = (tg: OverflowTabGroup) =>
+            tg.label || this.accessor.api.messages.tabGroupUnnamed();
+
         const buildGroupHeader = (tg: OverflowTabGroup): HTMLElement => {
             const groupHeader = document.createElement('div');
             groupHeader.className = 'dv-tabs-overflow-group-header';
@@ -666,7 +669,7 @@ export class TabsContainer
 
             const labelSpan = document.createElement('span');
             labelSpan.className = 'dv-tabs-overflow-group-label';
-            labelSpan.textContent = tg.label || tg.id;
+            labelSpan.textContent = groupName(tg);
             groupHeader.appendChild(labelSpan);
 
             if (tg.collapsed) {
@@ -813,10 +816,7 @@ export class TabsContainer
                         );
                         section.appendChild(buildPinnedHeader());
                     } else {
-                        section.setAttribute(
-                            'aria-label',
-                            owner.label || owner.id
-                        );
+                        section.setAttribute('aria-label', groupName(owner));
                         // Tabs of other groups can be in between, as in a list
                         // ordered by last use.
                         if (!headed.has(owner)) {

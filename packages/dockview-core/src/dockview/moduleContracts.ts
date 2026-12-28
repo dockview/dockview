@@ -753,6 +753,8 @@ export interface IPinnedTabsHost {
     /** Opens the menu of a tab in the pinned second row, when registered. */
     readonly contextMenuService: IContextMenuService | undefined;
     withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
+    /** See {@link IFocusRestoreService.keepFocus}. */
+    keepFocus<T>(change: () => T): T;
 }
 
 /**

@@ -35,6 +35,8 @@ interface IPinnedRowHost {
     ): void;
     /** Run `func`, which calls an api, as something the user did. */
     asUser(func: () => void): void;
+    /** Run `func`, which can take focus from a row tab, without losing it. */
+    keepFocus(func: () => void): void;
 }
 
 /**
@@ -241,8 +243,10 @@ class SecondRowController extends CompositeDisposable {
         label.textContent = title;
         el.appendChild(label);
 
-        const unpin = createPinButton();
-        unpin.classList.add('dv-pinned-tab-unpin');
+        // The hit area is the wrapper, so it can be larger than the glyph.
+        const unpin = document.createElement('span');
+        unpin.className = 'dv-pinned-tab-unpin';
+        unpin.appendChild(createPinButton());
         el.appendChild(unpin);
 
         return el;
@@ -484,7 +488,7 @@ class SecondRowController extends CompositeDisposable {
         // A move issued on drop reorders the strip (which may have requested a
         // render mid-drag); rebuild now so the row mirrors the new order.
         this._pendingRender = false;
-        this.render();
+        this._host.keepFocus(() => this.render());
     }
 
     /** Show the row, with its current tabs. */
@@ -644,6 +648,10 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
         this._host.withOrigin('user', func);
     }
 
+    keepFocus(func: () => void): void {
+        this._host.keepFocus(func);
+    }
+
     beginRowDrag(panelId: string): void {
         this._rowDragPanelId = panelId;
     }
@@ -693,9 +701,11 @@ export class PinnedTabsService implements IPinnedTabsService, IPinnedRowHost {
             // row) or toggle sticky. `onDidAddGroup` only reads the mode for
             // groups added afterwards, so retrofit the existing ones here.
             this._host.onDidOptionsChange(() => {
-                for (const group of this._groups) {
-                    this._reapplyMode(group);
-                }
+                this.keepFocus(() => {
+                    for (const group of this._groups) {
+                        this._reapplyMode(group);
+                    }
+                });
             })
         );
     }

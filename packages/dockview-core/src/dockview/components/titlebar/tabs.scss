@@ -671,6 +671,21 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     &.dv-pinned-tab--active {
         background-color: #{dv.ref('activegroup-visiblepanel-tab-background-color')};
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+        // The theme's marker, as on a tab in the strip.
+        background-image: linear-gradient(
+            var(--dv-activegroup-tab-marker-color),
+            var(--dv-activegroup-tab-marker-color)
+        );
+        background-repeat: no-repeat;
+        background-size: 100% #{dv.ref('tab-marker-size')};
+        background-position: bottom;
+    }
+
+    .dv-inactive-group &.dv-pinned-tab--active {
+        background-image: linear-gradient(
+            var(--dv-inactivegroup-tab-marker-color),
+            var(--dv-inactivegroup-tab-marker-color)
+        );
     }
 
     .dv-pinned-tab-label {

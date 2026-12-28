@@ -64,7 +64,8 @@ export function isEditableEvent(e: Event): boolean {
 }
 
 /**
- * Whether a key event was pressed on a tab element (`.dv-tab`) itself. A
+ * Whether a key event was pressed on a tab element itself (`.dv-tab`, or
+ * `.dv-pinned-tab` for a tab in the pinned row). A
  * control focused inside a custom tab renderer handles its own keys, so tab
  * key handlers act only when this holds. Duck-typed, not `instanceof`, so it
  * holds for a tab in a popout window too. Reads `event.target`, so call it from
@@ -75,6 +76,6 @@ export function isTabKeyTarget(event: Event): boolean {
     return (
         !!target &&
         typeof target.matches === 'function' &&
-        target.matches('.dv-tab')
+        target.matches('.dv-tab, .dv-pinned-tab')
     );
 }

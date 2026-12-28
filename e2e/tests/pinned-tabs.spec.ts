@@ -179,6 +179,29 @@ test.describe('pinned tabs', () => {
             .toEqual(['b', 'c', 'a']);
     });
 
+    test('separate-row: a tab dragged with the mouse keeps focus', async ({
+        page,
+    }) => {
+        await setup(page, { mode: 'separate-row' });
+        await page.evaluate(() =>
+            (window as any).__dv.setupPinned(['a', 'b', 'c', 'd'], ['a', 'b'])
+        );
+        const label = (text: string) =>
+            page.locator('.dv-pinned-tab-label', { hasText: text });
+        const target = (await page
+            .locator('.dv-pinned-tab')
+            .nth(1)
+            .boundingBox())!;
+        await label('a').hover();
+        await page.mouse.down();
+        await page.mouse.move(target.x + target.width - 4, target.y + 5, {
+            steps: 8,
+        });
+        await page.mouse.up();
+        await expect(page.locator('.dv-pinned-tab')).toHaveText(['b', 'a']);
+        await expect(page.locator('.dv-pinned-tab').nth(1)).toBeFocused();
+    });
+
     test('separate-row: dragging a main-strip tab into the row pins it', async ({
         page,
     }) => {

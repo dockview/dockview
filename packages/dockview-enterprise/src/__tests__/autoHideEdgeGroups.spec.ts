@@ -94,6 +94,46 @@ describe('auto-hide edge groups', () => {
         d.dispose();
     });
 
+    describe('with its tab in a pinned row', () => {
+        const makePinned = () => {
+            const d = make(true, {
+                pinnedTabs: { enabled: true, mode: 'separate-row' },
+            });
+            collapsedEdgeWithPanel(d);
+            d.getGroupPanel('p1')!.api.setPinned(true);
+            return d;
+        };
+        const rowTab = () =>
+            container.querySelector<HTMLElement>('.dv-pinned-tab')!;
+
+        test('a click, Enter and Space peek, and closing goes back to the tab', () => {
+            const d = makePinned();
+            fireEvent.click(rowTab());
+            expect(peek()).toBeTruthy();
+            fireEvent.click(rowTab());
+            expect(peek()).toBeNull();
+
+            for (const key of ['Enter', ' ']) {
+                rowTab().focus();
+                fireEvent.keyDown(rowTab(), { key });
+                expect(peek()).toBeTruthy();
+                expect(collapsed(d)).toBe(true);
+                expect(peek()!.contains(document.activeElement)).toBe(true);
+                d.api.peekEdgeGroup('left', false);
+                expect(document.activeElement).toBe(rowTab());
+            }
+            d.dispose();
+        });
+
+        test('its pin glyph unpins it without a peek', () => {
+            const d = makePinned();
+            fireEvent.click(rowTab().querySelector('.dv-pinned-tab-unpin')!);
+            expect(peek()).toBeNull();
+            expect(d.getGroupPanel('p1')!.api.isPinned).toBe(false);
+            d.dispose();
+        });
+    });
+
     test('clicking a tab peeks it; clicking it again hides it (no reflow)', () => {
         const d = make(true);
         collapsedEdgeWithPanel(d);

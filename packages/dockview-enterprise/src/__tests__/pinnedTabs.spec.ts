@@ -1754,6 +1754,29 @@ describe('pinned tabs: the separate row is part of the tab strip', () => {
         expect(order()).toEqual(['b', 'a', 'c', 'd']);
     });
 
+    test.each([
+        ['inline', { enabled: true, mode: 'inline' }],
+        ['off', { enabled: false }],
+    ] as const)('focus stays on the tab when the mode becomes %s', (_, to) => {
+        make('a');
+        rowTab('a')!.focus();
+        dockview.updateOptions({ pinnedTabs: to });
+        expect(rowTab('a')).toBeNull();
+        expect(document.activeElement).toBe(stripTab('a'));
+    });
+
+    test('focus stays on a row tab that is dragged', () => {
+        make('a');
+        rowTab('a')!.focus();
+        fireEvent.dragStart(rowTab('a')!);
+        dockview.moveGroupOrPanel({
+            from: { groupId: panel('a').group.id, panelId: 'a' },
+            to: { group: panel('a').group, position: 'center', index: 1 },
+        });
+        fireEvent.dragEnd(rowTab('a')!);
+        expect(focused()).toBe('a');
+    });
+
     test('pinning leaves focus elsewhere alone', () => {
         make('a');
         panel('d').group.model.focusContent();

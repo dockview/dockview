@@ -728,11 +728,14 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         return this._tabMap.get(panelId)?.value.element.id;
     }
 
-    /** Inverse of {@link getTabId}: the panel whose tab owns `element` (the tab
-     *  itself or any descendant of it), or `undefined` for non-tab targets. */
+    /** The panel whose tab, in the strip or in the pinned row, is or contains
+     *  `element`, or `undefined` for non-tab targets. */
     getPanelForTab(element: Element): IDockviewPanel | undefined {
         for (const { value } of this._tabs) {
-            if (value.element === element || value.element.contains(element)) {
+            if (
+                value.element.contains(element) ||
+                value.control.contains(element)
+            ) {
                 return value.panel;
             }
         }

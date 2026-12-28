@@ -53,6 +53,7 @@
              *   ?theme=<name>       light, accessible or accessibleDark (dark
              *                       by default)
              *   ?overflow=advanced  the searchable overflow popover
+             *   ?pinned=separate-row  the pinned tabs in a row of their own
              *   ?free=1             without dockview-enterprise (no pinned tabs)
              */
             (function () {
@@ -76,7 +77,10 @@
                     {
                         theme: themes[themeName],
                         keyboardNavigation: true,
-                        pinnedTabs: { enabled: true },
+                        pinnedTabs: {
+                            enabled: true,
+                            mode: params.get('pinned') ?? 'inline',
+                        },
                         overflow:
                             params.get('overflow') === 'advanced'
                                 ? { search: true, mru: true }

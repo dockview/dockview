@@ -47,8 +47,9 @@ export interface IFocusRestoreService extends IDisposable {
  * Keeps keyboard focus in the dock when a layout change takes away the element
  * that has it, which would otherwise leave focus on the page's `<body>`. Focus
  * goes back to that element if it is still shown, as after a move, or to the
- * same panel's tab if that is another element now. If neither is shown, it goes to the active group, or to another if that one is hidden: to its active
- * tab if a tab had focus or the content is collapsed, or else to its content.
+ * same panel's tab if that is another element now. If neither is shown, it goes
+ * to the active group, or to another if that one is hidden: to its active tab if
+ * a tab had focus or the content is collapsed, or else to its content.
  *
  * Focus outside the dock, or moved by the app during the change, is left alone.
  */

@@ -3924,23 +3924,25 @@ export class DockviewComponent
         if (this.isPinningActive !== wasPinningActive) {
             // Flagged tabs gain or lose their pin; each group's strip moves
             // them as their pin state changes.
-            for (const group of this.groups) {
-                group.model.batchPinChanges(() => {
-                    for (const panel of group.panels) {
-                        if (
-                            panel.hasStoredPin &&
-                            panel instanceof DockviewPanel
-                        ) {
-                            const isPinned = panel.api.isPinned;
-                            panel.api._onDidChangePinned.fire({ isPinned });
-                            this._onDidPanelPinnedChange.fire({
-                                panel,
-                                isPinned,
-                            });
+            this.keepFocus(() => {
+                for (const group of this.groups) {
+                    group.model.batchPinChanges(() => {
+                        for (const panel of group.panels) {
+                            if (
+                                panel.hasStoredPin &&
+                                panel instanceof DockviewPanel
+                            ) {
+                                const isPinned = panel.api.isPinned;
+                                panel.api._onDidChangePinned.fire({ isPinned });
+                                this._onDidPanelPinnedChange.fire({
+                                    panel,
+                                    isPinned,
+                                });
+                            }
                         }
-                    }
-                });
-            }
+                    });
+                }
+            });
         }
 
         if (autoHideBefore) {

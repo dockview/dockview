@@ -23,6 +23,27 @@ const box = async (page: Page, selector: string) =>
     (await page.locator(selector).first().boundingBox())!;
 
 for (const theme of THEMES) {
+    test(`${theme}: the selected tab in a pinned row is marked`, async ({
+        page,
+    }) => {
+        await page.goto(
+            `/e2e/fixtures/a11y.html?theme=${theme}&pinned=separate-row`
+        );
+        await page.waitForFunction(() => (window as any).__ready === true);
+        const row = page.locator('.dv-pinned-tab').first();
+        await row.locator('.dv-pinned-tab-label').click();
+        await expect(row).toHaveCSS('background-size', '100% 3px');
+        await expect(row).toHaveCSS('background-image', /linear-gradient/);
+
+        const size = (selector: string) =>
+            row.locator(selector).evaluate((element) => {
+                const { width, height } = element.getBoundingClientRect();
+                return [width, height];
+            });
+        expect(await size('.dv-pinned-tab-unpin')).toEqual([24, 24]);
+        expect(await size('.dv-svg')).toEqual([11, 11]);
+    });
+
     test(`${theme}: controls are at least 24px each way`, async ({ page }) => {
         await open(page, theme);
         const sizes = await page
