@@ -146,7 +146,8 @@ export class ContextMenuController implements IContextMenuService {
 
     /**
      * The tab menu items: the app's own items (if any) with the built-in
-     * `'pin'` item prepended when {@link _shouldInjectPin} applies, so the app
+     * `'pin'` item prepended when {@link _shouldInjectPin} applies and the app
+     * has not placed it itself, so the app
      * keeps full control of its list, and pinning is added without disturbing
      * it. Reuses the existing `'pin'` token rendering below.
      */
@@ -163,7 +164,9 @@ export class ContextMenuController implements IContextMenuService {
                 event,
             }) ?? [];
 
-        return this._shouldInjectPin() ? ['pin', ...appItems] : appItems;
+        return this._shouldInjectPin() && !appItems.includes('pin')
+            ? ['pin', ...appItems]
+            : appItems;
     }
 
     /**
