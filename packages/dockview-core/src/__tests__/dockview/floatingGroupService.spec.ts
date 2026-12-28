@@ -68,6 +68,7 @@ function createMocks(options?: {
     };
 
     const gridview: any = {
+        isViewAlone: () => true,
         element: gridviewElement,
         width: options?.gridWidth ?? 200,
         height: options?.gridHeight ?? 100,
