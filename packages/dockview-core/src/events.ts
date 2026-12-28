@@ -98,6 +98,8 @@ class Stacktrace {
 }
 
 class Listener<T> {
+    disposed = false;
+
     constructor(
         readonly callback: (t: T) => void,
         readonly stacktrace: Stacktrace | undefined
@@ -146,6 +148,7 @@ export class Emitter<T> implements IDisposable {
 
                 return {
                     dispose: () => {
+                        listener.disposed = true;
                         const index = this._listeners.indexOf(listener);
                         if (index > -1) {
                             this._listeners.splice(index, 1);
@@ -196,9 +199,12 @@ export class Emitter<T> implements IDisposable {
         // for 2+ listeners iterate over a snapshot so that a listener disposing
         // its own (or a sibling's) subscription during dispatch doesn't cause
         // the live array to shift underneath the loop and skip the following
-        // listener
+        // listener. One that has been disposed since is not called, as whatever
+        // it updates is likely to be disposed too.
         for (const listener of listeners.slice()) {
-            listener.callback(e);
+            if (!listener.disposed) {
+                listener.callback(e);
+            }
         }
     }
 

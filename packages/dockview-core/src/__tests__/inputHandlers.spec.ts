@@ -2101,7 +2101,7 @@ const INVENTORY: Inventory = {
                 "only drops the browser's own menu for the key that opened this one (contextMenu.spec.ts)"
             ),
         ],
-        input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
+        input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
     },
     'dockview/components/contextMenu/contextMenuKey.ts': {
         contextmenu: [NOT_A_LISTENER],
