@@ -138,16 +138,8 @@ export class FocusRestoreService
     }
 
     private _restore({ element, inner, root, tabOf }: FocusBefore): void {
-        // The change can itself have moved focus, to an element now hidden too.
-        const isStranded = (place: FocusRoot) => {
-            const active = place.activeElement;
-            return (
-                isFocusLost(place) ||
-                (active !== null &&
-                    (active === element || this.host.ownsElement(active)) &&
-                    isHidden(active))
-            );
-        };
+        const isStranded = (place: FocusRoot) =>
+            this._isStranded(place, element);
         if (!isStranded(root)) {
             return;
         }
@@ -157,14 +149,9 @@ export class FocusRestoreService
                 return;
             }
         }
-        // the same tab, shown as another element now
-        if (tabOf !== undefined) {
-            this.host.groups
-                .find(({ panels }) => panels.some(({ id }) => id === tabOf))
-                ?.model.header.focusTab(tabOf);
-            if (!isStranded(root)) {
-                return;
-            }
+        this._focusTab(tabOf);
+        if (!isStranded(root)) {
+            return;
         }
         for (const group of this._targets(root)) {
             const place = group.element.getRootNode() as FocusRoot;
@@ -172,20 +159,50 @@ export class FocusRestoreService
             if (!isStranded(place)) {
                 return;
             }
-            if (tabOf === undefined) {
-                group.model.focusContent({ preventScroll: true });
+            this._focusGroup(group, tabOf !== undefined, () =>
+                isStranded(place)
+            );
+            if (!isStranded(place)) {
+                if (group !== this.host.activeGroup) {
+                    this.host.doSetGroupActive(group);
+                }
+                return;
             }
-            // The content of a collapsed edge group can't take focus.
-            if (tabOf !== undefined || isStranded(place)) {
-                group.model.focusActiveTab();
-            }
-            if (isStranded(place)) {
-                continue;
-            }
-            if (group !== this.host.activeGroup) {
-                this.host.doSetGroupActive(group);
-            }
-            return;
+        }
+    }
+
+    /** Whether nothing shown has focus. The change can itself have moved focus,
+     *  to an element of the dock that is now hidden too. */
+    private _isStranded(place: FocusRoot, before: Element): boolean {
+        if (isFocusLost(place)) {
+            return true;
+        }
+        const active = place.activeElement;
+        return (
+            active !== null &&
+            (active === before || this.host.ownsElement(active)) &&
+            isHidden(active)
+        );
+    }
+
+    /** Focus the tab of `panelId`, which can be another element than before. */
+    private _focusTab(panelId: string | undefined): void {
+        this.host.groups
+            .find(({ panels }) => panels.some(({ id }) => id === panelId))
+            ?.model.header.focusTab(panelId!);
+    }
+
+    private _focusGroup(
+        group: DockviewGroupPanel,
+        isOnTab: boolean,
+        isStranded: () => boolean
+    ): void {
+        if (!isOnTab) {
+            group.model.focusContent({ preventScroll: true });
+        }
+        // The content of a collapsed edge group can't take focus.
+        if (isOnTab || isStranded()) {
+            group.model.focusActiveTab();
         }
     }
 
