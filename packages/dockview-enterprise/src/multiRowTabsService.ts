@@ -434,7 +434,12 @@ class WrapController extends CompositeDisposable {
             list.querySelectorAll<HTMLElement>(`.${TAB_CLASS}`)
         );
         const target = findVerticalNeighbour(
-            tabs,
+            // not those of a collapsed tab group nor in the separate pinned row
+            tabs.filter(
+                (tab) =>
+                    !tab.classList.contains('dv-tab--group-collapsed') &&
+                    tab.checkVisibility?.() !== false
+            ),
             focused,
             event.key === 'ArrowUp' ? 'up' : 'down'
         );
