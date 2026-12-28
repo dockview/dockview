@@ -12,6 +12,7 @@ import {
     ISerializedLeafNode,
     isGridBranchNode,
 } from '../gridview/gridview';
+import { Orientation } from '../splitview/splitview';
 import { Overlay } from '../overlay/overlay';
 import { DEFAULT_FLOATING_GROUP_OVERFLOW_SIZE } from '../constants';
 import { DockviewFloatingGroupPanel } from './dockviewFloatingGroupPanel';
@@ -125,17 +126,28 @@ export class FloatingGroupService implements IFloatingGroupService {
                     updateDialogLabel(anchor)
                 ),
                 anchor.onDidChange((event) => {
+                    // On an axis the anchor shares with other groups the
+                    // gridview has already resized it, within the window. On
+                    // one it fills alone, the window is resized instead.
+                    const width = gridview.isViewAlone(
+                        anchor.element,
+                        Orientation.HORIZONTAL
+                    )
+                        ? event?.width
+                        : undefined;
                     // `event.height` is the anchor's requested *content*
                     // height. When a dedicated title bar is present the
                     // overlay's outer box is taller by the header, so add it
                     // back to preserve the requested content size.
-                    overlay.setBounds({
-                        height:
-                            typeof event?.height === 'number'
-                                ? event.height + overlay.headerHeight
-                                : event?.height,
-                        width: event?.width,
-                    });
+                    const height =
+                        typeof event?.height !== 'number' ||
+                        !gridview.isViewAlone(
+                            anchor.element,
+                            Orientation.VERTICAL
+                        )
+                            ? undefined
+                            : event.height + overlay.headerHeight;
+                    overlay.setBounds({ height, width });
                 })
             );
         };
