@@ -7,6 +7,7 @@ import { LocalSelectionTransfer, PanelTransfer } from 'dockview-core';
 import {
     DockviewComponentOptions,
     DockviewLayoutMutationEvent,
+    EdgeGroupPosition,
     LayoutChangeEvent,
     LayoutChangeReason,
     LayoutHistoryOptions,
@@ -54,18 +55,12 @@ describe('LayoutHistory undo/redo', () => {
         container.remove();
     });
 
-    test('a keyboard resize is one step, and none when cancelled', async () => {
-        const d = make({ enabled: true, coalesceMs: 0 });
+    describe('keyboard resize', () => {
         const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
-        d.addPanel({ id: 'p1', component: 'default' });
-        const { group } = d.addPanel({
-            id: 'p2',
-            component: 'default',
-            position: { direction: 'right' },
-        });
-        const content = group.element.querySelector<HTMLElement>(
-            '.dv-content-container'
-        )!;
+        let d: DockviewComponent;
+        let content: HTMLElement;
+        const group = () => d.getGroupPanel('p2')!.group;
+
         const press = async (key: string, init: KeyboardEventInit = {}) => {
             content.dispatchEvent(
                 new KeyboardEvent('keydown', {
@@ -77,25 +72,174 @@ describe('LayoutHistory undo/redo', () => {
             );
             await tick();
         };
-        const resize = async (last: string) => {
+        const start = async () => {
             await press('R', { altKey: true, shiftKey: true });
             await press('ArrowRight');
-            await press('ArrowRight');
-            await press(last);
         };
-        content.focus();
-        await tick();
-        d.clearHistory();
-        const { width } = group;
 
-        await resize('Escape');
-        expect(d.canUndo).toBe(false);
+        beforeEach(async () => {
+            d = make({ enabled: true, coalesceMs: 0 });
+            d.addPanel({ id: 'p1', component: 'default' });
+            d.addPanel({
+                id: 'p2',
+                component: 'default',
+                position: { direction: 'right' },
+            });
+            content = group().element.querySelector<HTMLElement>(
+                '.dv-content-container'
+            )!;
+            content.focus();
+            await tick();
+            d.clearHistory();
+        });
 
-        await resize('Enter');
-        expect(group.width).toBe(width + 20);
-        d.undo();
-        expect(d.getGroupPanel('p2')!.group.width).toBe(width);
-        expect(d.canUndo).toBe(false);
+        test.each([
+            false,
+            true,
+        ])('is one step, and none when cancelled (title changes meanwhile: %p)', async (isChanging) => {
+            const { width } = group();
+            const change = async (title: string) => {
+                if (isChanging) {
+                    d.getGroupPanel('p1')!.api.setTitle(title);
+                    await tick();
+                }
+            };
+            await start();
+            await change('one');
+            await press('ArrowRight');
+            await press('Escape');
+            expect(group().width).toBe(width);
+            expect(d.canUndo).toBe(false);
+
+            await start();
+            await change('two');
+            await press('ArrowRight');
+            await press('Enter');
+            expect(group().width).toBe(width + 20);
+            d.undo();
+            expect(group().width).toBe(width);
+            expect(d.canUndo).toBe(false);
+            d.redo();
+            expect(group().width).toBe(width + 20);
+        });
+
+        test('is a step of its own when another change ends it', async () => {
+            const { width } = group();
+            await start();
+            d.api.addPanel({ id: 'p3', component: 'default' });
+            await tick();
+            expect(group().width).toBe(width + 10);
+            // the app's own change isn't a step
+            d.undo();
+            expect(group().width).toBe(width);
+            expect(d.canUndo).toBe(false);
+        });
+
+        test('is no step while resizes are not recorded', async () => {
+            d.updateOptions({
+                layoutHistory: { enabled: true, recordResize: false },
+            });
+            await start();
+            await press('Enter');
+            expect(d.canUndo).toBe(false);
+        });
+    });
+
+    describe('edge groups', () => {
+        const programmatic = {
+            enabled: true,
+            undoableProgrammaticMutations: true,
+            clearOnFromJSON: false,
+        };
+
+        /** A saved layout with a grid panel and one in each of the edges. */
+        const saved = (...edges: EdgeGroupPosition[]): SerializedDockview => {
+            const source = new DockviewComponent(
+                document.createElement('div'),
+                { createComponent: () => new TestPanel() }
+            );
+            source.layout(800, 600);
+            source.addPanel({ id: 'grid', component: 'default' });
+            for (const edge of edges) {
+                source.addEdgeGroup(edge, { id: edge });
+                source.addPanel({
+                    id: `${edge}-panel`,
+                    component: 'default',
+                    position: { referenceGroup: edge },
+                });
+            }
+            const json = source.toJSON();
+            source.dispose();
+            return json;
+        };
+
+        test('one the app added still stays after undo brings it back', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.removeEdgeGroup('left');
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeDefined();
+        });
+
+        test('one the app added still stays after redo brings it back', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeUndefined();
+            d.redo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeDefined();
+        });
+
+        test('one from a restored layout still goes after undo', () => {
+            const d = make(programmatic);
+            d.fromJSON(saved('left'));
+            d.removeEdgeGroup('left');
+            d.undo();
+            expect(d.getEdgeGroup('left')).toBeDefined();
+
+            d.fromJSON(saved());
+
+            expect(d.getEdgeGroup('left')).toBeUndefined();
+        });
+
+        test('redo repeats a removal, however often it is undone', () => {
+            const d = make(programmatic);
+            d.addPanel({ id: 'grid', component: 'default' });
+            d.addEdgeGroup('left', { id: 'left' });
+            d.removeEdgeGroup('left');
+
+            for (let i = 0; i < 2; i++) {
+                d.undo();
+                expect(d.getEdgeGroup('left')).toBeDefined();
+                d.redo();
+                expect(d.getEdgeGroup('left')).toBeUndefined();
+            }
+        });
+
+        test('one added outside the undone step stays', () => {
+            const d = make({ enabled: true });
+            d.addPanel({ id: 'p1', component: 'default' });
+            d.removePanel(d.panels[0]);
+            // not recorded, as only the user's changes are
+            const edge = d.withOrigin('api', () =>
+                d.addEdgeGroup('left', { id: 'left' })
+            );
+
+            d.undo();
+
+            expect(ids(d)).toEqual(['p1']);
+            expect(d.getEdgeGroup('left')).toBe(edge);
+        });
     });
 
     test('undo and redo leave runtime edge group settings alone', () => {
@@ -424,6 +568,10 @@ describe('LayoutHistory resize coalescing', () => {
             onDidMutateLayout: did.event,
             onDidLayoutChange: layout.event,
             popoutRestorationPromise: Promise.resolve(),
+            isEdgeGroupRestored: () => false,
+            setEdgeGroupRestored: () => {
+                // noop, this host has no edge groups
+            },
             setOptions(o: LayoutHistoryOptions): void {
                 opts = o;
             },

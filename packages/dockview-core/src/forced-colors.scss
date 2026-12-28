@@ -29,7 +29,16 @@
     .dv-tabs-overflow-container .dv-active-tab {
         forced-color-adjust: none;
         background-color: Highlight !important;
+        background-image: none !important;
         color: HighlightText !important;
+    }
+
+    .dv-pinned-tab:focus-visible {
+        outline-color: Highlight !important;
+    }
+
+    .dv-pinned-tab--active:focus-visible {
+        outline-color: HighlightText !important;
     }
 
     // Forced to CanvasText, the focus ring would merge with the tab outline.

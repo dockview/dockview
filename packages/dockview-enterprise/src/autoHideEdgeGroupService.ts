@@ -218,8 +218,8 @@ class EdgeGroupController extends CompositeDisposable {
                 }
             }),
             // Chrome backgrounds are resolved colours set inline, so a theme
-            // switch must re-resolve them. `edgeGroupPeek.pinnedTabPosition`
-            // may have changed too.
+            // switch must re-resolve them. `messages` and
+            // `edgeGroupPeek.pinnedTabPosition` may have changed too.
             this.host.onDidOptionsChange(() => {
                 this._refreshChrome();
                 this._updateDockedTabPosition();
@@ -286,6 +286,10 @@ class EdgeGroupController extends CompositeDisposable {
     private _refreshChrome(): void {
         if (this._docked) {
             this._docked.bar.style.backgroundColor = this._titleBarBackground();
+            this._labelPin(
+                this._docked.bar,
+                this._messages.edgeGroupAutoHide()
+            );
         }
         if (this._peek) {
             this._peek.overlay.style.backgroundColor = resolveOpaqueBackground(
@@ -293,7 +297,14 @@ class EdgeGroupController extends CompositeDisposable {
             );
             this._peek.header.style.backgroundColor =
                 this._titleBarBackground();
+            this._labelPin(this._peek.header, this._messages.edgeGroupPin());
         }
+    }
+
+    private _labelPin(bar: HTMLElement, label: string): void {
+        const pin = bar.querySelector<HTMLElement>('.dv-edge-peek-pin')!;
+        pin.title = label;
+        pin.setAttribute('aria-label', label);
     }
 
     /** Map a pointer/keyboard target to the panel of the strip tab under it, or
@@ -349,8 +360,6 @@ class EdgeGroupController extends CompositeDisposable {
         const pin = doc.createElement('button');
         pin.className = 'dv-edge-peek-pin';
         pin.type = 'button';
-        pin.title = opts.pinLabel;
-        pin.setAttribute('aria-label', opts.pinLabel);
         // Monotone SVG (inherits `currentColor` via `.dv-svg`), matching the
         // tab close button. Cosmetics (incl. the hover background) are owned
         // by the stylesheet; inline styles here would beat its `:hover`.
@@ -362,6 +371,7 @@ class EdgeGroupController extends CompositeDisposable {
             opts.onPin();
         });
         bar.appendChild(pin);
+        this._labelPin(bar, opts.pinLabel);
         return { element: bar, title: titleEl };
     }
 

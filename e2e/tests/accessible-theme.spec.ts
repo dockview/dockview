@@ -42,6 +42,47 @@ for (const theme of THEMES) {
             });
         expect(await size('.dv-pinned-tab-unpin')).toEqual([24, 24]);
         expect(await size('.dv-svg')).toEqual([11, 11]);
+
+        // the edge next to the content, as in the strip
+        await expect(row).toHaveCSS('background-position', '50% 100%');
+        await page.evaluate(() => {
+            for (const group of (window as any).__a11y.api.groups) {
+                group.api.setHeaderPosition('bottom');
+            }
+        });
+        await expect(row).toHaveCSS('background-position', '50% 0%');
+
+        // unpin glyph against the selected tab, with its opacity
+        const contrast = await row.evaluate((tab) => {
+            const rgb = (color: string) =>
+                color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+            const luminance = (values: number[]) => {
+                const [r, g, b] = values.map((value) => {
+                    const c = value / 255;
+                    return c <= 0.04045
+                        ? c / 12.92
+                        : ((c + 0.055) / 1.055) ** 2.4;
+                });
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const { color, backgroundColor } = getComputedStyle(tab);
+            const alpha = Number(
+                getComputedStyle(tab.querySelector('.dv-pinned-tab-unpin')!)
+                    .opacity
+            );
+            const back = rgb(backgroundColor);
+            const front = rgb(color).map(
+                (value, i) => value * alpha + back[i] * (1 - alpha)
+            );
+            const [light, dark] = [luminance(front), luminance(back)].sort(
+                (x, y) => y - x
+            );
+            return (light + 0.05) / (dark + 0.05);
+        });
+        expect(contrast).toBeGreaterThanOrEqual(3);
+
+        await page.emulateMedia({ forcedColors: 'active' });
+        await expect(row).toHaveCSS('background-image', 'none');
     });
 
     test(`${theme}: controls are at least 24px each way`, async ({ page }) => {
@@ -131,6 +172,10 @@ for (const theme of THEMES) {
                 groupLines: Math.min(
                     ...colors.map((color) => ratio(color, strip))
                 ),
+                searchHint: ratio(
+                    token('inactivegroup-visiblepanel-tab-color'),
+                    canvas
+                ),
                 chipLabels: Math.min(
                     ...colors.map((color) => ratio(color, 'white'))
                 ),
@@ -147,7 +192,33 @@ for (const theme of THEMES) {
         ] as const) {
             expect(ratios[name], name).toBeGreaterThanOrEqual(3);
         }
-        expect(ratios.chipLabels, 'chipLabels').toBeGreaterThanOrEqual(4.5);
+        for (const name of ['chipLabels', 'searchHint'] as const) {
+            expect(ratios[name], name).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+
+    test(`${theme}: the overflow search hint uses the color measured above`, async ({
+        page,
+    }) => {
+        await page.goto(
+            `/e2e/fixtures/a11y.html?theme=${theme}&overflow=advanced`
+        );
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.getByRole('button', { name: 'more tabs' }).click();
+        const colors = await page
+            .locator('.dv-tabs-overflow-search')
+            .evaluate((search) => {
+                const probe = search.parentElement!.appendChild(
+                    document.createElement('i')
+                );
+                probe.style.color =
+                    'var(--dv-inactivegroup-visiblepanel-tab-color)';
+                const hint = getComputedStyle(search, '::placeholder').color;
+                const measured = getComputedStyle(probe).color;
+                probe.remove();
+                return { hint, measured };
+            });
+        expect(colors.hint).toBe(colors.measured);
     });
 }
 

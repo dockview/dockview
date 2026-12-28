@@ -871,8 +871,9 @@ export class TabsContainer
     /**
      * The free (module-absent) overflow list: the flat `.dv-tabs-overflow-container`
      * body with a group header before the first member tab of each overflow
-     * group, in tab (DOM) order, and the same keys as the advanced list. Reuses the shared row/header builders so it
-     * stays identical to the advanced path's per-row DOM.
+     * group, in tab (DOM) order, and the same keys as the advanced list. Reuses
+     * the shared row/header builders so it stays identical to the advanced
+     * path's per-row DOM.
      */
     private openFreeOverflowList(
         context: IAdvancedOverflowRenderContext,

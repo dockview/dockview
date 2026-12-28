@@ -680,18 +680,22 @@ const ROWS: Row[] = [
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
-    ...(['tab', 'content'] as const).map(
+    ...(['tab', 'content', 'always content'] as const).map(
         (from): Row => ({
             id: `keyboard resize from ${from}`,
             event: 'keydown',
             setup(): Scene {
                 const { dockview, g1 } = twoGroups();
+                const panel = present(g1.activePanel);
+                if (from === 'always content') {
+                    panel.api.setRenderer('always');
+                }
                 const element =
                     from === 'tab'
                         ? tab(dockview, 'p1')
                         : present(
-                              g1.element.querySelector<HTMLElement>(
-                                  '.dv-content-container'
+                              panel.view.content.element.closest<HTMLElement>(
+                                  '.dv-content-container, .dv-render-overlay'
                               )
                           );
                 const keys = { key: 'R', altKey: true, shiftKey: true };
@@ -2230,6 +2234,7 @@ const INVENTORY: Inventory = {
     'overlay/overlayRenderContainer.ts': {
         focus: [out('only draws the focus ring')],
         blur: [out('only draws the focus ring')],
+        keydown: ['keyboard resize from always content'],
         'new DragAndDropObserver(': [DND],
     },
     'paneview/defaultPaneviewHeader.ts': {
@@ -2286,7 +2291,7 @@ const INVENTORY: Inventory = {
                 "only drops the browser's own menu for the key that opened this one (contextMenu.spec.ts)"
             ),
         ],
-        input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
+        input: [NOT_A_LISTENER, NOT_A_LISTENER, NOT_A_LISTENER],
     },
     'dockview/components/contextMenu/contextMenuKey.ts': {
         contextmenu: [NOT_A_LISTENER],

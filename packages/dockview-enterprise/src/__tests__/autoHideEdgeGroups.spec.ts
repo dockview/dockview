@@ -925,6 +925,28 @@ describe('auto-hide edge groups', () => {
             d.dispose();
         });
 
+        test('the pin is renamed when the messages option changes', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d, 'Explorer');
+            const pin = () =>
+                container.querySelector<HTMLElement>('.dv-edge-peek-pin')!;
+            const messages = (suffix: string) => ({
+                edgeGroupPin: () => `Épingler ${suffix}`,
+                edgeGroupAutoHide: () => `Masquer ${suffix}`,
+            });
+
+            d.api.peekEdgeGroup('left', true);
+            d.updateOptions({ messages: messages('1') });
+            expect(pin().getAttribute('aria-label')).toBe('Épingler 1');
+
+            pin().click();
+            expect(pin().getAttribute('aria-label')).toBe('Masquer 1');
+            d.updateOptions({ messages: messages('2') });
+            expect(pin().getAttribute('aria-label')).toBe('Masquer 2');
+            expect(pin().title).toBe('Masquer 2');
+            d.dispose();
+        });
+
         test('takes its text from the messages option', () => {
             const messages: string[] = [];
             const d = make(true, {

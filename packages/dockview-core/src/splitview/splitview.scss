@@ -177,6 +177,12 @@
     // bubble to the sash so the existing drag wiring still fires. The
     // visible 4px band (and its active-color highlight) is unchanged.
     @media (pointer: coarse) {
+        // or as far as the theme asks for
+        $touch-overhang: min(
+            -10px,
+            calc((4px - #{dv.ref('sash-hit-area')}) / 2)
+        );
+
         .dv-sash-container > .dv-sash:not(.dv-disabled)::before {
             content: '';
             position: absolute;
@@ -186,15 +192,15 @@
         &.dv-horizontal > .dv-sash-container > .dv-sash:not(.dv-disabled)::before {
             top: 0;
             bottom: 0;
-            left: -10px;
-            right: -10px;
+            left: $touch-overhang;
+            right: $touch-overhang;
         }
 
         &.dv-vertical > .dv-sash-container > .dv-sash:not(.dv-disabled)::before {
             left: 0;
             right: 0;
-            top: -10px;
-            bottom: -10px;
+            top: $touch-overhang;
+            bottom: $touch-overhang;
         }
     }
 

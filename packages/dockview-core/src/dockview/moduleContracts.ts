@@ -78,7 +78,8 @@ export interface IContextMenuHost {
     ): void;
     /** Run `func`, which may call `api`, as something the user did. */
     withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
-    isEdgeGroupVisible(position: EdgeGroupPosition): boolean;
+    /** Whether any of `group` is on screen, if only its tabs. */
+    isGroupShown(group: DockviewGroupPanel): boolean;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
 }
 
@@ -137,6 +138,8 @@ export interface IFocusRestoreHost {
     readonly activeGroup: DockviewGroupPanel | undefined;
     readonly groups: DockviewGroupPanel[];
     doSetGroupActive(group: DockviewGroupPanel): void;
+    /** Whether any of `group` is on screen, if only its tabs. */
+    isGroupShown(group: DockviewGroupPanel): boolean;
     getPopoutWindows(): Window[];
     /** Whether `node` is in the dock, in any of its windows. */
     ownsElement(node: Node): boolean;
@@ -162,6 +165,8 @@ export interface IKeyboardResizeHost {
      *  puts them back, unless a view was added, removed, shown or hidden. */
     captureSizes(group: DockviewGroupPanel): () => void;
     fireLayoutChange(reason: LayoutChangeReason): void;
+    /** See {@link ILayoutHistoryService.beginResize}. */
+    beginHistoryResize(): (isKept: boolean) => void;
     announce(message: string): void;
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
 }
@@ -201,6 +206,8 @@ export interface IKeyboardNavigationHost {
      * focus gating recognise events/elements that live in a popout window.
      */
     ownsElement(node: Node): boolean;
+    /** Whether any of `group` is on screen, if only its tabs. */
+    isGroupShown(group: DockviewGroupPanel): boolean;
     /**
      * The next / previous group in gridview (spatial) order, wrapping round and
      * skipping hidden groups.
@@ -316,6 +323,11 @@ export interface ILayoutHistoryHost {
      *  completes. Popouts re-open asynchronously, so undo/redo holds its guard
      *  until this resolves. Already-resolved when nothing is restoring. */
     readonly popoutRestorationPromise: Promise<void>;
+    /** Whether the edge group at `position` came from a restored layout rather
+     *  than the app. `fromJSON` removes one that did when the layout lacks it,
+     *  and marks each one it creates, so undo/redo puts back what it was. */
+    isEdgeGroupRestored(position: EdgeGroupPosition): boolean;
+    setEdgeGroupRestored(position: EdgeGroupPosition, value: boolean): void;
 }
 
 /** Entry labels: the mutation kinds plus the synthetic `'resize'` (sash drag,
@@ -342,6 +354,9 @@ export interface ILayoutHistoryService extends IDisposable {
     redo(): void;
     /** Drop both stacks (e.g. on document switch). */
     clear(): void;
+    /** Record what follows as one resize, whatever else changes meanwhile.
+     *  Call the returned function when it ends, with whether it was kept. */
+    beginResize(): (isKept: boolean) => void;
 }
 
 // --- DndCompass ---

@@ -151,7 +151,7 @@ Turning pinning off with `updateOptions` keeps each tab's pin. While it is off, 
 
 ## Context menu
 
-When `contextMenuItem` is left enabled (the default) a "Pin"/"Unpin" item is added to the tab context menu automatically, toggling based on the tab's current state. If you want to place it yourself, set `pinnedTabs.contextMenuItem: false` to stop the automatic injection (otherwise the item appears twice), then include the built-in `'pin'` item in your own builder:
+When `contextMenuItem` is left enabled (the default) a "Pin"/"Unpin" item is added to the tab context menu automatically, toggling based on the tab's current state. If you want to place it yourself, include the built-in `'pin'` item in your own builder, and it is not added a second time:
 
 ```tsx
 getTabContextMenuItems={({ panel }) => [

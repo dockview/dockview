@@ -45,6 +45,8 @@ technology can describe the layout:
   technology, which does not see buttons inside a `role="tab"`. `Delete` closes
   the focused tab. See
   [closing tabs with keys](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+  `Delete` does nothing in a locked layout or group and needs a keyboard, so provide a
+  [context menu](/docs/core/panels/contextMenus) with a close item as well.
 
 These roles are reactive: activating a tab, floating a group or calling
 `setTitle` updates the relevant attributes.
@@ -100,7 +102,9 @@ readers.
 
 A tab moves past a tab group as a whole. A tab in a tab group stays in it, and a
 pinned tab stays among the pinned tabs. Tabs don't move while `disableDnd` is set
-or the group is [locked](/docs/core/locked).
+or the group is [locked](/docs/core/locked). This is not a drag, so
+`onWillDragPanel` and `onWillDrop` are not called. If your app uses those to keep a tab
+in place, turn the key off for it too.
 
 While you resize a group, a dashed outline is drawn around it:
 
@@ -108,6 +112,7 @@ While you resize a group, a dashed outline is drawn around it:
   `Shift`. The space comes from the groups next to it.
 - `Enter` keeps the new size.
 - `Escape` puts every size back. So does any other key, or moving focus away.
+- If your app changes the layout meanwhile, resizing ends and the size is kept.
 
 A group can't be resized while the layout is
 [locked](/docs/core/locked), while a group is maximized, or while it is a collapsed
@@ -145,7 +150,7 @@ keyboard.
 The content area is focused when focus moves to a panel rather than to a control
 in it, for example with `F6`. It is also focused by a click on content that
 takes no focus itself, and the browser then shows the ring at the next key
-press. If your panel handles keys itself, such as a canvas, make an element of
+press (not with the `'always'` renderer). If your panel handles keys itself, such as a canvas, make an element of
 your own focusable and draw your own focus style on it.
 
 ## Contrast and target size
@@ -202,7 +207,7 @@ where focus goes.
 Dockview narrates layout changes (panels opening/closing, groups floating,
 docking, popping out, maximising/restoring) through visually-hidden ARIA live
 regions (a polite region for routine status and an assertive one for
-cancellations). This is on by default.
+cancellations and moves that are not allowed). This is on by default.
 
 Each window gets its own live region: the main document plus every popout
 window. Announcements are routed to the region of the window that currently has
@@ -295,7 +300,8 @@ button and the tab group chips.
 | Names of the tab group colours            | The `label` of each entry in [`tabGroupColors`](/docs/core/panels/tabGroups)          |
 
 Set `lang` on your page, or on the element around the dock, so that a screen
-reader uses the right voice. If the user can change language while the app runs,
+reader uses the right voice. A popout window is a page of its own, so set it in your
+`popout.html` too. If the user can change language while the app runs,
 pass the new `messages` with `updateOptions` or your component's prop: menus and
 announcements use them from then on. A name already on screen changes when
 Dockview next updates that control.
@@ -316,8 +322,6 @@ const options = {
 
 ## Known limitations
 
-- Reordering tabs within a group, and moving or resizing a floating window, need
-  a drag or the keyboard. There is no way to do them with single clicks.
 - The keys for switching tabs, cycling groups and docking a panel need the
   [`keyboardNavigation`](/docs/advanced/keyboard) option.
 - Of the built-in themes, only the accessible pair is made for WCAG 2.2 AA contrast and

@@ -76,7 +76,10 @@ export interface SashSettings {
     openSashMenu?: (sash: SashHandle, event: MouseEvent) => void;
 }
 
-/** What can be done to one sash without dragging it. */
+/** What can be done to one sash without dragging it.
+ *
+ * @internal
+ */
 export interface SashHandle {
     /** The side the sash moves along. */
     readonly orientation: Orientation;

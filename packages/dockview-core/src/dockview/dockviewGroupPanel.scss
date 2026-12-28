@@ -98,11 +98,15 @@
 // A content area rounded on its own, inside the group's corners. Not scoped
 // to `.dv-groupview`: the auto-hide peek reparents the content container.
 .dv-content-container {
-    // Holds the focus ring below, and drop targets while dragging.
-    position: relative;
     background-color: var(--dv-content-background-color, transparent);
     border-radius: var(--dv-content-border-radius, 0px);
     overflow: var(--dv-content-overflow, visible);
+}
+
+// Only then: a positioned content area is painted over a popup of the header's
+// that hangs over it and has no z-index.
+.dv-content-container:focus-visible {
+    position: relative;
 }
 
 // Drawn over the content, which would otherwise cover it. A panel rendered in

@@ -56,7 +56,7 @@ group chip. The menu takes focus and is used with the arrow keys, `Enter` and
 
 The tab overflow button can be reached with `Tab` and opens its list with `Enter`
 or `Space`. The list is used with the arrow keys, `Enter` and `Escape`. It now
-opens under the button instead of at the mouse pointer. See
+opens at the button instead of at the mouse pointer. See
 [Accessibility](/docs/advanced/accessibility).
 
 ### Moving and resizing without dragging
@@ -171,11 +171,18 @@ a Close button, so a panel closes from its tab. See
   redo, and a restored layout keeps its maximised group, also when a popout
   window is blocked.
 - Every edge group's header position is saved and restored with the layout.
+- An edge group created by `fromJSON` is removed when you restore a layout
+  without it.
+- <EnterpriseBadge variant="inline" /> Undoing a step that added an edge group removes the group.
 - A panel reports `isVisible` `false` until it is shown, including in
   collapsed edge groups, behind a maximise and in popout windows that haven't
   reopened yet.
+- Menus and other popovers open above floating groups, at twice
+  `--dv-overlay-z-index`.
 - Your own `preventDefault()` stops dockview's handling of clicks, keys,
   context menus and long-presses.
+- An event listener that is disposed while its event is firing is no longer
+  called for that event.
 
 ## Tab groups and pinned tabs
 
