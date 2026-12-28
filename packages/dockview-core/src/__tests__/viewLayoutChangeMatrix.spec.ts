@@ -219,3 +219,16 @@ describe('clearing reports every panel removed', () => {
         api.dispose();
     });
 });
+
+test('one panel of a splitview is active, also while it is hidden', async () => {
+    const { api } = await setup('splitview');
+    const activeIds = () =>
+        api.panels.filter(({ api }) => api.isActive).map(({ id }) => id);
+
+    for (const { id } of [...api.panels]) {
+        api.getPanel(id)!.api.setVisible(false);
+        api.getPanel(id)!.api.setActive();
+        expect(activeIds()).toEqual([id]);
+        expect(api.toJSON()).toMatchObject({ activeView: id });
+    }
+});

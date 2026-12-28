@@ -293,9 +293,6 @@ export class SplitviewComponent
             .filter((v) => v !== panel)
             .forEach((v) => {
                 v.api._onDidActiveChange.fire({ isActive: false });
-                if (!skipFocus) {
-                    v.focus();
-                }
             });
         panel.api._onDidActiveChange.fire({ isActive: true });
         if (!skipFocus) {
