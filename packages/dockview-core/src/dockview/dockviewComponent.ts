@@ -3696,55 +3696,22 @@ export class DockviewComponent
 
         this._rootDropTargetService?.setOptions(options);
 
-        const oldDisableDnd = this.options.disableDnd;
-        const oldDndStrategy = this.options.dndStrategy;
-        const oldCreateChip = this.options.createTabGroupChipComponent;
+        const previous = this.options;
         const wasPinningActive = this.isPinningActive;
         this._options = { ...this.options, ...options };
         const newDisableDnd = this.options.disableDnd;
         const newDndStrategy = this.options.dndStrategy;
 
         if (
-            oldDisableDnd !== newDisableDnd ||
-            oldDndStrategy !== newDndStrategy
+            previous.disableDnd !== newDisableDnd ||
+            previous.dndStrategy !== newDndStrategy
         ) {
             this.updateDragAndDropState();
         }
 
         this.updateNestedGridviews(options);
 
-        if ('hideBorders' in options) {
-            const styles = this.gridviewStyles;
-            for (const gridview of [this.gridview, ...this.nestedGridviews()]) {
-                gridview.styles = styles;
-            }
-        }
-
-        if ('floatingGroupDragHandle' in options) {
-            for (const window of this._floatingGroupService?.floatingGroups ??
-                []) {
-                this.updateFloatingDragHandle(window);
-            }
-        }
-
-        if ('messages' in options) {
-            const messages = resolveMessages(this.options.messages);
-            for (const { view } of this.panels) {
-                if (view.tab instanceof DefaultTab) {
-                    view.tab.setMessages(messages);
-                }
-            }
-        }
-
-        if (this.options.createTabGroupChipComponent !== oldCreateChip) {
-            for (const group of this.groups) {
-                group.model.recreateTabGroupChips();
-            }
-        }
-
-        if ('debug' in options) {
-            this.updateDebug();
-        }
+        this.updateCreationOptions(options, previous);
 
         // `className` can apply or remove a theme's drop-preview styling.
         if ('theme' in options || 'className' in options) {
@@ -4438,6 +4405,53 @@ export class DockviewComponent
         service.setPinnedTabPosition(group, value);
         this._onDidEdgeGroupPinnedTabPositionChange.fire(group);
         this.fireLayoutChange('edgeGroupSettings');
+    }
+
+    /** Applies the options that are read when something is created to what
+     *  already exists. */
+    private updateCreationOptions(
+        options: Partial<DockviewComponentOptions>,
+        previous: DockviewComponentOptions
+    ): void {
+        if ('hideBorders' in options) {
+            const styles = this.gridviewStyles;
+            for (const gridview of [this.gridview, ...this.nestedGridviews()]) {
+                gridview.styles = styles;
+            }
+        }
+
+        if ('floatingGroupDragHandle' in options) {
+            for (const window of this._floatingGroupService?.floatingGroups ??
+                []) {
+                this.updateFloatingDragHandle(window);
+            }
+        }
+
+        if ('messages' in options) {
+            this.updateTabMessages();
+        }
+
+        if (
+            this.options.createTabGroupChipComponent !==
+            previous.createTabGroupChipComponent
+        ) {
+            for (const group of this.groups) {
+                group.model.recreateTabGroupChips();
+            }
+        }
+
+        if ('debug' in options) {
+            this.updateDebug();
+        }
+    }
+
+    private updateTabMessages(): void {
+        const messages = resolveMessages(this.options.messages);
+        for (const { view } of this.panels) {
+            if (view.tab instanceof DefaultTab) {
+                view.tab.setMessages(messages);
+            }
+        }
     }
 
     private get gridviewStyles(): ISplitviewStyles | undefined {
