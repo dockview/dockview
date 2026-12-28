@@ -541,7 +541,8 @@ class WrapController extends CompositeDisposable {
         }
         const lineSize = this.readLineSize(list);
         if (lineSize > 0) {
-            header.style.width = `${columns * lineSize}px`;
+            // a pinned row has a column of its own
+            header.style.width = `calc(${columns * lineSize}px + var(--dv-pinned-row-width, 0px))`;
         }
     }
 
