@@ -3081,6 +3081,25 @@ describe('context menu keyboard', () => {
         expect(focused().textContent).toBe('Close All');
     });
 
+    test('the arrow keys leave an email field and pass over a hidden control', async () => {
+        const email = document.createElement('input');
+        email.type = 'email';
+        const hidden = document.createElement('input');
+        hidden.type = 'file';
+        // jsdom lays nothing out
+        hidden.checkVisibility = () => false;
+        await openTabMenu([
+            'close',
+            { element: email },
+            { element: hidden },
+            'closeAll',
+        ]);
+        press('ArrowDown');
+        expect(focused()).toBe(email);
+        press('ArrowDown');
+        expect(focused().textContent).toBe('Close All');
+    });
+
     test("an app's own items are reached and chosen like the others", async () => {
         const row = document.createElement('div');
         row.className = 'dv-context-menu-item';
