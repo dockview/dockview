@@ -129,3 +129,38 @@ test.describe('resizing and moving with the keyboard', () => {
         expect(stops).toBeLessThan(20);
     });
 });
+
+test('starting a resize in a popout cancels the one in the main window', async ({
+    page,
+    context,
+}) => {
+    await page.goto('/e2e/fixtures/a11y.html');
+    await page.waitForFunction(() => (window as any).__ready === true);
+    const [popout] = await Promise.all([
+        context.waitForEvent('page'),
+        page.evaluate(() => {
+            const { api } = (window as any).__a11y;
+            api.addPopoutGroup(api.getPanel('problems').group);
+        }),
+    ]);
+    await popout.waitForLoadState();
+    const width = () =>
+        page.evaluate(
+            () =>
+                (window as any).__a11y.api.getPanel('explorer').group.api.width
+        );
+    const before = await width();
+
+    await page.bringToFront();
+    await page.getByRole('tab', { name: 'Search', exact: true }).focus();
+    await page.keyboard.press('Alt+Shift+R');
+    await page.keyboard.press('ArrowRight');
+    expect(await width()).toBe(before + 10);
+
+    await popout.bringToFront();
+    await popout.getByRole('tab', { name: 'Problems' }).focus();
+    await popout.keyboard.press('Alt+Shift+R');
+    expect(await width()).toBe(before);
+    await expect(page.locator('.dv-group-resizing')).toHaveCount(0);
+    await expect(popout.locator('.dv-group-resizing')).toHaveCount(1);
+});

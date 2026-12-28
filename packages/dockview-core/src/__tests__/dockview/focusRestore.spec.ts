@@ -266,15 +266,36 @@ describe('focus restore', () => {
         expect((focused() as HTMLElement).classList).toContain('dv-tab');
     });
 
-    test('changing the renderer keeps focus on the element in the panel', () => {
+    // to `always` is covered in the browser tests: the new overlay is hidden
+    // until it is placed
+    test('changing the renderer from always keeps focus on the element in the panel', () => {
         make();
         const p1 = add('p1');
+        p1.api.setRenderer('always');
         buttonIn('p1').focus();
 
-        p1.api.setRenderer('always');
-        expect(focused()).toBe(buttonIn('p1'));
         p1.api.setRenderer('onlyWhenVisible');
         expect(focused()).toBe(buttonIn('p1'));
+    });
+
+    test('a tab of a dock inside a panel is not taken for one of the same id here', () => {
+        make();
+        add('p1');
+        add('p2', 'right');
+        const outer = add('p3', 'right');
+        add('p4', 'right').api.setActive();
+        const inner = document.createElement('div');
+        outer.view.content.element.appendChild(inner);
+        const nested = new DockviewComponent(inner, {
+            createComponent: () => new TestPanel(),
+        });
+        nested.layout(500, 500);
+        nested.addPanel({ id: 'p1', component: 'default' });
+        inner.querySelector<HTMLElement>('.dv-tab')!.focus();
+
+        dockview.api.getPanel('p3')!.api.close();
+        expect(focused()).toBe(content());
+        nested.dispose();
     });
 
     test('an app that moves focus as the tab switches keeps it there', () => {
