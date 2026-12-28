@@ -9,28 +9,50 @@ type GridNode = SerializedDockview['grid']['root'];
 type GroupState = Exclude<GridNode['data'], unknown[]>;
 type SerializedEdgeGroup = NonNullable<SerializedEdgeGroups[EdgeGroupPosition]>;
 
-const PANEL_SETTINGS: readonly (keyof GroupviewPanelState)[] = [
-    'title',
-    'params',
-    'renderer',
-    'pinned',
-    'minimumWidth',
-    'minimumHeight',
-    'maximumWidth',
-    'maximumHeight',
-];
-const GROUP_SETTINGS: readonly (keyof GroupState)[] = [
-    'locked',
-    'hideHeader',
-    'headerPosition',
-];
-const EDGE_SETTINGS: readonly (keyof SerializedEdgeGroup)[] = [
-    'visible',
-    'collapsed',
-    'autoHide',
-    'pinnedTabPosition',
-    'headerPosition',
-];
+/** For each part of a saved layout, whether it is a setting (`true`) or what a
+ *  step changes (`false`). Every part is listed, so that a new one has to be. */
+type Settings<T> = Readonly<Record<keyof T, boolean>>;
+
+const PANEL_SETTINGS: Settings<GroupviewPanelState> = {
+    id: false,
+    contentComponent: false,
+    tabComponent: false,
+    title: true,
+    params: true,
+    renderer: true,
+    pinned: true,
+    minimumWidth: true,
+    minimumHeight: true,
+    maximumWidth: true,
+    maximumHeight: true,
+};
+const GROUP_SETTINGS: Settings<GroupState> = {
+    id: false,
+    views: false,
+    activeView: false,
+    tabGroups: false,
+    // options for adding a group, which are not saved
+    skipSetActive: false,
+    constraints: false,
+    initialWidth: false,
+    initialHeight: false,
+    locked: true,
+    hideHeader: true,
+    headerPosition: true,
+};
+const EDGE_SETTINGS: Settings<SerializedEdgeGroup> = {
+    size: false,
+    group: false,
+    minimumSize: false,
+    maximumSize: false,
+    collapsedSize: false,
+    autoReveal: false,
+    visible: true,
+    collapsed: true,
+    autoHide: true,
+    pinnedTabPosition: true,
+    headerPosition: true,
+};
 
 /**
  * A copy of `target`, the layout at one end of an undo step whose other end is
@@ -111,13 +133,16 @@ function merge<T extends object>(
     target: T,
     source: T | undefined,
     live: T | undefined,
-    settings: readonly (keyof T)[]
+    settings: Settings<T>
 ): T {
     if (!live) {
         return target;
     }
     const result = { ...target };
-    for (const setting of settings) {
+    for (const setting of Object.keys(settings) as (keyof T)[]) {
+        if (!settings[setting]) {
+            continue;
+        }
         const isChangedByStep =
             source &&
             JSON.stringify(source[setting]) !== JSON.stringify(target[setting]);
