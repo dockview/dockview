@@ -2,14 +2,16 @@ import React from 'react';
 
 /**
  * "Enterprise" pill used to mark Enterprise (`dockview-enterprise`) content.
- * A labelled badge with a native tooltip; rendered next to page titles and on
- * Enterprise sidebar items. Driven by page frontmatter (`enterprise: true` /
- * `sidebar_custom_props.enterprise`), never placed inline in MDX.
+ * A labelled badge with a native tooltip. Whole pages get it next to the title
+ * and on their sidebar item from frontmatter (`enterprise: true` /
+ * `sidebar_custom_props.enterprise`). For part of a page, such as a heading or
+ * a list item, MDX uses `<EnterpriseBadge variant="inline" />`, registered in
+ * `src/theme/MDXComponents.js`.
  */
 export function EnterpriseBadge({
     variant,
 }: {
-    variant?: 'title' | 'sidebar';
+    variant?: 'title' | 'sidebar' | 'inline';
 }): JSX.Element {
     const className = variant
         ? `enterprise-badge enterprise-badge--${variant}`

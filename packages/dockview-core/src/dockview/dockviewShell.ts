@@ -554,6 +554,9 @@ export class ShellManager implements IDisposable {
 
     private readonly _disposables = new CompositeDisposable();
 
+    /** An edge group's sash was dragged. */
+    readonly onDidSashEnd: Event<void>;
+
     // Retained for updateTheme() recalculations.
     private readonly _viewConfigs = new Map<
         EdgeGroupPosition,
@@ -594,6 +597,10 @@ export class ShellManager implements IDisposable {
             // edge group sashes, as in the inner splitview
             disableSashDoubleClick: true,
         });
+        this.onDidSashEnd = Event.any(
+            this._outerSplitview.onDidSashEnd,
+            this._middleColumn.axis.onDidSashEnd
+        );
         this._middleIndex = 0;
         this._outerSplitview.addView(
             this._middleColumn,

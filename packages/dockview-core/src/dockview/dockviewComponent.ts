@@ -1888,9 +1888,9 @@ export class DockviewComponent
      * Hide or show a panel in place. The flag is set on the panel first (so
      * the group's tab/active-panel bookkeeping reads the new state), then the
      * group drops or restores the tab and re-picks its active panel. Fires the
-     * panel-level `onDidHiddenChange`, the component-level
-     * `onDidPanelHiddenChange`, and a layout change since the serialized
-     * state moved.
+     * panel-level `onDidHiddenChange` and the component-level
+     * `onDidPanelHiddenChange`, which in turn fires `onDidLayoutChange` with
+     * the `'panelHidden'` reason since the serialized state moved.
      */
     setPanelHidden(panel: DockviewPanel, hidden: boolean): void {
         if (panel.isHidden === hidden) {
@@ -1901,9 +1901,6 @@ export class DockviewComponent
         panel.group.model.updatePanelHidden(panel);
 
         this._onDidPanelHiddenChange.fire({ panel, isHidden: hidden });
-        // A tab appeared or disappeared, and the panel's serialized state
-        // changed with it.
-        this._bufferOnDidLayoutChange.fire('structure');
     }
 
     get mountElement(): HTMLElement {
@@ -1930,9 +1927,21 @@ export class DockviewComponent
         );
     }
 
+    /** How many popout windows of a loaded layout are opening. */
+    private _restoringPopouts = 0;
+
+    get isRestoringPopouts(): boolean {
+        return this._restoringPopouts > 0;
+    }
+
     /** Ping `onDidLayoutChange` (coalesced) with why the layout changed. */
     fireLayoutChange(reason: LayoutChangeReason): void {
         this._bufferOnDidLayoutChange.fire(reason);
+    }
+
+    fireAppResize(): void {
+        this._layoutHistoryService?.absorbResize();
+        this.fireLayoutChange('geometry');
     }
 
     /**
@@ -2024,6 +2033,10 @@ export class DockviewComponent
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
         this._shellManager.locked = !!options.locked;
+        // the edge groups' sizes are serialized too
+        this._shellManager.onDidSashEnd(() =>
+            this.fireLayoutChange('geometry')
+        );
         // The shell wraps the dockview element, so move the popup anchor
         // into the shell so overflow dropdowns in edge groups position correctly
         this.popupService.updateRoot(this._shellManager.element);
@@ -2100,6 +2113,18 @@ export class DockviewComponent
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
             this._onDidPanelHiddenChange,
+            this.gridview.onDidChange((event) => {
+                if (event?.isLimitChange) {
+                    // a setting, though it may resize groups
+                    this._layoutHistoryService?.absorbResize();
+                }
+            }),
+            this.onDidPanelPinnedChange(() =>
+                this.fireLayoutChange('panelPinned')
+            ),
+            this.onDidPanelHiddenChange(() =>
+                this.fireLayoutChange('panelHidden')
+            ),
             this._onDidAddPanel,
             this._onDidRemovePanel,
             this._onDidLayoutFromJSON,
@@ -3531,7 +3556,7 @@ export class DockviewComponent
     private createNestedGridview(
         orientation: Orientation = Orientation.HORIZONTAL
     ): Gridview {
-        return new Gridview(
+        const gridview = new Gridview(
             this.gridview.proportionalLayout,
             this.options.hideBorders
                 ? { separatorBorder: 'transparent' }
@@ -3543,6 +3568,14 @@ export class DockviewComponent
             // shared, so `updateOptions` reaches open windows as it is
             this.gridview.sashSettings
         );
+        // sizes inside a floating or popout window are serialized too
+        gridview.onDidChange((event) => {
+            if (!event?.isSashEnd) {
+                this._layoutHistoryService?.absorbResize();
+            }
+            this.fireLayoutChange('geometry');
+        });
+        return gridview;
     }
 
     /**
@@ -4006,7 +4039,11 @@ export class DockviewComponent
                     // cross axis, which the shell splitview does not own
                     return;
                 }
+                const previous = this.getEdgeGroupExpandedSize(position);
                 this._shellManager?.resizeEdgeGroup(position, size);
+                if (this.getEdgeGroupExpandedSize(position) !== previous) {
+                    this.fireAppResize();
+                }
             });
 
             // When the group becomes empty: an auto-reveal edge tears down to
@@ -4214,9 +4251,13 @@ export class DockviewComponent
                 false
             );
         }
+        const didChange = this.isEdgeGroupVisible(position) !== visible;
         this._shellManager!.setEdgeGroupVisible(position, visible);
         const group = this._edgeGroupService?.get(position);
         if (group) {
+            if (didChange) {
+                this.fireLayoutChange('edgeGroupSettings');
+            }
             this.syncEdgeGroupVisibility(group);
             // a collapsed group is already hidden, so only a peeking panel
             // changes here and the group fires nothing
@@ -4286,6 +4327,18 @@ export class DockviewComponent
         });
     }
 
+    isEdgeGroupRestored(position: EdgeGroupPosition): boolean {
+        const group = this._edgeGroupService?.get(position);
+        return !!group && this._edgeGroupService!.isRestored(group);
+    }
+
+    setEdgeGroupRestored(position: EdgeGroupPosition, value: boolean): void {
+        const group = this._edgeGroupService?.get(position);
+        if (group) {
+            this._edgeGroupService!.setRestored(group, value);
+        }
+    }
+
     setEdgeGroupCollapsed(group: DockviewGroupPanel, collapsed: boolean): void {
         const position = this._edgeGroupService?.findPositionOf(group);
         if (!position) {
@@ -4306,6 +4359,8 @@ export class DockviewComponent
         this._shellManager!.setEdgeGroupCollapsed(position, collapsed);
         this.syncEdgeGroupVisibility(group);
         group.api._onDidCollapsedChange.fire({ isCollapsed: collapsed });
+        // The collapsed state is serialized, so it persists as a layout change.
+        this.fireLayoutChange('edgeGroupSettings');
     }
 
     isEdgeGroupCollapsed(group: DockviewGroupPanel): boolean {
@@ -4786,6 +4841,10 @@ export class DockviewComponent
         const { grid, panels, activeGroup } = data;
 
         try {
+            // First, as they take room from the grid and a group in `grid` may
+            // have the id of one of them.
+            this.removeRestoredEdgeGroups(data.edgeGroups);
+
             const { width, height } = this.sizeToRestoreAt(grid);
 
             const createGroupFromSerializedState = (
@@ -5240,6 +5299,23 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Remove the edge groups an earlier `fromJSON` created that `edgeGroups`
+     * doesn't have. The restore has emptied them, and nothing else would take
+     * them away. Those the app added itself stay, so a layout saved before the
+     * app had them can still be restored.
+     */
+    private removeRestoredEdgeGroups(
+        edgeGroups: SerializedEdgeGroups | undefined
+    ): void {
+        const service = this._edgeGroupService;
+        for (const [position, group] of Array.from(service?.entries() ?? [])) {
+            if (service?.isRestored(group) && !edgeGroups?.[position]) {
+                this.removeEdgeGroup(position);
+            }
+        }
+    }
+
     private deserializeEdgeGroups(
         edgeGroups: SerializedEdgeGroups,
         panels: Record<string, GroupviewPanelState>,
@@ -5329,6 +5405,7 @@ export class DockviewComponent
                     maximumSize: fixedData.maximumSize,
                     collapsedSize: fixedData.collapsedSize,
                 });
+                this.setEdgeGroupRestored(_position, true);
             }
         }
 
@@ -5461,6 +5538,9 @@ export class DockviewComponent
             return [];
         }
 
+        // the windows open later, but as part of what loads the layout
+        const origin = this._origin;
+
         // Queue popup group creation with delays to avoid browser blocking
         return serialized.flatMap((serializedPopoutGroup, index) => {
             const { data, grid, position, gridReferenceGroup, url } =
@@ -5491,20 +5571,28 @@ export class DockviewComponent
 
             return popoutService.scheduleRestoration(
                 index * DESERIALIZATION_POPOUT_DELAY_MS,
-                () =>
-                    this.addPopoutGroup(group, {
-                        position: position ?? undefined,
-                        overridePopoutGroup: gridReferenceGroup
-                            ? group
-                            : undefined,
-                        overridePopoutGridview,
-                        referenceGroup: gridReferenceGroup
-                            ? this.getPanel(gridReferenceGroup)
-                            : undefined,
-                        popoutUrl: url,
-                        skipActiveGroup: true,
-                        behindMaximizedGroup: true,
-                    }),
+                async () => {
+                    this._restoringPopouts++;
+                    try {
+                        await this.withOrigin(origin, () =>
+                            this.addPopoutGroup(group, {
+                                position: position ?? undefined,
+                                overridePopoutGroup: gridReferenceGroup
+                                    ? group
+                                    : undefined,
+                                overridePopoutGridview,
+                                referenceGroup: gridReferenceGroup
+                                    ? this.getPanel(gridReferenceGroup)
+                                    : undefined,
+                                popoutUrl: url,
+                                skipActiveGroup: true,
+                                behindMaximizedGroup: true,
+                            })
+                        );
+                    } finally {
+                        this._restoringPopouts--;
+                    }
+                },
                 () => {
                     // The group was registered in _groups synchronously but the
                     // timer that would parent it into the popout window never
@@ -5558,6 +5646,10 @@ export class DockviewComponent
         }
 
         for (const group of groups) {
+            if (this._groups.get(group.id)?.value !== group) {
+                // gone with the popout that it held the place of
+                continue;
+            }
             if (this._edgeGroupService?.includes(group)) {
                 // Edge groups are structural - only clear their panels, not the group itself
                 for (const panel of activeLast(group.panels)) {
@@ -6723,6 +6815,8 @@ export class DockviewComponent
                 this.releaseDisposedActiveGroup();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
+                // here rather than in each operation, so none goes unreported
+                this.fireLayoutChange('structure');
             }
         };
     }
@@ -7921,6 +8015,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidPanelParametersChange(() => {
                     this._bufferOnDidLayoutChange.fire('panelParameters');
+                }),
+                view.model.onDidPanelRendererChange(() => {
+                    this._bufferOnDidLayoutChange.fire('panelRenderer');
+                }),
+                view.model.onDidSettingsChange(() => {
+                    this._bufferOnDidLayoutChange.fire('groupSettings');
                 })
             );
 

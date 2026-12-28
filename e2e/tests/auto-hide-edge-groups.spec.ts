@@ -59,6 +59,10 @@ test.describe('auto-hide edge groups (peek)', () => {
         await page.evaluate(() => (window as any).__dv.peekEdge('left', true));
         const overlay = page.locator('.dv-edge-peek');
         await expect(overlay).toBeVisible();
+        // the peek slides in over a few frames; measure once it has stopped
+        await expect
+            .poll(() => overlay.evaluate((el) => getComputedStyle(el).transform))
+            .toBe('none');
         const ob = (await overlay.boundingBox())!;
 
         const sidebar = page.locator('.dv-test-panel', { hasText: 'sidebar' });
@@ -443,35 +447,38 @@ test.describe('auto-hide edge groups — spaced theme styling', () => {
 
         const r = await page.evaluate(() => {
             const g = document.querySelector('.dv-groupview-edge')!;
+            const box = g.getBoundingClientRect();
+            const inCard = (x: number, y: number) =>
+                g.contains(document.elementFromPoint(x, y));
             const cs = (sel: string, prop: string) =>
                 getComputedStyle(g.querySelector(sel)!).getPropertyValue(prop);
             return {
-                // the title bar caps the top of the card
-                headerTop: cs(
-                    '.dv-edge-peek-header',
-                    'border-top-left-radius'
-                ),
+                // the card's rounding clips its corners: the point just inside
+                // each corner shows what is behind the card, while the edge
+                // between them is the card
+                topEdge: inCard(box.left + box.width / 2, box.top + 1),
+                topCorner: inCard(box.left + 1, box.top + 1),
+                bottomEdge: inCard(box.left + box.width / 2, box.bottom - 1),
+                bottomCorner: inCard(box.left + 1, box.bottom - 1),
                 // the content is flush — its default bottom rounding (which would
                 // carve a frame-coloured notch above the bottom tab strip) is off
                 contentBottom: cs(
                     '.dv-content-container',
                     'border-bottom-left-radius'
                 ),
-                // the tab strip caps the bottom (and drops its top rounding)
+                // the tab strip drops the top rounding it has in a normal group
                 tabsTop: cs(
                     '.dv-tabs-and-actions-container',
                     'border-top-left-radius'
                 ),
-                tabsBottom: cs(
-                    '.dv-tabs-and-actions-container',
-                    'border-bottom-left-radius'
-                ),
             };
         });
-        expect(px(r.headerTop)).toBeGreaterThan(0);
+        expect(r.topEdge).toBe(true);
+        expect(r.topCorner).toBe(false);
+        expect(r.bottomEdge).toBe(true);
+        expect(r.bottomCorner).toBe(false);
         expect(px(r.contentBottom)).toBe(0);
         expect(px(r.tabsTop)).toBe(0);
-        expect(px(r.tabsBottom)).toBeGreaterThan(0);
     });
 
     test('un-pinning removes the tool-window styling hook', async ({ page }) => {

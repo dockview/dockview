@@ -55,7 +55,9 @@ export class PopupService extends CompositeDisposable {
 
         const wrapper = this._window.document.createElement('div');
         wrapper.style.position = 'absolute';
-        wrapper.style.zIndex = position.zIndex ?? 'var(--dv-overlay-z-index)';
+        // Above the floating groups, which start at the overlay z-index.
+        wrapper.style.zIndex =
+            position.zIndex ?? 'calc(var(--dv-overlay-z-index, 999) * 2)';
         wrapper.appendChild(element);
 
         const anchorBox = this._element.getBoundingClientRect();

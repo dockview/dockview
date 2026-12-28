@@ -31,6 +31,10 @@ export class DockviewFloatingGroupPanel
     readonly onDidChangeAnchorGroup: Event<DockviewGroupPanel> =
         this._onDidChangeAnchorGroup.event;
 
+    private readonly _onDidPosition = new Emitter<void>();
+    /** Fires when the app moves or resizes the window with `position`. */
+    readonly onDidPosition: Event<void> = this._onDidPosition.event;
+
     /**
      * The window's representative/anchor group. A floating window can host a
      * nested layout of several groups; the anchor is used for back-compat
@@ -73,9 +77,11 @@ export class DockviewFloatingGroupPanel
             // owned by the component's `_groups` map.
             dispose: () => this.gridview.dispose(),
         });
+        this.addDisposables(this._onDidPosition);
     }
 
     position(bounds: Partial<AnchoredBox>): void {
         this.overlay.setBounds(bounds);
+        this._onDidPosition.fire();
     }
 }

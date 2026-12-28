@@ -179,13 +179,13 @@ describe('hidden panels', () => {
             const { p1 } = threePanels(dockview);
             await flush();
 
-            let count = 0;
-            dockview.onDidLayoutChange(() => count++);
+            const seen: string[][] = [];
+            dockview.onDidLayoutChange((e) => seen.push([...e.reasons]));
 
             p1.api.setHidden(true);
             await flush();
 
-            expect(count).toBe(1);
+            expect(seen).toEqual([['panelHidden']]);
         });
 
         test('hiding the active panel reports it no longer visible', () => {

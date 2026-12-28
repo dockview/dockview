@@ -408,6 +408,14 @@ export class DockviewGroupPanelModel
     readonly onDidPanelParametersChange: Event<Parameters> =
         this._onDidPanelParametersChange.event;
 
+    private readonly _onDidPanelRendererChange = new Emitter<void>();
+    readonly onDidPanelRendererChange: Event<void> =
+        this._onDidPanelRendererChange.event;
+
+    private readonly _onDidSettingsChange = new Emitter<void>();
+    /** The group's lock, or whether or where its header is shown. */
+    readonly onDidSettingsChange: Event<void> = this._onDidSettingsChange.event;
+
     private readonly _onDidRemovePanel =
         new Emitter<DockviewGroupChangeEvent>();
     readonly onDidRemovePanel: Event<DockviewGroupChangeEvent> =
@@ -503,6 +511,7 @@ export class DockviewGroupPanelModel
     }
 
     set locked(value: DockviewGroupPanelLocked) {
+        const didChange = value !== this._locked;
         this._locked = value;
 
         toggleClass(
@@ -510,6 +519,9 @@ export class DockviewGroupPanelModel
             'dv-locked-groupview',
             value === 'no-drop-target' || value
         );
+        if (didChange) {
+            this._onDidSettingsChange.fire();
+        }
     }
 
     get isActive(): boolean {
@@ -569,6 +581,7 @@ export class DockviewGroupPanelModel
     }
 
     set headerPosition(value: DockviewHeaderPosition) {
+        const didChange = value !== this._headerPosition;
         this._headerPosition = value;
         // the header may have flipped axis (top/bottom <-> left/right), so the
         // cached extent (measured along the old axis) no longer applies
@@ -609,6 +622,9 @@ export class DockviewGroupPanelModel
                 direction,
                 position: value,
             });
+        }
+        if (didChange) {
+            this._onDidSettingsChange.fire();
         }
     }
 
@@ -715,6 +731,11 @@ export class DockviewGroupPanelModel
             // panel's title changes (no-op when a non-active title changes).
             this._onDidPanelTitleChange.event(() =>
                 this.updateAccessibleLabel()
+            ),
+            this._onDidPanelRendererChange,
+            this._onDidSettingsChange,
+            this.tabsContainer.onDidHiddenChange(() =>
+                this._onDidSettingsChange.fire()
             ),
             this._onTabDragStart,
             this._onGroupDragStart,
@@ -1037,11 +1058,13 @@ export class DockviewGroupPanelModel
             }
         }
 
-        this._strip.moveTabGroup(
-            tabGroup,
-            Math.max(0, targetIndex - membersBefore)
-        );
-        this._applyStrip();
+        this._bracketTabGroupMutation(() => {
+            this._strip.moveTabGroup(
+                tabGroup,
+                Math.max(0, targetIndex - membersBefore)
+            );
+            this._applyStrip();
+        });
 
         this.tabsContainer.updateTabGroups();
     }
@@ -2089,6 +2112,9 @@ export class DockviewGroupPanelModel
                 ),
                 panel.api.onDidParametersChange((event) =>
                     this._onDidPanelParametersChange.fire(event)
+                ),
+                panel.api.onDidRendererChange(() =>
+                    this._onDidPanelRendererChange.fire()
                 ),
                 panel.api.onDidChangePinned(() => {
                     if (this._pinChangesBatched) {

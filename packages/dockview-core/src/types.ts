@@ -37,6 +37,10 @@ export type LayoutChangeReason =
     | 'activePanel'
     | 'panelTitle'
     | 'panelParameters'
+    | 'panelRenderer'
+    | 'panelPinned'
+    | 'panelHidden'
+    | 'groupSettings'
     | 'edgeGroupSettings';
 
 /** `onDidLayoutChange` payload: the union of reasons since the previous

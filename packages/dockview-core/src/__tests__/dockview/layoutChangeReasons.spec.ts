@@ -1,5 +1,7 @@
+import { fireEvent } from '@testing-library/dom';
 import { DockviewApi } from '../../api/component.api';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { DockviewPanel } from '../../dockview/dockviewPanel';
 import { IContentRenderer } from '../../dockview/types';
 import { LayoutChangeEvent, LayoutChangeReason } from '../../types';
 
@@ -53,6 +55,64 @@ describe('onDidLayoutChange reasons', () => {
         expect(pings[0]).toContain('structure');
         expect(pings[0]).toContain('activePanel');
         expect(pings[0]).not.toContain('geometry');
+    });
+
+    test.each<[LayoutChangeReason, (p1: DockviewPanel) => void]>([
+        ['panelRenderer', (p1) => p1.api.setRenderer('always')],
+        ['panelHidden', (p1) => p1.api.setHidden(true)],
+        ['groupSettings', (p1) => (p1.group.locked = true)],
+        ['groupSettings', (p1) => (p1.group.header.hidden = true)],
+        ['groupSettings', (p1) => p1.group.api.setHeaderPosition('left')],
+    ])('pings with exactly %s, once', async (reason, change) => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        await flush();
+        pings.length = 0;
+
+        change(p1 as DockviewPanel);
+        await flush();
+        change(p1 as DockviewPanel);
+        await flush();
+        expect(pings).toEqual([[reason]]);
+    });
+
+    test.each([
+        'left',
+        'right',
+        'top',
+        'bottom',
+    ] as const)('dragging the sash of a %s edge group pings with geometry', async (position) => {
+        document.body.append(container);
+        const group = dockview.api.addEdgeGroup(position, { id: 'edge' });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'edge' },
+        });
+        group.expand();
+        await flush();
+        pings.length = 0;
+
+        for (const sash of document.querySelectorAll('.dv-sash')) {
+            fireEvent.pointerDown(sash, { clientX: 300, clientY: 300 });
+            fireEvent.pointerMove(document, { clientX: 330, clientY: 330 });
+            fireEvent.pointerUp(document);
+        }
+        await flush();
+        container.remove();
+        expect(pings).toEqual([['geometry']]);
+    });
+
+    test('an edge group set to the size or visibility it has does not ping', async () => {
+        const group = dockview.api.addEdgeGroup('left', { id: 'edge' });
+        group.setSize({ width: 250 });
+        await flush();
+        pings.length = 0;
+
+        group.setSize({ width: 250 });
+        dockview.api.setEdgeGroupVisible('left', true);
+        dockview.api.setEdgeGroupVisible('top', true);
+        await flush();
+        expect(pings).toEqual([]);
     });
 
     test('activating another panel pings with exactly activePanel', async () => {
@@ -170,6 +230,40 @@ describe('onDidLayoutChange reasons', () => {
 
         expect(pings).toHaveLength(1);
         expect(pings[0]).toContain('geometry');
+    });
+
+    test('collapsing and expanding an edge group each ping with edgeGroupSettings', async () => {
+        const left = dockview.addEdgeGroup('left', { id: 'left' });
+        dockview.addPanel({
+            id: 'p1',
+            component: 'default',
+            position: { referenceGroup: 'left' },
+        });
+        await flush();
+        pings.length = 0;
+
+        left.collapse();
+        await flush();
+        expect(pings).toEqual([['edgeGroupSettings']]);
+        expect(dockview.toJSON().edgeGroups?.left?.collapsed).toBe(true);
+        pings.length = 0;
+
+        left.expand();
+        await flush();
+        expect(pings).toEqual([['edgeGroupSettings']]);
+        expect(dockview.toJSON().edgeGroups?.left?.collapsed).toBeFalsy();
+    });
+
+    test('collapsing an edge group that is already collapsed does not ping', async () => {
+        const left = dockview.addEdgeGroup('left', { id: 'left' });
+        left.collapse();
+        await flush();
+        pings.length = 0;
+
+        left.collapse();
+        await flush();
+
+        expect(pings).toEqual([]);
     });
 
     test('several changes in one task coalesce into one ping with the union', async () => {

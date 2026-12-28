@@ -102,6 +102,7 @@ export interface ITabsContainer extends IDisposable {
     setDropIndexResolver(fn: TabDropResolver): void;
     resolveDrop(panelId: string, index: number): TabDropResolution;
     setPinnedRow(el: HTMLElement | undefined): void;
+    readonly onDidHiddenChange: Event<void>;
 }
 
 export class TabsContainer
@@ -119,6 +120,8 @@ export class TabsContainer
     private leftActions: HTMLElement | undefined;
     private preActions: HTMLElement | undefined;
 
+    private readonly _onDidHiddenChange = new Emitter<void>();
+    readonly onDidHiddenChange: Event<void> = this._onDidHiddenChange.event;
     private _hidden = false;
     private _direction: DockviewHeaderDirection = 'horizontal';
     /**
@@ -169,8 +172,12 @@ export class TabsContainer
     }
 
     set hidden(value: boolean) {
+        const didChange = value !== this._hidden;
         this._hidden = value;
         this.element.style.display = value ? 'none' : '';
+        if (didChange) {
+            this._onDidHiddenChange.fire();
+        }
     }
 
     get direction(): DockviewHeaderDirection {
@@ -254,6 +261,7 @@ export class TabsContainer
                 this.toggleDropdown(event);
             }),
             this.tabs,
+            this._onDidHiddenChange,
             this._onWillShowOverlay,
             this._onDrop,
             this._onGroupDragStart,
