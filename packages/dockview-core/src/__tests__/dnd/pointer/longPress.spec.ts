@@ -185,6 +185,7 @@ describe('LongPressDetector', () => {
         const click = new MouseEvent('click', {
             bubbles: true,
             cancelable: true,
+            detail: 1,
         });
         element.dispatchEvent(click);
         expect(click.defaultPrevented).toBe(true);
@@ -216,6 +217,7 @@ describe('LongPressDetector', () => {
         const click = new MouseEvent('click', {
             bubbles: true,
             cancelable: true,
+            detail: 1,
         });
         other.dispatchEvent(click);
         expect(onOtherClick).toHaveBeenCalledTimes(1);
@@ -247,6 +249,7 @@ describe('LongPressDetector', () => {
         const click = new MouseEvent('click', {
             bubbles: true,
             cancelable: true,
+            detail: 1,
             composed: true,
         });
         element.dispatchEvent(click);
@@ -353,6 +356,7 @@ describe('LongPressDetector', () => {
         const click = new MouseEvent('click', {
             bubbles: true,
             cancelable: true,
+            detail: 1,
         });
         element.dispatchEvent(click);
         expect(click.defaultPrevented).toBe(true);
@@ -453,11 +457,13 @@ describe('LongPressDetector', () => {
     });
 
     describe('the click a browser sends when the finger lifts', () => {
-        const click = (target: Element) => {
+        // A pointer's click has a count, one from code or a key has none.
+        const click = (target: Element, detail = 1) => {
             const event = new MouseEvent('click', {
                 bubbles: true,
                 cancelable: true,
                 composed: true,
+                detail,
             });
             target.dispatchEvent(event);
             return event;
@@ -547,7 +553,7 @@ describe('LongPressDetector', () => {
 
             fireEvent.pointerDown(element, pointerInit());
             jest.advanceTimersByTime(500);
-            const other = pointerInit({ pointerId: 2 });
+            const other = pointerInit({ pointerId: 2, isPrimary: false });
             fireEvent.pointerDown(item, other);
             fireEvent.pointerUp(item, other);
             expect(click(item).defaultPrevented).toBe(false);
@@ -579,6 +585,72 @@ describe('LongPressDetector', () => {
             fireEvent.pointerCancel(window, pointerInit());
             click(item);
             expect(onItemClick).toHaveBeenCalledTimes(1);
+
+            dispose();
+        });
+
+        test('a click from code or a key is never suppressed', () => {
+            const { element, item, onItemClick, dispose } = setup();
+            const onClick = jest.fn();
+            element.addEventListener('click', onClick);
+
+            fireEvent.pointerDown(element, pointerInit());
+            jest.advanceTimersByTime(500);
+            element.click();
+            fireEvent.pointerUp(window, pointerInit());
+            item.click();
+            element.click();
+            expect(onItemClick).toHaveBeenCalledTimes(1);
+            expect(onClick).toHaveBeenCalledTimes(2);
+
+            // still waiting for the release's own click
+            expect(click(item).defaultPrevented).toBe(true);
+
+            dispose();
+        });
+
+        test('a new tap on the source gets through if the release was never seen', () => {
+            const { element, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit({ isPrimary: true }));
+            jest.advanceTimersByTime(5000);
+            const tap = pointerInit({ pointerId: 2, isPrimary: true });
+            fireEvent.pointerDown(element, tap);
+            fireEvent.pointerUp(element, tap);
+            expect(click(element).defaultPrevented).toBe(false);
+
+            dispose();
+        });
+
+        test('a mouse press does not end the wait for the finger', () => {
+            const { element, item, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit({ isPrimary: true }));
+            jest.advanceTimersByTime(500);
+            fireEvent.pointerDown(
+                item,
+                pointerInit({
+                    pointerId: 2,
+                    pointerType: 'mouse',
+                    isPrimary: true,
+                })
+            );
+            fireEvent.pointerUp(window, pointerInit());
+            expect(click(item).defaultPrevented).toBe(true);
+
+            dispose();
+        });
+
+        test('a tap on the source straight after a cancelled press gets through', () => {
+            const { element, dispose } = setup();
+
+            fireEvent.pointerDown(element, pointerInit());
+            jest.advanceTimersByTime(2000);
+            fireEvent.pointerCancel(window, pointerInit());
+            const tap = pointerInit({ pointerId: 2 });
+            fireEvent.pointerDown(element, tap);
+            fireEvent.pointerUp(element, tap);
+            expect(click(element).defaultPrevented).toBe(false);
 
             dispose();
         });

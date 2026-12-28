@@ -87,7 +87,7 @@ export class LongPressDetector extends CompositeDisposable {
             // later than this timer would open a second menu (and its native
             // one). Swallow it with a one-shot capture-phase guard.
             this._installContextMenuGuard(targetWindow);
-            this._installClickGuard(targetWindow, event.pointerId);
+            this._installClickGuard(targetWindow, event);
         }, delay);
 
         this._moveListener = addDisposableListener(
@@ -126,7 +126,7 @@ export class LongPressDetector extends CompositeDisposable {
             'contextmenu',
             () => {
                 this._cancelPending();
-                this._installClickGuard(targetWindow, event.pointerId);
+                this._installClickGuard(targetWindow, event);
             },
             { capture: true }
         );
@@ -200,23 +200,15 @@ export class LongPressDetector extends CompositeDisposable {
      * under it: the source, whose click is a primary action (activate a tab,
      * collapse a chip) that must not run under the open menu, or an item of
      * the menu, which opens at the finger. Suppress that one click, however
-     * long the press is held. A tap that follows starts with a `pointerdown`,
-     * and gets through.
+     * long the press is held.
      */
-    private _installClickGuard(targetWindow: Window, pointerId: number): void {
+    private _installClickGuard(
+        targetWindow: Window,
+        press: PointerEvent
+    ): void {
         const guard = new CompositeDisposable();
         let released = false;
         let timeout: ReturnType<typeof setTimeout> | undefined;
-
-        const onPressEnd = (event: PointerEvent) => {
-            if (event.pointerId !== pointerId) {
-                return;
-            }
-            // A cancelled press isn't followed by a click.
-            released = event.type === 'pointerup';
-            clearTimeout(timeout);
-            timeout = setTimeout(() => guard.dispose(), RELEASE_CLICK_WAIT);
-        };
         const capture = { capture: true };
 
         guard.addDisposables(
@@ -224,21 +216,41 @@ export class LongPressDetector extends CompositeDisposable {
             addDisposableListener(
                 targetWindow,
                 'pointerup',
-                onPressEnd,
+                (event) => {
+                    if (event.pointerId === press.pointerId) {
+                        released = true;
+                        clearTimeout(timeout);
+                        timeout = setTimeout(
+                            () => guard.dispose(),
+                            RELEASE_CLICK_WAIT
+                        );
+                    }
+                },
                 capture
             ),
             addDisposableListener(
                 targetWindow,
                 'pointercancel',
-                onPressEnd,
+                (event) => {
+                    // A cancelled press isn't followed by a click.
+                    if (event.pointerId === press.pointerId) {
+                        guard.dispose();
+                    }
+                },
                 capture
             ),
             addDisposableListener(
                 targetWindow,
                 'pointerdown',
                 (event) => {
-                    // Another finger may go down while this one is held.
-                    if (released || event.pointerId === pointerId) {
+                    // The start of the next tap, whose click must get through.
+                    // Another finger may go down while this one is held, but
+                    // is only primary once this one is gone.
+                    if (
+                        released ||
+                        (event.isPrimary &&
+                            event.pointerType === press.pointerType)
+                    ) {
                         guard.dispose();
                     }
                 },
@@ -248,7 +260,11 @@ export class LongPressDetector extends CompositeDisposable {
                 targetWindow,
                 'click',
                 (event) => {
-                    if (released || isEventWithin(event, [this.element])) {
+                    // A click from code or the keyboard has no click count.
+                    if (
+                        event.detail > 0 &&
+                        (released || isEventWithin(event, [this.element]))
+                    ) {
                         event.preventDefault();
                         event.stopPropagation();
                         guard.dispose();
