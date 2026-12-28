@@ -2980,6 +2980,53 @@ export class DockviewComponent
     }
 
     /**
+     * Whether `group` is the empty group that marks where the panels of the
+     * popout window holding `source` came from. It is hidden unless the app
+     * has shown it.
+     */
+    private isPlaceholderOf(
+        group: DockviewGroupPanel,
+        source: DockviewGroupPanel
+    ): boolean {
+        return (
+            group.size === 0 &&
+            this._popoutWindowService?.findByGroup(source)?.referenceGroup ===
+                group.id
+        );
+    }
+
+    /**
+     * Remove `source`, whose last panels are on their way into `target`. When
+     * that is the placeholder they left behind it is kept, and shown.
+     */
+    private removeEmptiedGroup(
+        source: DockviewGroupPanel,
+        target: DockviewGroupPanel
+    ): void {
+        const isPlaceholder = this.isPlaceholderOf(target, source);
+        this.doRemoveGroup(source, {
+            skipActive: true,
+            skipPopoutAssociated: isPlaceholder,
+        });
+        if (isPlaceholder) {
+            this.showGroup(target, this.hasMaximizedGroup());
+        }
+    }
+
+    /**
+     * Show the placeholder of a popout window once it holds a panel. A group
+     * hidden later on stays hidden, whatever is added to it.
+     */
+    private showFilledPlaceholder(group: DockviewGroupPanel): void {
+        const isPlaceholder = this._popoutWindowService?.entries.some(
+            (entry) => entry.referenceGroup === group.id
+        );
+        if (isPlaceholder && group.size === 1) {
+            this.showGroup(group, this.hasMaximizedGroup());
+        }
+    }
+
+    /**
      * Show `group` if it is hidden. With `behindMaximize`, a group in the
      * main grid is shown when the maximise ends instead.
      */
@@ -6927,7 +6974,7 @@ export class DockviewComponent
 
         if (!this.keepEmptyGroups(options) && sourceGroup.model.size === 0) {
             // remove the group and do not set a new group as active
-            this.doRemoveGroup(sourceGroup, { skipActive: true });
+            this.removeEmptiedGroup(sourceGroup, destinationGroup);
         }
 
         // Check if destination group is empty - if so, force render the component
@@ -7074,7 +7121,8 @@ export class DockviewComponent
                      * 1. remove the panel from the group without triggering any events
                      * 2. remove the popout group; this may cascade-remove the empty
                      *    reference group it left behind in the main grid (see
-                     *    doRemoveGroup for popout groups), which can shift grid indices
+                     *    doRemoveGroup for popout groups), which can shift grid indices.
+                     *    A reference group that is the target goes last instead
                      * 3. recompute the target location now that the grid is stable
                      * 4. create a new group at the recomputed location and add that panel
                      *
@@ -7099,7 +7147,14 @@ export class DockviewComponent
                             )
                         );
 
-                    this.doRemoveGroup(sourceGroup, { skipActive: true });
+                    const isTargetPlaceholder = this.isPlaceholderOf(
+                        destinationGroup,
+                        sourceGroup
+                    );
+                    this.doRemoveGroup(sourceGroup, {
+                        skipActive: true,
+                        skipPopoutAssociated: isTargetPlaceholder,
+                    });
 
                     const updatedTargetLocation = getRelativeLocation(
                         destinationGridview.orientation,
@@ -7120,6 +7175,11 @@ export class DockviewComponent
                             skipSetActive: true,
                         })
                     );
+                    if (isTargetPlaceholder) {
+                        this.doRemoveGroup(destinationGroup, {
+                            skipActive: true,
+                        });
+                    }
                     this.doSetGroupAndPanelActive(newGroup);
 
                     this.fireDidMovePanel(
@@ -7365,7 +7425,7 @@ export class DockviewComponent
             sourceGroup.model.size === 0 &&
             sourceGroup !== targetGroup
         ) {
-            this.doRemoveGroup(sourceGroup, { skipActive: true });
+            this.removeEmptiedGroup(sourceGroup, targetGroup);
         }
 
         addPanelsToGroup(targetGroup);
@@ -7449,7 +7509,7 @@ export class DockviewComponent
             );
 
             if (from?.model.size === 0) {
-                this.doRemoveGroup(from, { skipActive: true });
+                this.removeEmptiedGroup(from, to);
             }
 
             this.movingLock(() => {
@@ -7529,6 +7589,9 @@ export class DockviewComponent
                         getDirectionOrientation(target)
                 );
             })();
+
+            // the target cannot go until the group is placed beside it
+            const isTargetPlaceholder = this.isPlaceholderOf(to, from);
 
             // The room the moved group takes along the branch when shown: a
             // hidden group has none, so it carries the size kept for it.
@@ -7662,13 +7725,17 @@ export class DockviewComponent
                         // the service first to prevent automatic restoration.
                         this._popoutWindowService?.remove(selectedPopoutGroup);
 
-                        // Clean up the reference group (ghost) if it exists and is hidden
-                        if (selectedPopoutGroup.referenceGroup) {
+                        // Clean up the reference group (ghost) if it exists, is hidden
+                        // and holds no panels
+                        if (
+                            selectedPopoutGroup.referenceGroup &&
+                            !isTargetPlaceholder
+                        ) {
                             const referenceGroup = this.getPanel(
                                 selectedPopoutGroup.referenceGroup
                             );
                             if (
-                                referenceGroup &&
+                                referenceGroup?.size === 0 &&
                                 !referenceGroup.api.isVisible
                             ) {
                                 this.doRemoveGroup(referenceGroup, {
@@ -7717,6 +7784,16 @@ export class DockviewComponent
 
                 destGridview.addView(source, size, dropLocation);
                 this.setGroupLocationForRoot(source, destGridview);
+
+                if (
+                    isTargetPlaceholder &&
+                    !to.api.isVisible &&
+                    !this._popoutWindowService?.entries.some(
+                        (entry) => entry.referenceGroup === to.id
+                    )
+                ) {
+                    this.doRemoveGroup(to, { skipActive: true });
+                }
             }
         }
 
@@ -7872,6 +7949,7 @@ export class DockviewComponent
                     this._onUnhandledDragOver.fire(event);
                 }),
                 view.model.onDidAddPanel((event) => {
+                    this.showFilledPlaceholder(view);
                     if (this._moving) {
                         return;
                     }
