@@ -44,6 +44,12 @@ function isStartKey(event: KeyboardEvent): boolean {
     );
 }
 
+interface Resizing {
+    readonly group: DockviewGroupPanel;
+    readonly putBack: () => void;
+    readonly endHistory: (isKept: boolean) => void;
+}
+
 /**
  * Resizes a group with the keyboard. `Alt+Shift+R` on a tab or the content
  * area starts it: the arrow keys then grow and shrink the group, `Enter` keeps
@@ -54,7 +60,7 @@ export class KeyboardResizeService
     implements IKeyboardResizeService
 {
     private readonly _mode = new MutableDisposable();
-    private _putBack: (() => void) | undefined;
+    private _resizing: Resizing | undefined;
 
     constructor(private readonly host: IKeyboardResizeHost) {
         super();
@@ -62,7 +68,11 @@ export class KeyboardResizeService
         this.addDisposables(
             this._mode,
             // the sizes to put back are those of the layout before the change
-            host.onWillMutateLayout(() => this._end(false))
+            host.onWillMutateLayout(() => {
+                if (this._resizing) {
+                    this._keep();
+                }
+            })
         );
     }
 
@@ -74,9 +84,12 @@ export class KeyboardResizeService
         }
         event.preventDefault();
         event.stopPropagation();
-        this._end(true);
 
-        this._putBack = this.host.captureSizes(group);
+        this._resizing = {
+            group,
+            putBack: this.host.captureSizes(group),
+            endHistory: this.host.beginHistoryResize(),
+        };
         group.element.classList.add('dv-group-resizing');
         this._mode.value = new CompositeDisposable(
             // on the window, ahead of every other handler of these keys
@@ -121,6 +134,11 @@ export class KeyboardResizeService
         if (MODIFIER_KEYS.has(event.key)) {
             return;
         }
+        if (isStartKey(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         const arrow = ARROWS.get(event.key);
         if (
             event.ctrlKey ||
@@ -140,10 +158,7 @@ export class KeyboardResizeService
             const step = event.shiftKey ? LARGE_STEP : STEP;
             this._resize(group, dimension, direction * step);
         } else if (event.key === 'Enter') {
-            this._end(false);
-            this.host.announce(
-                this._messages.resizeCommitted(group.width, group.height)
-            );
+            this._keep();
         } else {
             this._cancel();
         }
@@ -170,21 +185,27 @@ export class KeyboardResizeService
         );
     }
 
-    private _cancel(): void {
+    private _keep(): void {
+        const { group } = this._resizing!;
         this._end(true);
+        this.host.announce(
+            this._messages.resizeCommitted(group.width, group.height)
+        );
+    }
+
+    private _cancel(): void {
+        this._end(false);
         this.host.announce(this._messages.resizeCancelled());
     }
 
-    private _end(isRestoring: boolean): void {
-        const putBack = this._putBack;
-        this._putBack = undefined;
+    private _end(isKept: boolean): void {
+        const { putBack, endHistory } = this._resizing!;
+        this._resizing = undefined;
         this._mode.value = Disposable.NONE;
-        if (!putBack) {
-            return;
-        }
-        if (isRestoring) {
+        if (!isKept) {
             putBack();
         }
+        endHistory(isKept);
         // also when put back: an app can have saved a size from in between, on
         // a layout change of another kind
         this.host.fireLayoutChange('geometry');

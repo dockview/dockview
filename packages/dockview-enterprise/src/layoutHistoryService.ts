@@ -92,6 +92,12 @@ export class LayoutHistoryService
     private readonly _host: ILayoutHistoryHost;
     private readonly _undo: HistoryEntry[] = [];
     private readonly _redo: HistoryEntry[] = [];
+    /** The edges whose group came from a restored layout, per snapshot. The
+     *  layout itself doesn't say, as only this session needs to know. */
+    private readonly _restoredEdges = new WeakMap<
+        SerializedDockview,
+        ReadonlySet<EdgeGroupPosition>
+    >();
     /** Pre-image captured on `onWillMutateLayout`, consumed on `onDidMutateLayout`. */
     private _pendingBefore: SerializedDockview | undefined;
     /** >0 while an undo/redo apply is in flight (counter, not a boolean, so an
@@ -111,6 +117,8 @@ export class LayoutHistoryService
         | { before: SerializedDockview; after: SerializedDockview }
         | undefined;
     private _resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Whether {@link beginResize} is under way: it takes its own snapshots. */
+    private _isHoldingResize = false;
     /** Set when a boundary mutation just ran, so its trailing layout ping is
      *  treated as a settle, not the start of a resize. */
     private _mutationSettlePending = false;
@@ -146,6 +154,21 @@ export class LayoutHistoryService
         return this._redo.length > 0;
     }
 
+    private _snapshot(): SerializedDockview {
+        const snapshot = this._host.toJSON();
+        this._trackRestoredEdges(snapshot);
+        return snapshot;
+    }
+
+    private _trackRestoredEdges(snapshot: SerializedDockview): void {
+        this._restoredEdges.set(
+            snapshot,
+            new Set(
+                EDGES.filter((edge) => this._host.isEdgeGroupRestored(edge))
+            )
+        );
+    }
+
     private _records(e: DockviewLayoutMutationEvent): boolean {
         const opts = this._opts;
         if (!opts.enabled || this._applying) {
@@ -179,9 +202,7 @@ export class LayoutHistoryService
         }
         // Capture the pre-image only when this mutation will actually be
         // recorded, which avoids a wasted toJSON() on ignored mutations.
-        this._pendingBefore = this._records(e)
-            ? this._host.toJSON()
-            : undefined;
+        this._pendingBefore = this._records(e) ? this._snapshot() : undefined;
     }
 
     private _onDid(e: DockviewLayoutMutationEvent): void {
@@ -209,11 +230,11 @@ export class LayoutHistoryService
             // current so the next resize's pre-image is right (only when resize
             // recording is on, else don't bother calling toJSON()).
             if (this._opts.recordResize) {
-                this._baseline = this._host.toJSON();
+                this._baseline = this._snapshot();
             }
             return;
         }
-        const after = this._host.toJSON();
+        const after = this._snapshot();
         this._push({
             kind: e.kind,
             origin: e.origin,
@@ -251,18 +272,21 @@ export class LayoutHistoryService
             this._pendingResize = undefined;
             return;
         }
+        if (this._isHoldingResize) {
+            return;
+        }
         // The ping that trails a boundary mutation (or the initial layout) is a
         // settle: record the resting snapshot as the baseline, don't open a run.
         if (this._mutationSettlePending || this._baseline === undefined) {
             this._mutationSettlePending = false;
-            this._baseline = this._host.toJSON();
+            this._baseline = this._snapshot();
             return;
         }
         if (!e.reasons.has('geometry') && !e.reasons.has('structure')) {
             // Metadata only (active panel / title / params): not a resize, not
             // an undo step. Keep the baseline (or the open run's post-image)
             // current so a later resize does not fold it into its pre-image.
-            const snapshot = this._host.toJSON();
+            const snapshot = this._snapshot();
             if (this._pendingResize) {
                 this._pendingResize.after = snapshot;
             } else {
@@ -271,7 +295,7 @@ export class LayoutHistoryService
             return;
         }
         // A genuine resize ping: open or extend the coalesced run.
-        const after = this._host.toJSON();
+        const after = this._snapshot();
         if (!this._pendingResize) {
             this._pendingResize = { before: this._baseline, after };
         } else {
@@ -282,6 +306,29 @@ export class LayoutHistoryService
             () => this._finalizeResize(),
             opts.coalesceMs
         );
+    }
+
+    beginResize(): (isKept: boolean) => void {
+        this._finalizeResize();
+        const { enabled, recordResize } = this._opts;
+        if (!enabled || !recordResize) {
+            return () => undefined;
+        }
+        const before = this._snapshot();
+        this._isHoldingResize = true;
+        return (isKept) => {
+            this._isHoldingResize = false;
+            if (this._applying) {
+                return;
+            }
+            const after = this._snapshot();
+            if (isKept) {
+                this._pendingResize = { before, after };
+                this._finalizeResize();
+            } else {
+                this._baseline = after;
+            }
+        };
     }
 
     /** Close an open resize run, pushing one entry for the whole drag. */
@@ -320,7 +367,7 @@ export class LayoutHistoryService
         if (!entry) {
             return;
         }
-        this._apply(entry.before);
+        this._apply(entry.before, entry.after);
         this._redo.push(entry);
         this._fire();
     }
@@ -331,7 +378,7 @@ export class LayoutHistoryService
         if (!entry) {
             return;
         }
-        this._apply(entry.after);
+        this._apply(entry.after, entry.before);
         this._undo.push(entry);
         this._fire();
     }
@@ -340,8 +387,12 @@ export class LayoutHistoryService
      * Restore a snapshot. `reuseExistingPanels` is mandatory; without it every
      * undo disposes and recreates every renderer (content flash, lost focus).
      * The re-entrancy guard stops the mutations this fires from re-recording.
+     * `from` is the snapshot at the other end of the step.
      */
-    private _apply(snapshot: SerializedDockview): void {
+    private _apply(
+        snapshot: SerializedDockview,
+        from: SerializedDockview
+    ): void {
         this._applyDepth++;
         const release = (): void => {
             this._applyDepth = Math.max(0, this._applyDepth - 1);
@@ -349,7 +400,8 @@ export class LayoutHistoryService
         let restoresPopout: boolean;
         try {
             const restored = this._withLiveEdgeSettings(snapshot);
-            this._host.fromJSON(restored, { reuseExistingPanels: true });
+            this._restoreWithEdges(restored, snapshot, from);
+            this._trackRestoredEdges(restored);
             // The applied layout is the new resting state; its trailing layout
             // ping is a settle, not a resize.
             this._baseline = restored;
@@ -369,6 +421,35 @@ export class LayoutHistoryService
             // Common case: nothing async, release now so a user mutation made
             // right after undo/redo is still recorded.
             release();
+        }
+    }
+
+    /**
+     * `fromJSON` leaves the app's own edge groups in place and takes those it
+     * creates for the layout's. Neither suits undo and redo: an edge group the
+     * step added has to go, whoever added it, and one the step removed has to
+     * come back as the app's own if it was.
+     */
+    private _restoreWithEdges(
+        layout: SerializedDockview,
+        snapshot: SerializedDockview,
+        from: SerializedDockview
+    ): void {
+        for (const edge of EDGES) {
+            if (from.edgeGroups?.[edge] && !snapshot.edgeGroups?.[edge]) {
+                this._host.setEdgeGroupRestored(edge, true);
+            }
+        }
+        const live = this._host.toJSON().edgeGroups;
+        this._host.fromJSON(layout, { reuseExistingPanels: true });
+        const restoredEdges = this._restoredEdges.get(snapshot);
+        for (const edge of EDGES) {
+            if (!live?.[edge]) {
+                this._host.setEdgeGroupRestored(
+                    edge,
+                    restoredEdges?.has(edge) ?? false
+                );
+            }
         }
     }
 

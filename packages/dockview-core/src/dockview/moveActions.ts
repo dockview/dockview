@@ -101,7 +101,7 @@ export function moveActions(
     }
 
     const groups = api.groups
-        .filter((other) => other !== group && isShown(host, other))
+        .filter((other) => other !== group && host.isGroupShown(other))
         .map((other) =>
             action(
                 messages.menuMoveToGroup(other.activePanel?.title ?? other.id),
@@ -117,13 +117,4 @@ export function moveActions(
         );
 
     return { splits, windows, groups };
-}
-
-/** Whether any of the group is on screen: a collapsed edge group reports that
- *  it isn't visible, but its tabs are. */
-function isShown(host: IContextMenuHost, group: DockviewGroupPanel): boolean {
-    const { location } = group.api;
-    return location.type === 'edge'
-        ? host.isEdgeGroupVisible(location.position)
-        : group.api.isVisible;
 }

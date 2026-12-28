@@ -45,7 +45,7 @@ api.activateNext({ includePanel: true });
 
 ## Spatial navigation
 
-`activateNext` / `activatePrevious` cycle through groups in list order. To navigate by _visual_ direction instead, `adjacentGroupInDirection` returns the nearest grid group to the left, right, above, or below a given group (by comparing their centre points). Floating and popout groups are ignored, and it returns `undefined` when there is no group in that direction.
+`activateNext` / `activatePrevious` cycle through groups in list order. To navigate by _visual_ direction instead, `adjacentGroupInDirection` returns the nearest grid group to the left, right, above, or below a given group (by comparing their centre points). Floating, popout and hidden groups are ignored, and it returns `undefined` when there is no group in that direction.
 
 ```ts
 const left = api.adjacentGroupInDirection(api.activeGroup, 'left');

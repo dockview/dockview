@@ -43,6 +43,8 @@ technology can describe the layout:
   technology, which does not see buttons inside a `role="tab"`. `Delete` closes
   the focused tab. See
   [closing tabs with keys](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+  `Delete` does nothing in a locked layout or group and needs a keyboard, so provide a
+  [context menu](/docs/core/panels/contextMenus) with a close item as well.
 
 These roles are reactive: activating a tab, floating a group or calling
 `setTitle` updates the relevant attributes.
@@ -98,7 +100,9 @@ readers.
 
 A tab moves past a tab group as a whole. A tab in a tab group stays in it, and a
 pinned tab stays among the pinned tabs. Tabs don't move while `disableDnd` is set
-or the group is [locked](/docs/core/groups/locked).
+or the group is [locked](/docs/core/groups/locked). This is not a drag, so
+`onWillDragPanel` and `onWillDrop` are not called. If your app uses those to keep a tab
+in place, turn the key off for it too.
 
 While you resize a group, a dashed outline is drawn around it:
 
@@ -106,6 +110,7 @@ While you resize a group, a dashed outline is drawn around it:
   `Shift`. The space comes from the groups next to it.
 - `Enter` keeps the new size.
 - `Escape` puts every size back. So does any other key, or moving focus away.
+- If your app changes the layout meanwhile, resizing ends and the size is kept.
 
 A group can't be resized while the layout is
 [locked](/docs/core/locked), while a group is maximized, or while it is a collapsed
@@ -143,7 +148,7 @@ keyboard.
 The content area is focused when focus moves to a panel rather than to a control
 in it, for example with `F6`. It is also focused by a click on content that
 takes no focus itself, and the browser then shows the ring at the next key
-press. If your panel handles keys itself, such as a canvas, make an element of
+press (not with the `'always'` renderer). If your panel handles keys itself, such as a canvas, make an element of
 your own focusable and draw your own focus style on it.
 
 ## Focus management
