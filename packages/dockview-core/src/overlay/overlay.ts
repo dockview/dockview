@@ -321,8 +321,9 @@ export class Overlay extends CompositeDisposable {
         }
 
         if (hasLayout(element)) {
-            result.width = element.width;
-            result.height = element.height;
+            const border = this.borderOutsideSize();
+            result.width = element.width - border.width;
+            result.height = element.height - border.height;
         } else {
             // Unmeasurable while hidden: report the styled size rather than
             // persisting a 0x0 window.
@@ -793,8 +794,13 @@ export class Overlay extends CompositeDisposable {
                                 bounds.right = right;
                             }
 
-                            bounds.height = height;
-                            bounds.width = width;
+                            const border = this.borderOutsideSize();
+                            if (height !== undefined) {
+                                bounds.height = height - border.height;
+                            }
+                            if (width !== undefined) {
+                                bounds.width = width - border.width;
+                            }
 
                             this.setBounds(bounds);
                         }
@@ -825,6 +831,22 @@ export class Overlay extends CompositeDisposable {
                 );
             })
         );
+    }
+
+    /**
+     * How much larger the element measures than the size `setBounds` gave it:
+     * its border, unless `box-sizing` already counts that in the size.
+     */
+    private borderOutsideSize(): { width: number; height: number } {
+        const style = getComputedStyle(this._element);
+        if (style.boxSizing === 'border-box') {
+            return { width: 0, height: 0 };
+        }
+        const px = (value: string) => Number.parseFloat(value) || 0;
+        return {
+            width: px(style.borderLeftWidth) + px(style.borderRightWidth),
+            height: px(style.borderTopWidth) + px(style.borderBottomWidth),
+        };
     }
 
     private getMinimumWidth(width: number) {

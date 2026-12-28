@@ -1,3 +1,5 @@
+import { fireEvent } from '@testing-library/dom';
+import { fromPartial } from '@total-typescript/shoehorn';
 import { Overlay } from '../../overlay/overlay';
 import { mockGetBoundingClientRect } from '../__test_utils__/utils';
 
@@ -1730,6 +1732,95 @@ describe('overlay', () => {
             expect(bounds.height).toBeGreaterThan(0);
 
             overlay.dispose();
+        });
+    });
+
+    describe('with a border', () => {
+        const rect = (width: number, height: number) =>
+            fromPartial<DOMRect>({
+                left: 0,
+                top: 0,
+                right: width,
+                bottom: height,
+                width,
+                height,
+            });
+
+        const create = (boxSizing: string) => {
+            const container = document.createElement('div');
+            const content = document.createElement('div');
+            document.body.append(container);
+            const cut = new Overlay({
+                height: 200,
+                width: 300,
+                left: 0,
+                top: 0,
+                container,
+                content,
+            });
+            cut.element.style.border = '1px solid red';
+            cut.element.style.boxSizing = boxSizing;
+
+            const border = boxSizing === 'border-box' ? 0 : 2;
+            jest.spyOn(container, 'getBoundingClientRect').mockReturnValue(
+                rect(1000, 800)
+            );
+            // what a browser reports: the border sits outside a content box
+            jest.spyOn(cut.element, 'getBoundingClientRect').mockImplementation(
+                () =>
+                    rect(
+                        Number.parseFloat(cut.element.style.width) + border,
+                        Number.parseFloat(cut.element.style.height) + border
+                    )
+            );
+            return cut;
+        };
+
+        afterEach(() => {
+            document.body.replaceChildren();
+        });
+
+        test.each([
+            'content-box',
+            'border-box',
+        ])('toJSON gives back the size that was set (%s)', (boxSizing) => {
+            const cut = create(boxSizing);
+
+            for (let i = 0; i < 3; i++) {
+                const saved = cut.toJSON();
+                expect(saved).toMatchObject({ width: 300, height: 200 });
+                cut.setBounds(saved);
+            }
+
+            cut.dispose();
+        });
+
+        test.each([
+            'content-box',
+            'border-box',
+        ])('a resize drag that does not move keeps the size (%s)', (boxSizing) => {
+            const cut = create(boxSizing);
+            const { width, height } = cut.element.getBoundingClientRect();
+            const handle = cut.element.querySelector(
+                '.dv-resize-handle-bottomright'
+            )!;
+
+            fireEvent.pointerDown(handle);
+            for (let i = 0; i < 2; i++) {
+                fireEvent(
+                    window,
+                    new MouseEvent('pointermove', {
+                        clientX: width,
+                        clientY: height,
+                    })
+                );
+            }
+            fireEvent.pointerUp(window);
+
+            expect(cut.element.style.width).toBe('300px');
+            expect(cut.element.style.height).toBe('200px');
+
+            cut.dispose();
         });
     });
 });
