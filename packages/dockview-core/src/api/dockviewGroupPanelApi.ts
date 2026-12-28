@@ -365,11 +365,6 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             throw new Error(NOT_INITIALIZED_MESSAGE);
         }
 
-        if (this.location.type !== 'grid') {
-            // only grid groups can be maximized
-            return;
-        }
-
         this.accessor.maximizeGroup(this._group);
     }
 
