@@ -3233,6 +3233,20 @@ export class DockviewComponent
         this.mutation('float', () => this._doAddFloatingGroup(item, options));
     }
 
+    /** The empty group a popped out `group` left behind to return to. */
+    private findPopoutPlaceholder(
+        group: DockviewGroupPanel
+    ): DockviewGroupPanel | undefined {
+        const id = this._popoutWindowService?.findReferenceGroupId(group);
+        const referenceGroup = id ? this.getPanel(id) : undefined;
+        // an edge group stays in its edge, and one that still has panels is
+        // not a placeholder
+        return referenceGroup?.model.isEmpty &&
+            referenceGroup.api.location.type !== 'edge'
+            ? referenceGroup
+            : undefined;
+    }
+
     private _doAddFloatingGroup(
         item: DockviewPanel | DockviewGroupPanel,
         options?: FloatingGroupOptionsInternal
@@ -3290,18 +3304,7 @@ export class DockviewComponent
         } else {
             group = item;
 
-            const popoutReferenceGroupId =
-                this._popoutWindowService?.findReferenceGroupId(group);
-            const referenceGroup = popoutReferenceGroupId
-                ? this.getPanel(popoutReferenceGroupId)
-                : undefined;
-            // an edge group stays in its edge, and one that still has panels
-            // is not a placeholder
-            const popoutReferenceGroup =
-                referenceGroup?.model.isEmpty &&
-                referenceGroup.api.location.type !== 'edge'
-                    ? referenceGroup
-                    : undefined;
+            const popoutReferenceGroup = this.findPopoutPlaceholder(group);
 
             const skip =
                 typeof options?.skipRemoveGroup === 'boolean' &&
