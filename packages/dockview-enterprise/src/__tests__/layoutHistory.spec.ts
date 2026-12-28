@@ -135,6 +135,58 @@ describe('LayoutHistory undo/redo', () => {
             expect(d.canUndo).toBe(false);
         });
 
+        test.each([
+            ['Escape', 0],
+            ['Enter', 1],
+        ])('a title that changes right after %s is not part of a step', async (key, steps) => {
+            d.updateOptions({
+                layoutHistory: { enabled: true, coalesceMs: 20 },
+            });
+            const undoCounts: number[] = [];
+            d.onDidChangeHistory((e) => undoCounts.push(e.undoCount));
+            await start();
+            await press(key);
+            d.getGroupPanel('p1')!.api.setTitle('new');
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(undoCounts).toEqual(steps ? [1] : []);
+        });
+
+        test('undo from code takes back the resize under way, not the one before', async () => {
+            const { width } = group();
+            await start();
+            await press('Enter');
+            await start();
+            expect(group().width).toBe(width + 20);
+
+            d.undo();
+            expect(group().width).toBe(width + 10);
+            d.redo();
+            expect(group().width).toBe(width + 20);
+            d.undo();
+            d.undo();
+            expect(group().width).toBe(width);
+            expect(d.canUndo).toBe(false);
+        });
+
+        test('undo and redo with nothing to do leave the resize under way', async () => {
+            const { width } = group();
+            await press('R', { altKey: true, shiftKey: true });
+            d.undo();
+            d.redo();
+            await press('ArrowRight');
+            await press('Enter');
+            expect(group().width).toBe(width + 10);
+            d.undo();
+            expect(group().width).toBe(width);
+        });
+
+        test('is no step once history is turned off', async () => {
+            await start();
+            d.updateOptions({ layoutHistory: { enabled: false } });
+            await press('Enter');
+            expect(d.canUndo).toBe(false);
+        });
+
         test('is no step while resizes are not recorded', async () => {
             d.updateOptions({
                 layoutHistory: { enabled: true, recordResize: false },
