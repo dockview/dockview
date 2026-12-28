@@ -487,7 +487,7 @@ export class Tab extends CompositeDisposable {
             this._element.previousElementSibling,
             this._element.nextElementSibling,
         ]) {
-            if (!(sibling instanceof HTMLElement)) {
+            if (!sibling) {
                 continue;
             }
             const other = sibling.getBoundingClientRect();

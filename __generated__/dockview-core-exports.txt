@@ -362,6 +362,7 @@ getRelativeLocation
 indexInParent
 isAnyEdgeGroupEnabled
 isEdgeGroupEnabled
+isElement
 isGridBranchNode
 isGroupOptionsWithGroup
 isGroupOptionsWithPanel
