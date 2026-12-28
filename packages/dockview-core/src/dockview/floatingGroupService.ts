@@ -28,6 +28,8 @@ import { LayoutChangeReason } from '../types';
  */
 export interface IFloatingGroupHost {
     fireLayoutChange(reason: LayoutChangeReason): void;
+    /** Reports a change of size or position that is the app's own. */
+    fireAppResize(): void;
 }
 
 export interface IFloatingGroupService extends IDisposable {
@@ -89,12 +91,26 @@ export class FloatingGroupService implements IFloatingGroupService {
                     if (width === lastWidth && height === lastHeight) {
                         return;
                     }
+                    // a hidden window has no size: its groups keep theirs
+                    if (width === 0 || height === 0) {
+                        return;
+                    }
                     lastWidth = width;
                     lastHeight = height;
                     gridview.layout(width, height);
                 });
             })()
         );
+
+        // The observer comes too late for a layout saved in the meantime, so
+        // the changes made here are laid out at once.
+        const layoutWindow = (): void => {
+            const { clientWidth, clientHeight } = gridview.element;
+            gridview.layout(
+                clientWidth || gridview.width,
+                clientHeight || gridview.height
+            );
+        };
 
         // Floating windows are non-modal dialogs (role set in Overlay). Give
         // the dialog an accessible name from the representative group's active
@@ -146,9 +162,8 @@ export class FloatingGroupService implements IFloatingGroupService {
             floatingGroupPanel.onDidChangeAnchorGroup((anchor) =>
                 bindAnchor(anchor)
             ),
-            overlay.onDidChange(() => {
-                gridview.layout(gridview.width, gridview.height);
-            }),
+            overlay.onDidChange(layoutWindow),
+            floatingGroupPanel.onDidPosition(() => this._host.fireAppResize()),
             overlay.onDidChangeEnd(() => {
                 // the floating group was moved or resized
                 this._host.fireLayoutChange('geometry');
@@ -163,6 +178,7 @@ export class FloatingGroupService implements IFloatingGroupService {
         );
 
         this._floatingGroups.push(floatingGroupPanel);
+        layoutWindow();
         return floatingGroupPanel;
     }
 
