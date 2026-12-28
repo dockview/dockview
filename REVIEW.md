@@ -131,12 +131,18 @@ descriptions" in `AGENTS.md`.
 - Formatting and lint: Biome runs in CI.
 - Files under `__generated__/`: the `gen` check verifies them.
 - `packages/docs/src/generated/api.output.json`, which is generated.
-- SonarCloud smells, unless they hide a bug: the `sonar` check reports them.
+- Individual SonarCloud smells, unless they hide a bug: the `sonar` check
+  reports them. That any are open is reported once, see below.
 
 ## When review is done
 
 Code added during review, whether a fix or a behaviour the maintainer asked
 for, gets the same checks as the rest of the change: its own interactions,
 not only the finding it answers. A reviewer who hasn't seen earlier rounds
-reads the whole change, not only the commits since the last round. Review is done when that round finds nothing
-Important.
+reads the whole change, not only the commits since the last round.
+
+Review is done when that round finds nothing Important and SonarCloud lists no
+open issues for the PR. A green `sonar` check or a passed Quality Gate doesn't
+show that: both pass with issues open, so read the list itself, using the query
+in `AGENTS.md`. An open issue of any severity is Important until it is fixed,
+or accepted in SonarCloud with a reason.
