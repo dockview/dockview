@@ -103,24 +103,32 @@
     overflow: var(--dv-content-overflow, visible);
 }
 
-// Only then: a positioned content area is painted over a popup of the header's
-// that hangs over it and has no z-index.
-.dv-content-container:focus-visible {
-    position: relative;
-}
-
 // Drawn over the content, which would otherwise cover it. A panel rendered in
 // an overlay sits above its content container, so the overlay draws the ring.
-.dv-content-container:focus-visible::after,
+.dv-content-container:focus-visible::before,
 .dv-render-overlay--focus-visible::after {
     content: '';
-    position: absolute;
-    inset: 0;
     z-index: 1;
     border-radius: inherit;
     pointer-events: none;
     outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
     outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
+}
+
+.dv-render-overlay--focus-visible::after {
+    position: absolute;
+    inset: 0;
+}
+
+// A float whose margins leave it no space of its own. An absolute ring needs
+// `position: relative` on the content area, which would move any absolutely
+// positioned content that is placed from further out.
+.dv-content-container:focus-visible::before {
+    position: relative;
+    float: left;
+    width: 100%;
+    height: 100%;
+    margin: 0 -100% -100vmax 0;
 }
 
 // The group being resized with the keyboard, dashed to tell it from focus.

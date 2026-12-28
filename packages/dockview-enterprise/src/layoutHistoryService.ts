@@ -462,7 +462,9 @@ export class LayoutHistoryService
             }
         }
         const live = this._host.toJSON().edgeGroups;
-        this._host.fromJSON(layout, { reuseExistingPanels: true });
+        this._host.keepFocus(() =>
+            this._host.fromJSON(layout, { reuseExistingPanels: true })
+        );
         const restoredEdges = this._restoredEdges.get(snapshot);
         for (const edge of EDGES) {
             if (!live?.[edge]) {

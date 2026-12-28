@@ -4,7 +4,11 @@ import {
     isFocusLost,
     isHidden,
 } from '../dom';
-import { CompositeDisposable, IDisposable } from '../lifecycle';
+import {
+    CompositeDisposable,
+    IDisposable,
+    MutableDisposable,
+} from '../lifecycle';
 import { DockviewLayoutMutationKind } from './dockviewComponent';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IFocusRestoreHost } from './moduleContracts';
@@ -23,6 +27,9 @@ const KINDS: ReadonlySet<DockviewLayoutMutationKind> = new Set([
     'move',
     'float',
 ]);
+
+/** How long the element that had focus may take to be shown again. */
+const RETRY_FRAMES = 3;
 
 type FocusRoot = Document | ShadowRoot;
 
@@ -57,11 +64,13 @@ export class FocusRestoreService
     /** Where focus was in the dock before the change under way. */
     private _before: FocusBefore | undefined;
     private _depth = 0;
+    private readonly _pendingRetry = new MutableDisposable();
 
     constructor(private readonly host: IFocusRestoreHost) {
         super();
 
         this.addDisposables(
+            this._pendingRetry,
             host.onWillMutateLayout(({ kind }) => {
                 this._begin(KINDS.has(kind));
             }),
@@ -138,6 +147,44 @@ export class FocusRestoreService
                 return;
             }
         }
+        this._focusTarget(root, wasOnTab, isStranded);
+        this._retry(inner);
+    }
+
+    /** Content of the `always` renderer that is back in the page is hidden for
+     *  a frame or two, until it has its position. It then takes focus back,
+     *  unless focus has moved on from where it went meanwhile. */
+    private _retry(inner: Element, frames = RETRY_FRAMES): void {
+        const win = inner.ownerDocument.defaultView;
+        const root = inner.getRootNode() as FocusRoot;
+        const fallback = root.activeElement;
+        if (!win || !inner.isConnected || !fallback) {
+            return;
+        }
+        const attempt = () => {
+            if (root.activeElement !== fallback) {
+                return;
+            }
+            if (!isHidden(inner)) {
+                (inner as HTMLElement).focus({ preventScroll: true });
+            } else if (--frames > 0) {
+                schedule();
+            }
+        };
+        const schedule = () => {
+            const handle = win.requestAnimationFrame(attempt);
+            this._pendingRetry.value = {
+                dispose: () => win.cancelAnimationFrame(handle),
+            };
+        };
+        schedule();
+    }
+
+    private _focusTarget(
+        root: FocusRoot,
+        wasOnTab: boolean,
+        isStranded: (place: FocusRoot) => boolean
+    ): void {
         for (const group of this._targets(root)) {
             const place = group.element.getRootNode() as FocusRoot;
             // The active group can be in another window, with focus of its own.
