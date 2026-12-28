@@ -1,4 +1,4 @@
-import { focusElement, getActiveElement, isFocusLost } from '../dom';
+import { getActiveElement, getDeepActiveElement, isFocusLost } from '../dom';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import { DockviewLayoutMutationKind } from './dockviewComponent';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
@@ -23,6 +23,8 @@ type FocusRoot = Document | ShadowRoot;
 
 interface FocusBefore {
     readonly element: Element;
+    /** What had focus in `element`'s own open shadow root, or `element`. */
+    readonly inner: Element;
     readonly root: FocusRoot;
     readonly wasOnTab: boolean;
 }
@@ -46,8 +48,9 @@ export interface IFocusRestoreService extends IDisposable {
  * Keeps keyboard focus in the dock when a layout change takes away the element
  * that has it, which would otherwise leave focus on the page's `<body>`. Focus
  * goes back to that element if it is still shown, as after a move. If not, it
- * goes to the active group, or to another if that one is hidden: to its active
- * tab if a tab had focus or the content is collapsed, or else to its content.
+ * goes to the active group, or to another if that one is hidden or has nothing
+ * to focus: to its active tab if a tab had focus or the content is collapsed,
+ * or else to its content.
  *
  * Focus outside the dock, or moved by the app during the change, is left alone.
  */
@@ -107,6 +110,7 @@ export class FocusRestoreService
         }
         return {
             element,
+            inner: getDeepActiveElement(element),
             root: element.getRootNode() as FocusRoot,
             wasOnTab: element.closest('.dv-tab') !== null,
         };
@@ -126,42 +130,59 @@ export class FocusRestoreService
         return getActiveElement(this.host.rootElement);
     }
 
-    private _restore({ element, root, wasOnTab }: FocusBefore): void {
+    private _restore({ element, inner, root, wasOnTab }: FocusBefore): void {
         const isStranded = (place: FocusRoot) =>
             isFocusLost(place) ||
             (place.activeElement === element && isHidden(element));
         if (!isStranded(root)) {
             return;
         }
-        if (element.isConnected && !isHidden(element)) {
-            focusElement(element as HTMLElement);
+        if (inner.isConnected && !isHidden(inner)) {
+            (inner as HTMLElement).focus({ preventScroll: true });
+            if (!isStranded(root)) {
+                return;
+            }
+        }
+        for (const group of this._targets(root)) {
+            const place = group.element.getRootNode() as FocusRoot;
+            // The active group can be in another window, with focus of its own.
+            if (!isStranded(place)) {
+                return;
+            }
+            if (!wasOnTab) {
+                group.model.focusContent({ preventScroll: true });
+            }
+            // The content of a collapsed edge group can't take focus.
+            if (wasOnTab || isStranded(place)) {
+                group.model.focusActiveTab();
+            }
+            if (isStranded(place)) {
+                continue;
+            }
+            if (group !== this.host.activeGroup) {
+                this.host.doSetGroupActive(group);
+            }
             return;
-        }
-        const group = this._target(root);
-        // The active group can be in another window, with focus of its own.
-        if (!group || !isStranded(group.element.getRootNode() as FocusRoot)) {
-            return;
-        }
-        if (group !== this.host.activeGroup) {
-            this.host.doSetGroupActive(group);
-        }
-        if (!wasOnTab) {
-            group.model.focusContent();
-        }
-        // The content of a collapsed edge group can't take focus.
-        if (wasOnTab || isStranded(root)) {
-            group.model.focusActiveTab();
         }
     }
 
-    private _target(root: FocusRoot): DockviewGroupPanel | undefined {
+    /** Where focus can go, best first: the active group, then the others of the
+     *  window it was in, those with their content on screen first. */
+    private _targets(root: FocusRoot): DockviewGroupPanel[] {
         const { activeGroup, groups } = this.host;
-        if (activeGroup && !isHidden(activeGroup.element)) {
-            return activeGroup;
-        }
-        const isShown = (group: DockviewGroupPanel) =>
-            group.api.isVisible && group.element.getRootNode() === root;
-        return groups.find(isShown) ?? activeGroup;
+        const others = groups.filter(
+            (group) =>
+                group !== activeGroup &&
+                this.host.isGroupShown(group) &&
+                group.element.getRootNode() === root
+        );
+        return [
+            ...(activeGroup && !isHidden(activeGroup.element)
+                ? [activeGroup]
+                : []),
+            ...others.filter((group) => group.api.isVisible),
+            ...others.filter((group) => !group.api.isVisible),
+        ];
     }
 }
 

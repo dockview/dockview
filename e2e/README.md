@@ -50,7 +50,8 @@ against WCAG 2.2 A and AA over `fixtures/a11y.html`, in the light and dark
 themes, with and without `dockview-enterprise`. It also measures the contrast of
 tab text itself, because axe can't decide it next to a pseudo-element.
 
-What fails today is listed in `KNOWN_VIOLATIONS` and `KNOWN_LOW_CONTRAST`. Both
-are checked in each direction: a new violation fails the test, and so does an
-entry that has been fixed. When you fix one, remove its entry. Don't add an
-entry to get a change through.
+What fails today is listed in `KNOWN_VIOLATIONS` and `KNOWN_LOW_CONTRAST`, as an
+axe rule and the class of the element. Both are checked in each direction: a
+violation that isn't listed fails the test, and so does an entry that has been
+fixed. Another element with a listed rule and class is not noticed. When you fix
+one, remove its entry. Don't add an entry to get a change through.

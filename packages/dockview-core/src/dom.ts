@@ -998,6 +998,16 @@ export function getActiveElement(node: Node): Element | null {
     return root.activeElement ?? null;
 }
 
+/** What has focus inside `element`, through open shadow roots: `element` itself
+ *  if it has none with focus in it. */
+export function getDeepActiveElement(element: Element): Element {
+    let active = element;
+    while (active.shadowRoot?.activeElement) {
+        active = active.shadowRoot.activeElement;
+    }
+    return active;
+}
+
 /**
  * Whether nothing holds focus in `root` or, for a shadow root, in the document
  * around it. A document whose focused element was removed or hidden reports its

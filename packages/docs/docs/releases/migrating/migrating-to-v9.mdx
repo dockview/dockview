@@ -107,6 +107,18 @@ users close the focused tab with Delete, or with Close in a
 [context menu](/docs/core/panels/contextMenus) if you provide one. If you turn
 off the close keys with `tabCloseGestures`, give them another way to close a tab.
 
+In React, the old button could also be pressed from the keyboard. Check these cases:
+
+- **You set `closeActionOverride`**, for example to ask about unsaved changes. Delete
+  closes the tab without calling it. Set `tabCloseGestures={{ keys: false }}` and add
+  a context menu item that calls the same function.
+- **The layout or group is locked.** Delete does nothing there, but the close button
+  still works for a pointer. Provide a context menu with `'close'`, or hide the button.
+- **Your users have a screen reader on a phone or tablet**, with no Delete key. Provide a
+  context menu.
+
+Two smaller changes:
+
 - In React, `.dv-default-tab-action` is a `<div>` instead of a `<button>`. Tests
   that find it with `getByRole('button', { name: 'Close tab' })` need the
   class name instead, or can press Delete on the tab.
@@ -130,15 +142,17 @@ works, but a global `button` style in your app now applies to it too.
 When the element with keyboard focus goes away because its panel closes or is
 switched away from, its group is hidden, or another group is maximized, focus now
 moves to the active group without the `keyboardNavigation` option. Hiding the group
-with focus makes another group active, so `onDidActiveGroupChange` fires. A hidden
-group that didn't have focus stays active, as before.
+with focus makes another group active, so `onDidActiveGroupChange` and
+`onDidActivePanelChange` fire. A hidden group that didn't have focus stays active, as before.
 
 To send focus elsewhere, move it during the change, for example in
 `onDidRemovePanel`, and Dockview leaves it there. With `keyboardNavigation`, focus
 that was on a tab now goes to the active tab, where before it went to the content.
 
 Focus also stays where it was when a panel or group is added, moved or floated.
-If a new panel covers the one with focus, focus moves to the active group.
+If a new panel covers the one with focus, focus moves to the active group. The
+exception is a panel or group that moves to a popout window: the browser decides
+which window has focus, and focus is not put back on the element that had it.
 
 ## A focus ring around panel content
 
@@ -153,9 +167,21 @@ own content instead:
 }
 ```
 
-The content area (`.dv-content-container`) is now `position: relative` at all
-times, where before it was only while dragging. Panel content that is
-`position: absolute` is placed in it, not in the group.
+The content area (`.dv-content-container`) is `position: relative` while the ring
+shows, as it already was while dragging. Give panel content that is
+`position: absolute` a positioned parent of its own.
+
+## Context menus take focus
+
+A context menu now takes focus when it opens, by right-click as well as from the
+keyboard, and gives it back when it closes. If your app relies on the old behaviour:
+
+- `keydown` listeners in the bubble phase no longer see keys pressed in an open menu.
+  Use a capture listener for a shortcut that must work there.
+- `Tab` closes the menu, also from an item of your own with several fields in it. Use
+  a dialog for a form.
+
+See [Context menu keyboard](/docs/core/panels/contextMenus#keyboard).
 
 ## Double-clicking a sash
 
