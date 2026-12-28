@@ -290,7 +290,7 @@ describe('dom', () => {
         const frame = document.createElement('iframe');
         document.body.appendChild(frame);
         const doc = frame.contentDocument!;
-        expect(doc instanceof Document).toBe(false);
+        expect(doc).not.toBeInstanceOf(Document);
         const iframe = doc.createElement('iframe');
         doc.body.appendChild(iframe);
 
