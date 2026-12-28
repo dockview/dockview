@@ -113,6 +113,77 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
         expect(dockview.toJSON()).toEqual(layout);
     });
 
+    /** Each way the active tab, beside the collapsed tab group, can go. */
+    const WAYS_TO_GO: [string, (id: string) => void][] = [
+        ['closing', (id) => dockview.getGroupPanel(id)!.api.close()],
+        [
+            'moving',
+            (id) =>
+                dockview
+                    .getGroupPanel(id)!
+                    .api.moveTo({ group: api.addGroup() }),
+        ],
+        [
+            'floating',
+            (id) => dockview.addFloatingGroup(dockview.getGroupPanel(id)!),
+        ],
+    ];
+
+    const goneCells = Object.keys(LOCATIONS).flatMap((location) =>
+        WAYS_TO_GO.map((way): [string, ...(typeof WAYS_TO_GO)[number]] => [
+            location,
+            ...way,
+        ])
+    );
+
+    test.each(
+        goneCells
+    )('%s: %s the last visible tab shows nothing', (location, _, act) => {
+        const tabGroup = setup(location);
+        add('c', { position: { referencePanel: 'a' } });
+        // the hidden tabs were active before it
+        expect(group.activePanel?.id).toBe('c');
+
+        act('c');
+
+        expect(group.activePanel).toBeUndefined();
+        expect(isShown('a') || isShown('b')).toBe(false);
+        expect(tabGroup.collapsed).toBe(true);
+        expect(dockview.getGroupPanel('b')!.api.isActive).toBe(false);
+    });
+
+    test.each(
+        goneCells
+    )('%s: %s the active tab shows a visible one', (location, _, act) => {
+        setup(location);
+        add('c', { position: { referencePanel: 'a' } });
+        add('d', { position: { referencePanel: 'a' } });
+        const members = group.model.getTabGroups()[0];
+        members.expand();
+        dockview.getGroupPanel('c')!.api.setActive();
+        dockview.getGroupPanel('b')!.api.setActive();
+        dockview.getGroupPanel('d')!.api.setActive();
+        members.collapse();
+
+        act('d');
+
+        expect(group.activePanel?.id).toBe('c');
+        expect(isShown('c')).toBe(true);
+    });
+
+    test.each(
+        Object.keys(LOCATIONS)
+    )('%s: activating a tab in it expands it', (location) => {
+        const tabGroup = setup(location);
+        add('c', { position: { referencePanel: 'a' } });
+
+        dockview.getGroupPanel('b')!.api.setActive();
+
+        expect(group.activePanel?.id).toBe('b');
+        expect(isShown('b')).toBe(true);
+        expect(tabGroup.collapsed).toBe(false);
+    });
+
     test('a layout with no active view shows a tab outside it', () => {
         setup('grid');
         add('c', { position: { referencePanel: 'a' } });

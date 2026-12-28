@@ -1217,6 +1217,10 @@ export class DockviewGroupPanelModel
         return this._strip.tabGroupOf(panelId);
     }
 
+    private _isInCollapsedTabGroup(panelId: string): boolean {
+        return !!this._findTabGroupForPanel(panelId)?.collapsed;
+    }
+
     private _removeTabGroupInternal(tabGroup: TabGroup): void {
         const index = this._tabGroups.indexOf(tabGroup);
         if (index !== -1) {
@@ -1279,7 +1283,7 @@ export class DockviewGroupPanelModel
             return;
         }
         const panel = this._panels.find(
-            ({ id }) => !this._findTabGroupForPanel(id)?.collapsed
+            ({ id }) => !this._isInCollapsedTabGroup(id)
         );
         if (panel) {
             this.doSetActivePanel(panel);
@@ -1637,6 +1641,8 @@ export class DockviewGroupPanelModel
 
         if (!skipSetActive) {
             this.doSetActivePanel(panel);
+            // the active tab is never a hidden one
+            this._findTabGroupForPanel(panel.id)?.expand();
         }
 
         if (!options.skipSetGroupActive) {
@@ -1937,11 +1943,17 @@ export class DockviewGroupPanelModel
         this.invalidateHeaderSize();
 
         if (isActivePanel && this.panels.length > 0) {
-            const nextPanel = this.mostRecentlyUsed[0];
-            this.openPanel(nextPanel, {
-                skipSetActive: options?.skipSetActive,
-                skipSetGroupActive: options?.skipSetActiveGroup,
-            });
+            const nextPanel = this.mostRecentlyUsed.find(
+                ({ id }) => !this._isInCollapsedTabGroup(id)
+            );
+            if (nextPanel) {
+                this.openPanel(nextPanel, {
+                    skipSetActive: options?.skipSetActive,
+                    skipSetGroupActive: options?.skipSetActiveGroup,
+                });
+            } else if (!options?.skipSetActive) {
+                this.doSetActivePanel(undefined);
+            }
         }
 
         if (!options?.skipSetActive) {
