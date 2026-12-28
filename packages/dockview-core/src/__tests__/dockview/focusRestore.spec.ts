@@ -122,6 +122,79 @@ describe('focus restore', () => {
         expect(focused()).toBe(buttonIn('p2'));
     });
 
+    test.each([
+        'group',
+        'edge group',
+    ])('hiding the %s with focus moves focus to one that is shown', (kind) => {
+        make();
+        add('p1');
+        dockview.addEdgeGroup('left', { id: 'edge' });
+        const hidden = dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position:
+                kind === 'group'
+                    ? { direction: 'right' }
+                    : { referenceGroup: 'edge', direction: 'within' },
+        });
+        buttonIn('p2').focus();
+        const isShown = () => dockview.isGroupShown(hidden.group);
+        buttonIn('p2').checkVisibility = isShown;
+        hidden.group.element.checkVisibility = isShown;
+        const origins: string[] = [];
+        dockview.onDidActivePanelChange(({ origin }) => origins.push(origin));
+        // a new listener is told the current one
+        origins.length = 0;
+
+        if (kind === 'group') {
+            hidden.group.api.setVisible(false);
+        } else {
+            dockview.api.setEdgeGroupVisible('left', false);
+        }
+
+        expect(dockview.activePanel?.id).toBe('p1');
+        expect(focused()).toBe(content());
+        // the app hid it, not the user
+        expect(origins).toEqual(['api']);
+    });
+
+    test('collapsing the edge group with focus moves focus to its tab', () => {
+        make();
+        add('p1');
+        dockview.addEdgeGroup('left', { id: 'edge' });
+        const { group } = dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { referenceGroup: 'edge', direction: 'within' },
+        });
+        buttonIn('p2').focus();
+        const area = group.element.querySelector<HTMLElement>(
+            '.dv-content-container'
+        )!;
+        buttonIn('p2').checkVisibility = () => !group.api.isCollapsed();
+        // a browser doesn't focus an element that isn't shown
+        area.focus = () => undefined;
+
+        group.api.collapse();
+        expect(focused()).toBe(activeTab());
+        expect(dockview.activePanel?.id).toBe('p2');
+    });
+
+    test("focus in a panel's own shadow root goes back to that element", () => {
+        make();
+        const { element } = add('p1').view.content;
+        const widget = document.createElement('div');
+        const field = document.createElement('input');
+        widget.attachShadow({ mode: 'open' }).appendChild(field);
+        element.appendChild(widget);
+        field.focus();
+        expect(focused()).toBe(widget);
+
+        dockview.addFloatingGroup(dockview.getGroupPanel('p1')!);
+        expect(widget.shadowRoot!.activeElement).toBe(field);
+        expect(widget.hasAttribute('tabindex')).toBe(false);
+    });
+
     test('moving or floating a panel keeps focus on the element in it', () => {
         make();
         add('p1');

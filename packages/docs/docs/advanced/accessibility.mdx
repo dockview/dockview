@@ -43,6 +43,8 @@ technology can describe the layout:
   technology, which does not see buttons inside a `role="tab"`. `Delete` closes
   the focused tab. See
   [closing tabs with keys](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+  `Delete` does nothing in a locked layout or group and needs a keyboard, so provide a
+  [context menu](/docs/core/panels/contextMenus) with a close item as well.
 
 These roles are reactive: activating a tab, floating a group or calling
 `setTitle` updates the relevant attributes.
@@ -105,7 +107,7 @@ keyboard.
 The content area is focused when focus moves to a panel rather than to a control
 in it, for example with `F6`. It is also focused by a click on content that
 takes no focus itself, and the browser then shows the ring at the next key
-press. If your panel handles keys itself, such as a canvas, make an element of
+press (not with the `'always'` renderer). If your panel handles keys itself, such as a canvas, make an element of
 your own focusable and draw your own focus style on it.
 
 ## Focus management

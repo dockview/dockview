@@ -3077,6 +3077,24 @@ describe('context menu keyboard', () => {
         expect(focused()).toBe(tab('p2'));
     });
 
+    test.each([
+        'float',
+        'popout',
+    ] as const)("'%s' is a change by the user, which undo needs", async (item) => {
+        const open = jest.spyOn(window, 'open').mockReturnValue(null);
+        jest.spyOn(console, 'error').mockImplementation();
+        await openTabMenu([item]);
+        const changes: string[] = [];
+        dockview.onWillMutateLayout(({ kind, origin }) =>
+            changes.push(`${kind} ${origin}`)
+        );
+        press('Enter');
+        await nextFrame();
+        expect(changes[0]).toBe(`${item} user`);
+        open.mockRestore();
+        jest.mocked(console.error).mockRestore();
+    });
+
     test('focus an action moved elsewhere stays there', async () => {
         const field = document.createElement('input');
         await openTabMenu([{ label: 'Edit', action: () => field.focus() }]);
@@ -3086,6 +3104,60 @@ describe('context menu keyboard', () => {
 
         expect(menu()).toBeNull();
         expect(focused()).toBe(field);
+    });
+
+    test.each([
+        ['is dismissed', 'Escape', 'p3'],
+        ['floats the tab', 'Enter', 'p3'],
+    ])('a menu of another group that %s leaves the active panel', async (_, key, active) => {
+        create({ getTabContextMenuItems: () => ['float'] });
+        dockview.addPanel({
+            id: 'p3',
+            component: 'default',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        dockview.addPanel({
+            id: 'p4',
+            component: 'default',
+            position: { referencePanel: 'p3' },
+        });
+        const field = document.createElement('input');
+        dockview.getGroupPanel('p2')!.view.content.element.append(field);
+        field.focus();
+        // a long press activates the tab and leaves focus where it was
+        dockview.getGroupPanel('p3')!.api.setActive();
+        fireEvent.contextMenu(tab('p3'));
+        await nextFrame();
+        expect(dockview.activePanel?.id).toBe('p3');
+
+        press(key);
+        expect(menu()).toBeNull();
+        expect(dockview.activePanel?.id).toBe(active);
+        expect(focused()).toBe(tab('p3'));
+    });
+
+    test('the rename field is focused first wherever it is', async () => {
+        await openChipMenu({
+            getTabGroupChipContextMenuItems: () => [
+                'colorPicker',
+                'rename',
+                'close',
+            ],
+        });
+        expect(focused()).toBe(query('.dv-context-menu-rename-input'));
+    });
+
+    test('a checkbox leaves the arrow keys and Enter to the menu and browser', async () => {
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        await openTabMenu(['close', { element: box }, 'closeAll']);
+        press('ArrowDown');
+        expect(focused()).toBe(box);
+        expect(press(' ')).toBe(true);
+        expect(press('Enter')).toBe(true);
+        expect(menu()).not.toBeNull();
+        press('ArrowDown');
+        expect(focused().textContent).toBe('Close All');
     });
 
     test("an app's own items are reached and chosen like the others", async () => {

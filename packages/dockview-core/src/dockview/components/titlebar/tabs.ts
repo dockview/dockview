@@ -1321,6 +1321,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._activeTabResize.value = Disposable.NONE;
         }
 
+        // The arrow keys can leave the strip's `Tab` stop on an inactive tab.
+        if (value.element.tabIndex === 0 && this._activeTab) {
+            this._activeTab.element.tabIndex = 0;
+        }
+
         disposable.dispose();
         value.dispose();
         value.element.remove();
