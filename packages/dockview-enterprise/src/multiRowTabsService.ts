@@ -121,7 +121,10 @@ function measureRows(
     maxRows: number | undefined,
     isVertical: boolean
 ): RowMeasurement {
-    const tabs = Array.from(list.querySelectorAll<HTMLElement>('.dv-tab'));
+    // a tab that is not displayed (pinned, in the separate row) is on no line
+    const tabs = Array.from(
+        list.querySelectorAll<HTMLElement>('.dv-tab')
+    ).filter((tab) => tab.checkVisibility?.() !== false);
     if (tabs.length === 0) {
         return { rows: 0, surplus: [] };
     }
