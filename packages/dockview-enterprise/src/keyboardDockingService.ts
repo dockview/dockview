@@ -217,13 +217,10 @@ export class KeyboardDockingService
     // --- keyboard docking (move mode) ---
 
     /** The groups a panel can be moved to: a hidden one can't show the
-     *  preview. A collapsed edge group reports that it isn't visible, but its
-     *  tabs are. */
+     *  preview. */
     private _targets(): DockviewGroupPanel[] {
-        return this.host.groups.filter(({ api }) =>
-            api.location.type === 'edge'
-                ? this.host.isEdgeGroupVisible(api.location.position)
-                : api.isVisible
+        return this.host.groups.filter((group) =>
+            this.host.isGroupShown(group)
         );
     }
 

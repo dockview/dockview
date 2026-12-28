@@ -4215,6 +4215,15 @@ export class DockviewComponent
         return this._shellManager!.isEdgeGroupVisible(position);
     }
 
+    /** Whether any of `group` is on screen: a collapsed edge group reports
+     *  that it isn't visible, but its tabs are. */
+    isGroupShown(group: DockviewGroupPanel): boolean {
+        const { location, isVisible } = group.api;
+        return location.type === 'edge'
+            ? this.isEdgeGroupVisible(location.position)
+            : isVisible;
+    }
+
     removeEdgeGroup(position: EdgeGroupPosition): void {
         const service = assertModule(
             this._edgeGroupService,
