@@ -218,6 +218,21 @@ export class BranchNode extends CompositeDisposable implements IView {
         this.splitview.disabled = value;
     }
 
+    get styles(): ISplitviewStyles | undefined {
+        return this._styles;
+    }
+
+    set styles(value: ISplitviewStyles | undefined) {
+        this._styles = value;
+        this.splitview.style(value);
+
+        this.children.forEach((child) => {
+            if (child instanceof BranchNode) {
+                child.styles = value;
+            }
+        });
+    }
+
     get margin(): number {
         return this.splitview.margin;
     }
@@ -263,7 +278,7 @@ export class BranchNode extends CompositeDisposable implements IView {
     constructor(
         readonly orientation: Orientation,
         proportionalLayout: boolean,
-        readonly styles: ISplitviewStyles | undefined,
+        private _styles: ISplitviewStyles | undefined,
         size: number,
         orthogonalSize: number,
         disabled: boolean,
@@ -301,7 +316,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                     orientation: this.orientation,
                     descriptor,
                     proportionalLayout,
-                    styles,
+                    styles: _styles,
                     margin,
                     visibilityDistribution,
                 },
@@ -313,7 +328,7 @@ export class BranchNode extends CompositeDisposable implements IView {
                 {
                     orientation: this.orientation,
                     proportionalLayout,
-                    styles,
+                    styles: _styles,
                     margin,
                     visibilityDistribution,
                 },

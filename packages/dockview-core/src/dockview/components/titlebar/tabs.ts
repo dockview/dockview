@@ -76,13 +76,13 @@ function spanOf(box: DOMRect, vertical: boolean) {
 }
 
 export class Tabs extends CompositeDisposable implements ITabReorderHost {
-    private readonly _element: HTMLElement;
+    private _element: HTMLElement;
     private readonly _tabsList: HTMLElement;
     private readonly _observerDisposable = new MutableDisposable();
     private readonly _pointerActivation = new MutableDisposable();
     private readonly _activeTabResize = new MutableDisposable();
     private _activeTab: Tab | undefined;
-    private readonly _scrollbar: Scrollbar | null = null;
+    private readonly _scrollbar = new MutableDisposable<Scrollbar>();
 
     private _tabs: IValueDisposable<Tab>[] = [];
     private _overflowRefreshPending = false;
@@ -398,8 +398,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             'aria-orientation',
             value === 'vertical' ? 'vertical' : 'horizontal'
         );
-        if (this._scrollbar) {
-            this._scrollbar.orientation = value;
+        if (this._scrollbar.value) {
+            this._scrollbar.value.orientation = value;
         }
         removeClasses(this._tabsList, 'dv-horizontal', 'dv-vertical');
         if (value === 'vertical') {
@@ -440,14 +440,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this.showTabsOverflowControl = options.showTabsOverflowControl;
 
-        if (accessor.options.scrollbars === 'native') {
-            this._element = this._tabsList;
-        } else {
-            this._scrollbar = new Scrollbar(this._tabsList);
-            this._scrollbar.orientation = this.direction;
-            this._element = this._scrollbar.element;
-            this.addDisposables(this._scrollbar);
-        }
+        this._element = this._tabsList;
+        this.updateScrollbars();
 
         this._tabGroupManager = new TabGroupManager(
             {
@@ -515,6 +509,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         this.addDisposables(
             ...forwarders,
+            this._scrollbar,
             this._onOverflowTabsChange,
             this._observerDisposable,
             this._pointerActivation,
@@ -537,7 +532,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             PointerDragController.getInstance().onDragMove((e) => {
                 this._reorder.handlePointerDragMove(e.clientX, e.clientY);
             }),
-            addDisposableListener(this.element, 'pointerdown', (event) => {
+            addDisposableListener(this._tabsList, 'pointerdown', (event) => {
                 if (event.defaultPrevented) {
                     return;
                 }
@@ -1490,6 +1485,41 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      * in the parent group model. Call after any tab group mutation.
      */
     updateTabGroups(): void {
+        this._tabGroupManager.update();
+    }
+
+    /** Puts the tab list in the custom scrollbar's element, or takes it out
+     *  when `scrollbars` is `'native'`. */
+    updateScrollbars(): void {
+        const isNative = this.accessor.options.scrollbars === 'native';
+        if (isNative === !this._scrollbar.value) {
+            return;
+        }
+
+        const { parentNode, nextSibling } = this._element;
+        const { scrollLeft, scrollTop } = this._tabsList;
+
+        if (isNative) {
+            this._element.remove();
+            this._scrollbar.value = undefined;
+            this._element = this._tabsList;
+        } else {
+            const scrollbar = new Scrollbar(this._tabsList);
+            scrollbar.orientation = this._direction;
+            this._scrollbar.value = scrollbar;
+            this._element = scrollbar.element;
+        }
+
+        if (parentNode) {
+            parentNode.insertBefore(this._element, nextSibling);
+            // moving an element resets its scroll position
+            this._tabsList.scrollLeft = scrollLeft;
+            this._tabsList.scrollTop = scrollTop;
+        }
+    }
+
+    recreateTabGroupChips(): void {
+        this._tabGroupManager.disposeAll();
         this._tabGroupManager.update();
     }
 

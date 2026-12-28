@@ -38,7 +38,8 @@ export interface IFloatingGroupService extends IDisposable {
     add(
         group: DockviewGroupPanel,
         overlay: Overlay,
-        gridview: Gridview
+        gridview: Gridview,
+        dragHandleMode?: 'titlebar' | 'tabbar'
     ): DockviewFloatingGroupPanel;
 
     findByGroup(
@@ -69,12 +70,14 @@ export class FloatingGroupService implements IFloatingGroupService {
     add(
         group: DockviewGroupPanel,
         overlay: Overlay,
-        gridview: Gridview
+        gridview: Gridview,
+        dragHandleMode?: 'titlebar' | 'tabbar'
     ): DockviewFloatingGroupPanel {
         const floatingGroupPanel = new DockviewFloatingGroupPanel(
             group,
             overlay,
-            gridview
+            gridview,
+            dragHandleMode
         );
 
         const disposable = new CompositeDisposable(

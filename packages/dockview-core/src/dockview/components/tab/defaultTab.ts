@@ -75,6 +75,12 @@ export class DefaultTab extends CompositeDisposable implements ITabRenderer {
         this.render();
     }
 
+    /** @internal */
+    setMessages(messages: DockviewMessages): void {
+        this._messages = messages;
+        this.render();
+    }
+
     private render(): void {
         if (this._content.textContent !== this._title) {
             this._content.textContent = this._title ?? '';

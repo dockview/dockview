@@ -158,6 +158,12 @@ export class GridviewComponent
 
         this._options = { ...this.options, ...options };
 
+        if ('hideBorders' in options) {
+            this.gridview.styles = options.hideBorders
+                ? { separatorBorder: 'transparent' }
+                : undefined;
+        }
+
         if (hasOrientationChanged) {
             this.gridview.orientation = options.orientation!;
         }
