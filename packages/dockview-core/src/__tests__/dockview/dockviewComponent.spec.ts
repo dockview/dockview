@@ -1846,51 +1846,48 @@ describe('dockviewComponent', () => {
         ['right', ['panel1', 'panel2', 'other']],
         ['top', ['panel2', 'panel1', 'other']],
         ['bottom', ['panel1', 'panel2', 'other']],
-    ] as const)(
-        'panel moveTo with only position %s splits its own group',
-        (position, expectedOrder) => {
-            const container = document.createElement('div');
-            const dockview = new DockviewComponent(container, {
-                createComponent: (options) =>
-                    new PanelContentPartTest(options.id, options.name),
-            });
-            dockview.layout(1000, 1000);
+    ] as const)('panel moveTo with only position %s splits its own group', (position, expectedOrder) => {
+        const container = document.createElement('div');
+        const dockview = new DockviewComponent(container, {
+            createComponent: (options) =>
+                new PanelContentPartTest(options.id, options.name),
+        });
+        dockview.layout(1000, 1000);
 
-            const panel1 = dockview.addPanel({
-                id: 'panel1',
-                component: 'default',
-            });
-            const panel2 = dockview.addPanel({
-                id: 'panel2',
-                component: 'default',
-            });
-            const other = dockview.addPanel({
-                id: 'other',
-                component: 'default',
-                position: { direction: 'right' },
-            });
+        const panel1 = dockview.addPanel({
+            id: 'panel1',
+            component: 'default',
+        });
+        const panel2 = dockview.addPanel({
+            id: 'panel2',
+            component: 'default',
+        });
+        const other = dockview.addPanel({
+            id: 'other',
+            component: 'default',
+            position: { direction: 'right' },
+        });
 
-            panel2.api.moveTo({ position });
+        panel2.api.moveTo({ position });
 
-            expect(dockview.groups).toHaveLength(3);
-            expect(panel2.group).not.toBe(panel1.group);
-            expect(panel2.group.panels).toEqual([panel2]);
-            expect(dockview.activePanel).toBe(panel2);
+        expect(dockview.groups).toHaveLength(3);
+        expect(panel2.group).not.toBe(panel1.group);
+        expect(panel2.group.panels).toEqual([panel2]);
+        expect(dockview.activePanel).toBe(panel2);
 
-            // split next to its old group, not at the edge of the layout
-            const inDomOrder = [panel1, panel2, other].sort((a, b) =>
-                a.group.element.compareDocumentPosition(b.group.element) &
-                Node.DOCUMENT_POSITION_FOLLOWING
-                    ? -1
-                    : 1
-            );
-            expect(inDomOrder.map((panel) => panel.id)).toEqual(expectedOrder);
+        // split next to its old group, not at the edge of the layout
+        const inDomOrder = [panel1, panel2, other].sort((a, b) =>
+            a.group.element.compareDocumentPosition(b.group.element) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+                ? -1
+                : 1
+        );
+        expect(inDomOrder.map((panel) => panel.id)).toEqual(expectedOrder);
 
-            dockview.dispose();
-        }
-    );
+        dockview.dispose();
+    });
 
-    test('panel moveTo with only a position keeps the panel in its edge group', () => {
+    test('panel moveTo with only a position throws in an edge group', () => {
         const container = document.createElement('div');
         const dockview = new DockviewComponent(container, {
             createComponent: (options) =>
@@ -1907,10 +1904,12 @@ describe('dockviewComponent', () => {
             })
         );
 
-        panels[0].api.moveTo({ position: 'right' });
+        expect(() => panels[0].api.moveTo({ position: 'right' })).toThrow(
+            'dockview: cannot move to the right of edge group edge; edge groups cannot be split'
+        );
 
         expect(panels[0].group.id).toBe('edge');
-        expect(panels[0].group.panels).toHaveLength(2);
+        expect(panels[0].group.panels).toEqual(panels);
 
         dockview.dispose();
     });

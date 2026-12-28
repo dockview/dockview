@@ -45,6 +45,20 @@ keeps the tab strip in order and fires the tab group events:
 To move a tab into a tab group in one step, use
 `panel.api.moveTo({ group, at: { tabGroup, index } })`.
 
+## `panel.api.moveTo` uses `position` without a `group`
+
+`panel.api.moveTo({ position: 'right' })` splits the panel off to the right of
+its own group. In v8 the `position` was ignored unless you also passed a
+`group`, so the panel stayed where it was. In an edge group, which can't be
+split, it now throws.
+
+If you relied on the panel staying in its group, leave out `position`:
+
+```diff
+- panel.api.moveTo({ position: 'right', index: 0 });
++ panel.api.moveTo({ index: 0 });
+```
+
 ## `panel.isPinned` reads `false` while pinning is off <EnterpriseBadge variant="inline" /> {#panelispinned-reads-false-while-pinning-is-off}
 
 In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
