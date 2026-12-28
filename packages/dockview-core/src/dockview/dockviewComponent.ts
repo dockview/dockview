@@ -4829,14 +4829,7 @@ export class DockviewComponent
                     group.model.restoreTabGroups(data.tabGroups);
                 }
 
-                if (!group.activePanel && group.panels.length > 0) {
-                    group.model.openPanel(
-                        group.panels[group.panels.length - 1],
-                        {
-                            skipSetGroupActive: true,
-                        }
-                    );
-                }
+                this.openFallbackPanel(group);
 
                 return group;
             };
@@ -5372,13 +5365,22 @@ export class DockviewComponent
                     edgeGroup.model.restoreTabGroups(groupState.tabGroups);
                 }
 
-                if (!edgeGroup.activePanel && edgeGroup.panels.length > 0) {
-                    edgeGroup.model.openPanel(
-                        edgeGroup.panels[edgeGroup.panels.length - 1],
-                        { skipSetGroupActive: true }
-                    );
-                }
+                this.openFallbackPanel(edgeGroup);
             }
+        }
+    }
+
+    /** Open the last tab of a restored group that has no active one. Tabs in a
+     *  collapsed tab group are hidden, so none of those. */
+    private openFallbackPanel(group: DockviewGroupPanel): void {
+        if (group.activePanel) {
+            return;
+        }
+        const panel = [...group.panels]
+            .reverse()
+            .find(({ id }) => !group.model.getTabGroupForPanel(id)?.collapsed);
+        if (panel) {
+            group.model.openPanel(panel, { skipSetGroupActive: true });
         }
     }
 
@@ -6134,11 +6136,7 @@ export class DockviewComponent
             group.model.restoreTabGroups(tabGroups);
         }
 
-        if (!group.activePanel && group.panels.length > 0) {
-            group.model.openPanel(group.panels[group.panels.length - 1], {
-                skipSetGroupActive: true,
-            });
-        }
+        this.openFallbackPanel(group);
 
         if (!options?.skipSetActive) {
             this.doSetGroupAndPanelActive(group);

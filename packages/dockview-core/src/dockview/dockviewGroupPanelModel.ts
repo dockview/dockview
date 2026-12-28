@@ -893,7 +893,7 @@ export class DockviewGroupPanelModel
                     if (isCollapsed) {
                         this._handleGroupCollapse(tabGroup);
                     } else {
-                        this._handleGroupExpand(tabGroup);
+                        this.showPanelIfNone();
                     }
                     this._onDidTabGroupCollapsedChange.fire({
                         tabGroup,
@@ -1093,6 +1093,7 @@ export class DockviewGroupPanelModel
         } else {
             apply();
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1126,6 +1127,7 @@ export class DockviewGroupPanelModel
             after.notifyPanelChange(panelId, 'add');
             this._onDidAddPanelToTabGroup.fire({ tabGroup: after, panelId });
         }
+        this.showPanelIfNone();
     }
 
     /**
@@ -1231,6 +1233,9 @@ export class DockviewGroupPanelModel
                 );
             }
             this._applyStrip();
+            if (!this.isDisposed) {
+                this.showPanelIfNone();
+            }
 
             this._onDidDestroyTabGroup.fire({ tabGroup });
 
@@ -1264,6 +1269,21 @@ export class DockviewGroupPanelModel
             this._findTabGroupForPanel(this._activePanel.id);
         if (tabGroup?.collapsed) {
             this._handleGroupCollapse(tabGroup);
+        }
+    }
+
+    /** Every tab was in a collapsed tab group, so the group shows no panel:
+     *  show the first one that no longer is. */
+    showPanelIfNone(): void {
+        if (this._activePanel) {
+            return;
+        }
+        const panel = this._panels.find(
+            ({ id }) => !this._findTabGroupForPanel(id)?.collapsed
+        );
+        if (panel) {
+            this.doSetActivePanel(panel);
+            this.updateContainer();
         }
     }
 
@@ -1304,23 +1324,6 @@ export class DockviewGroupPanelModel
         this.contentContainer.closePanel();
         this.doSetActivePanel(undefined);
         this.updateContainer();
-    }
-
-    private _handleGroupExpand(tabGroup: TabGroup): void {
-        if (this._activePanel) {
-            return;
-        }
-
-        // Watermark is showing because all groups were collapsed.
-        // Activate the first panel in the newly expanded group.
-        const firstPanelId = tabGroup.panelIds[0];
-        if (firstPanelId) {
-            const panel = this._panels.find((p) => p.id === firstPanelId);
-            if (panel) {
-                this.doSetActivePanel(panel);
-                this.updateContainer();
-            }
-        }
     }
 
     /** Restore tab groups from serialized data (used by fromJSON) */
@@ -1769,16 +1772,7 @@ export class DockviewGroupPanelModel
 
         this.tabsContainer.setActive(this.isActive);
 
-        if (!this._activePanel && this.panels.length > 0) {
-            const candidate = this._panels.find((p) => {
-                const tg = this._findTabGroupForPanel(p.id);
-                return !tg?.collapsed;
-            });
-            if (candidate) {
-                this.doSetActivePanel(candidate);
-            }
-        }
-
+        this.showPanelIfNone();
         this.updateContainer();
     }
 
