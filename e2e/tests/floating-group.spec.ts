@@ -372,4 +372,39 @@ test.describe('floating groups', () => {
         expect(after.floatingGroups).toEqual(before.floatingGroups);
         expect(after.grid).toEqual(before.grid);
     });
+
+    for (const boxSizing of ['content-box', 'border-box']) {
+        test(`panels are given the size their content has inside a group's border (${boxSizing})`, async ({
+            page,
+        }) => {
+            await page.goto('/e2e/fixtures/index.html?theme=abyssSpaced');
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.addStyleTag({
+                content: `* { box-sizing: ${boxSizing}; }`,
+            });
+            await page.evaluate(() => (window as any).__dv.setupFloating());
+
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        ['main', 'floater'].map((id) => {
+                            const { panel, group } = (
+                                window as any
+                            ).__dv.panelSize(id);
+                            const content = group
+                                .querySelector('.dv-content-container')
+                                .getBoundingClientRect();
+                            return [
+                                panel.width - content.width,
+                                panel.height - content.height,
+                            ];
+                        })
+                    )
+                )
+                .toEqual([
+                    [0, 0],
+                    [0, 0],
+                ]);
+        });
+    }
 });

@@ -129,6 +129,35 @@ describe('the sizes saved for a floating window', () => {
         expect(heard.at(-1)).toEqual({ window, grid, groups });
     });
 
+    test('a border on its groups is left out of the size panels are given', () => {
+        const style = document.createElement('style');
+        style.textContent =
+            '.dv-resize-container .dv-groupview { border: 2px solid; }';
+        document.head.append(style);
+
+        const docked = api.addPanel({ id: 'docked', component: 'default' });
+        const a = open();
+        const b = api.getPanel('b')!;
+        const sizes = () =>
+            [docked, a, b].map(({ api, group }) => [
+                group.api.width - api.width,
+                group.api.height - api.height,
+            ]);
+        expect(sizes()).toEqual([
+            [0, 0],
+            [4, 4],
+            [4, 4],
+        ]);
+
+        b.api.moveTo({ group: docked.group, position: 'right' });
+        expect(sizes()).toEqual([
+            [0, 0],
+            [4, 4],
+            [0, 0],
+        ]);
+        style.remove();
+    });
+
     describe('when the theme insets its content', () => {
         let style: HTMLStyleElement;
 

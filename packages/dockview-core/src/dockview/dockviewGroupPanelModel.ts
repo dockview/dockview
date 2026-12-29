@@ -4,6 +4,7 @@ import { Droptarget, Position } from '../dnd/droptarget';
 import { DockviewComponent, DockviewOrigin } from './dockviewComponent';
 import {
     addClasses,
+    borderSize,
     getActiveElement,
     isAncestor,
     removeClasses,
@@ -1934,8 +1935,8 @@ export class DockviewGroupPanelModel
     }
 
     /**
-     * The dimensions available to the content/panel: the group box minus the
-     * header along its axis and minus the title bar height. The header
+     * The dimensions available to the content/panel: the group box minus its
+     * border, the header along its axis and the title bar height. The header
      * (`dv-tabs-and-actions-container`) is laid out top/bottom (subtract its
      * height) or left/right (subtract its width); a hidden header has
      * `display:none` so its `offset*` is 0 and nothing is subtracted.
@@ -1947,13 +1948,21 @@ export class DockviewGroupPanelModel
         const headerSize = (this._cachedHeaderSize ??=
             this.measureHeaderSize());
 
+        // only a group in a floating window has a border, so the others are
+        // laid out without reading their styles
+        const border = this.container.closest('.dv-resize-container')
+            ? borderSize(getComputedStyle(this.container))
+            : { width: 0, height: 0 };
+
         return {
-            width: horizontal
-                ? this._width
-                : Math.max(0, this._width - headerSize),
+            width: Math.max(
+                0,
+                this._width - border.width - (horizontal ? 0 : headerSize)
+            ),
             height: Math.max(
                 0,
                 this._height -
+                    border.height -
                     (horizontal ? headerSize : 0) -
                     (this._titleBar?.height ?? 0)
             ),

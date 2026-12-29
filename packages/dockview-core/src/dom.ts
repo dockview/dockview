@@ -44,6 +44,20 @@ export function forceReflow(element: HTMLElement): void {
     element.getBoundingClientRect();
 }
 
+/** A computed length in pixels, or zero if it isn't one. */
+export const px = (value: string): number => Number.parseFloat(value) || 0;
+
+/** How much an element's borders add across and down. */
+export function borderSize(style: CSSStyleDeclaration): {
+    width: number;
+    height: number;
+} {
+    return {
+        width: px(style.borderLeftWidth) + px(style.borderRightWidth),
+        height: px(style.borderTopWidth) + px(style.borderBottomWidth),
+    };
+}
+
 /**
  * The size of an element's content box in whole pixels, as
  * {@link watchElementResize} reports it. Zero without layout.
@@ -53,7 +67,6 @@ export function contentSize(element: HTMLElement): {
     height: number;
 } {
     const style = getComputedStyle(element);
-    const px = (value: string) => Number.parseFloat(value) || 0;
     const width =
         element.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
     const height =
