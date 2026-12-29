@@ -48,6 +48,13 @@ export interface IGridPanelComponentView extends IGridPanelView {
     init: (params: GridviewInitParameters) => void;
 }
 
+export interface GridviewMovePanelOptions {
+    direction: Direction;
+    /** The id of the panel to move it next to. */
+    reference: string;
+    size?: number;
+}
+
 export interface IGridviewComponent extends IBaseGrid<GridviewPanel> {
     readonly orientation: Orientation;
     readonly onDidLayoutFromJSON: Event<void>;
@@ -59,10 +66,7 @@ export interface IGridviewComponent extends IBaseGrid<GridviewPanel> {
     focus(): void;
     fromJSON(serializedGridview: SerializedGridviewComponent): void;
     toJSON(): SerializedGridviewComponent;
-    movePanel(
-        panel: IGridviewPanel,
-        options: { direction: Direction; reference: string; size?: number }
-    ): void;
+    movePanel(panel: IGridviewPanel, options: GridviewMovePanelOptions): void;
     setVisible(panel: IGridviewPanel, visible: boolean): void;
     setActive(panel: IGridviewPanel): void;
     readonly onDidRemoveGroup: Event<GridviewPanel>;
@@ -301,10 +305,7 @@ export class GridviewComponent
         this.gridview.clear();
     }
 
-    movePanel(
-        panel: GridviewPanel,
-        options: { direction: Direction; reference: string; size?: number }
-    ): void {
+    movePanel(panel: GridviewPanel, options: GridviewMovePanelOptions): void {
         // Validate before mutating: resolve the reference group and target
         // first, so an invalid reference/direction throws while `panel` is
         // still in the grid rather than leaving it removed and dangling.
