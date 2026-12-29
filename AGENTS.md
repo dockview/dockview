@@ -144,6 +144,13 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     and prefer gating any behavioural change behind an opt-in option. Passing
     tests are necessary but not sufficient here — the absence of a test
     asserting the old behaviour is not permission to change it.
+-   **Bug fixes must fix the cause, not patch the symptom.** Find why the bug
+    happens and correct it where the responsibility lies, so every way of
+    reaching it is fixed. A special case at the reported call site, a flag that
+    works around the state, a timeout or a swallowed error is a patch. If the
+    right fix is too large or too risky for the change, or you can't find a
+    clean one, say so and raise it with the maintainer before settling for a
+    patch.
 -   Biome handles both linting and formatting; its configuration lives in the
     root `biome.json` and extends the recommended rules
 -   Linting targets source files in packages/\*/src/\*\* (excludes tests, docs, node_modules)
