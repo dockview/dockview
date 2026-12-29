@@ -143,4 +143,60 @@ describe('Transaction', () => {
 
         expect(log).toEqual(['begin x', 'commit x']);
     });
+
+    test('work held for the commit that outlasts it holds the transaction open', () => {
+        let end = () => {};
+        const commit = transaction.begin('x');
+        transaction.beforeCommit({}, () => {
+            end = transaction.begin('async');
+        });
+        transaction.afterCommit(() => log.push('after'));
+        commit();
+        expect(transaction.isOpen).toBe(true);
+        expect(log).toEqual(['begin x']);
+        transaction.beforeCommit({}, () => log.push('late'));
+        end();
+
+        expect(log).toEqual(['begin x', 'late', 'commit x', 'after']);
+    });
+
+    test('an error from onWillCommit does not leave work for the next', () => {
+        let fails = true;
+        const failing = new Transaction<string>({
+            onWillCommit: () => {
+                if (fails) {
+                    fails = false;
+                    throw new Error('will commit');
+                }
+            },
+            onDidCommit: (info) => log.push(`commit ${info}`),
+        });
+        const commit = failing.begin('x');
+        failing.beforeCommit({}, () => log.push('work of x'));
+
+        expect(commit).toThrow('will commit');
+        expect(log).toEqual(['work of x', 'commit x']);
+    });
+
+    test('afterCommit waits for onDidCommit, though a transaction ends in it', () => {
+        const nested = new Transaction<string>({
+            onDidCommit: (info) => {
+                log.push(`${info} starts`);
+                if (info === 'x') {
+                    nested.afterCommit(() => log.push('after'));
+                    nested.begin('y')();
+                }
+                log.push(`${info} ends`);
+            },
+        });
+        nested.begin('x')();
+
+        expect(log).toEqual([
+            'x starts',
+            'y starts',
+            'y ends',
+            'x ends',
+            'after',
+        ]);
+    });
 });

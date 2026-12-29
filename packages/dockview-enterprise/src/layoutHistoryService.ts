@@ -126,6 +126,9 @@ export class LayoutHistoryService
     /** A mutation is running. One that waits for a popout window to open can be
      *  heard changing the layout before it is done. */
     private _isMutating = false;
+    /** That mutation is an undo or redo. A listener's popout can keep it
+     *  running after the step is applied. */
+    private _isStepMutation = false;
 
     private readonly _onDidChangeHistory =
         new Emitter<LayoutHistoryChangeEvent>();
@@ -188,6 +191,7 @@ export class LayoutHistoryService
 
     private _onWill(e: DockviewLayoutMutationEvent): void {
         this._isMutating = true;
+        this._isStepMutation = this._applying;
         if (this._applying) {
             return;
         }
@@ -221,7 +225,7 @@ export class LayoutHistoryService
         }
         // The trailing layout ping from this mutation is a settle, not a resize.
         this._mutationSettlePending = true;
-        if (BULK.has(e.kind)) {
+        if (BULK.has(e.kind) && !this._isStepMutation) {
             if (this._opts.enabled && this._opts.clearOnFromJSON) {
                 this.clear();
             }

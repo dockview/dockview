@@ -4840,7 +4840,7 @@ export class DockviewComponent
         options?: { reuseExistingPanels: boolean }
     ): void {
         // One 'load' transaction for the whole deserialization; the many
-        // nested add/remove mutations join it via the depth counter.
+        // nested add/remove mutations join it.
         this.mutation('load', () => this._doFromJSON(data, options));
     }
 
@@ -6952,11 +6952,14 @@ export class DockviewComponent
             return func();
         } finally {
             this._syncMutationDepth--;
-            // an async popout can hold the transaction open past this point
-            if (this._syncMutationDepth === 0) {
-                this.releaseDisposedActiveGroup();
+            try {
+                // an async popout can hold the transaction open past this point
+                if (this._syncMutationDepth === 0) {
+                    this.releaseDisposedActiveGroup();
+                }
+            } finally {
+                close();
             }
-            close();
         }
     }
 
@@ -7821,7 +7824,7 @@ export class DockviewComponent
     // is serialized by the gridview (`SerializedGridview.maximizedNode`), so
     // the state round-trips through toJSON/fromJSON and is restorable on undo.
     // When the exit is a side-effect of another bracketed operation (e.g. a
-    // move that activates a different group) the depth counter folds it in.
+    // move that activates a different group) it joins that one.
     override maximizeGroup(panel: DockviewGroupPanel): void {
         if (panel.api.location.type !== 'grid') {
             // only a group in the main grid can be maximised: its location in

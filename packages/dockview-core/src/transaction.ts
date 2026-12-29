@@ -25,6 +25,7 @@ export class Transaction<T = void> implements IDisposable {
     private _depth = 0;
     private _info!: T;
     private _isDisposed = false;
+    private _isReporting = false;
     private _isRunningAfterCommit = false;
     private readonly _beforeCommit = new Map<object, () => void>();
     private readonly _afterCommit: (() => void)[] = [];
@@ -89,35 +90,50 @@ export class Transaction<T = void> implements IDisposable {
             this.runBeforeCommit();
         } finally {
             this._depth--;
-            try {
-                this.hooks.onDidCommit?.(this._info);
-            } finally {
-                this.runAfterCommit();
+            // work held for the commit can have begun some that outlasts it,
+            // which then commits
+            if (!this.isOpen) {
+                this.reportCommit();
             }
+        }
+    }
+
+    private reportCommit(): void {
+        const wasReporting = this._isReporting;
+        this._isReporting = true;
+        try {
+            this.hooks.onDidCommit?.(this._info);
+        } finally {
+            this._isReporting = wasReporting;
+            this.runAfterCommit();
         }
     }
 
     private runBeforeCommit(): void {
         const errors: unknown[] = [];
-        this.hooks.onWillCommit?.();
+        const willCommit = (): void => this.hooks.onWillCommit?.();
+        attempt(willCommit, errors);
         for (let round = 0; this._beforeCommit.size > 0; round++) {
             const pending = [...this._beforeCommit.values()];
             this._beforeCommit.clear();
             if (round === MAX_ROUNDS) {
-                throw new Error(
-                    'dockview: a change to the layout never ends, as a listener keeps making the change it listens for'
+                errors.push(
+                    new Error(
+                        'dockview: a change to the layout never ends, as a listener keeps making the change it listens for'
+                    )
                 );
+                break;
             }
             for (const run of pending) {
                 attempt(run, errors);
             }
-            this.hooks.onWillCommit?.();
+            attempt(willCommit, errors);
         }
         throwFirst(errors);
     }
 
     private runAfterCommit(): void {
-        if (this._isRunningAfterCommit) {
+        if (this._isRunningAfterCommit || this._isReporting) {
             return;
         }
         const errors: unknown[] = [];

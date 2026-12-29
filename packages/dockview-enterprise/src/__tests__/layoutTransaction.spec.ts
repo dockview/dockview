@@ -147,4 +147,85 @@ describe('changes made by the listeners of a change', () => {
         expect(places()).toEqual(IN_GRID);
         expect(dockview.api.canUndo).toBe(false);
     });
+
+    describe('a popout opened by a listener', () => {
+        let popout: Promise<boolean> | undefined;
+        const openPopout = () => {
+            popout ??= dockview.addPopoutGroup(
+                panel('b').group as DockviewGroupPanel
+            );
+        };
+        const done = async () => {
+            await popout;
+            await layoutActions(dockview).settle();
+        };
+
+        beforeEach(() => {
+            popout = undefined;
+        });
+
+        test('of a location is undone with the change', async () => {
+            panel('a').api.onDidLocationChange(openPopout);
+
+            float('a');
+            await done();
+            expect(places()).toEqual(['a floating', 'b popout', 'c grid']);
+            expect(log).toEqual(['will float', 'did float']);
+
+            dockview.api.undo();
+            await done();
+            expect(places()).toEqual(IN_GRID);
+            expect(dockview.api.canUndo).toBe(false);
+        });
+
+        test('of the removal of an emptied edge group is too', async () => {
+            dockview.api.addEdgeGroup('left', {
+                id: 'edge',
+                initialSize: 200,
+                autoReveal: true,
+            });
+            dockview.api.addPanel({
+                id: 'e',
+                component: 'x',
+                position: { referenceGroup: 'edge' },
+            });
+            await done();
+            dockview.api.clearHistory();
+            log.length = 0;
+            dockview.api.onDidRemoveGroup(openPopout);
+
+            dockview.removePanel(panel('e'));
+            await done();
+            expect(log).toEqual(['will remove', 'did remove']);
+
+            dockview.api.undo();
+            await done();
+            expect(places()).toEqual([...IN_GRID, 'e edge']);
+        });
+
+        test('of an undo keeps the other steps', async () => {
+            float('c');
+            float('a');
+            dockview.api.onDidLayoutFromJSON(openPopout);
+
+            dockview.api.undo();
+            await done();
+
+            expect(dockview.api.canUndo).toBe(true);
+            expect(dockview.api.canRedo).toBe(true);
+        });
+    });
+
+    test('an error while the active group is replaced ends the change', () => {
+        const subscription = dockview.api.onDidActiveGroupChange(() => {
+            subscription.dispose();
+            throw new Error('from the app');
+        });
+        const active = dockview.activeGroup!;
+
+        expect(() =>
+            dockview.removeGroup(active, { skipActive: true })
+        ).toThrow('from the app');
+        expect(log).toEqual(['will remove', 'did remove']);
+    });
 });
