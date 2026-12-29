@@ -5013,6 +5013,7 @@ export class DockviewComponent
 
             this._floatingGroupService?.constrainBounds();
 
+            this.removeGroupsOfReplacedGrid();
             this.settleRestoredGroups();
 
             if (typeof activeGroup === 'string') {
@@ -5072,7 +5073,9 @@ export class DockviewComponent
 
             this._floatingGroupService?.disposeAll();
 
-            // fires clean-up events and clears the underlying HTML gridview.
+            // the groups above were disposed without leaving the grid
+            this.gridview.clear();
+            // fires clean-up events
             this.clear();
 
             /**
@@ -5523,6 +5526,22 @@ export class DockviewComponent
         this.openFallbackPanel(group);
     }
 
+    /**
+     * Remove the groups a listener added to the grid that a load has since
+     * replaced: no longer on screen, they would still be listed.
+     */
+    private removeGroupsOfReplacedGrid(): void {
+        for (const group of this.groups) {
+            if (
+                !this._restoringGroups.has(group) &&
+                group.api.location.type === 'grid' &&
+                !this.gridview.element.contains(group.element)
+            ) {
+                this.removeGroup(group, { skipActive: true });
+            }
+        }
+    }
+
     /** Remove the restored groups whose panels were all closed meanwhile. */
     private settleRestoredGroups(): void {
         const restored = [...this._restoringGroups];
@@ -5733,11 +5752,13 @@ export class DockviewComponent
             this.removeGroup(group, { skipActive: true });
         }
 
-        if (hasActiveGroup) {
+        // a listener of the removals can have added groups, which stay
+        if (hasActiveGroup && !this.activePanel) {
             this.doSetGroupAndPanelActive(undefined);
         }
-
-        this.gridview.clear();
+        if (this.gridview.length === 0) {
+            this.gridview.clear();
+        }
     }
 
     closeAllGroups(): void {

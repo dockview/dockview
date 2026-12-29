@@ -210,4 +210,68 @@ describe('changing the layout inside an event', () => {
             expect(dockview.groups).toContain(dockview.activeGroup);
         });
     });
+
+    describe('adding a panel as others are removed', () => {
+        const addWelcomeOnce = (options: object, id = 'welcome') => {
+            const listener = dockview.api.onDidRemovePanel(() => {
+                listener.dispose();
+                add(id, options);
+            });
+        };
+        /** Every panel listed is in a group on screen and in the saved layout. */
+        const expectNoneLost = () => {
+            const ids = dockview.panels.map(({ id }) => id);
+            expect(Object.keys(dockview.toJSON().panels)).toEqual(ids);
+            for (const group of dockview.groups) {
+                expect(container.contains(group.element)).toBe(true);
+            }
+        };
+        const PLACES: [string, object][] = [
+            ['beside the rest', { position: { direction: 'right' } }],
+            ['in a floating window', { floating: true }],
+        ];
+
+        beforeEach(() => {
+            add('a');
+            add('b', { position: { direction: 'right' } });
+        });
+
+        test.each(PLACES)('clear keeps one added %s', (_, options) => {
+            addWelcomeOnce(options);
+
+            dockview.api.clear();
+
+            expect(groups()).toEqual(['welcome*']);
+            expect(dockview.activePanel?.id).toBe('welcome');
+            expectNoneLost();
+        });
+
+        test('clear ends when the app always adds one back', () => {
+            dockview.api.onDidRemoveGroup(() => {
+                if (!dockview.api.getPanel('welcome')) {
+                    add('welcome', { position: { direction: 'right' } });
+                }
+            });
+
+            dockview.api.clear();
+
+            expect(groups()).toEqual(['welcome*']);
+            expectNoneLost();
+        });
+
+        test.each([
+            ['another panel', 'welcome'],
+            ['a panel of the layout', 'a'],
+        ])('fromJSON shows the layout it is given, after %s', (_, id) => {
+            const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+            dockview.api.clear();
+            add('old');
+            addWelcomeOnce({ position: { direction: 'right' } }, id);
+
+            dockview.api.fromJSON(layout);
+
+            expect(groups()).toEqual(['a*', 'b*']);
+            expectNoneLost();
+        });
+    });
 });
