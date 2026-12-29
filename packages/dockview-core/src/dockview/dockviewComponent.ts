@@ -7035,6 +7035,37 @@ export class DockviewComponent
         }
     }
 
+    /** Whether the active group has panels. It may show none of them, when all
+     *  are in collapsed tab groups. */
+    private isActiveGroupFilled(): boolean {
+        return !!this.activeGroup && this.activeGroup.size > 0;
+    }
+
+    /**
+     * Make `group`, where a move landed, active. With `skipSetActive` that is
+     * done only when the move emptied the group that was active.
+     */
+    private activateMoveTarget(
+        group: DockviewGroupPanel,
+        wasActive: boolean,
+        skipSetActive: boolean | undefined
+    ): void {
+        if (!skipSetActive) {
+            this.doSetGroupAndPanelActive(group);
+            return;
+        }
+        if (this._moving) {
+            // part of a layout load, which sets what is active when it ends
+            return;
+        }
+        if (wasActive && !this.isActiveGroupFilled()) {
+            this.doSetGroupAndPanelActive(group);
+        } else {
+            // reports a neighbour that took over from the moved panel
+            this.doSetGroupActive(this.activeGroup);
+        }
+    }
+
     /** Move a panel into `options.to.group`, optionally into one of its tab
      *  groups. */
     private movePanelIntoGroup(
@@ -7044,6 +7075,7 @@ export class DockviewComponent
     ): void {
         const destinationGroup = options.to.group;
         const at = resolvePanelPlacement(options.to);
+        const wasActive = this.isActiveGroupFilled();
 
         if (sourceGroup === destinationGroup) {
             // A reorder within the group: the panel stays put, only its place
@@ -7090,9 +7122,11 @@ export class DockviewComponent
                 (options.skipSetActive ?? false) && !isDestinationGroupEmpty,
             skipSetGroupActive: options.skipSetActive ?? false,
         });
-        if (!options.skipSetActive) {
-            this.doSetGroupAndPanelActive(destinationGroup);
-        }
+        this.activateMoveTarget(
+            destinationGroup,
+            wasActive,
+            options.skipSetActive
+        );
 
         this.fireDidMovePanel(removedPanel, sourceGroup);
     }
@@ -7158,6 +7192,7 @@ export class DockviewComponent
             // into so locations/orientation are computed against it.
             const destinationGridview =
                 this.getGridviewForGroup(destinationGroup);
+            const wasActive = this.isActiveGroupFilled();
 
             const referenceLocation = getGridLocation(destinationGroup.element);
             const targetLocation = getRelativeLocation(
@@ -7274,17 +7309,19 @@ export class DockviewComponent
                         undefined,
                         destinationGridview
                     );
-                    this.movingLock(() =>
-                        newGroup.model.openPanel(removedPanel, {
-                            skipSetActive: true,
-                        })
-                    );
+                    this.openMovedPanel(newGroup, removedPanel, {
+                        skipSetGroupActive: options.skipSetActive,
+                    });
                     if (isTargetPlaceholder) {
                         this.doRemoveGroup(destinationGroup, {
                             skipActive: true,
                         });
                     }
-                    this.doSetGroupAndPanelActive(newGroup);
+                    this.activateMoveTarget(
+                        newGroup,
+                        wasActive,
+                        options.skipSetActive
+                    );
 
                     this.fireDidMovePanel(
                         this.getGroupPanel(sourceItemId)!,
@@ -7319,8 +7356,14 @@ export class DockviewComponent
                         undefined,
                         destinationGridview
                     );
-                    this.openMovedPanel(newGroup, removedPanel, {});
-                    this.doSetGroupAndPanelActive(newGroup);
+                    this.openMovedPanel(newGroup, removedPanel, {
+                        skipSetGroupActive: options.skipSetActive,
+                    });
+                    this.activateMoveTarget(
+                        newGroup,
+                        wasActive,
+                        options.skipSetActive
+                    );
 
                     this.fireDidMovePanel(removedPanel, sourceGroup);
                     return;
@@ -7353,7 +7396,11 @@ export class DockviewComponent
                     )
                 );
                 this.setGroupLocationForRoot(targetGroup, destinationGridview);
-                this.doSetGroupAndPanelActive(targetGroup);
+                this.activateMoveTarget(
+                    targetGroup,
+                    wasActive,
+                    options.skipSetActive
+                );
 
                 this.fireDidMovePanel(
                     this.getGroupPanel(sourceItemId)!,
@@ -7390,8 +7437,14 @@ export class DockviewComponent
                     undefined,
                     destinationGridview
                 );
-                this.openMovedPanel(group, removedPanel, {});
-                this.doSetGroupAndPanelActive(group);
+                this.openMovedPanel(group, removedPanel, {
+                    skipSetGroupActive: options.skipSetActive,
+                });
+                this.activateMoveTarget(
+                    group,
+                    wasActive,
+                    options.skipSetActive
+                );
 
                 this.fireDidMovePanel(removedPanel, sourceGroup);
             }
@@ -7436,6 +7489,8 @@ export class DockviewComponent
             destinationTarget && destinationTarget !== 'center'
                 ? getGridLocation(destinationGroup.element)
                 : undefined;
+
+        const wasActive = this.isActiveGroupFilled();
 
         // Remove panels from the source group, the active one last so no
         // other member is shown on the way out.
@@ -7484,9 +7539,11 @@ export class DockviewComponent
                 targetGroup.model.addPanelToTabGroup(newTabGroup.id, panel.id);
             }
 
-            if (!options.skipSetActive) {
-                this.doSetGroupAndPanelActive(targetGroup);
-            }
+            this.activateMoveTarget(
+                targetGroup,
+                wasActive,
+                options.skipSetActive
+            );
 
             for (const panel of removedPanels) {
                 this.fireDidMovePanel(panel, sourceGroup);
@@ -7582,6 +7639,8 @@ export class DockviewComponent
             return;
         }
 
+        const wasActive = this.isActiveGroupFilled();
+
         // The group whose panels end up at the target. For non-edge moves
         // we relocate `from` itself; for edge moves we move panels into a
         // freshly created group so the edge slot stays anchored.
@@ -7612,6 +7671,7 @@ export class DockviewComponent
                 [...from.panels].map((p) =>
                     from.model.removePanel(p.id, {
                         skipSetActive: true,
+                        skipSetActiveGroup: true,
                     })
                 )
             );
@@ -7620,10 +7680,15 @@ export class DockviewComponent
                 this.removeEmptiedGroup(from, to);
             }
 
+            // as when moving a panel, `to` goes on showing the panel it shows
+            const keepsActivePanel =
+                !!options.skipSetActive && !!to.activePanel;
+
             this.movingLock(() => {
                 for (const panel of panels) {
                     to.model.openPanel(panel, {
-                        skipSetActive: panel !== activePanel,
+                        skipSetActive:
+                            keepsActivePanel || panel !== activePanel,
                         skipSetGroupActive: true,
                     });
                 }
@@ -7643,16 +7708,7 @@ export class DockviewComponent
                 }
             }
 
-            // Ensure group becomes active after move
-            if (options.skipSetActive !== true) {
-                // For center moves (merges), we need to ensure the target group is active
-                // unless explicitly told not to (skipSetActive: true)
-                this.doSetGroupAndPanelActive(to);
-            } else if (!this.activePanel) {
-                // Even with skipSetActive: true, ensure there's an active panel if none exists
-                // This maintains basic functionality while respecting skipSetActive
-                this.doSetGroupAndPanelActive(to);
-            }
+            this.activateMoveTarget(to, wasActive, options.skipSetActive);
         } else {
             // A pure reorder: `from` and `to` are siblings in one branch and
             // the drop runs along that branch's grain, so the branch loses and
@@ -7746,7 +7802,10 @@ export class DockviewComponent
 
                 const movedPanels = this.movingLock(() =>
                     [...from.panels].map((p) =>
-                        from.model.removePanel(p.id, { skipSetActive: true })
+                        from.model.removePanel(p.id, {
+                            skipSetActive: true,
+                            skipSetActiveGroup: true,
+                        })
                     )
                 );
                 source = this.createGroup();
@@ -7917,10 +7976,10 @@ export class DockviewComponent
             // Use 'to' group for non-center moves since 'from' may have been destroyed
             const targetGroup = to ?? from;
             this.doSetGroupAndPanelActive(targetGroup);
-        } else if (source !== from && options.skipSetActive !== true) {
+        } else if (source !== from) {
             // Edge group moves create a fresh `source` group; activate it
             // by default so the moved panels receive focus.
-            this.doSetGroupAndPanelActive(source);
+            this.activateMoveTarget(source, wasActive, options.skipSetActive);
         }
     }
 

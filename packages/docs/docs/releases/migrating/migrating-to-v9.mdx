@@ -116,6 +116,16 @@ and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
 middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
 the `auxclick` event.
 
+## `skipSetActive` applies to every move
+
+In v8 `moveTo` with `skipSetActive: true` still made the panel or group active
+when it moved to the side of a group. In v9 every move leaves what is active as
+it is, and a group that others are merged into goes on showing the panel it
+shows. If the move leaves the active group empty, the group it lands in becomes
+active.
+
+If you relied on the panel becoming active, leave out `skipSetActive`.
+
 ## Double-clicking a sash
 
 Double-clicking a sash now evens out the two views beside it, and
