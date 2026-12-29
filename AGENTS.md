@@ -195,6 +195,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   When fixing a bug, write a failing test that reproduces it first, then make it pass.
 -   Code comments describe the current state of the code, not its history. Don't reference the fix, PR, or what changed unless that context is critical to understanding the code as it stands.
 -   Keep comments brief and concise.
+-   An object that a public API method takes or returns has a named, exported
+    type, not one written inline in the signature. Reuse a type that already
+    has the shape before adding one.
 
 ### Making and Reviewing Changes
 

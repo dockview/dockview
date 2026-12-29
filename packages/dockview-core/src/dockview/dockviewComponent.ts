@@ -432,6 +432,14 @@ type MoveGroupOptions = {
     skipSetActive?: boolean;
 };
 
+/** What to move, by id: a panel or tab group of the group, or with neither
+ *  the group itself. */
+export interface DockviewMoveSource {
+    groupId: string;
+    panelId?: string | null;
+    tabGroupId?: string;
+}
+
 type MoveGroupOrPanelOptions = {
     from: {
         groupId: string;
@@ -689,11 +697,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     ): DockviewGroupPanelApi;
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: {
-            groupId: string;
-            panelId?: string | null;
-            tabGroupId?: string;
-        },
+        data: DockviewMoveSource,
         options?: { autoHide?: boolean }
     ): void;
     getEdgeGroup(
@@ -4147,11 +4151,7 @@ export class DockviewComponent
      */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: {
-            groupId: string;
-            panelId?: string | null;
-            tabGroupId?: string;
-        },
+        data: DockviewMoveSource,
         options?: { autoHide?: boolean }
     ): void {
         const service = this._edgeGroupService;
@@ -7203,11 +7203,7 @@ export class DockviewComponent
      * Throw, before a group is made for it, if what is to move is gone: a
      * drag can outlast what it drags.
      */
-    private validateMoveSource(from: {
-        groupId: string;
-        panelId?: string | null;
-        tabGroupId?: string;
-    }): void {
+    private validateMoveSource(from: DockviewMoveSource): void {
         const { groupId, panelId, tabGroupId } = from;
         const group = this.getPanel(groupId);
         if (!group) {

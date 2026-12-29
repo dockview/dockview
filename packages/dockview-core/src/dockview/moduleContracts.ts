@@ -35,6 +35,7 @@ import {
     DockviewActivePanelChangeEvent,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
+    DockviewMoveSource,
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
     GroupNavigationDirection,
@@ -604,11 +605,7 @@ export interface IAutoEdgeGroupHost {
      *  item into it. The primitive behind drag-revealed edges. */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: {
-            groupId: string;
-            panelId?: string | null;
-            tabGroupId?: string;
-        },
+        data: DockviewMoveSource,
         options?: { autoHide?: boolean }
     ): void;
 }
