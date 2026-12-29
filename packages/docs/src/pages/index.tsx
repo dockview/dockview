@@ -493,6 +493,10 @@ function HeroDesks() {
                     <Link to="/docs/core/panels/pinnedTabs">pinned tabs</Link>,{' '}
                     <Link to="/docs/core/panels/multiRowTabs">
                         rows of tabs
+                    </Link>
+                    ,{' '}
+                    <Link to="/docs/core/panels/rendering#lazy-rendering">
+                        lazy rendering
                     </Link>{' '}
                     and{' '}
                     <Link to="/docs/core/groups/autoHideEdgeGroups">
@@ -720,6 +724,10 @@ function Features() {
 // ─── Enterprise ───────────────────────────────────────────────────────────────
 
 const ENTERPRISE_FEATURES: { label: string; to: string }[] = [
+    {
+        label: 'Lazy rendering',
+        to: '/docs/core/panels/rendering#lazy-rendering',
+    },
     { label: 'Smart guides', to: '/docs/core/dnd/smartGuides' },
     { label: 'Drop compass', to: '/docs/core/dnd/dndCompass' },
     { label: 'Undo and redo', to: '/docs/core/state/history' },

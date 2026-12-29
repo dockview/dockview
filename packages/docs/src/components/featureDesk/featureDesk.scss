@@ -52,3 +52,25 @@
         font-size: 11px;
     }
 }
+
+.feature-tab {
+    display: flex;
+    align-items: center;
+    height: 100%;
+
+    > i {
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-right: 6px;
+        border: 1.5px solid currentColor;
+        border-radius: 50%;
+        opacity: 0.6;
+    }
+
+    > .feature-tab-created {
+        border-color: #16a34a;
+        background: #16a34a;
+        opacity: 1;
+    }
+}

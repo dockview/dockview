@@ -5,7 +5,9 @@ import {
     type DockviewApi,
     DockviewDefaultTab,
     type DockviewHeaderPosition,
+    type DockviewPanelApi,
     type IDockviewHeaderActionsProps,
+    type IDockviewPanelHeaderProps,
     type IDockviewPanelProps,
     type IDockviewReactProps,
 } from 'dockview-react';
@@ -96,7 +98,85 @@ export function EmptyPanel(props: IDockviewPanelProps) {
     );
 }
 
-const components = { empty: EmptyPanel };
+/** How many hidden panels of the "Lazy" layout keep their content. */
+const KEPT = 2;
+
+/** The panels that have had content, which itself starts afresh each time. */
+const createdBefore = new WeakSet<DockviewPanelApi>();
+
+/** Says when its content was created, and how many panels have theirs. */
+function LazyPanel({ api, containerApi }: IDockviewPanelProps) {
+    const [created] = React.useState(() => {
+        const again = createdBefore.has(api);
+        createdBefore.add(api);
+        return { again, at: new Date().toLocaleTimeString() };
+    });
+    const [, redraw] = React.useReducer((count: number) => count + 1, 0);
+
+    React.useEffect(() => {
+        const disposables = containerApi.panels.map((panel) =>
+            panel.api.onDidContentChange(redraw)
+        );
+        // For the changes made while this one was being created.
+        redraw();
+        return () => disposables.forEach((item) => item.dispose());
+    }, [containerApi]);
+
+    const lazy = containerApi.panels.filter(
+        ({ api: { renderer } }) => renderer === 'lazy'
+    );
+    const loaded = lazy.filter(({ api }) => api.isContentCreated).length;
+
+    return (
+        <div className="feature-panel">
+            <strong>{api.title}</strong>
+            <i />
+            <i />
+            <i />
+            <p>
+                {created.again
+                    ? `Created again at ${created.at}, as it was released while hidden.`
+                    : `Created at ${created.at}, when the tab was first shown.`}
+            </p>
+            <p>
+                Click through the tabs. A filled dot means that the panel's
+                content exists. Only the last {KEPT} hidden panels keep theirs.
+            </p>
+            <span>
+                {loaded} of {lazy.length} panels have content
+            </span>
+        </div>
+    );
+}
+
+const components = { empty: EmptyPanel, lazy: LazyPanel };
+
+/** Has a dot in the "Lazy" layout, filled while the panel's content exists. */
+function FeatureTab(props: IDockviewPanelHeaderProps) {
+    const { api } = props;
+    const [created, setCreated] = React.useState(api.isContentCreated);
+
+    React.useEffect(() => {
+        setCreated(api.isContentCreated);
+        const disposable = api.onDidContentChange(({ isCreated }) =>
+            setCreated(isCreated)
+        );
+        return () => disposable.dispose();
+    }, [api]);
+
+    if (api.renderer !== 'lazy') {
+        return <DockviewDefaultTab {...props} />;
+    }
+    return (
+        <div
+            className="feature-tab"
+            title={created ? 'Content created' : 'No content yet'}
+        >
+            <i className={created ? 'feature-tab-created' : undefined} />
+            <DockviewDefaultTab {...props} />
+        </div>
+    );
+}
 
 const idOf = (number: number) => `panel-${number}`;
 
@@ -245,6 +325,33 @@ const LAYOUTS: Layout[] = [
             add(api, 8, { floating: { x: 130, y: 340, width, height } });
         },
     },
+    {
+        name: 'Lazy',
+        build: (api) => {
+            clearLayout(api);
+            const lazy = { component: 'lazy', renderer: 'lazy' } as const;
+            for (const first of [1, 5]) {
+                add(api, first, {
+                    ...lazy,
+                    position:
+                        first === 1
+                            ? undefined
+                            : {
+                                  referencePanel: idOf(1),
+                                  direction: 'right',
+                              },
+                });
+                for (let number = first + 1; number < first + 4; number++) {
+                    add(api, number, {
+                        ...lazy,
+                        position: { referencePanel: idOf(first) },
+                        inactive: true,
+                    });
+                }
+            }
+            api.getPanel(idOf(1)).api.setActive();
+        },
+    },
 ];
 
 /** A button after the tabs that adds another. */
@@ -352,7 +459,8 @@ export default function FeatureDesk() {
                 ...theme,
                 className: `${theme.className} desk feature-dock`,
             },
-            defaultTabComponent: DockviewDefaultTab,
+            defaultTabComponent: FeatureTab,
+            lazyRendering: { maxCached: KEPT },
             leftHeaderActionsComponent: AddTab,
             dockToEdgeGroups: true,
             // The other layouts save room by using the tab bar for this.
