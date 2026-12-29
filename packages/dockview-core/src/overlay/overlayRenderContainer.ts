@@ -201,44 +201,45 @@ function cornerRadii(element: HTMLElement): CornerRadii {
 // the source window's overlay (#1759).
 const owners = new WeakMap<IDockviewPanel, OverlayRenderContainer>();
 
+interface OverlayEntry {
+    panel: IDockviewPanel;
+    disposable: IDisposable;
+    destroy: IDisposable;
+    element: HTMLElement;
+    resize?: () => void;
+    /** Position the overlay now rather than in the next frame. */
+    position?: () => void;
+    /** Sticky peek state (set via `repositionPanelOverlay`): force the
+     *  overlay visible despite the panel being collapsed, and clip it to
+     *  the peek's reveal window. Preserved across internal resizes. */
+    forceVisible?: boolean;
+    clip?: DOMRect;
+    /** Keep a positioned overlay stable while a replacement reference awaits layout. */
+    retainPreviousGeometry: boolean;
+    /** Set once real geometry has been written to the overlay element. */
+    positioned: boolean;
+    /**
+     * The reference container the overlay currently tracks, used to
+     * decide whether an `attach` is pointing the overlay somewhere new.
+     */
+    referenceContainer?: IRenderable;
+    /**
+     * Identifies the `attach` a `resize` closure belongs to. Container
+     * identity is not enough on its own: after `detatch` deletes the
+     * entry, re-attaching to the *same* container would leave a stale
+     * closure's container matching the live one.
+     */
+    generation: number;
+    /**
+     * Handle of the queued reposition frame, so a burst of `resize()`
+     * calls collapses into one frame and a superseded `attach` can
+     * cancel work bound to the previous container.
+     */
+    pendingUpdate?: number;
+}
+
 export class OverlayRenderContainer extends CompositeDisposable {
-    private readonly map: Record<
-        string,
-        {
-            panel: IDockviewPanel;
-            disposable: IDisposable;
-            destroy: IDisposable;
-            element: HTMLElement;
-            resize?: () => void;
-            /** Sticky peek state (set via `repositionPanelOverlay`): force the
-             *  overlay visible despite the panel being collapsed, and clip it to
-             *  the peek's reveal window. Preserved across internal resizes. */
-            forceVisible?: boolean;
-            clip?: DOMRect;
-            /** Keep a positioned overlay stable while a replacement reference awaits layout. */
-            retainPreviousGeometry: boolean;
-            /** Set once real geometry has been written to the overlay element. */
-            positioned: boolean;
-            /**
-             * The reference container the overlay currently tracks, used to
-             * decide whether an `attach` is pointing the overlay somewhere new.
-             */
-            referenceContainer?: IRenderable;
-            /**
-             * Identifies the `attach` a `resize` closure belongs to. Container
-             * identity is not enough on its own: after `detatch` deletes the
-             * entry, re-attaching to the *same* container would leave a stale
-             * closure's container matching the live one.
-             */
-            generation: number;
-            /**
-             * Handle of the queued reposition frame, so a burst of `resize()`
-             * calls collapses into one frame and a superseded `attach` can
-             * cancel work bound to the previous container.
-             */
-            pendingUpdate?: number;
-        }
-    > = {};
+    private readonly map: Record<string, OverlayEntry> = {};
 
     private _disposed = false;
     /**
@@ -248,6 +249,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
      */
     private _generation = 0;
     private readonly positionCache = new PositionCache();
+
+    /**
+     * Panels to position before the next paint, because they have just been
+     * shown. A tab click activates its panel inside an animation frame, so the
+     * frame `resize` asks for comes after that paint, which would show neither
+     * the panel being hidden nor the one replacing it.
+     */
+    private readonly shown = new Set<string>();
+    private readonly positionShown = new RunOnceScheduler(
+        () => this.onPositionShown(),
+        'microtask'
+    );
 
     constructor(
         readonly element: HTMLElement,
@@ -267,8 +280,30 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 }
                 this._disposed = true;
             }),
-            this.positionCache
+            this.positionCache,
+            this.positionShown
         );
+    }
+
+    private onPositionShown(): void {
+        const entries = [...this.shown].map((id) => this.map[id]);
+        this.shown.clear();
+
+        this.positionCache.invalidate();
+        // measure them all before writing to any, to lay out only once
+        for (const entry of entries) {
+            if (entry?.referenceContainer) {
+                this.positionCache.getPosition(
+                    entry.referenceContainer.element
+                );
+            }
+        }
+        this.positionCache.getPosition(this.element);
+        for (const entry of entries) {
+            entry?.position?.();
+        }
+        // the frame each one also asked for measures again
+        this.positionCache.invalidate();
     }
 
     updateAllPositions(): void {
@@ -484,6 +519,157 @@ export class OverlayRenderContainer extends CompositeDisposable {
             this.element.appendChild(focusContainer);
         }
 
+        const applyPosition = (entry: OverlayEntry): void => {
+            // `forceVisible` / `clip` are sticky per-panel state owned by
+            // the peek (set via `repositionPanelOverlay`). Read them at paint
+            // time so an unrelated `resize()` (visibility / layout) can't
+            // clobber a force-shown, clipped peek panel back to hidden. A
+            // peeked panel's group is collapsed, so without the sticky
+            // force it would render nothing.
+            const forceVisible = entry.forceVisible ?? false;
+            const clip = entry.clip;
+
+            const collapsedEdge = isInCollapsedEdgeGroup(panel);
+            const hidden = !forceVisible && !panel.api.isVisible;
+
+            const box = this.positionCache.getPosition(
+                referenceContainer.element
+            );
+            const box2 = this.positionCache.getPosition(this.element);
+
+            const left = box.left - box2.left;
+            const top = box.top - box2.top;
+            const width = box.width;
+            const height = box.height;
+
+            if (width === 0 || height === 0) {
+                // A collapsed edge's 0x0 is a real collapse, not a
+                // container awaiting layout: hide and keep the last real
+                // box (as a hidden grid panel does) until expand or peek.
+                if (collapsedEdge && !forceVisible) {
+                    entry.retainPreviousGeometry = false;
+                    focusContainer.style.visibility = 'hidden';
+                    focusContainer.style.pointerEvents = 'none';
+                    // a closing peek leaves its clip and lift behind
+                    focusContainer.style.clipPath = '';
+                    focusContainer.style.zIndex = '';
+                    return;
+                }
+                if (entry.retainPreviousGeometry) {
+                    if (hidden) {
+                        focusContainer.style.visibility = 'hidden';
+                        focusContainer.style.pointerEvents = 'none';
+                    }
+                    return;
+                }
+            }
+
+            entry.retainPreviousGeometry = false;
+            entry.positioned = true;
+
+            setPixels(focusContainer.style, 'left', left);
+            setPixels(focusContainer.style, 'top', top);
+            setPixels(focusContainer.style, 'width', width);
+            setPixels(focusContainer.style, 'height', height);
+            // Sync visibility/pointer-events with the panel's current
+            // visibility at paint time. visibilityChanged() may have
+            // flipped to hidden between scheduling this rAF and now;
+            // unconditionally clearing `visibility:hidden` here would
+            // leave a hidden panel visually visible at a stale position,
+            // because onDidDimensionsChange skips non-visible panels and
+            // never recomputes their box on subsequent resizes.
+            if (!hidden) {
+                focusContainer.style.visibility = '';
+                focusContainer.style.pointerEvents = '';
+            } else {
+                focusContainer.style.visibility = 'hidden';
+                focusContainer.style.pointerEvents = 'none';
+            }
+            // When force-shown for an auto-hide peek, lift the overlay above
+            // the peek's own (opaque) backdrop so the content is visible.
+            // For a floating panel the stacking is owned by
+            // `correctLayerPosition()` (tracks the window's overlay level
+            // and lifts the overlay above the floating window); leave it alone
+            // here so we don't clobber it back to the default and drop the
+            // content behind the window. Only reset to the default for a
+            // plain grid-docked overlay.
+            if (forceVisible) {
+                focusContainer.style.zIndex = '1000';
+            } else if (panel.api.location.type !== 'floating') {
+                focusContainer.style.zIndex = '';
+            }
+
+            // Clip to the peek's reveal window so an `always` panel emerges
+            // from the strip's inner edge as the container slides, rather
+            // than appearing on the dock side of it. `box` is in page
+            // coordinates (`getDomNodePagePosition`) but `clip` is a
+            // viewport rect, so shift it by the scroll offset before taking
+            // the inset (otherwise the clip is wrong in a scrolled document).
+            if (clip) {
+                const view = this.element.ownerDocument.defaultView;
+                const sx = view?.scrollX ?? 0;
+                const sy = view?.scrollY ?? 0;
+                const top = clip.top + sy;
+                const left = clip.left + sx;
+                const insetTop = Math.max(0, top - box.top);
+                const insetLeft = Math.max(0, left - box.left);
+                const insetRight = Math.max(
+                    0,
+                    box.left + width - (clip.right + sx)
+                );
+                const insetBottom = Math.max(
+                    0,
+                    box.top + height - (clip.bottom + sy)
+                );
+                focusContainer.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
+            } else {
+                // In a floating window, take the window's rounded corners.
+                const grid =
+                    panel.group.api.location.type === 'floating'
+                        ? floatingWindowGrid(referenceContainer.element)
+                        : null;
+                focusContainer.style.clipPath = grid
+                    ? floatingWindowClip(
+                          { left: box.left, top: box.top, width, height },
+                          this.positionCache.getPosition(grid),
+                          cornerRadii(grid)
+                      )
+                    : '';
+            }
+
+            toggleClass(
+                focusContainer,
+                'dv-render-overlay-float',
+                panel.group.api.location.type === 'floating'
+            );
+            // Rounds the corners away from the group's header. A peek shows
+            // the content under its own title bar, so it counts as on top.
+            const header = forceVisible
+                ? 'top'
+                : (panel.group.api.getHeaderPosition?.() ?? 'top');
+            for (const side of ['bottom', 'left', 'right'] as const) {
+                toggleClass(
+                    focusContainer,
+                    `dv-render-overlay-header-${side}`,
+                    header === side
+                );
+            }
+        };
+
+        const positionShown = () => {
+            const entry = this.map[panel.api.id];
+            if (entry?.generation !== generation || !panel.api.isVisible) {
+                return;
+            }
+            const { width, height } = this.positionCache.getPosition(
+                referenceContainer.element
+            );
+            // a container still awaiting layout is the frame pass's call
+            if (width > 0 && height > 0) {
+                applyPosition(entry);
+            }
+        };
+
         const resize = () => {
             const panelId = panel.api.id;
             const scheduling = this.map[panelId];
@@ -516,140 +702,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 if (this.isDisposed || entry?.generation !== generation) {
                     return;
                 }
-                // `forceVisible` / `clip` are sticky per-panel state owned by
-                // the peek (set via `repositionPanelOverlay`). Read them at paint
-                // time so an unrelated `resize()` (visibility / layout) can't
-                // clobber a force-shown, clipped peek panel back to hidden. A
-                // peeked panel's group is collapsed, so without the sticky
-                // force it would render nothing.
-                const forceVisible = entry.forceVisible ?? false;
-                const clip = entry.clip;
-
-                const collapsedEdge = isInCollapsedEdgeGroup(panel);
-                const hidden = !forceVisible && !panel.api.isVisible;
-
-                const box = this.positionCache.getPosition(
-                    referenceContainer.element
-                );
-                const box2 = this.positionCache.getPosition(this.element);
-
-                const left = box.left - box2.left;
-                const top = box.top - box2.top;
-                const width = box.width;
-                const height = box.height;
-
-                if (width === 0 || height === 0) {
-                    // A collapsed edge's 0x0 is a real collapse, not a
-                    // container awaiting layout: hide and keep the last real
-                    // box (as a hidden grid panel does) until expand or peek.
-                    if (collapsedEdge && !forceVisible) {
-                        entry.retainPreviousGeometry = false;
-                        focusContainer.style.visibility = 'hidden';
-                        focusContainer.style.pointerEvents = 'none';
-                        // a closing peek leaves its clip and lift behind
-                        focusContainer.style.clipPath = '';
-                        focusContainer.style.zIndex = '';
-                        return;
-                    }
-                    if (entry.retainPreviousGeometry) {
-                        if (hidden) {
-                            focusContainer.style.visibility = 'hidden';
-                            focusContainer.style.pointerEvents = 'none';
-                        }
-                        return;
-                    }
-                }
-
-                entry.retainPreviousGeometry = false;
-                entry.positioned = true;
-
-                setPixels(focusContainer.style, 'left', left);
-                setPixels(focusContainer.style, 'top', top);
-                setPixels(focusContainer.style, 'width', width);
-                setPixels(focusContainer.style, 'height', height);
-                // Sync visibility/pointer-events with the panel's current
-                // visibility at paint time. visibilityChanged() may have
-                // flipped to hidden between scheduling this rAF and now;
-                // unconditionally clearing `visibility:hidden` here would
-                // leave a hidden panel visually visible at a stale position,
-                // because onDidDimensionsChange skips non-visible panels and
-                // never recomputes their box on subsequent resizes.
-                if (!hidden) {
-                    focusContainer.style.visibility = '';
-                    focusContainer.style.pointerEvents = '';
-                } else {
-                    focusContainer.style.visibility = 'hidden';
-                    focusContainer.style.pointerEvents = 'none';
-                }
-                // When force-shown for an auto-hide peek, lift the overlay above
-                // the peek's own (opaque) backdrop so the content is visible.
-                // For a floating panel the stacking is owned by
-                // `correctLayerPosition()` (tracks the window's overlay level
-                // and lifts the overlay above the floating window); leave it alone
-                // here so we don't clobber it back to the default and drop the
-                // content behind the window. Only reset to the default for a
-                // plain grid-docked overlay.
-                if (forceVisible) {
-                    focusContainer.style.zIndex = '1000';
-                } else if (panel.api.location.type !== 'floating') {
-                    focusContainer.style.zIndex = '';
-                }
-
-                // Clip to the peek's reveal window so an `always` panel emerges
-                // from the strip's inner edge as the container slides, rather
-                // than appearing on the dock side of it. `box` is in page
-                // coordinates (`getDomNodePagePosition`) but `clip` is a
-                // viewport rect, so shift it by the scroll offset before taking
-                // the inset (otherwise the clip is wrong in a scrolled document).
-                if (clip) {
-                    const view = this.element.ownerDocument.defaultView;
-                    const sx = view?.scrollX ?? 0;
-                    const sy = view?.scrollY ?? 0;
-                    const top = clip.top + sy;
-                    const left = clip.left + sx;
-                    const insetTop = Math.max(0, top - box.top);
-                    const insetLeft = Math.max(0, left - box.left);
-                    const insetRight = Math.max(
-                        0,
-                        box.left + width - (clip.right + sx)
-                    );
-                    const insetBottom = Math.max(
-                        0,
-                        box.top + height - (clip.bottom + sy)
-                    );
-                    focusContainer.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
-                } else {
-                    // In a floating window, take the window's rounded corners.
-                    const grid =
-                        panel.group.api.location.type === 'floating'
-                            ? floatingWindowGrid(referenceContainer.element)
-                            : null;
-                    focusContainer.style.clipPath = grid
-                        ? floatingWindowClip(
-                              { left: box.left, top: box.top, width, height },
-                              this.positionCache.getPosition(grid),
-                              cornerRadii(grid)
-                          )
-                        : '';
-                }
-
-                toggleClass(
-                    focusContainer,
-                    'dv-render-overlay-float',
-                    panel.group.api.location.type === 'floating'
-                );
-                // Rounds the corners away from the group's header. A peek shows
-                // the content under its own title bar, so it counts as on top.
-                const header = forceVisible
-                    ? 'top'
-                    : (panel.group.api.getHeaderPosition?.() ?? 'top');
-                for (const side of ['bottom', 'left', 'right'] as const) {
-                    toggleClass(
-                        focusContainer,
-                        `dv-render-overlay-header-${side}`,
-                        header === side
-                    );
-                }
+                applyPosition(entry);
             });
 
             if (scheduling.pendingUpdate === SCHEDULED) {
@@ -661,6 +714,8 @@ export class OverlayRenderContainer extends CompositeDisposable {
             if (panel.api.isVisible) {
                 this.positionCache.invalidate();
                 resize();
+                this.shown.add(panel.api.id);
+                this.positionShown.schedule();
                 /**
                  * Existing geometry is safe to show while its replacement lays
                  * out. `retainPreviousGeometry` is only set when geometry has
@@ -821,6 +876,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
         this.map[panel.api.id].disposable.dispose();
         this.map[panel.api.id].disposable = disposable;
         this.map[panel.api.id].resize = resize;
+        this.map[panel.api.id].position = positionShown;
 
         return focusContainer;
     }
