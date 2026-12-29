@@ -1098,6 +1098,11 @@ export class DockviewComponent
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
+    /** A group's location changed. Fires once per transaction, as it closes. */
+    private readonly _onDidGroupLocationChange = new Emitter<void>();
+    readonly onDidGroupLocationChange: Event<void> =
+        this._onDidGroupLocationChange.event;
+
     get themeSettings(): ResolvedDockviewThemeSettings {
         return themeSettingsOf(this._options.theme);
     }
@@ -2247,6 +2252,7 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             }),
             this._onDidOptionsChange,
+            this._onDidGroupLocationChange,
             this.onDidAdd((event) => {
                 if (!this._moving) {
                     this._onDidAddGroup.fire(event);
@@ -8511,6 +8517,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidSettingsChange(() => {
                     this._bufferOnDidLayoutChange.fire('groupSettings');
+                }),
+                view.api.onDidLocationChange(() => {
+                    this._transaction.beforeCommit(
+                        this._onDidGroupLocationChange,
+                        () => this._onDidGroupLocationChange.fire()
+                    );
                 })
             );
 

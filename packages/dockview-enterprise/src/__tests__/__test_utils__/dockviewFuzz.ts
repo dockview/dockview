@@ -591,6 +591,18 @@ function findProblems(
     if (api.activeGroup && !api.groups.includes(api.activeGroup)) {
         problems.push('the active group is not in the layout');
     }
+    same(
+        'watermarks',
+        [dockview.element.querySelectorAll('.dv-watermark-container').length],
+        [
+            api.groups.some(
+                ({ api: { location, isVisible } }) =>
+                    location.type === 'grid' && isVisible
+            )
+                ? 0
+                : 1,
+        ]
+    );
     problems.push(
         ...findPanelProblems(api),
         ...findGroupProblems(api),
