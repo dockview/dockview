@@ -8165,6 +8165,16 @@ export class DockviewComponent
                         this.fireActivePanelChange(event.panel);
                     }
                 }),
+                view.model.onDidClearActivePanel(() => {
+                    // an emptied group is reported by what empties it
+                    if (
+                        !this._moving &&
+                        view === this.activeGroup &&
+                        view.size > 0
+                    ) {
+                        this.fireActivePanelChange(undefined);
+                    }
+                }),
                 view.model.onDidPanelTitleChange(() => {
                     this._bufferOnDidLayoutChange.fire('panelTitle');
                 }),

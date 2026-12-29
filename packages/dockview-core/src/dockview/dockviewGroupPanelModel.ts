@@ -423,6 +423,12 @@ export class DockviewGroupPanelModel
     readonly onDidActivePanelChange: Event<DockviewGroupActivePanelChangeEvent> =
         this._onDidActivePanelChange.event;
 
+    private readonly _onDidClearActivePanel = new Emitter<void>();
+    /** Fires when the group shows no panel: it is empty, or each of its tabs
+     *  is in a collapsed tab group. */
+    readonly onDidClearActivePanel: Event<void> =
+        this._onDidClearActivePanel.event;
+
     private readonly _onUnhandledDragOver =
         new Emitter<DockviewDndOverlayEvent>();
     readonly onUnhandledDragOver: Event<DockviewDndOverlayEvent> =
@@ -832,6 +838,7 @@ export class DockviewGroupPanelModel
             this._onDidRemovePanel,
             this._onDidChangeTabOrder,
             this._onDidActivePanelChange,
+            this._onDidClearActivePanel,
             this._onUnhandledDragOver,
             this._onDidPanelTitleChange,
             this._onDidPanelParametersChange,
@@ -2136,6 +2143,7 @@ export class DockviewGroupPanelModel
             });
         } else {
             this.tabsContainer.setActivePanel(undefined);
+            this._onDidClearActivePanel.fire();
         }
 
         this.updateAccessibleLabel();

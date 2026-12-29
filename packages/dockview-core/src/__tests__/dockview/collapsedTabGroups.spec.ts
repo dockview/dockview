@@ -194,4 +194,62 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
 
         expect(dockview.getGroupPanel('a')!.group.activePanel?.id).toBe('c');
     });
+
+    describe('the active panel is reported', () => {
+        let reported: (string | undefined)[];
+
+        const collectReports = () => {
+            reported = [];
+            api.onDidActivePanelChange(({ panel }) => reported.push(panel?.id));
+            // the current panel is reported on subscribing
+            reported.length = 0;
+        };
+
+        test.each(
+            Object.keys(LOCATIONS)
+        )('%s: as none once collapsing leaves none, and again on expanding', (location) => {
+            const tabGroup = setup(location);
+            tabGroup.expand();
+            expect(api.activePanel?.id).toBe('a');
+            collectReports();
+
+            tabGroup.collapse();
+
+            expect(api.activePanel).toBeUndefined();
+            expect(reported).toStrictEqual([undefined]);
+            const late = jest.fn();
+            api.onDidActivePanelChange(({ panel }) => late(panel));
+            expect(late.mock.calls).toStrictEqual([[undefined]]);
+
+            tabGroup.expand();
+            expect(reported).toStrictEqual([undefined, 'a']);
+        });
+
+        test('as none once the last panel outside it is closed', () => {
+            add('other');
+            add('a', { position: { direction: 'right' } });
+            add('c', { position: { referencePanel: 'a' } });
+            const { model } = dockview.getGroupPanel('a')!.group;
+            const tabGroup = model.createTabGroup({ collapsed: true });
+            model.addPanelToTabGroup(tabGroup.id, 'a');
+            collectReports();
+
+            api.getPanel('c')!.api.close();
+
+            expect(api.activePanel).toBeUndefined();
+            expect(reported).toStrictEqual([undefined]);
+        });
+
+        test('only for the active group', () => {
+            const tabGroup = setup('grid');
+            tabGroup.expand();
+            add('c', { position: { direction: 'right' } });
+            collectReports();
+
+            tabGroup.collapse();
+
+            expect(reported).toStrictEqual([]);
+            expect(api.activePanel?.id).toBe('c');
+        });
+    });
 });
