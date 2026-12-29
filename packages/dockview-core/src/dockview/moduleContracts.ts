@@ -601,7 +601,11 @@ export interface IAutoEdgeGroupHost {
      *  item into it. The primitive behind drag-revealed edges. */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: {
+            groupId: string;
+            panelId?: string | null;
+            tabGroupId?: string;
+        },
         options?: { autoHide?: boolean }
     ): void;
 }

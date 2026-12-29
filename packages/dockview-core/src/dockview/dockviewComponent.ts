@@ -661,7 +661,11 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     ): DockviewGroupPanelApi;
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: {
+            groupId: string;
+            panelId?: string | null;
+            tabGroupId?: string;
+        },
         options?: { autoHide?: boolean }
     ): void;
     getEdgeGroup(
@@ -1517,6 +1521,7 @@ export class DockviewComponent
                 from: {
                     groupId: data.groupId,
                     panelId: data.panelId ?? undefined,
+                    tabGroupId: data.tabGroupId,
                 },
                 to: {
                     group: this.orthogonalize(position),
@@ -4090,7 +4095,11 @@ export class DockviewComponent
      */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
+        data: {
+            groupId: string;
+            panelId?: string | null;
+            tabGroupId?: string;
+        },
         options?: { autoHide?: boolean }
     ): void {
         const service = this._edgeGroupService;
@@ -4123,6 +4132,7 @@ export class DockviewComponent
                 from: {
                     groupId: data.groupId,
                     panelId: data.panelId ?? undefined,
+                    tabGroupId: data.tabGroupId,
                 },
                 to: {
                     group,
