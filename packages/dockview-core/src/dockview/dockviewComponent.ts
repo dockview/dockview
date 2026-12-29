@@ -1517,6 +1517,7 @@ export class DockviewComponent
         // band, is gated on the same service (see rootDropTargetService).
 
         if (data) {
+            this.validateMoveSource(data);
             this.moveGroupOrPanel({
                 from: {
                     groupId: data.groupId,
@@ -4106,6 +4107,7 @@ export class DockviewComponent
         if (!service) {
             return;
         }
+        this.validateMoveSource(data);
         this.mutation('add', () => {
             let group = service.get(position);
             if (!group) {
@@ -6991,6 +6993,40 @@ export class DockviewComponent
         this.mutation('move', () => this._doMoveGroupOrPanel(options));
     }
 
+    /**
+     * Throw, before a group is made for it, if what is to move is gone: a
+     * drag can outlast what it drags.
+     */
+    private validateMoveSource(from: {
+        groupId: string;
+        panelId?: string | null;
+        tabGroupId?: string;
+    }): void {
+        const { groupId, panelId, tabGroupId } = from;
+        const group = this.getPanel(groupId);
+        if (!group) {
+            throw new Error(`dockview: Failed to find group id ${groupId}`);
+        }
+        if (panelId && !group.panels.some(({ id }) => id === panelId)) {
+            throw new Error(`dockview: No panel with id ${panelId}`);
+        }
+        if (tabGroupId) {
+            this.validateTabGroup(group, tabGroupId);
+        }
+    }
+
+    /** Throw if `group` has no such tab group. */
+    private validateTabGroup(
+        group: DockviewGroupPanel,
+        tabGroupId: string
+    ): void {
+        if (!group.model.getTabGroups().some(({ id }) => id === tabGroupId)) {
+            throw new Error(
+                `dockview: tab group ${tabGroupId} does not exist in group ${group.id}`
+            );
+        }
+    }
+
     /** Throw, before anything changes, if `group` can't be split. */
     private validateSplit(
         group: DockviewGroupPanel,
@@ -7020,15 +7056,7 @@ export class DockviewComponent
                 'dockview: a tab group can only be given when placing a panel within a group'
             );
         }
-        if (
-            !group.model
-                .getTabGroups()
-                .some((candidate) => candidate.id === tabGroupId)
-        ) {
-            throw new Error(
-                `dockview: tab group ${tabGroupId} does not exist in group ${group.id}`
-            );
-        }
+        this.validateTabGroup(group, tabGroupId);
     }
 
     /**

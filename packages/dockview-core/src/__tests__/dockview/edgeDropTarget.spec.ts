@@ -203,5 +203,23 @@ describe('what lands at the layout edge', () => {
             expect(layout()).toEqual([['c'], ['a', 'b']]);
             expect(dockview.groups[1].model.getTabGroups()).toHaveLength(1);
         });
+
+        test.each([
+            ['panel', 'gone', undefined, 'No panel with id gone'],
+            ['tab group', null, 'gone', 'tab group gone does not exist'],
+        ])('of a %s closed during the drag changes nothing', (_, panelId, tabGroupId, message) => {
+            const from = drag(panelId, tabGroupId);
+
+            expect(() => drop(from)).toThrow(message);
+            expect(layout()).toEqual([['a', 'b', 'c']]);
+        });
+
+        test('of a group closed during the drag changes nothing', () => {
+            const from = drag(null);
+            dockview.api.closeAllGroups();
+
+            expect(() => drop(from)).toThrow('Failed to find group id');
+            expect(layout()).toEqual([]);
+        });
     });
 });
