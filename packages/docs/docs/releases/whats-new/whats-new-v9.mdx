@@ -1,14 +1,12 @@
 ---
 title: What's new in v9
 sidebar_position: 1
-description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, new themes, popout window control, and layouts that keep hidden, maximised and floating groups as they were."
+description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, sizing options, new themes and popout window control."
 ---
 
 Dockview 9.0 adds ways to control when panel content exists, how tabs close
 and how sashes behave, along with new themes and more control over popout
-windows. It also removes the tab group and pinned tab API that 8.x deprecated,
-and fixes how hidden, maximised, floating and popout groups are moved, saved
-and restored.
+windows.
 
 For the upgrade steps, see
 [Migrating to v9](/docs/releases/migrating/migrating-to-v9).
@@ -41,24 +39,18 @@ and each popout window. Use them to pause work nobody can see. See
 ### Closing tabs with keys and middle-click
 
 `tabCloseGestures` sets which keys close the focused tab and whether
-middle-click closes a tab. Middle-click now works for every tab in every
-framework, and neither gesture closes a tab in a locked layout or group.
-See [Closing tabs with keys and middle-click](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
+middle-click closes a tab. Both work for every tab, including custom tab
+components. See [Closing tabs with keys and middle-click](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
 
 ### Sash double-click and cancel
 
 Double-click a sash to even out the groups beside it, or Shift+double-click to
 even out its whole row or column. Press Escape during a drag to put the sizes
-back. Drags lay out once per animation frame, and only the groups whose size
-changed. Set `disableSashDoubleClick` to turn double-click off. See
+back. Set `disableSashDoubleClick` to turn double-click off. See
 [Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash)
 and [Cancelling a sash drag](/docs/core/sizing#cancelling-a-sash-drag).
 
-### Sizing
-
-`setSize`, sized adds and moves take their space from the neighbouring groups
-instead of the end of the row, and a size set before the dock has its first
-layout is kept. Under a theme with gaps, `setSize` and minimum sizes are exact.
+### Sizing after a removal, hide or show
 
 Two new options choose where space goes. `removeSizing: 'adjacent'` gives the
 space a removed group leaves to its neighbour instead of sharing it out, and
@@ -73,8 +65,12 @@ and [Hiding and showing groups](/docs/core/sizing#hiding-and-showing-groups).
 `themeGraphiteDark` and `themeDarkRounded` join the built-in themes. Every
 theme is now a set of `--dv-*` variables. `themeBase` derives the rest from
 five base tokens (background, foreground, accent, spacing and border radius),
-so a custom theme built on it can set just those five. See
-[Theming](/docs/core/theming).
+so a custom theme built on it can set just those five.
+
+Three layout classes can be added to any theme: `dockview-spaced` lays groups
+out as rounded cards, `dockview-tabs-connected` gives folder tabs, and
+`dockview-base-colors` recolours a theme from the base tokens. See
+[Build your own theme](/docs/core/theming#build-your-own-theme).
 
 ### Opening popout windows yourself
 
@@ -87,45 +83,11 @@ to one. See
 ### Pinned tab position for auto-hide edge groups <EnterpriseBadge variant="inline" /> {#pinned-tab-position-for-auto-hide-edge-groups}
 
 Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide
-group's tabs on its own edge. An auto-hide edge group added before `fromJSON`
-takes its auto-hide setting from the saved layout. The title bar no longer has
-a Close button, so a panel closes from its tab. See
+group's tabs on its own edge instead of moving them to the bottom. See
 [Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position).
-
-### Hidden, maximised, floating and popout groups
-
-- Groups in a floating window can be hidden one at a time, and a hidden group
-  stays hidden when it moves between the grid, floating and popout windows.
-- A maximise keeps the layout behind it, through saves, restores, undo and
-  redo, and a restored layout keeps its maximised group, also when a popout
-  window is blocked.
-- Every edge group's header position is saved and restored with the layout.
-- An edge group created by `fromJSON` is removed when you restore a layout
-  without it.
-- <EnterpriseBadge variant="inline" /> Undoing a step that added an edge group removes the group.
-- A panel reports `isVisible` `false` until it is shown, including in
-  collapsed edge groups, behind a maximise and in popout windows that haven't
-  reopened yet.
-- Menus and other popovers open above floating groups, at twice
-  `--dv-overlay-z-index`.
-- Your own `preventDefault()` stops dockview's handling of clicks, keys,
-  context menus and long-presses.
-- An event listener that is disposed while its event is firing is no longer
-  called for that event.
-
-## Tab groups and pinned tabs
-
-v9 removes the tab group and pinned tab API that 8.x deprecated:
-
-- `api.getTabGroups` always lists tab groups in the order they appear in the
-  tab strip, empty ones last. Its `order` option is removed.
-- Tab group membership changes through the `api` methods; `ITabGroup.addPanel`
-  and `removePanel` are removed.
-- <EnterpriseBadge variant="inline" /> `panel.isPinned` agrees with `panel.api.isPinned`: both read `false` while
-  pinning is off.
 
 ## Breaking changes
 
-v9 changes some API and defaults.
+v9 removes some API and changes two defaults.
 [Migrating to v9](/docs/releases/migrating/migrating-to-v9) lists each change
 and what to do about it.
