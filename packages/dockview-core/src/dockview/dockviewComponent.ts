@@ -85,7 +85,11 @@ import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { DockviewPanelModel } from './dockviewPanelModel';
 import { getPanelData } from '../dnd/dataTransfer';
 import { Parameters } from '../panel/types';
-import { Overlay, OverlayDragContext } from '../overlay/overlay';
+import {
+    Overlay,
+    OverlayDragContext,
+    OverlaySizeLimits,
+} from '../overlay/overlay';
 import {
     Classnames,
     getDockviewTheme,
@@ -2307,6 +2311,40 @@ export class DockviewComponent
             item.setAnchorGroup(anchor);
         }
         item.overlay.setVisible(members.some((member) => member.api.isVisible));
+        this.constrainFloatingWindow(item);
+    }
+
+    /** Resizes a floating window that the limits of its groups don't allow. */
+    private constrainFloatingWindow(item: DockviewFloatingGroupPanel): void {
+        if (item.overlay.constrainSize()) {
+            this.fireAppResize();
+        }
+    }
+
+    /**
+     * The limits the groups shown in a floating window put on its size. The
+     * default minimum of a group only counts beside one that was asked for: a
+     * window of groups with no minimum of their own can be made smaller.
+     */
+    private floatingSizeLimits(gridview: Gridview): OverlaySizeLimits {
+        const shown = this.groups.filter(
+            (group) =>
+                gridview.element.contains(group.element) &&
+                gridview.isViewVisible(getGridLocation(group.element))
+        );
+        if (shown.length === 0) {
+            return {};
+        }
+        const minimum = (axis: 'minimumWidth' | 'minimumHeight') =>
+            shown.some((group) => group.hasOwnMinimum(axis))
+                ? gridview[axis]
+                : undefined;
+        return {
+            minimumWidth: minimum('minimumWidth'),
+            maximumWidth: gridview.maximumWidth,
+            minimumHeight: minimum('minimumHeight'),
+            maximumHeight: gridview.maximumHeight,
+        };
     }
 
     /**
@@ -3650,6 +3688,8 @@ export class DockviewComponent
             options?.dragHandle
         );
         this.updateFloatingDragHandle(floatingGroupPanel);
+        // after the title bar, which the limits leave room for
+        overlay.getSizeLimits = () => this.floatingSizeLimits(floatingGridview);
         this.fitFloatingWindow(floatingGroupPanel);
 
         overlay.setupDrag(floatingGroupPanel.dragHandle, {
@@ -3662,6 +3702,11 @@ export class DockviewComponent
         // end fires on pointerup/cancel (and harmlessly on resize-end). No-ops
         // when the module is absent.
         floatingGroupPanel.addDisposables(
+            floatingGridview.onDidChange((event) => {
+                if (event.isLimitChange) {
+                    this.constrainFloatingWindow(floatingGroupPanel);
+                }
+            }),
             overlay.onDidStartMoving(() =>
                 this._onDidStartFloatingGroupDrag.fire(floatingGroupPanel.group)
             ),
@@ -3921,6 +3966,12 @@ export class DockviewComponent
         }
 
         this._syncFloatingOverlayHost();
+
+        // a title bar, a theme or a first layout can leave a window too small
+        // or too large for its groups
+        for (const window of this.floatingGroups) {
+            this.constrainFloatingWindow(window);
+        }
 
         // floatingGroupService may be undefined during super() (BaseGrid calls
         // layout(0, 0) before subclass field initialisers run).
@@ -8185,6 +8236,13 @@ export class DockviewComponent
                     this._onDidRemovePanel.fire(event.panel);
                 }),
                 view.model.onDidActivePanelChange((event) => {
+                    // The group reports new limits, but not a minimum that is
+                    // now asked for and equals the default.
+                    const window = this.getFloatingWindowForGroup(view);
+                    if (window) {
+                        this.constrainFloatingWindow(window);
+                    }
+
                     if (this._moving) {
                         return;
                     }
