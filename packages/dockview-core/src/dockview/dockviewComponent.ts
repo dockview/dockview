@@ -1082,7 +1082,7 @@ export class DockviewComponent
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
-    /** A group's location changed. Fires once a transaction, as it closes. */
+    /** A group's location changed. Fires once per transaction, as it closes. */
     private readonly _onDidGroupLocationChange = new Emitter<void>();
     readonly onDidGroupLocationChange: Event<void> =
         this._onDidGroupLocationChange.event;
