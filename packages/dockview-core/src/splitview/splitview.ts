@@ -355,6 +355,14 @@ export class Splitview {
         );
     }
 
+    /** What the views other than `view`, and the gaps, take at the least. */
+    minimumSizeBeside(view: IView): number {
+        return this.viewItems.reduce(
+            (r, item) => (item.view === view ? r : r + item.minimumSize),
+            this.gapsSize(this.visibleViewCount)
+        );
+    }
+
     get maximumSize(): number {
         return this.length === 0
             ? Number.POSITIVE_INFINITY

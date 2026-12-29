@@ -184,6 +184,23 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
         expect(tabGroup.collapsed).toBe(false);
     });
 
+    test('the group keeps to the limits of its panels once it is expanded', () => {
+        add('a', { maximumWidth: 300 });
+        add('b', { position: { referencePanel: 'a', direction: 'right' } });
+        group = dockview.getGroupPanel('a')!.group as DockviewGroupPanel;
+        const tabGroup = group.model.createTabGroup({ label: 'one' });
+        group.model.addPanelToTabGroup(tabGroup.id, 'a');
+        expect(group.api.width).toBe(300);
+
+        tabGroup.collapse();
+        // no panel is shown, so none limits the group
+        group.api.setSize({ width: 500 });
+        expect(group.api.width).toBe(500);
+
+        tabGroup.expand();
+        expect(group.api.width).toBe(300);
+    });
+
     test('a layout with no active view shows a tab outside it', () => {
         setup('grid');
         add('c', { position: { referencePanel: 'a' } });

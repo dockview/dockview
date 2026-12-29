@@ -850,6 +850,11 @@ export class DockviewComponent
         DockviewGroupPanel,
         { isEmptied: boolean }
     >();
+    /** Emptied auto-reveal edge groups the open transaction is to remove. */
+    private readonly _pendingEdgeTeardowns = new Map<
+        DockviewGroupPanel,
+        EdgeGroupPosition
+    >();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
     // every popout window not yet closed, opening or open; updateTheme
@@ -2020,7 +2025,8 @@ export class DockviewComponent
             this.element,
             (w, h) => this._layoutFromShell(w, h),
             themeSettingsOf(options.theme).gap,
-            themeSettingsOf(options.theme).edgeGroupCollapsedSize
+            themeSettingsOf(options.theme).edgeGroupCollapsedSize,
+            this.gridview
         );
         // The base grid took `locked` from the options; the shell's splitviews
         // host the edge groups and need it too.
@@ -2103,6 +2109,7 @@ export class DockviewComponent
             this._onDidPanelPinnedChange,
             this.gridview.onDidChange((event) => {
                 if (event?.isLimitChange) {
+                    this.settleEdgeGroups();
                     // a setting, though it may resize groups
                     this._layoutHistoryService?.absorbResize();
                 }
@@ -2249,6 +2256,7 @@ export class DockviewComponent
         switch (panel.api.location.type) {
             case 'grid':
                 super.setVisible(panel, visible);
+                this.settleEdgeGroups();
                 break;
             case 'floating': {
                 const item = this.getFloatingWindowForGroup(panel);
@@ -4082,18 +4090,7 @@ export class DockviewComponent
                     return;
                 }
                 if (service.isAutoReveal(group)) {
-                    // Defer the teardown: disposing the group (and its
-                    // onDidRemovePanel emitter) from inside that emitter's own
-                    // dispatch corrupts the emitter / mutation depth. The
-                    // re-check no-ops if a concurrent move re-filled the edge.
-                    queueMicrotask(() => {
-                        if (
-                            group.model.isEmpty &&
-                            this._edgeGroupService?.includes(group)
-                        ) {
-                            this.removeEdgeGroup(position);
-                        }
-                    });
+                    this.scheduleEdgeTeardown(group, position);
                 } else {
                     this.setEdgeGroupCollapsed(group, true);
                 }
@@ -4806,7 +4803,7 @@ export class DockviewComponent
             }
             // Don't persist a transient empty auto-reveal edge (it's
             // mid-teardown to zero footprint, and the deferred removeEdgeGroup
-            // microtask hasn't run yet). Restoring it would recreate an edge
+            // hasn't run yet). Restoring it would recreate an edge
             // that can never tear itself down, since nothing is ever removed
             // from it to fire onDidRemovePanel.
             if (
@@ -7007,9 +7004,14 @@ export class DockviewComponent
         this._mutationDepth++;
 
         return () => {
+            if (this._mutationDepth === 1) {
+                // part of the change that emptied them, so of its undo step
+                this.tearDownEmptiedEdges();
+            }
             this._mutationDepth--;
             if (this._mutationDepth === 0) {
                 this.releaseDisposedActiveGroup();
+                this.settleEdgeGroups();
                 this.flushLocationChanges();
                 this._onDidMutateLayout.fire({ kind, origin });
                 // here rather than in each operation, so none goes unreported
@@ -7017,6 +7019,45 @@ export class DockviewComponent
                 this._onDidFinishMutation.fire();
             }
         };
+    }
+
+    /**
+     * Removes an emptied auto-reveal edge group once the transaction that
+     * emptied it is done. Disposing it here, inside the dispatch of its own
+     * `onDidRemovePanel`, would corrupt that emitter.
+     */
+    private scheduleEdgeTeardown(
+        group: DockviewGroupPanel,
+        position: EdgeGroupPosition
+    ): void {
+        this._pendingEdgeTeardowns.set(group, position);
+        if (this._mutationDepth === 0) {
+            queueMicrotask(() => this.tearDownEmptiedEdges());
+        }
+    }
+
+    private tearDownEmptiedEdges(): void {
+        const pending = [...this._pendingEdgeTeardowns];
+        this._pendingEdgeTeardowns.clear();
+        for (const [group, position] of pending) {
+            // the same transaction can have filled or removed it since
+            if (
+                group.model.isEmpty &&
+                this._edgeGroupService?.includes(group)
+            ) {
+                this.removeEdgeGroup(position);
+            }
+        }
+    }
+
+    /**
+     * Has the edge groups make room for what the groups in the grid need. A
+     * transaction does this once, as it closes.
+     */
+    private settleEdgeGroups(): void {
+        if (this._mutationDepth === 0 && !this.isDisposed) {
+            this._shellManager?.settle();
+        }
     }
 
     /** Covers removals with `skipActive` that disposed the active group. */
@@ -7841,10 +7882,18 @@ export class DockviewComponent
             );
             return;
         }
+        if (this.isMaximizedGroup(panel)) {
+            // not a change of layout, but another group may be active
+            this.doSetGroupActive(panel);
+            return;
+        }
         this.mutation('maximize', () => super.maximizeGroup(panel));
     }
 
     override exitMaximizedGroup(): void {
+        if (!this.hasMaximizedGroup()) {
+            return;
+        }
         this.mutation('maximize', () => super.exitMaximizedGroup());
     }
 
@@ -8167,10 +8216,9 @@ export class DockviewComponent
 
         // Ensure group becomes active after move
         if (options.skipSetActive === false) {
-            // Only activate when explicitly requested (skipSetActive: false)
-            // Use 'to' group for non-center moves since 'from' may have been destroyed
-            const targetGroup = to ?? from;
-            this.doSetGroupAndPanelActive(targetGroup);
+            // Only activate when explicitly requested (skipSetActive: false):
+            // the group that now holds the moved panels
+            this.doSetGroupAndPanelActive(target === 'center' ? to : source);
         } else if (source !== from) {
             // Edge group moves create a fresh `source` group; activate it
             // by default so the moved panels receive focus.
