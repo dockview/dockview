@@ -219,5 +219,68 @@ describe('moving with skipSetActive', () => {
 
             expect(api.activeGroup).toBe(group);
         });
+
+        test.each(
+            Object.keys(MOVES).flatMap((move) =>
+                POSITIONS.map((position) => [move, position] as const)
+            )
+        )('%s, %s: a group it has no part in stays active', async (move, position) => {
+            await arrange('grid', 'alone', move);
+            const group = collapse('other');
+            await settle();
+
+            MOVES[move](position);
+            await settle();
+
+            expect(api.activeGroup).toBe(group);
+        });
+    });
+
+    test.each(
+        Object.keys(MOVES)
+    )('%s into the active group, which is empty, is reported', async (move) => {
+        await arrange('grid', 'alone', move);
+        const target = api.getPanel('target')!.group;
+        dockview.updateOptions({ closeEmptyGroups: false });
+        api.getPanel('target')!.api.close();
+        target.api.setActive();
+        await settle();
+        expect(api.activePanel).toBeUndefined();
+        let reported: string | undefined;
+        api.onDidActivePanelChange((event) => {
+            reported = event?.panel?.id;
+        });
+
+        const { group } = api.getPanel('moved')!;
+        dockview.moveGroupOrPanel({
+            from: {
+                groupId: group.id,
+                panelId: move === 'a panel' ? 'moved' : undefined,
+                tabGroupId: group.model.getTabGroups()[0]?.id,
+            },
+            to: { group: target as any, position: 'center' },
+            skipSetActive: true,
+        });
+        await settle();
+
+        expect(api.activePanel?.id).toBe('moved');
+        expect(reported).toBe('moved');
+    });
+
+    test.each(
+        POSITIONS
+    )('a panel moved out of a popout to %s reports its group active', async (position) => {
+        await arrange('popout', 'alone', 'a panel');
+        api.getPanel('target')!.api.setActive();
+        await settle();
+        const reported: unknown[] = [];
+        api.onDidActiveGroupChange((group) => reported.push(group));
+
+        api.getPanel('moved')!.api.moveTo({
+            group: api.getPanel('other')!.group,
+            position,
+        });
+
+        expect(reported.at(-1)).toBe(api.getPanel('moved')!.group);
     });
 });

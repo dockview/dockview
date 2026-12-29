@@ -27,7 +27,9 @@ export interface DockviewGroupMoveParams {
      */
     index?: number;
     /**
-     * Whether to skip setting the group as active after moving
+     * Leave what is active as it is. A group merged into goes on showing the
+     * panel it shows. If the move leaves the active group empty, where it
+     * lands becomes active.
      */
     skipSetActive?: boolean;
 }

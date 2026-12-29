@@ -7309,11 +7309,9 @@ export class DockviewComponent
                         undefined,
                         destinationGridview
                     );
-                    this.movingLock(() =>
-                        newGroup.model.openPanel(removedPanel, {
-                            skipSetGroupActive: options.skipSetActive,
-                        })
-                    );
+                    this.openMovedPanel(newGroup, removedPanel, {
+                        skipSetGroupActive: options.skipSetActive,
+                    });
                     if (isTargetPlaceholder) {
                         this.doRemoveGroup(destinationGroup, {
                             skipActive: true,
@@ -7710,16 +7708,7 @@ export class DockviewComponent
                 }
             }
 
-            // Ensure group becomes active after move
-            if (options.skipSetActive !== true) {
-                // For center moves (merges), we need to ensure the target group is active
-                // unless explicitly told not to (skipSetActive: true)
-                this.doSetGroupAndPanelActive(to);
-            } else if (!this.activePanel) {
-                // Even with skipSetActive: true, ensure there's an active panel if none exists
-                // This maintains basic functionality while respecting skipSetActive
-                this.doSetGroupAndPanelActive(to);
-            }
+            this.activateMoveTarget(to, wasActive, options.skipSetActive);
         } else {
             // A pure reorder: `from` and `to` are siblings in one branch and
             // the drop runs along that branch's grain, so the branch loses and
