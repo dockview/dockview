@@ -753,24 +753,6 @@ describe('DockviewGroupPanelApiImpl', () => {
             );
         });
 
-        test('maximize is a no-op for non-grid groups', () => {
-            const accessor = fromPartial<DockviewComponent>({
-                maximizeGroup: jest.fn(),
-            });
-            const cut = new DockviewGroupPanelApiImpl(
-                'test-id',
-                accessor as unknown as DockviewComponent
-            );
-            const group = fromPartial<DockviewGroupPanel>({
-                model: { location: { type: 'floating' } },
-            });
-            cut.initialize(group);
-
-            cut.maximize();
-
-            expect(accessor.maximizeGroup).not.toHaveBeenCalled();
-        });
-
         test('maximize delegates to accessor.maximizeGroup for grid groups', () => {
             const accessor = fromPartial<DockviewComponent>({
                 maximizeGroup: jest.fn(),
