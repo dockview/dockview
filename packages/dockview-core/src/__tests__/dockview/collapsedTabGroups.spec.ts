@@ -184,6 +184,23 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
         expect(tabGroup.collapsed).toBe(false);
     });
 
+    test('the group keeps to the limits of its panels once it is expanded', () => {
+        add('a', { maximumWidth: 300 });
+        add('b', { position: { referencePanel: 'a', direction: 'right' } });
+        group = dockview.getGroupPanel('a')!.group as DockviewGroupPanel;
+        const tabGroup = group.model.createTabGroup({ label: 'one' });
+        group.model.addPanelToTabGroup(tabGroup.id, 'a');
+        expect(group.api.width).toBe(300);
+
+        tabGroup.collapse();
+        // no panel is shown, so none limits the group
+        group.api.setSize({ width: 500 });
+        expect(group.api.width).toBe(500);
+
+        tabGroup.expand();
+        expect(group.api.width).toBe(300);
+    });
+
     test('a layout with no active view shows a tab outside it', () => {
         setup('grid');
         add('c', { position: { referencePanel: 'a' } });
@@ -193,5 +210,84 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
         dockview.fromJSON(layout);
 
         expect(dockview.getGroupPanel('a')!.group.activePanel?.id).toBe('c');
+    });
+
+    describe('the active panel is reported', () => {
+        let reported: (string | undefined)[];
+
+        const collectReports = () => {
+            reported = [];
+            api.onDidActivePanelChange(({ panel }) => reported.push(panel?.id));
+            // the current panel is reported on subscribing
+            reported.length = 0;
+        };
+
+        test.each(
+            Object.keys(LOCATIONS)
+        )('%s: as none once collapsing leaves none, and again on expanding', (location) => {
+            const tabGroup = setup(location);
+            tabGroup.expand();
+            expect(api.activePanel?.id).toBe('a');
+            collectReports();
+
+            tabGroup.collapse();
+
+            expect(api.activePanel).toBeUndefined();
+            expect(reported).toStrictEqual([undefined]);
+            const late = jest.fn();
+            api.onDidActivePanelChange(({ panel }) => late(panel));
+            expect(late.mock.calls).toStrictEqual([[undefined]]);
+
+            tabGroup.expand();
+            expect(reported).toStrictEqual([undefined, 'a']);
+        });
+
+        test('as none once the last panel outside it is closed', () => {
+            add('other');
+            add('a', { position: { direction: 'right' } });
+            add('c', { position: { referencePanel: 'a' } });
+            const { model } = dockview.getGroupPanel('a')!.group;
+            const tabGroup = model.createTabGroup({ collapsed: true });
+            model.addPanelToTabGroup(tabGroup.id, 'a');
+            collectReports();
+
+            api.getPanel('c')!.api.close();
+
+            expect(api.activePanel).toBeUndefined();
+            expect(reported).toStrictEqual([undefined]);
+        });
+
+        test('only for the active group', () => {
+            const tabGroup = setup('grid');
+            tabGroup.expand();
+            add('c', { position: { direction: 'right' } });
+            collectReports();
+
+            tabGroup.collapse();
+
+            expect(reported).toStrictEqual([]);
+            expect(api.activePanel?.id).toBe('c');
+        });
+    });
+
+    test.each([
+        ['grid', 'top'],
+        ['grid', 'right'],
+        ['floating', 'top'],
+        ['edge', 'top'],
+    ] as const)('%s: a panel moved to the %s of another is shown', (location, position) => {
+        LOCATIONS[location]();
+        add('beside', { position: { direction: 'right' } });
+        const target = dockview.getGroupPanel('beside')!.group;
+        const tabGroup = api.getPanel('a')!.group.model.createTabGroup();
+        api.getPanel('a')!.group.model.addPanelToTabGroup(tabGroup.id, 'a');
+        tabGroup.collapse();
+
+        api.getPanel('a')!.api.moveTo({ group: target, position });
+
+        group = dockview.getGroupPanel('a')!.group as DockviewGroupPanel;
+        expect(group).not.toBe(target);
+        expect(group.activePanel?.id).toBe('a');
+        expect(isShown('a')).toBe(true);
     });
 });

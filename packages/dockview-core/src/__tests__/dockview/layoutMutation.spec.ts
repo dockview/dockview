@@ -7,6 +7,7 @@ import {
     setupDeferredMockWindow,
     setupMockWindow,
 } from '../__mocks__/mockWindow';
+import { mockPopoutWindows } from '../__test_utils__/layoutActions';
 
 class TestPanel implements IContentRenderer {
     element = document.createElement('div');
@@ -318,6 +319,51 @@ describe('layout mutation events', () => {
         expect(did).toEqual(['remove']);
     });
 
+    test.each([
+        'floating',
+        'popout',
+        'edge',
+    ])('a %s group cannot be maximised, and leaves the grid as it was', async (where) => {
+        mockPopoutWindows();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({
+            id: 'b',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        if (where === 'edge') {
+            dockview.addEdgeGroup('left', { id: 'edge' });
+        }
+        const panel = dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            ...(where === 'edge'
+                ? { position: { referenceGroup: 'edge' } }
+                : { floating: true }),
+        });
+        if (where === 'popout') {
+            await dockview.addPopoutGroup(panel);
+        }
+        expect(panel.api.location.type).toBe(where);
+        will.length = 0;
+        const warn = jest.spyOn(console, 'warn').mockImplementation();
+
+        dockview.api.maximizeGroup(panel);
+        panel.api.maximize();
+        panel.group.api.maximize();
+
+        const warnings = warn.mock.calls;
+        warn.mockRestore();
+        expect(warnings).toEqual(
+            new Array(3).fill([
+                'dockview: You can only maximize a group that is in the main grid',
+            ])
+        );
+
+        expect(dockview.hasMaximizedGroup()).toBe(false);
+        expect(will).toEqual([]);
+    });
+
     test('maximizeGroup brackets one "maximize" transaction', () => {
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addPanel({
@@ -347,6 +393,39 @@ describe('layout mutation events', () => {
         dockview.exitMaximizedGroup();
         expect(will).toEqual(['maximize']);
         expect(did).toEqual(['maximize']);
+    });
+
+    test('maximising the maximised group makes it active again', () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        const floating = dockview.addPanel({
+            id: 'floating',
+            component: 'default',
+            floating: true,
+        });
+        dockview.maximizeGroup(p1.group);
+        floating.group.api.setActive();
+        expect(dockview.isMaximizedGroup(p1.group)).toBe(true);
+
+        dockview.maximizeGroup(p1.group);
+
+        expect(dockview.activePanel).toBe(p1);
+    });
+
+    test('a maximise that changes nothing reports nothing', () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        will.length = 0;
+
+        dockview.exitMaximizedGroup();
+        expect(will).toEqual([]);
+
+        dockview.maximizeGroup(p1.group);
+        dockview.maximizeGroup(p1.group);
+        expect(will).toEqual(['maximize']);
     });
 
     test('maximize state survives a toJSON/fromJSON round-trip', () => {

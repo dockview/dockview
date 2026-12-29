@@ -24,6 +24,7 @@ hours and open and close panels constantly.
    often, in what order and with what state visible), CSS classes and
    variables, and the saved layout format are what apps build on. A change to
    any of them is deliberate, documented and tested, never a side effect.
+   Objects that public API methods take or return have named, exported types.
    Whenever what `toJSON()` returns changes, `onDidLayoutChange` fires, and
    only once the change is complete.
 3. **Clean lifecycles.** Every listener, timer, observer and renderer a change
@@ -117,14 +118,65 @@ survive review here sit where two of these meet. Where a feature has many
 such combinations, ask for one table-driven test that checks the same
 invariants in every cell rather than one test per case.
 
+The tables below exist. A change that adds to one of their axes (a place for a
+group, a kind of move, an operation, an option, a header arrangement) adds it
+to the table, and a fix for a combination they leave out adds the case that
+would have caught it:
+
+- `moveMatrix.spec.ts`: each kind of move, from and to every place.
+- `relocationEventMatrix.spec.ts`: the events each way of moving a panel
+  reports.
+- `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and
+  `layoutRoundTripMatrix.spec.ts`: each layout change fires the event, is
+  restored, and is undone alone.
+- `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
+- `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
+- `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
+  `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
+- `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+
+Mark a case that fails for a known bug with `test.failing`, so that the fix has
+to take the mark off. jsdom has no layout and no `ResizeObserver`: a rule about
+measured sizes or real popout windows needs its cases in e2e.
+
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
 
+### Fixes that patch the symptom
+
+Ask why the bug could happen, and whether the change removes that reason. A
+fix that adds a special case where the bug was seen, a flag to work around bad
+state, a timeout or a swallowed error leaves the cause in place, and it comes
+back by another route. Say where the fix belongs instead. If the author
+explains why a patch is the best that can be done now, it is not a finding.
+
+### Home-grown versions of a standard pattern
+
+Flags, depth counters and arrays that together track when work may run are
+often a well-known pattern written by hand, with its edge cases missed: a
+listener that throws, a nested call, a dispose part way. Look for an existing
+class that does the job, or a standard pattern that names it, and check that a
+class named after a pattern behaves as the name promises or says where it
+doesn't. A pattern that adds more than the plain code it replaces is a finding
+too.
+
+### Guards that only some callers reach
+
+The same action often has several ways in: the dockview, group and panel APIs,
+a drag, a menu, a keyboard shortcut. A guard (a check that refuses, ignores or
+limits the action) in one of them leaves the others open. Put it in the shared
+code they all end in, and test it through every call that reaches it.
+
+Test a guard with a real component, not a mock. A mocked group or accessor
+returns what the test tells it to, so the test passes even when the real one
+never gets into that state or the call goes round the guard.
+
 ## Findings
 
-- **Important:** a bug the change adds or makes reachable, a test that can't
-  fail for what it claims or runs a different branch from the code it covers,
-  or a change to the contract with apps that isn't documented. Give a file and
+- **Important:** a bug the change adds or makes reachable, a bug fix that
+  leaves the cause in place without saying so, a test that can't fail for what
+  it claims or runs a different branch from the code it covers, or a change to
+  the contract with apps that isn't documented. Give a file and
   line, and either a failing test or an exact trace from a concrete scenario.
   Without that, report it as a Nit and say what would confirm it.
 - **Pre-existing:** a bug the change didn't introduce or make reachable.

@@ -1700,7 +1700,7 @@ describe('tabsContainer', () => {
 
             const row = document.createElement('div');
             cut.setPinnedRow(row);
-            expect(cut.element.firstChild).toBe(row);
+            expect(cut.element.firstChild).toBe(row.parentElement);
             expect(row.classList.contains('dv-pinned-row')).toBe(true);
             expect(
                 cut.element.classList.contains(
@@ -1710,12 +1710,12 @@ describe('tabsContainer', () => {
 
             // setting the same row again is a noop
             cut.setPinnedRow(row);
-            expect(cut.element.firstChild).toBe(row);
+            expect(cut.element.firstChild).toBe(row.parentElement);
 
             const row2 = document.createElement('div');
             cut.setPinnedRow(row2);
             expect(cut.element.contains(row)).toBe(false);
-            expect(cut.element.firstChild).toBe(row2);
+            expect(cut.element.firstChild).toBe(row2.parentElement);
 
             cut.setPinnedRow(undefined);
             expect(cut.element.contains(row2)).toBe(false);

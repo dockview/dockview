@@ -124,9 +124,7 @@ export class DockviewPanelModel implements IDockviewPanelModel {
             ...this._params,
             params: this._updateEvent?.params ?? this._params.params,
         });
-        if (this._size) {
-            content.layout?.(this._size.width, this._size.height);
-        }
+        this.layoutContent(content);
         this._pending?.element.remove();
         this._pending = undefined;
         this._content = content;
@@ -153,7 +151,25 @@ export class DockviewPanelModel implements IDockviewPanelModel {
 
     layout(width: number, height: number): void {
         this._size = { width, height };
-        this._content?.layout?.(width, height);
+        this.layoutContent(this._content);
+    }
+
+    /**
+     * Content is laid out part way through changes to the layout, so an error
+     * it throws is reported here instead of leaving the change half done.
+     */
+    private layoutContent(content: IContentRenderer | undefined): void {
+        if (!this._size) {
+            return;
+        }
+        try {
+            content?.layout?.(this._size.width, this._size.height);
+        } catch (err) {
+            console.error(
+                `dockview: the content of panel ${this.id} failed to lay out`,
+                err
+            );
+        }
     }
 
     update(event: PanelUpdateEvent): void {

@@ -412,8 +412,8 @@ export class TabGroupManager {
      * Synchronously dispose the chip drag sources for an in-flight chip
      * drag. Called from `_commitGroupMove` so the transfer payload +
      * iframe shield are released before the cross-group move detaches
-     * the chip (chip dispose is scheduled on a microtask via
-     * `_scheduleTabGroupUpdate`, which is too late for callers that read
+     * the chip (the group's tab group update disposes it on a
+     * microtask, which is too late for callers that read
      * `getPanelData()` synchronously after the move).
      *
      * A cross-group move dissolves the source chip entirely, but a

@@ -1,0 +1,359 @@
+import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { IDockviewPanel } from '../../dockview/dockviewPanel';
+
+/** Apps change the layout from inside the events that report a change. */
+describe('changing the layout inside an event', () => {
+    let container: HTMLElement;
+    let dockview: DockviewComponent;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        document.body.append(container);
+        dockview = new DockviewComponent(container, {
+            createComponent: () => ({
+                element: document.createElement('div'),
+                init: () => {},
+            }),
+        });
+        dockview.layout(1000, 600);
+    });
+
+    afterEach(() => {
+        dockview.dispose();
+        container.remove();
+    });
+
+    const add = (id: string, options: object = {}) =>
+        dockview.api.addPanel({ id, component: 'default', ...options });
+
+    /** The panels of each group, the one it shows marked with a star. */
+    const groups = () =>
+        dockview.groups.map((group) =>
+            group.panels
+                .map((panel) =>
+                    group.activePanel === panel ? `${panel.id}*` : panel.id
+                )
+                .join(' ')
+        );
+
+    describe('closing a linked panel as one is removed', () => {
+        const removed: string[] = [];
+
+        beforeEach(() => {
+            removed.length = 0;
+            add('a');
+            add('linked');
+            dockview.api.onDidRemovePanel(({ id }) => {
+                removed.push(id);
+                if (id === 'a') {
+                    dockview.api.getPanel('linked')?.api.close();
+                }
+            });
+        });
+
+        test.each([
+            ['clear', () => dockview.api.clear()],
+            ['closeAllGroups', () => dockview.api.closeAllGroups()],
+            ['group.api.close', () => dockview.groups[0].api.close()],
+            ['panel.api.close', () => dockview.api.getPanel('a')!.api.close()],
+        ])('%s removes each panel and group once', (_, close) => {
+            const removedGroups = jest.fn();
+            dockview.api.onDidRemoveGroup(removedGroups);
+
+            close();
+
+            expect(removed).toEqual(['a', 'linked']);
+            expect(removedGroups).toHaveBeenCalledTimes(1);
+            expect(groups()).toEqual([]);
+        });
+
+        test('the removed group leaves no watermark behind', () => {
+            const made: { dispose: jest.Mock }[] = [];
+            dockview.updateOptions({
+                createWatermarkComponent: () => {
+                    const watermark = {
+                        element: document.createElement('div'),
+                        init: () => {},
+                        dispose: jest.fn(),
+                    };
+                    made.push(watermark);
+                    return watermark;
+                },
+            });
+
+            dockview.api.getPanel('a')!.api.close();
+            dockview.dispose();
+
+            for (const { dispose } of made) {
+                expect(dispose).toHaveBeenCalled();
+            }
+        });
+
+        test('fromJSON loads the new layout', () => {
+            const layout = JSON.parse(
+                JSON.stringify(dockview.toJSON()).replaceAll('linked', 'new')
+            );
+
+            dockview.api.fromJSON(layout);
+
+            expect(groups()).toEqual(['a new*']);
+        });
+    });
+
+    describe('a panel being added', () => {
+        const shown = () =>
+            [
+                ...container.querySelectorAll(
+                    '.dv-content-container > .content'
+                ),
+            ].map(({ id }) => id);
+
+        beforeEach(() => {
+            dockview.updateOptions({
+                createComponent: ({ id }) => {
+                    const element = document.createElement('div');
+                    element.className = 'content';
+                    element.id = id;
+                    return { element, init: () => {} };
+                },
+            });
+            add('a');
+            add('b');
+        });
+
+        test.each([
+            ['its group', {}],
+            ['a new group', { position: { direction: 'right' } }],
+            ['a floating window', { floating: true }],
+            ['a tab of its group', { inactive: true }],
+        ])('closing it in %s shows what was there before', (_, options) => {
+            dockview.api.onDidAddPanel((panel) => panel.api.close());
+
+            add('new', options);
+
+            expect(groups()).toEqual(['a b*']);
+            expect(shown()).toEqual(['b']);
+            expect(dockview.activePanel?.id).toBe('b');
+        });
+
+        test('closing it in an empty group leaves the group empty', () => {
+            const group = dockview.api.addGroup();
+            dockview.updateOptions({ closeEmptyGroups: false });
+            dockview.api.onDidAddPanel((panel) => panel.api.close());
+
+            add('new', { position: { referenceGroup: group } });
+
+            expect(groups()).toEqual(['a b*', '']);
+            expect(shown()).toEqual(['b']);
+        });
+
+        test('moving it shows and activates it only where it went', () => {
+            add('z', { position: { direction: 'right' } });
+            dockview.api.onDidAddPanel((panel) =>
+                panel.api.moveTo({ group: dockview.api.getPanel('a')!.group })
+            );
+
+            add('new');
+
+            expect(groups()).toEqual(['a b new*', 'z*']);
+            expect(shown()).toEqual(['new', 'z']);
+            expect(dockview.activePanel?.id).toBe('new');
+        });
+    });
+
+    describe('closing panels as they are restored', () => {
+        const restore = {
+            fromJSON: () => {
+                const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+                dockview.api.clear();
+                return () => dockview.api.fromJSON(layout);
+            },
+            addGroupFromJSON: () => {
+                const group = dockview.serializeGroup(dockview.groups[0]);
+                dockview.groups[0].api.close();
+                return () =>
+                    dockview.addGroupFromJSON(group, { direction: 'left' });
+            },
+        };
+        const routes = Object.entries(restore);
+
+        beforeEach(() => {
+            add('a');
+            add('b');
+            add('other', { position: { direction: 'right' } });
+        });
+
+        test.each(routes)('%s keeps the rest of the group', (_, prepare) => {
+            const load = prepare();
+            dockview.api.onDidAddPanel((panel) => {
+                if (panel.id === 'a') {
+                    panel.api.close();
+                }
+            });
+
+            load();
+
+            expect(groups().sort()).toEqual(['b*', 'other*']);
+        });
+
+        test.each(routes)('%s leaves no emptied group', (_, prepare) => {
+            const load = prepare();
+            dockview.api.onDidAddPanel((panel) => {
+                if (panel.id !== 'other') {
+                    panel.api.close();
+                }
+            });
+
+            load();
+
+            expect(groups()).toEqual(['other*']);
+            expect(container.querySelectorAll('.dv-groupview')).toHaveLength(1);
+            expect(dockview.groups).toContain(dockview.activeGroup);
+        });
+    });
+
+    describe('adding a panel as others are removed', () => {
+        const addWelcomeOnce = (options: object, id = 'welcome') => {
+            const listener = dockview.api.onDidRemovePanel(() => {
+                listener.dispose();
+                add(id, options);
+            });
+        };
+        /** Every panel listed is in a group on screen and in the saved layout. */
+        const expectNoneLost = () => {
+            const ids = dockview.panels.map(({ id }) => id);
+            expect(Object.keys(dockview.toJSON().panels)).toEqual(ids);
+            for (const group of dockview.groups) {
+                expect(container.contains(group.element)).toBe(true);
+            }
+        };
+        const PLACES: [string, object][] = [
+            ['beside the rest', { position: { direction: 'right' } }],
+            ['in a floating window', { floating: true }],
+        ];
+
+        beforeEach(() => {
+            add('a');
+            add('b', { position: { direction: 'right' } });
+        });
+
+        test.each(PLACES)('clear keeps one added %s', (_, options) => {
+            addWelcomeOnce(options);
+
+            dockview.api.clear();
+
+            expect(groups()).toEqual(['welcome*']);
+            expect(dockview.activePanel?.id).toBe('welcome');
+            expectNoneLost();
+        });
+
+        test('clear ends when the app always adds one back', () => {
+            dockview.api.onDidRemoveGroup(() => {
+                if (!dockview.api.getPanel('welcome')) {
+                    add('welcome', { position: { direction: 'right' } });
+                }
+            });
+
+            dockview.api.clear();
+
+            expect(groups()).toEqual(['welcome*']);
+            expectNoneLost();
+        });
+
+        test.each([
+            ['another panel', 'welcome'],
+            ['a panel of the layout', 'a'],
+        ])('fromJSON shows the layout it is given, after %s', (_, id) => {
+            const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+            dockview.api.clear();
+            add('old');
+            addWelcomeOnce({ position: { direction: 'right' } }, id);
+
+            dockview.api.fromJSON(layout);
+
+            expect(groups()).toEqual(['a*', 'b*']);
+            expectNoneLost();
+        });
+    });
+
+    test('reusing panels in fromJSON reports where each one ended up', () => {
+        add('a');
+        add('b', { position: { direction: 'right' } });
+        const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+        const [first, second] = dockview.groups;
+        dockview.api.getPanel('b')!.api.moveTo({ group: first });
+        const moved: object[] = [];
+        dockview.api.onDidMovePanel(({ panel, from, to }) => {
+            expect(dockview.groups).toContain(to);
+            expect(to.panels).toContain(panel);
+            moved.push({ id: panel.id, from: from.id, to: to.id });
+        });
+
+        dockview.api.fromJSON(layout, { reuseExistingPanels: true });
+
+        expect(moved).toEqual([
+            { id: 'a', from: first.id, to: first.id },
+            { id: 'b', from: first.id, to: second.id },
+        ]);
+    });
+
+    describe('a panel taken out of a group being restored', () => {
+        /** [a b] [other], loaded with `act` run once `a` is added. */
+        const load = (act: (a: IDockviewPanel) => void) => {
+            add('a');
+            add('b');
+            add('other', { position: { direction: 'right' } });
+            const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+            dockview.api.clear();
+            const subscription = dockview.api.onDidAddPanel((panel) => {
+                if (panel.id === 'a') {
+                    subscription.dispose();
+                    act(panel);
+                }
+            });
+            dockview.api.fromJSON(layout);
+        };
+        const nested = () =>
+            dockview.api.addGroupFromJSON({
+                group: { id: 'nested', views: ['new'], activeView: 'new' },
+                panels: { new: { id: 'new', contentComponent: 'default' } },
+            });
+
+        test.each<[string, (a: IDockviewPanel) => void]>([
+            ['closing it', (a) => a.api.close()],
+            ['floating it', (a) => dockview.api.addFloatingGroup(a)],
+            [
+                'moving it',
+                (a) => {
+                    const target = dockview.api.addGroup();
+                    dockview.moveGroupOrPanel({
+                        from: { groupId: a.group.id, panelId: 'a' },
+                        to: { group: target as any, position: 'center' },
+                    });
+                },
+            ],
+            [
+                'restoring another group, then closing it',
+                (a) => {
+                    nested();
+                    a.api.close();
+                },
+            ],
+            [
+                'closing it, then restoring another group',
+                (a) => {
+                    a.api.close();
+                    nested();
+                },
+            ],
+        ])('%s leaves the rest', (_, act) => {
+            load(act);
+
+            const b = dockview.api.getPanel('b');
+            expect(b?.group.panels.map(({ id }) => id)).toEqual(['b']);
+            expect(dockview.groups).toContain(b!.group);
+            expect(container.contains(b!.group.element)).toBe(true);
+            expect(dockview.api.getPanel('other')).toBeDefined();
+        });
+    });
+});

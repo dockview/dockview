@@ -6,6 +6,7 @@ import {
 } from './dom';
 import { addDisposableListener } from './events';
 import { CompositeDisposable, Disposable } from './lifecycle';
+import { RunOnceScheduler } from './runOnceScheduler';
 import { clamp } from './math';
 
 export class Scrollbar extends CompositeDisposable {
@@ -15,7 +16,17 @@ export class Scrollbar extends CompositeDisposable {
      *  next frame does so. */
     private _requestedOffset: number | undefined;
     private _animationTimer: any;
-    private _pendingStyleFrame: number | undefined;
+    /**
+     * wheel / scroll / pointermove handlers can each fire many times per frame,
+     * and `calculateScrollbarStyles` both reads layout (`clientWidth`/
+     * `scrollWidth`) and writes styles + `scrollLeft`/`scrollTop`; running it
+     * synchronously per event caused repeated read→write→read reflow. Batching
+     * to a frame keeps a burst of events to a single measure+write.
+     */
+    private readonly _styleUpdate = new RunOnceScheduler(
+        () => this.calculateScrollbarStyles(),
+        'frame'
+    );
     private _orientation: 'horizontal' | 'vertical' = 'horizontal';
     public static readonly MouseWheelSpeed = 1;
 
@@ -109,10 +120,10 @@ export class Scrollbar extends CompositeDisposable {
                 doc.addEventListener('pointercancel', onEnd);
             }),
             addDisposableListener(this.element, 'scroll', () => {
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
             addDisposableListener(this.scrollableElement, 'scroll', () => {
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
             watchElementResize(this.element, () => {
                 toggleClass(this.element, 'dv-scrollable-resizing', true);
@@ -126,13 +137,10 @@ export class Scrollbar extends CompositeDisposable {
                     toggleClass(this.element, 'dv-scrollable-resizing', false);
                 }, 500);
 
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
+            this._styleUpdate,
             Disposable.from(() => {
-                if (this._pendingStyleFrame !== undefined) {
-                    cancelAnimationFrame(this._pendingStyleFrame);
-                    this._pendingStyleFrame = undefined;
-                }
                 if (this._animationTimer !== undefined) {
                     clearTimeout(this._animationTimer);
                     this._animationTimer = undefined;
@@ -152,25 +160,7 @@ export class Scrollbar extends CompositeDisposable {
 
     private requestOffset(offset: number): void {
         this._requestedOffset = offset;
-        this.scheduleStyleUpdate();
-    }
-
-    /**
-     * Coalesce the scrollbar restyle to one pass per animation frame. The
-     * wheel / scroll / pointermove handlers can each fire many times per frame,
-     * and `calculateScrollbarStyles` both reads layout (`clientWidth`/
-     * `scrollWidth`) and writes styles + `scrollLeft`/`scrollTop`; running it
-     * synchronously per event caused repeated read→write→read reflow. Batching
-     * to a frame keeps a burst of events to a single measure+write.
-     */
-    private scheduleStyleUpdate(): void {
-        if (this._pendingStyleFrame !== undefined) {
-            return;
-        }
-        this._pendingStyleFrame = requestAnimationFrame(() => {
-            this._pendingStyleFrame = undefined;
-            this.calculateScrollbarStyles();
-        });
+        this._styleUpdate.schedule();
     }
 
     private calculateScrollbarStyles(): void {

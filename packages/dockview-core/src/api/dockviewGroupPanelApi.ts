@@ -20,6 +20,9 @@ import {
 } from './gridviewPanelApi';
 
 export interface DockviewGroupMoveParams {
+    /**
+     * The group to move to, or beside. When left out, a panel moves relative to its own group, and a group moves to an edge of the layout
+     */
     group?: DockviewGroupPanel;
     position?: Position;
     /**
@@ -27,7 +30,9 @@ export interface DockviewGroupMoveParams {
      */
     index?: number;
     /**
-     * Whether to skip setting the group as active after moving
+     * Leave what is active as it is. A group merged into goes on showing the
+     * panel it shows. If the move leaves the active group empty, where it
+     * lands becomes active.
      */
     skipSetActive?: boolean;
 }
@@ -306,6 +311,14 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
         }
     }
 
+    override setActive(): void {
+        // the active group is never one a maximise hides
+        if (this.isBehindMaximizedGroup) {
+            this.accessor.exitMaximizedGroup();
+        }
+        super.setActive();
+    }
+
     close(): void {
         if (!this._group) {
             return;
@@ -338,7 +351,7 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
             throw new Error(NOT_INITIALIZED_MESSAGE);
         }
 
-        this.accessor.withOrigin('api', () => {
+        const move = () => {
             const group =
                 options.group ??
                 this.accessor.addGroup({
@@ -357,17 +370,16 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
                 },
                 skipSetActive: options.skipSetActive,
             });
-        });
+        };
+        // one change, though it may add a group first
+        this.accessor.withOrigin('api', () =>
+            this.accessor.mutation('move', move)
+        );
     }
 
     maximize(): void {
         if (!this._group) {
             throw new Error(NOT_INITIALIZED_MESSAGE);
-        }
-
-        if (this.location.type !== 'grid') {
-            // only grid groups can be maximized
-            return;
         }
 
         this.accessor.maximizeGroup(this._group);

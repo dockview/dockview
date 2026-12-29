@@ -7,6 +7,8 @@ import { DocRef } from '@site/src/components/ui/reference/docRef';
 
 Maximizing a group temporarily expands it to fill the entire Dockview viewport, hiding the other groups until you restore it, handy for focusing on a single panel without changing the underlying layout.
 
+Only groups in the main grid can be maximised. Asking for a group in an edge, a floating window or a popout window does nothing but log a warning.
+
 The other groups keep their sizes while they are hidden. Resizing the dock, or calling `api.setSize` on a group, resizes them as it would without the maximise, and restoring shows them at those sizes. Saving with `toJSON()` records the layout behind the maximise along with the maximised group, and tells the hidden groups and their panels nothing.
 
 <CodeRunner id="dockview/maximize-group" />
@@ -26,11 +28,8 @@ The other groups keep their sizes while they are hidden. Resizing the dock, or c
 ```tsx
 const api: DockviewApi;
 
-// maximize a specified group
-api.maximizeGroup(group);
-
-// check whether a specific group is maximized
-const result: boolean = api.isMaximizedGroup(group);
+// maximize the group a panel is in
+api.maximizeGroup(panel);
 
 // if there is any maximized group exit the maximized state
 api.exitMaximizedGroup();

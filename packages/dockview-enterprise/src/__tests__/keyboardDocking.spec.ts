@@ -1008,6 +1008,25 @@ describe('accessibility: focus across maximize', () => {
         expect(container.contains(document.activeElement)).toBe(true);
     });
 
+    test('F6 to a group hidden by a maximise shows it', () => {
+        make();
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const [g1, g2] = dockview.groups;
+        g1.api.maximize();
+        const tab = g1.element.querySelector('.dv-tab') as HTMLElement;
+        tab.focus();
+
+        fireEvent.keyDown(tab, { key: 'F6' });
+
+        expect(dockview.activeGroup).toBe(g2);
+        expect(g2.api.isVisible).toBe(true);
+    });
+
     test('maximizing a different group restores focus into the maximized group', () => {
         make();
         dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });

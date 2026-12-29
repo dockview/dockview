@@ -23,6 +23,7 @@ import {
 import { IViewSize } from '../gridview/gridview';
 import type { Size } from '../types';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
+import { RunOnceScheduler } from '../runOnceScheduler';
 import {
     IPanel,
     PanelInitParameters,
@@ -423,6 +424,12 @@ export class DockviewGroupPanelModel
     readonly onDidActivePanelChange: Event<DockviewGroupActivePanelChangeEvent> =
         this._onDidActivePanelChange.event;
 
+    private readonly _onDidClearActivePanel = new Emitter<void>();
+    /** Fires when the group shows no panel: it is empty, or each of its tabs
+     *  is in a collapsed tab group. */
+    readonly onDidClearActivePanel: Event<void> =
+        this._onDidClearActivePanel.event;
+
     private readonly _onUnhandledDragOver =
         new Emitter<DockviewDndOverlayEvent>();
     readonly onUnhandledDragOver: Event<DockviewDndOverlayEvent> =
@@ -440,7 +447,10 @@ export class DockviewGroupPanelModel
         this._isPinned(panel)
     );
     private _tabGroupIdCounter = 0;
-    private _pendingTabGroupUpdate = false;
+    private readonly _tabGroupUpdate = new RunOnceScheduler(
+        () => this.tabsContainer.updateTabGroups(),
+        'microtask'
+    );
 
     private readonly _onDidCreateTabGroup = new Emitter<{
         tabGroup: ITabGroup;
@@ -832,6 +842,7 @@ export class DockviewGroupPanelModel
             this._onDidRemovePanel,
             this._onDidChangeTabOrder,
             this._onDidActivePanelChange,
+            this._onDidClearActivePanel,
             this._onUnhandledDragOver,
             this._onDidPanelTitleChange,
             this._onDidPanelParametersChange,
@@ -841,38 +852,26 @@ export class DockviewGroupPanelModel
             this._onDidRemovePanelFromTabGroup,
             this._onDidTabGroupChange,
             this._onDidTabGroupCollapsedChange,
+            this._tabGroupUpdate,
             this._onDidCreateTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidDestroyTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidAddPanelToTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidRemovePanelFromTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidTabGroupChange.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidTabGroupCollapsedChange.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             })
         );
-    }
-
-    private _scheduleTabGroupUpdate(): void {
-        if (this._pendingTabGroupUpdate) {
-            return;
-        }
-        this._pendingTabGroupUpdate = true;
-        queueMicrotask(() => {
-            this._pendingTabGroupUpdate = false;
-            if (!this.isDisposed) {
-                this.tabsContainer.updateTabGroups();
-            }
-        });
     }
 
     /**
@@ -1646,6 +1645,12 @@ export class DockviewGroupPanelModel
             target: tabGroup ? { tabGroup, index: at?.index } : undefined,
         });
 
+        if (!this._strip.has(panel.id)) {
+            // a listener of the add has closed or moved the panel
+            this.contentContainer.showInstead(panel, this._activePanel);
+            return index - 1;
+        }
+
         if (tabGroup && this._strip.tabGroupOf(panel.id) === tabGroup) {
             this._bracketTabGroupMutation(() => {
                 tabGroup.notifyPanelChange(panel.id, 'add');
@@ -1966,6 +1971,11 @@ export class DockviewGroupPanelModel
 
         this.doRemovePanel(panel);
 
+        if (this.isDisposed) {
+            // a listener of the removal has removed the group
+            return panel;
+        }
+
         // removing a tab can change the header's extent (e.g. drop a wrap row)
         this.invalidateHeaderSize();
 
@@ -1976,7 +1986,10 @@ export class DockviewGroupPanelModel
             if (nextPanel) {
                 this.openPanel(nextPanel, {
                     skipSetActive: options?.skipSetActive,
-                    skipSetGroupActive: options?.skipSetActiveGroup,
+                    // a group that a maximise hides is never the active one
+                    skipSetGroupActive:
+                        options?.skipSetActiveGroup ||
+                        this.accessor.isBehindMaximizedGroup(this.groupPanel),
                 });
             } else if (!options?.skipSetActive) {
                 this.doSetActivePanel(undefined);
@@ -2031,7 +2044,7 @@ export class DockviewGroupPanelModel
 
         // A group emptied by this removal has no active panel: clear it
         // before announcing the removal so listeners see the emptied group.
-        if (this._activePanel === panel && this._panels.length === 0) {
+        if (this._activePanel && this._panels.length === 0) {
             this.doSetActivePanel(undefined);
         }
 
@@ -2125,6 +2138,7 @@ export class DockviewGroupPanelModel
             });
         } else {
             this.tabsContainer.setActivePanel(undefined);
+            this._onDidClearActivePanel.fire();
         }
 
         this.updateAccessibleLabel();

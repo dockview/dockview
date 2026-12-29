@@ -106,6 +106,8 @@ export class LayoutHistoryService
      *  settled still keeps the guard up). The recorder ignores all boundary /
      *  layout events while it's active (re-entrancy). */
     private _applyDepth = 0;
+    /** Settles once the popouts of the last undo or redo have reopened. */
+    private _popoutsRestored: Promise<void> = Promise.resolve();
     private get _applying(): boolean {
         return this._applyDepth > 0;
     }
@@ -124,6 +126,9 @@ export class LayoutHistoryService
     /** A mutation is running. One that waits for a popout window to open can be
      *  heard changing the layout before it is done. */
     private _isMutating = false;
+    /** That mutation is an undo or redo. A listener's popout can keep it
+     *  running after the step is applied. */
+    private _isStepMutation = false;
 
     private readonly _onDidChangeHistory =
         new Emitter<LayoutHistoryChangeEvent>();
@@ -186,6 +191,7 @@ export class LayoutHistoryService
 
     private _onWill(e: DockviewLayoutMutationEvent): void {
         this._isMutating = true;
+        this._isStepMutation = this._applying;
         if (this._applying) {
             return;
         }
@@ -219,7 +225,7 @@ export class LayoutHistoryService
         }
         // The trailing layout ping from this mutation is a settle, not a resize.
         this._mutationSettlePending = true;
-        if (BULK.has(e.kind)) {
+        if (BULK.has(e.kind) && !this._isStepMutation) {
             if (this._opts.enabled && this._opts.clearOnFromJSON) {
                 this.clear();
             }
@@ -352,7 +358,30 @@ export class LayoutHistoryService
         }
     }
 
+    /**
+     * Undo and redo replace the whole layout, so one asked for during a
+     * mutation waits for it, and for the popouts of a step before it to
+     * reopen. Any other runs now.
+     */
+    private _step(run: () => void, isWaiting = this._isMutating): void {
+        this._host.afterMutation(() => {
+            if (this.isDisposed) {
+                return;
+            }
+            if (isWaiting && this._applying) {
+                const next = (): void => this._step(run, true);
+                this._popoutsRestored.then(next, next);
+                return;
+            }
+            run();
+        });
+    }
+
     undo(): void {
+        this._step(() => this._doUndo());
+    }
+
+    private _doUndo(): void {
         // A pending resize drag is a real step, so commit it before undoing it.
         this._finalizeResize();
         const entry = this._undo.pop();
@@ -365,6 +394,10 @@ export class LayoutHistoryService
     }
 
     redo(): void {
+        this._step(() => this._doRedo());
+    }
+
+    private _doRedo(): void {
         this._finalizeResize();
         const entry = this._redo.pop();
         if (!entry) {
@@ -422,7 +455,10 @@ export class LayoutHistoryService
                         : undefined;
                 }
             };
-            this._host.popoutRestorationPromise.then(settle, settle);
+            this._popoutsRestored = this._host.popoutRestorationPromise.then(
+                settle,
+                settle
+            );
         } else {
             // Common case: nothing async, release now so a user mutation made
             // right after undo/redo is still recorded.

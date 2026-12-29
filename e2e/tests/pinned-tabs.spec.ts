@@ -27,6 +27,57 @@ test.describe('pinned tabs', () => {
     const box = (page: Page, selector: string) =>
         page.locator(selector).first().boundingBox();
 
+    for (const position of ['top', 'left'] as const) {
+        test(`separate-row: a full row on a ${position} header scrolls to every tab`, async ({
+            page,
+        }) => {
+            await setup(page, { mode: 'separate-row' });
+            const ids = Array.from({ length: 40 }, (_, i) => `panel ${i}`);
+            await page.evaluate(
+                ([ids, position]) => {
+                    (window as any).__dv.setupPinned(ids, ids);
+                    (window as any).__dv.setHeaderPosition(position);
+                },
+                [ids, position] as const
+            );
+            const isInView = (id: string) =>
+                page.evaluate((id) => {
+                    const row = document
+                        .querySelector('.dv-pinned-row')!
+                        .getBoundingClientRect();
+                    const tab = document
+                        .querySelector(`.dv-pinned-tab[data-panel-id="${id}"]`)!
+                        .getBoundingClientRect();
+                    return (
+                        tab.left >= row.left - 1 &&
+                        tab.right <= row.right + 1 &&
+                        tab.top >= row.top - 1 &&
+                        tab.bottom <= row.bottom + 1
+                    );
+                }, id);
+
+            // activating a panel brings its tab into view
+            const activate = (id: string) =>
+                page.evaluate(
+                    (id) =>
+                        (window as any).__dockview
+                            .getGroupPanel(id)
+                            .api.setActive(),
+                    id
+                );
+            await activate('panel 39');
+            await expect.poll(() => isInView('panel 39')).toBe(true);
+            expect(await isInView('panel 0')).toBe(false);
+            await activate('panel 0');
+            await expect.poll(() => isInView('panel 0')).toBe(true);
+
+            // the wheel reaches the end of the row
+            await page.locator('.dv-pinned-tab').first().hover();
+            await page.mouse.wheel(0, 10000);
+            await expect.poll(() => isInView('panel 39')).toBe(true);
+        });
+    }
+
     test('separate-row: the pinned row grows the header and reflows content', async ({
         page,
     }) => {

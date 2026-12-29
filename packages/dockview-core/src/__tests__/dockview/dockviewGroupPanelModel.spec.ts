@@ -274,6 +274,7 @@ describe('dockviewGroupPanelModel', () => {
             options: {},
             createWatermarkComponent: () => new Watermark(),
             doSetGroupActive: jest.fn(),
+            isBehindMaximizedGroup: () => false,
             id: 'dockview-1',
             removePanel: removePanelMock,
             removeGroup: removeGroupMock,
