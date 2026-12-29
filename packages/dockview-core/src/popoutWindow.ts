@@ -435,6 +435,10 @@ export class PopoutWindow extends CompositeDisposable {
             };
 
             const attach = (): void => {
+                if (disposable.isDisposed) {
+                    // closed while it loaded; the open has already settled
+                    return;
+                }
                 try {
                     const externalDocument = externalWindow.document;
                     externalDocument.title = document.title;

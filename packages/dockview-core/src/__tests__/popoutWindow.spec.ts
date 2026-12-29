@@ -280,6 +280,37 @@ describe('PopoutWindow', () => {
             }
         });
 
+        test('a load that arrives after the popout closed attaches nothing', async () => {
+            const { externalWindow, externalDoc, fireLoad } =
+                makeFakeExternalWindow();
+            const openSpy = jest
+                .spyOn(window, 'open')
+                .mockReturnValue(externalWindow as Window);
+            const mirror = new PopoutStyleMirror();
+            const popout = new PopoutWindow('target-id', 'dv-test-class', {
+                url: '/popout.html',
+                top: 0,
+                left: 0,
+                width: 100,
+                height: 100,
+                styleMirror: mirror,
+            });
+
+            try {
+                const opened = popout.open();
+                popout.close();
+                fireLoad();
+
+                expect(await opened).toBeNull();
+                expect(externalDoc.body.childElementCount).toBe(0);
+                expect(mirror.isObserving).toBe(false);
+            } finally {
+                mirror.dispose();
+                popout.dispose();
+                openSpy.mockRestore();
+            }
+        });
+
         test('a load that arrives first still wins over a later close', async () => {
             const { externalWindow, fireLoad } = makeFakeExternalWindow();
             const { popout, openSpy } = openWindow(externalWindow);

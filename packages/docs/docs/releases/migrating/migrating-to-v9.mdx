@@ -112,6 +112,22 @@ on the theme's class instead, in a stylesheet loaded after dockview's:
   }
 ```
 
+## Styles in popout windows
+
+In v8 a popout window got a copy of the page's stylesheets when it opened, and
+nothing after that. In v9 the copies follow the page while the popout is open.
+
+- Remove any code that copies late stylesheets into popouts, such as your own
+  `MutationObserver`. Otherwise they are added twice.
+- To style popouts yourself, set `disablePopoutStyleSync`. The page at
+  `popoutUrl` must then load dockview's CSS as well as your app's.
+- Copies now keep `media` and the disabled state. A print-only or disabled
+  stylesheet no longer applies on screen in a popout.
+- Each `<style>` is copied as one `<style>`, not one per CSS rule. Check any
+  code that looks for these elements in a popout's `<head>`.
+
+See [Styles in popout windows](/docs/core/groups/popoutGroups#styles-in-popout-windows).
+
 ## `Splitview.marginShare` is removed
 
 With a theme that has a `gap`, a view's size is now its rendered size, so there

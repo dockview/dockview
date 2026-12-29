@@ -98,6 +98,22 @@ function serializeRules(sheets: readonly CSSStyleSheet[]): string {
     return out.join('\n');
 }
 
+/**
+ * The rules of the constructed sheets that apply. They share one `<style>`,
+ * so each one's `media` and disabled state is expressed in the text.
+ */
+function serializeAdopted(sheets: readonly CSSStyleSheet[]): string {
+    return sheets
+        .filter((sheet) => !sheet.disabled)
+        .map((sheet) => {
+            const text = serializeRules([sheet]);
+            const media = sheet.media?.mediaText;
+            return text && media ? `@media ${media} {\n${text}\n}` : text;
+        })
+        .filter((text) => text !== '')
+        .join('\n');
+}
+
 function specEquals(a: CopySpec, b: CopySpec): boolean {
     return (
         a.tag === b.tag &&
@@ -165,18 +181,19 @@ export class PopoutStyleMirror implements IDisposable {
             this.startObserving();
         }
         this._targets.add(target);
-        this.syncTarget(target, this.collect());
-
-        return {
-            dispose: () => {
-                if (!this._targets.delete(target)) {
-                    return;
-                }
-                if (this._targets.size === 0) {
-                    this.stopObserving();
-                }
-            },
-        };
+        const attachment = Disposable.from(() => {
+            if (this._targets.delete(target) && this._targets.size === 0) {
+                this.stopObserving();
+            }
+        });
+        try {
+            this.syncTarget(target, this.collect());
+        } catch (err) {
+            // the caller never gets the disposable, so detach here
+            attachment.dispose();
+            throw err;
+        }
+        return attachment;
     }
 
     /**
@@ -260,7 +277,7 @@ export class PopoutStyleMirror implements IDisposable {
             return {
                 tag: 'style',
                 attributes: [],
-                text: serializeRules(key.adopted.adoptedStyleSheets ?? []),
+                text: serializeAdopted(key.adopted.adoptedStyleSheets ?? []),
                 disabled: false,
             };
         }
@@ -488,32 +505,31 @@ export class PopoutStyleMirror implements IDisposable {
 
     private observeElement(el: SourceElement): void {
         const observer = this._observer;
-        if (!observer || this._observed.has(el)) {
-            return;
+        if (!observer || el.parentNode === document.head) {
+            return; // <head> is observed as a whole
         }
-        this._observed.add(el);
-        if (el.parentNode === document.head) {
-            return; // covered by the <head> subtree observation
+        if (!this._observed.has(el)) {
+            this._observed.add(el);
+            observer.observe(el, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: WATCHED_ATTRIBUTES,
+            });
         }
-        observer.observe(el, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: WATCHED_ATTRIBUTES,
-        });
         // Its ancestors up to <body> or the shadow root, so that removing
-        // it, or a wrapper around it, is seen.
+        // it, or a wrapper around it, is seen. Walked on every sync, since
+        // the element or a wrapper may have moved.
         for (
             let node = el.parentNode;
             node && node !== document.body && !isShadowRoot(node);
             node = node.parentNode
         ) {
-            if (this._observed.has(node)) {
-                break; // the rest of the chain is observed already
+            if (!this._observed.has(node)) {
+                this._observed.add(node);
+                observer.observe(node, { childList: true });
             }
-            this._observed.add(node);
-            observer.observe(node, { childList: true });
         }
     }
 

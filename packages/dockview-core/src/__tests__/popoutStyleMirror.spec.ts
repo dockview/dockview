@@ -379,6 +379,51 @@ describe('PopoutStyleMirror', () => {
         }
     });
 
+    test('a constructed sheet keeps its media and is left out while disabled', () => {
+        const sheet = { cssRules: rules('.off {}'), disabled: true };
+        const restore = adopt(document, [
+            sheet,
+            {
+                cssRules: rules('.print {}'),
+                media: { mediaText: 'print' } as MediaList,
+            },
+        ]);
+        try {
+            mirror = new PopoutStyleMirror();
+            const doc = newDoc();
+            mirror.attach(doc);
+            expect(copies(doc)).toEqual(['style:@media print {\n.print {}\n}']);
+            sheet.disabled = false;
+            mirror.refresh();
+            expect(copies(doc)).toEqual([
+                'style:.off {}\n@media print {\n.print {}\n}',
+            ]);
+        } finally {
+            restore();
+        }
+    });
+
+    test('a style moved from <head> into <body> is still followed', async () => {
+        const style = addStyle('.a {}');
+        mirror = new PopoutStyleMirror();
+        const doc = newDoc();
+        mirror.attach(doc);
+        document.body.appendChild(style);
+        await tick();
+        style.textContent = '.b {}';
+        await tick();
+        expect(copies(doc)).toEqual(['style:.b {}']);
+    });
+
+    test('a document that cannot be written to is not kept', () => {
+        addStyle('.a {}');
+        mirror = new PopoutStyleMirror();
+        const doc = newDoc();
+        doc.head.remove();
+        expect(() => mirror.attach(doc)).toThrow();
+        expect(mirror.isObserving).toBe(false);
+    });
+
     test('a sheet whose rules cannot be read is skipped with a warning', () => {
         const warn = jest.spyOn(console, 'warn').mockImplementation(() => {
             // silence

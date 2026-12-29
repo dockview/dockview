@@ -80,6 +80,14 @@ every popout window, and `extraWindowFeatures` on `addPopoutGroup` adds them
 to one. See
 [Opening the window yourself](/docs/core/groups/popoutGroups#opening-the-window-yourself).
 
+### Popout windows follow the page's styles
+
+Stylesheets added, changed or removed in the page now reach popout windows that
+are already open, so CSS loaded later with a component applies there too.
+`refreshPopoutStyles()` copies changes the browser doesn't report, such as
+`insertRule`, and `disablePopoutStyleSync` turns copying off. See
+[Styles in popout windows](/docs/core/groups/popoutGroups#styles-in-popout-windows).
+
 ### Pinned tab position for auto-hide edge groups <EnterpriseBadge variant="inline" /> {#pinned-tab-position-for-auto-hide-edge-groups}
 
 Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide

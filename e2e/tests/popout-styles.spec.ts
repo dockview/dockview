@@ -108,4 +108,27 @@ test.describe('popout styles follow the opener', () => {
         });
         await expect.poll(() => colorIn(popout)).toBe('rgb(1, 2, 3)');
     });
+
+    test('constructed stylesheets keep their media and disabled state', async ({
+        page,
+        context,
+    }) => {
+        const popout = await openPopout(page, context);
+        const before = await colorIn(popout);
+
+        const adopt = (init: CSSStyleSheetInit) =>
+            page.evaluate((init) => {
+                const sheet = new CSSStyleSheet(init);
+                sheet.replaceSync('.dv-test-panel { color: rgb(1, 2, 3); }');
+                document.adoptedStyleSheets = [sheet];
+                (window as any).__dv.refreshPopoutStyles();
+            }, init);
+
+        await adopt({ media: 'print' });
+        expect(await colorIn(popout)).toBe(before);
+        await adopt({ disabled: true });
+        expect(await colorIn(popout)).toBe(before);
+        await adopt({ media: 'screen' });
+        expect(await colorIn(popout)).toBe('rgb(1, 2, 3)');
+    });
 });

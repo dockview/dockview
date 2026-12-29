@@ -112,7 +112,7 @@ Floating overlays, including drag-target indicators, the tab context menu, and t
 
 ## Styles in popout windows
 
-When a popout opens, Dockview copies the page's stylesheets into it: each `<link rel="stylesheet">` as a `<link>`, each `<style>` as a `<style>`, and constructed stylesheets (`adoptedStyleSheets`) as one `<style>` per document or shadow root. A copy keeps its source's `media` and disabled state. If Dockview is mounted inside a shadow root, the stylesheets of that root and of every shadow root around it are copied too.
+When a popout opens, Dockview copies the page's stylesheets into it: each `<link rel="stylesheet">` as a `<link>`, each `<style>` as a `<style>`, and constructed stylesheets (`adoptedStyleSheets`) as one `<style>` per document or shadow root. A copy keeps its source's `media` and disabled state (a constructed stylesheet's `media` becomes an `@media` block). If Dockview is mounted inside a shadow root, the stylesheets of that root and of every shadow root around it are copied too.
 
 While a popout is open, Dockview follows changes to those stylesheets, so CSS that a bundler injects later (for example with a lazily loaded component) reaches the popout without any work on your part:
 
