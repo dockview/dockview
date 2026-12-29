@@ -32,7 +32,6 @@ import {
     IDisposable,
     MutableDisposable,
 } from '../lifecycle';
-import { RunOnceScheduler } from '../runOnceScheduler';
 import { Event, Emitter, addDisposableListener } from '../events';
 import { Watermark } from './components/watermark/watermark';
 import { canMiddleClickCloseTab } from './components/tab/tabCloseGestures';
@@ -2137,9 +2136,9 @@ export class DockviewComponent
                  * With defaultRenderer="always" this results in panel content not showing after move operations.
                  * Debounced to avoid multiple calls when moving groups with multiple panels.
                  */
-                this._positionsUpdate.schedule();
+                this.debouncedUpdateAllPositions();
             }),
-            this._positionsUpdate,
+            Disposable.from(() => this.cancelUpdateAllPositions()),
             this._onDidAddGroup,
             this._onDidRemoveGroup,
             this._onDidEdgeGroupAutoHideChange,
@@ -5145,7 +5144,7 @@ export class DockviewComponent
         }
 
         // Force position updates for always visible panels after DOM layout is complete
-        this._positionsUpdate.schedule();
+        this.debouncedUpdateAllPositions();
 
         for (const { panel, from } of reusable) {
             if (this.getGroupPanel(panel.id) === panel) {
@@ -6909,17 +6908,38 @@ export class DockviewComponent
     }
 
     private _moving = false;
-    /** Repositions every panel overlay on the next frame. */
-    private readonly _positionsUpdate = new RunOnceScheduler(() => {
-        this.overlayRenderContainer.updateAllPositions();
+    private _updatePositionsFrameId: number | undefined;
 
-        // Popout windows have their own render containers; reposition those
-        // too so panels moved/split within a popout are laid out (the main
-        // container only covers grid + floating, which share it).
-        for (const entry of this._popoutWindowService?.entries ?? []) {
-            entry.overlayRenderContainer.updateAllPositions();
+    /**
+     * Repositions every panel overlay on the next frame. A later call restarts
+     * the wait, so this runs after the frames each operation queued for its own
+     * panels and measures them again, once those have been laid out.
+     */
+    private debouncedUpdateAllPositions(): void {
+        this.cancelUpdateAllPositions();
+        if (this.isDisposed) {
+            return;
         }
-    }, 'frame');
+        this._updatePositionsFrameId = requestAnimationFrame(() => {
+            this._updatePositionsFrameId = undefined;
+
+            this.overlayRenderContainer.updateAllPositions();
+
+            // Popout windows have their own render containers; reposition those
+            // too so panels moved/split within a popout are laid out (the main
+            // container only covers grid + floating, which share it).
+            for (const entry of this._popoutWindowService?.entries ?? []) {
+                entry.overlayRenderContainer.updateAllPositions();
+            }
+        });
+    }
+
+    private cancelUpdateAllPositions(): void {
+        if (this._updatePositionsFrameId !== undefined) {
+            cancelAnimationFrame(this._updatePositionsFrameId);
+            this._updatePositionsFrameId = undefined;
+        }
+    }
 
     movingLock<T>(func: () => T): T {
         const isMoving = this._moving;
@@ -8202,7 +8222,7 @@ export class DockviewComponent
             this.fireDidMovePanel(panel, from);
         });
 
-        this._positionsUpdate.schedule();
+        this.debouncedUpdateAllPositions();
 
         // Ensure group becomes active after move
         if (options.skipSetActive === false) {

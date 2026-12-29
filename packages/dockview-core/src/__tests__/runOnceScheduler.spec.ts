@@ -1,3 +1,4 @@
+import { Tabs } from '../dockview/components/titlebar/tabs';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { RunOnceScheduler } from '../runOnceScheduler';
 import { mockAnimationFrames } from './__test_utils__/animationFrames';
@@ -95,38 +96,29 @@ describe('RunOnceScheduler', () => {
     });
 });
 
-describe('a dock disposed before the next frame leaves none waiting', () => {
-    const cases: [string, (dockview: DockviewComponent) => void][] = [
-        [
-            'after a move',
-            ({ api }) =>
-                api.getPanel('a')!.api.moveTo({
-                    group: api.getPanel('c')!.group,
-                }),
-        ],
-        [
-            'after a tab group is made',
-            ({ api }) => {
-                const groupId = api.getPanel('a')!.group.id;
-                const { id } = api.createTabGroup({ groupId });
-                api.addPanelToTabGroup({
-                    groupId,
-                    tabGroupId: id,
-                    panelId: 'a',
-                });
-            },
-        ],
-    ];
+describe('work a dock leaves for later', () => {
+    let frames: ReturnType<typeof mockAnimationFrames>;
+    let dockview: DockviewComponent;
+    const panel = (id: string) => dockview.api.getPanel(id)!;
+    const makeTabGroup = () => {
+        const groupId = panel('a').group.id;
+        const { id } = dockview.api.createTabGroup({ groupId });
+        dockview.api.addPanelToTabGroup({
+            groupId,
+            tabGroupId: id,
+            panelId: 'a',
+        });
+    };
+    const move = () => panel('a').api.moveTo({ group: panel('c').group });
 
-    afterEach(() => jest.restoreAllMocks());
-
-    test.each(cases)('%s', async (_, act) => {
-        const frames = mockAnimationFrames();
-        const dockview = new DockviewComponent(document.createElement('div'), {
+    beforeEach(async () => {
+        frames = mockAnimationFrames();
+        dockview = new DockviewComponent(document.createElement('div'), {
             createComponent: () => ({
                 element: document.createElement('div'),
                 init: () => {},
             }),
+            defaultRenderer: 'always',
         });
         dockview.layout(1000, 600);
         for (const id of ['a', 'b']) {
@@ -139,12 +131,66 @@ describe('a dock disposed before the next frame leaves none waiting', () => {
         });
         await Promise.resolve();
         while (frames.flush() > 0);
+    });
 
-        act(dockview);
+    afterEach(() => {
+        dockview.dispose();
+        jest.restoreAllMocks();
+    });
+
+    test.each([
+        ['after a move', move],
+        ['after a tab group is made', makeTabGroup],
+        [
+            'after an overlay is measured',
+            () => {
+                move();
+                frames.flush();
+                frames.flush();
+            },
+        ],
+    ])('a dispose leaves no frame waiting %s', async (_, act) => {
+        act();
         await Promise.resolve();
         expect(frames.pending()).toBeGreaterThan(0);
         dockview.dispose();
 
         expect(frames.pending()).toBe(0);
+    });
+
+    test('a group removed in the same tick is not updated', async () => {
+        const header = (
+            panel('a').group.model as unknown as {
+                tabsContainer: { updateTabGroups(): void };
+            }
+        ).tabsContainer;
+        const update = jest.spyOn(header, 'updateTabGroups');
+        const measure = jest.spyOn(
+            Tabs.prototype as unknown as { _measureOverflow(): void },
+            '_measureOverflow'
+        );
+        makeTabGroup();
+        dockview.addPanel({ id: 'd', component: 'x' });
+        dockview.dispose();
+        update.mockClear();
+        measure.mockClear();
+        await Promise.resolve();
+
+        expect(update).not.toHaveBeenCalled();
+        expect(measure).not.toHaveBeenCalled();
+    });
+
+    test('each move restarts the wait to reposition the overlays', () => {
+        const log: string[] = [];
+        jest.spyOn(
+            dockview.overlayRenderContainer,
+            'updateAllPositions'
+        ).mockImplementation(() => log.push('positions'));
+        move();
+        requestAnimationFrame(() => log.push('another frame'));
+        panel('b').api.moveTo({ group: panel('c').group });
+        frames.flush();
+
+        expect(log).toEqual(['another frame', 'positions']);
     });
 });

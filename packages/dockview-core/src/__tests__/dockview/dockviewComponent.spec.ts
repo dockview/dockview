@@ -2497,7 +2497,7 @@ describe('dockviewComponent', () => {
         });
         const siblingGroup = dockview.getGroupPanel('sibling')!.group;
 
-        // Chip is rendered on a microtask via _scheduleTabGroupUpdate.
+        // Chip is rendered on a microtask.
         await Promise.resolve();
 
         const chip = sourceGroup.element.querySelector(
@@ -2580,7 +2580,7 @@ describe('dockviewComponent', () => {
         group.model.addPanelToTabGroup(monitoring.id, 'panel3');
         group.model.addPanelToTabGroup(monitoring.id, 'panel4');
 
-        // Chips are rendered on a microtask via _scheduleTabGroupUpdate.
+        // Chips are rendered on a microtask.
         await Promise.resolve();
 
         const tabs = (group.model.header as any).tabs;

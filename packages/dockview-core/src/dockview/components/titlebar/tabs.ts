@@ -90,7 +90,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      *  `OverflowObserver` does, which only fires when the strip itself
      *  resizes. */
     private readonly _overflowRefresh = new RunOnceScheduler(
-        () => this._refreshOverflow(),
+        () => this._measureOverflow(),
         'microtask'
     );
     private readonly _tabMap = new Map<string, IValueDisposable<Tab>>();
@@ -1386,7 +1386,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         }
     }
 
-    private _refreshOverflow(): void {
+    private _measureOverflow(): void {
         if (!this._showTabsOverflowControl) {
             return;
         }
