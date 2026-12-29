@@ -251,11 +251,38 @@ function buildTabGroupColorPalette(options: {
     return new TabGroupColorPalette(entries, enabled);
 }
 
+/** What a group's tab groups are made of, to make them again elsewhere. */
+function describeTabGroups(group: DockviewGroupPanel) {
+    return group.model.getTabGroups().map((tabGroup) => ({
+        options: {
+            label: tabGroup.label,
+            color: tabGroup.color,
+            collapsed: tabGroup.collapsed,
+            componentParams: tabGroup.componentParams,
+        },
+        panelIds: [...tabGroup.panelIds],
+    }));
+}
+
+/** Make `tabGroups` again in `group`, which their panels have moved to. */
+function recreateTabGroups(
+    group: DockviewGroupPanel,
+    tabGroups: ReturnType<typeof describeTabGroups>
+): void {
+    for (const { options, panelIds } of tabGroups) {
+        const { id } = group.model.createTabGroup(options);
+        for (const panelId of panelIds) {
+            group.model.addPanelToTabGroup(id, panelId);
+        }
+    }
+}
+
 function moveGroupWithoutDestroying(options: {
     from: DockviewGroupPanel;
     to: DockviewGroupPanel;
 }) {
     const activePanel = options.from.activePanel;
+    const tabGroups = describeTabGroups(options.from);
     const panels = [...options.from.panels];
     for (const panel of activeLast(panels)) {
         options.from.model.removePanel(panel);
@@ -268,6 +295,7 @@ function moveGroupWithoutDestroying(options: {
             skipSetGroupActive: true,
         });
     });
+    recreateTabGroups(options.to, tabGroups);
 }
 
 export interface DockviewPopoutGroupOptions {
@@ -2388,6 +2416,7 @@ export class DockviewComponent
             itemToPopout.group.model.location.type !== 'edge' &&
             this.closeEmptyGroups
         ) {
+            this.showMovedPanel(itemToPopout.group, itemToPopout.id);
             return this.addPopoutGroup(itemToPopout.group, options);
         }
 
@@ -7694,13 +7723,7 @@ export class DockviewComponent
             // Snapshot tab group metadata before removing panels so we
             // can recreate the tab groups in the destination after the
             // panels are merged in.
-            const tabGroupSnapshots = from.model.getTabGroups().map((tg) => ({
-                label: tg.label,
-                color: tg.color,
-                collapsed: tg.collapsed,
-                componentParams: tg.componentParams,
-                panelIds: [...tg.panelIds],
-            }));
+            const tabGroups = describeTabGroups(from);
 
             const panels = this.movingLock(() =>
                 [...from.panels].map((p) =>
@@ -7725,17 +7748,7 @@ export class DockviewComponent
 
             mergedPanels = panels;
 
-            for (const snapshot of tabGroupSnapshots) {
-                const newTabGroup = to.model.createTabGroup({
-                    label: snapshot.label,
-                    color: snapshot.color,
-                    collapsed: snapshot.collapsed,
-                    componentParams: snapshot.componentParams,
-                });
-                for (const panelId of snapshot.panelIds) {
-                    to.model.addPanelToTabGroup(newTabGroup.id, panelId);
-                }
-            }
+            recreateTabGroups(to, tabGroups);
 
             // Ensure group becomes active after move
             if (options.skipSetActive !== true) {
