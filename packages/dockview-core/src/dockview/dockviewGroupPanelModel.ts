@@ -1966,6 +1966,11 @@ export class DockviewGroupPanelModel
 
         this.doRemovePanel(panel);
 
+        if (this.isDisposed) {
+            // a listener of the removal has removed the group
+            return panel;
+        }
+
         // removing a tab can change the header's extent (e.g. drop a wrap row)
         this.invalidateHeaderSize();
 

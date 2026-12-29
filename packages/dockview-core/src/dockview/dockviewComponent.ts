@@ -5691,7 +5691,7 @@ export class DockviewComponent
         }
 
         for (const group of groups) {
-            if (this._groups.get(group.id)?.value !== group) {
+            if (!this.hasGroup(group)) {
                 // gone with the popout that it held the place of
                 continue;
             }
@@ -6109,7 +6109,11 @@ export class DockviewComponent
             panel.dispose();
         }
 
-        if (group.size === 0 && options.removeEmptyGroup) {
+        if (
+            group.size === 0 &&
+            options.removeEmptyGroup &&
+            this.hasGroup(group)
+        ) {
             this.removeGroup(group, { skipActive: options.skipSetActiveGroup });
         }
     }
@@ -6554,6 +6558,11 @@ export class DockviewComponent
         return false;
     }
 
+    /** Whether `group` is still in the layout. */
+    private hasGroup(group: DockviewGroupPanel): boolean {
+        return this._groups.get(group.id)?.value === group;
+    }
+
     /**
      * Dispose a group and forget it: remove it from `_groups` and fire the
      * removed event.
@@ -6602,6 +6611,10 @@ export class DockviewComponent
                     removeEmptyGroup: false,
                     skipDispose: options?.skipDispose ?? false,
                 });
+            }
+            if (!this.hasGroup(group)) {
+                // a listener of the removals has removed it
+                return group;
             }
         }
 
