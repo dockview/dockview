@@ -23,6 +23,7 @@ describe('moving panels and groups', () => {
         string,
         {
             alone?: boolean;
+            ownGroupOnly?: boolean;
             moved: string[];
             run: (group: any, position: Position) => void;
         }
@@ -31,6 +32,11 @@ describe('moving panels and groups', () => {
             moved: ['s1'],
             run: (group, position) =>
                 api.getPanel('s1')!.api.moveTo({ group, position }),
+        },
+        'one of two panels, no group given': {
+            ownGroupOnly: true,
+            moved: ['s1'],
+            run: (_, position) => api.getPanel('s1')!.api.moveTo({ position }),
         },
         'a lone panel': {
             alone: true,
@@ -150,9 +156,13 @@ describe('moving panels and groups', () => {
     describe.each(PLACES)('from %s', (from) => {
         describe.each([...PLACES, 'itself'] as const)('to %s', (to) => {
             test.each(
-                Object.keys(MOVES).flatMap((move) =>
-                    POSITIONS.map((position) => [move, position] as const)
-                )
+                Object.keys(MOVES)
+                    .filter(
+                        (move) => to === 'itself' || !MOVES[move].ownGroupOnly
+                    )
+                    .flatMap((move) =>
+                        POSITIONS.map((position) => [move, position] as const)
+                    )
             )('%s, %s', async (move, position) => {
                 const { alone, moved, run } = MOVES[move];
                 await place('s1', from, 'left');
@@ -205,7 +215,7 @@ describe('moving panels and groups', () => {
                 for (const id of moved) {
                     const { group } = api.getPanel(id)!;
                     expect(group.api.location.type).toBe(where);
-                    if (to !== 'itself') {
+                    if (to !== 'itself' || move.startsWith('one of two')) {
                         expect(group === target).toBe(position === 'center');
                     }
                 }
