@@ -1,5 +1,8 @@
 import { fireEvent } from '@testing-library/dom';
-import { DockviewComponent } from '../../dockview/dockviewComponent';
+import {
+    DockviewComponent,
+    SerializedDockview,
+} from '../../dockview/dockviewComponent';
 import { DockviewApi } from '../../api/component.api';
 
 /**
@@ -124,6 +127,67 @@ describe('the sizes saved for a floating window', () => {
         expect(grid).toEqual(window);
         expect(groups).toEqual([600, 200]);
         expect(heard.at(-1)).toEqual({ window, grid, groups });
+    });
+
+    describe('when the theme insets its content', () => {
+        let style: HTMLStyleElement;
+
+        beforeEach(() => {
+            style = document.createElement('style');
+            style.textContent =
+                '.dv-resize-container > .dv-grid-view { padding: 4px 10px 6px; }';
+            document.head.append(style);
+        });
+
+        afterEach(() => style.remove());
+
+        test('as it opens, moves and is resized', () => {
+            open();
+            expect(saved()).toMatchObject({
+                window: [600, 400],
+                grid: [580, 390],
+            });
+            dockview.floatingGroups[0].position({ left: 40 });
+            expect(saved().grid).toEqual([580, 390]);
+            dockview.floatingGroups[0].position({ width: 800 });
+            expect(saved()).toMatchObject({
+                window: [800, 400],
+                grid: [780, 390],
+            });
+        });
+
+        test('they are the same once restored', () => {
+            open();
+            const layout: SerializedDockview = JSON.parse(
+                JSON.stringify(api.toJSON())
+            );
+
+            api.fromJSON(layout);
+
+            expect(api.toJSON().floatingGroups).toEqual(layout.floatingGroups);
+        });
+
+        test('a layout saved with the inset counted as content is laid out inside it', () => {
+            open();
+            const layout: SerializedDockview = JSON.parse(
+                JSON.stringify(api.toJSON())
+            );
+            const grid = layout.floatingGroups![0].grid!;
+            grid.width = 600;
+            grid.height = 400;
+            grid.root.size = 400;
+            const [first, second] = grid.root.data as { size: number }[];
+            first.size = 450;
+            second.size = 150;
+
+            api.fromJSON(layout);
+
+            expect(saved()).toEqual({
+                window: [600, 400],
+                grid: [580, 390],
+                groups: [435, 145],
+            });
+        });
     });
 
     test('when it is hidden', async () => {

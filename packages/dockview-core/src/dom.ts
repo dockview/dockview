@@ -44,6 +44,26 @@ export function forceReflow(element: HTMLElement): void {
     element.getBoundingClientRect();
 }
 
+/**
+ * The size of an element's content box in whole pixels, as
+ * {@link watchElementResize} reports it. Zero without layout.
+ */
+export function contentSize(element: HTMLElement): {
+    width: number;
+    height: number;
+} {
+    const style = getComputedStyle(element);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const width =
+        element.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+    const height =
+        element.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+    return {
+        width: Math.max(0, Math.round(width)),
+        height: Math.max(0, Math.round(height)),
+    };
+}
+
 export function watchElementResize(
     element: HTMLElement,
     cb: (entry: ResizeObserverEntry) => void

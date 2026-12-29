@@ -6,7 +6,7 @@ import {
     Orientation,
     Splitview,
 } from '../splitview/splitview';
-import { isInDocument, watchElementResize } from '../dom';
+import { contentSize, isInDocument, watchElementResize } from '../dom';
 import { DockviewHeaderPosition, EdgeGroupPinnedTabPosition } from './options';
 import { fromExtent, toExtent } from '../splitview/gapShare';
 
@@ -823,8 +823,7 @@ export class ShellManager implements IDisposable {
             return;
         }
 
-        const width = Math.round(this._shellElement.clientWidth);
-        const height = Math.round(this._shellElement.clientHeight);
+        const { width, height } = contentSize(this._shellElement);
 
         if (width === 0 || height === 0) {
             return;
