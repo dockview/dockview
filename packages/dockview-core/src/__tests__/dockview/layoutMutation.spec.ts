@@ -349,6 +349,22 @@ describe('layout mutation events', () => {
         expect(did).toEqual(['maximize']);
     });
 
+    test('maximising the maximised group makes it active again', () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        const floating = dockview.addPanel({
+            id: 'floating',
+            component: 'default',
+            floating: true,
+        });
+        dockview.maximizeGroup(p1.group);
+        floating.api.setActive();
+        expect(dockview.isMaximizedGroup(p1.group)).toBe(true);
+
+        dockview.maximizeGroup(p1.group);
+
+        expect(dockview.activePanel).toBe(p1);
+    });
+
     test('a maximise that changes nothing reports nothing', () => {
         const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
         dockview.addPanel({

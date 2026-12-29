@@ -7591,6 +7591,8 @@ export class DockviewComponent
     // move that activates a different group) the depth counter folds it in.
     override maximizeGroup(panel: DockviewGroupPanel): void {
         if (this.isMaximizedGroup(panel)) {
+            // not a change of layout, but another group may be active
+            this.doSetGroupActive(panel);
             return;
         }
         this.mutation('maximize', () => super.maximizeGroup(panel));
