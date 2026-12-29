@@ -306,6 +306,14 @@ export class DockviewGroupPanelApiImpl extends GridviewPanelApiImpl {
         }
     }
 
+    override setActive(): void {
+        // the active group is never one a maximise hides
+        if (this.isBehindMaximizedGroup) {
+            this.accessor.exitMaximizedGroup();
+        }
+        super.setActive();
+    }
+
     close(): void {
         if (!this._group) {
             return;
