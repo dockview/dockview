@@ -20,6 +20,8 @@ export interface IWatermarkHost {
     readonly onDidAdd: Event<DockviewGroupPanel>;
     readonly onDidRemove: Event<DockviewGroupPanel>;
     readonly onDidViewVisibilityChangeMicroTaskQueue: Event<unknown>;
+    readonly onDidGroupLocationChange: Event<void>;
+    readonly onDidMaximizedChange: Event<unknown>;
 }
 
 export interface IWatermarkService extends IDisposable {
@@ -83,9 +85,11 @@ export const WatermarkModule = defineModule<'watermarkService', IWatermarkHost>(
         init: (host, service) => {
             service.update();
             return new CompositeDisposable(
-                Event.any(
+                Event.any<unknown>(
                     host.onDidAdd,
-                    host.onDidRemove
+                    host.onDidRemove,
+                    host.onDidGroupLocationChange,
+                    host.onDidMaximizedChange
                 )(() => {
                     service.update();
                 }),

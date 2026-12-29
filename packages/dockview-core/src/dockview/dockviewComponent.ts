@@ -1082,6 +1082,11 @@ export class DockviewComponent
     private readonly _onDidOptionsChange = new Emitter<void>();
     readonly onDidOptionsChange: Event<void> = this._onDidOptionsChange.event;
 
+    /** A group's location changed. Fires once a transaction, as it closes. */
+    private readonly _onDidGroupLocationChange = new Emitter<void>();
+    readonly onDidGroupLocationChange: Event<void> =
+        this._onDidGroupLocationChange.event;
+
     get themeSettings(): ResolvedDockviewThemeSettings {
         return themeSettingsOf(this._options.theme);
     }
@@ -2208,6 +2213,7 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             }),
             this._onDidOptionsChange,
+            this._onDidGroupLocationChange,
             this.onDidAdd((event) => {
                 if (!this._moving) {
                     this._onDidAddGroup.fire(event);
@@ -3632,11 +3638,6 @@ export class DockviewComponent
                 disableSmartGuides: options?.disableSmartGuides,
             }
         );
-
-        // The source group's removal above re-evaluated the watermark while
-        // the floated group still reported a `grid` location; re-check now it
-        // is floating, in case the grid is left without visible groups.
-        this._watermarkService?.update();
 
         for (const { panel, from } of movedPanels) {
             this.fireDidMovePanel(panel, from);
@@ -8464,6 +8465,12 @@ export class DockviewComponent
                 }),
                 view.model.onDidSettingsChange(() => {
                     this._bufferOnDidLayoutChange.fire('groupSettings');
+                }),
+                view.api.onDidLocationChange(() => {
+                    this._transaction.beforeCommit(
+                        this._onDidGroupLocationChange,
+                        () => this._onDidGroupLocationChange.fire()
+                    );
                 })
             );
 
