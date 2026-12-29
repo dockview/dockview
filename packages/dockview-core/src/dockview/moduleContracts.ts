@@ -33,11 +33,13 @@ import {
 } from './options';
 import {
     DockviewActivePanelChangeEvent,
+    DockviewFromJSONOptions,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
     DockviewMoveSource,
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
+    DockviewRevealEdgeGroupOptions,
     GroupNavigationDirection,
     SerializedDockview,
 } from './dockviewComponent';
@@ -247,10 +249,7 @@ export interface IAdvancedDnDService extends IDisposable {
 export interface ILayoutHistoryHost {
     readonly options: DockviewComponentOptions;
     toJSON(): SerializedDockview;
-    fromJSON(
-        data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
-    ): void;
+    fromJSON(data: SerializedDockview, options?: DockviewFromJSONOptions): void;
     /** Fires before a structural mutation; used to capture the pre-image. */
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
@@ -606,7 +605,7 @@ export interface IAutoEdgeGroupHost {
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
         data: DockviewMoveSource,
-        options?: { autoHide?: boolean }
+        options?: DockviewRevealEdgeGroupOptions
     ): void;
 }
 
