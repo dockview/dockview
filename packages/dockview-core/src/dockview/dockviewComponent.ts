@@ -140,7 +140,7 @@ import {
     LayoutChangeReason,
     Size,
 } from '../types';
-import { ITabGroup } from './tabGroup';
+import { ITabGroup, SerializedTabGroup } from './tabGroup';
 import {
     flatIndexOfTarget,
     resolvePanelPlacement,
@@ -817,6 +817,11 @@ export class DockviewComponent
     // by the panel api that owns them so a panel reports at most once per
     // transaction. See `deferLocationChange()`.
     private readonly _pendingLocationChanges = new Map<object, () => void>();
+    // restored groups that stay, though emptied, until the restore is done
+    private readonly _restoringGroups = new Map<
+        DockviewGroupPanel,
+        { isEmptied: boolean }
+    >();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
     // every popout window not yet closed, opening or open; updateTheme
@@ -4949,36 +4954,11 @@ export class DockviewComponent
                     { existingPanels, temporaryGroups }
                 );
 
-                // Iterate the panels that were actually created (a view whose
-                // panel state was missing is skipped above), keeping this loop
-                // aligned with `createdPanels` rather than the raw `views`.
-                for (const panel of createdPanels) {
-                    const isActive = activeView === panel.id;
-
-                    const hasExisting = existingPanels.has(panel.api.id);
-
-                    if (hasExisting) {
-                        this.movingLock(() => {
-                            group.model.openPanel(panel, {
-                                skipSetActive: !isActive,
-                                skipSetGroupActive: true,
-                            });
-                        });
-                    } else {
-                        group.model.openPanel(panel, {
-                            skipSetActive: !isActive,
-                            skipSetGroupActive: true,
-                        });
-                    }
-                }
-
-                // Restore tab groups before activating a fallback panel so
-                // that collapsed groups can clear the active panel correctly.
-                if (data.tabGroups && data.tabGroups.length > 0) {
-                    group.model.restoreTabGroups(data.tabGroups);
-                }
-
-                this.openFallbackPanel(group);
+                this.openRestoredPanels(group, createdPanels, {
+                    activeView,
+                    tabGroups: data.tabGroups,
+                    existingPanels,
+                });
 
                 return group;
             };
@@ -5033,6 +5013,8 @@ export class DockviewComponent
 
             this._floatingGroupService?.constrainBounds();
 
+            this.settleRestoredGroups();
+
             if (typeof activeGroup === 'string') {
                 const panel = this.getPanel(activeGroup);
                 if (panel) {
@@ -5050,6 +5032,7 @@ export class DockviewComponent
                 'dockview: failed to deserialize layout. Reverting changes',
                 err
             );
+            this._restoringGroups.clear();
 
             /**
              * Takes all the successfully created groups and remove all of their panels.
@@ -5489,32 +5472,64 @@ export class DockviewComponent
                     { existingPanels, temporaryGroups }
                 );
 
-                for (const panel of createdPanels) {
-                    const isActive = activeView === panel.id;
+                this.openRestoredPanels(edgeGroup, createdPanels, {
+                    activeView,
+                    tabGroups: groupState.tabGroups,
+                    existingPanels,
+                });
+            }
+        }
+    }
 
-                    // A reclaimed panel is being re-homed, not added, so keep
-                    // its add/remove events internal — as the grid path does.
-                    if (existingPanels.has(panel.api.id)) {
-                        this.movingLock(() => {
-                            edgeGroup.model.openPanel(panel, {
-                                skipSetActive: !isActive,
-                                skipSetGroupActive: true,
-                            });
-                        });
-                    } else {
-                        edgeGroup.model.openPanel(panel, {
-                            skipSetActive: !isActive,
-                            skipSetGroupActive: true,
-                        });
-                    }
-                }
+    /**
+     * Open the panels made for a restored group, then its tab groups. The
+     * group stays until `settleRestoredGroups`, even if a listener closes the
+     * panels opened so far: there may be more to come, and `fromJSON` has yet
+     * to put the group in the grid.
+     */
+    private openRestoredPanels(
+        group: DockviewGroupPanel,
+        panels: readonly IDockviewPanel[],
+        options: {
+            activeView?: string;
+            tabGroups?: SerializedTabGroup[];
+            existingPanels?: ReadonlyMap<string, IDockviewPanel>;
+        }
+    ): void {
+        const { activeView, tabGroups, existingPanels } = options;
+        this._restoringGroups.set(group, { isEmptied: false });
 
-                // Restore tab groups before activating a fallback panel
-                if (groupState.tabGroups && groupState.tabGroups.length > 0) {
-                    edgeGroup.model.restoreTabGroups(groupState.tabGroups);
-                }
+        for (const panel of panels) {
+            const open = () =>
+                group.model.openPanel(panel, {
+                    skipSetActive: panel.id !== activeView,
+                    skipSetGroupActive: true,
+                });
+            // A reclaimed panel is being re-homed, not added, so its
+            // add/remove events are kept internal.
+            if (existingPanels?.has(panel.id)) {
+                this.movingLock(open);
+            } else {
+                open();
+            }
+        }
 
-                this.openFallbackPanel(edgeGroup);
+        // Before a fallback panel is opened, so that collapsed tab groups can
+        // clear the active panel.
+        if (tabGroups && tabGroups.length > 0) {
+            group.model.restoreTabGroups(tabGroups);
+        }
+
+        this.openFallbackPanel(group);
+    }
+
+    /** Remove the restored groups whose panels were all closed meanwhile. */
+    private settleRestoredGroups(): void {
+        const restored = [...this._restoringGroups];
+        this._restoringGroups.clear();
+        for (const [group, { isEmptied }] of restored) {
+            if (isEmptied && group.size === 0 && this.hasGroup(group)) {
+                this.removeGroup(group, { skipActive: true });
             }
         }
     }
@@ -6123,6 +6138,11 @@ export class DockviewComponent
             options.removeEmptyGroup &&
             this.hasGroup(group)
         ) {
+            const restoring = this._restoringGroups.get(group);
+            if (restoring) {
+                restoring.isEmptied = true;
+                return;
+            }
             this.removeGroup(group, { skipActive: options.skipSetActiveGroup });
         }
     }
@@ -6263,22 +6283,13 @@ export class DockviewComponent
             throw err;
         }
 
-        for (const panel of panels) {
-            group.model.openPanel(panel, {
-                skipSetActive: panel.id !== activeView,
-                skipSetGroupActive: true,
-            });
+        try {
+            this.openRestoredPanels(group, panels, { activeView, tabGroups });
+        } finally {
+            this.settleRestoredGroups();
         }
 
-        // Restore tab groups before activating a fallback panel so that
-        // collapsed groups can clear the active panel correctly.
-        if (tabGroups && tabGroups.length > 0) {
-            group.model.restoreTabGroups(tabGroups);
-        }
-
-        this.openFallbackPanel(group);
-
-        if (!options?.skipSetActive) {
+        if (!options?.skipSetActive && this.hasGroup(group)) {
             this.doSetGroupAndPanelActive(group);
         }
 

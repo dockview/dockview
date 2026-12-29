@@ -159,4 +159,55 @@ describe('changing the layout inside an event', () => {
             expect(dockview.activePanel?.id).toBe('new');
         });
     });
+
+    describe('closing panels as they are restored', () => {
+        const restore = {
+            fromJSON: () => {
+                const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+                dockview.api.clear();
+                return () => dockview.api.fromJSON(layout);
+            },
+            addGroupFromJSON: () => {
+                const group = dockview.serializeGroup(dockview.groups[0]);
+                dockview.groups[0].api.close();
+                return () =>
+                    dockview.addGroupFromJSON(group, { direction: 'left' });
+            },
+        };
+        const routes = Object.entries(restore);
+
+        beforeEach(() => {
+            add('a');
+            add('b');
+            add('other', { position: { direction: 'right' } });
+        });
+
+        test.each(routes)('%s keeps the rest of the group', (_, prepare) => {
+            const load = prepare();
+            dockview.api.onDidAddPanel((panel) => {
+                if (panel.id === 'a') {
+                    panel.api.close();
+                }
+            });
+
+            load();
+
+            expect(groups().sort()).toEqual(['b*', 'other*']);
+        });
+
+        test.each(routes)('%s leaves no emptied group', (_, prepare) => {
+            const load = prepare();
+            dockview.api.onDidAddPanel((panel) => {
+                if (panel.id !== 'other') {
+                    panel.api.close();
+                }
+            });
+
+            load();
+
+            expect(groups()).toEqual(['other*']);
+            expect(container.querySelectorAll('.dv-groupview')).toHaveLength(1);
+            expect(dockview.groups).toContain(dockview.activeGroup);
+        });
+    });
 });
