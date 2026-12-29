@@ -1,4 +1,5 @@
 import { IValueDisposable } from '../../../lifecycle';
+import { RunOnceScheduler } from '../../../runOnceScheduler';
 import {
     DockviewHeaderDirection,
     DockviewHeaderPosition,
@@ -80,7 +81,11 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
      * tracking animation rather than every frame.
      */
     protected _lineThickness = 2;
-    private _positionPending = false;
+    /** Repositions the underlines on the next frame. */
+    private readonly _positionUpdate = new RunOnceScheduler(() => {
+        this._lineThickness = readLineThickness(this._ctx.tabsList);
+        this._positionUnderlinesSync();
+    }, 'frame');
 
     get underlines(): ReadonlyMap<string, HTMLElement> {
         return this._underlines;
@@ -91,15 +96,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
     /** Reposition the underlines on the next frame; calls before then
      *  share one frame. */
     positionUnderlines(): void {
-        if (this._positionPending) {
-            return;
-        }
-        this._positionPending = true;
-        requestAnimationFrame(() => {
-            this._positionPending = false;
-            this._lineThickness = readLineThickness(this._ctx.tabsList);
-            this._positionUnderlinesSync();
-        });
+        this._positionUpdate.schedule();
     }
 
     /**
@@ -153,6 +150,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
     }
 
     dispose(): void {
+        this._positionUpdate.dispose();
         if (this._rafId !== null) {
             cancelAnimationFrame(this._rafId);
             this._rafId = null;

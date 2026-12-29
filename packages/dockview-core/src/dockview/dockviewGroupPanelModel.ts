@@ -23,6 +23,7 @@ import {
 import { IViewSize } from '../gridview/gridview';
 import type { Size } from '../types';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
+import { RunOnceScheduler } from '../runOnceScheduler';
 import {
     IPanel,
     PanelInitParameters,
@@ -446,7 +447,10 @@ export class DockviewGroupPanelModel
         this._isPinned(panel)
     );
     private _tabGroupIdCounter = 0;
-    private _pendingTabGroupUpdate = false;
+    private readonly _tabGroupUpdate = new RunOnceScheduler(
+        () => this.tabsContainer.updateTabGroups(),
+        'microtask'
+    );
 
     private readonly _onDidCreateTabGroup = new Emitter<{
         tabGroup: ITabGroup;
@@ -848,38 +852,26 @@ export class DockviewGroupPanelModel
             this._onDidRemovePanelFromTabGroup,
             this._onDidTabGroupChange,
             this._onDidTabGroupCollapsedChange,
+            this._tabGroupUpdate,
             this._onDidCreateTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidDestroyTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidAddPanelToTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidRemovePanelFromTabGroup.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidTabGroupChange.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             }),
             this._onDidTabGroupCollapsedChange.event(() => {
-                this._scheduleTabGroupUpdate();
+                this._tabGroupUpdate.schedule();
             })
         );
-    }
-
-    private _scheduleTabGroupUpdate(): void {
-        if (this._pendingTabGroupUpdate) {
-            return;
-        }
-        this._pendingTabGroupUpdate = true;
-        queueMicrotask(() => {
-            this._pendingTabGroupUpdate = false;
-            if (!this.isDisposed) {
-                this.tabsContainer.updateTabGroups();
-            }
-        });
     }
 
     /**
