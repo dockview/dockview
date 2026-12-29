@@ -117,8 +117,40 @@ survive review here sit where two of these meet. Where a feature has many
 such combinations, ask for one table-driven test that checks the same
 invariants in every cell rather than one test per case.
 
+The tables below exist. A change that adds to one of their axes (a place for a
+group, a kind of move, an operation, an option, a header arrangement) adds it
+to the table, and a fix for a combination they leave out adds the case that
+would have caught it:
+
+- `moveMatrix.spec.ts`: each kind of move, from and to every place.
+- `relocationEventMatrix.spec.ts`: the events each way of moving a panel
+  reports.
+- `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and
+  `layoutRoundTripMatrix.spec.ts`: each layout change fires the event, is
+  restored, and is undone alone.
+- `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
+- `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
+- `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
+  `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
+- `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+
+Mark a case that fails for a known bug with `test.failing`, so that the fix has
+to take the mark off. jsdom has no layout and no `ResizeObserver`: a rule about
+measured sizes or real popout windows needs its cases in e2e.
+
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
+
+### Guards that only some callers reach
+
+The same action often has several ways in: the dockview, group and panel APIs,
+a drag, a menu, a keyboard shortcut. A guard (a check that refuses, ignores or
+limits the action) in one of them leaves the others open. Put it in the shared
+code they all end in, and test it through every call that reaches it.
+
+Test a guard with a real component, not a mock. A mocked group or accessor
+returns what the test tells it to, so the test passes even when the real one
+never gets into that state or the call goes round the guard.
 
 ## Findings
 
