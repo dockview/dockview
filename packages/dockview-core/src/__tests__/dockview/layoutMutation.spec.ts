@@ -346,10 +346,19 @@ describe('layout mutation events', () => {
         }
         expect(panel.api.location.type).toBe(where);
         will.length = 0;
+        const warn = jest.spyOn(console, 'warn').mockImplementation();
 
         dockview.api.maximizeGroup(panel);
         panel.api.maximize();
         panel.group.api.maximize();
+
+        const warnings = warn.mock.calls;
+        warn.mockRestore();
+        expect(warnings).toEqual(
+            new Array(3).fill([
+                'dockview: You can only maximize a group that is in the main grid',
+            ])
+        );
 
         expect(dockview.hasMaximizedGroup()).toBe(false);
         expect(will).toEqual([]);

@@ -7552,6 +7552,9 @@ export class DockviewComponent
         if (panel.api.location.type !== 'grid') {
             // only a group in the main grid can be maximised: its location in
             // another grid would be that of an unrelated group in this one
+            console.warn(
+                'dockview: You can only maximize a group that is in the main grid'
+            );
             return;
         }
         this.mutation('maximize', () => super.maximizeGroup(panel));
