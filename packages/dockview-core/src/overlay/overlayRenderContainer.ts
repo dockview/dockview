@@ -7,6 +7,7 @@ import {
     IDisposable,
     MutableDisposable,
 } from '../lifecycle';
+import { RunOnceScheduler } from '../runOnceScheduler';
 import { IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { Event } from '../events';
@@ -29,7 +30,10 @@ class PositionCache {
         }
     >();
     private currentFrameId = 0;
-    private rafId: number | null = null;
+    private readonly _nextFrame = new RunOnceScheduler(
+        () => this.invalidate(),
+        'frame'
+    );
 
     getPosition(element: Element): {
         left: number;
@@ -42,7 +46,7 @@ class PositionCache {
             return cached.rect;
         }
 
-        this.scheduleFrameUpdate();
+        this._nextFrame.schedule();
         const rect = getDomNodePagePosition(element);
         this.cache.set(element, { rect, frameId: this.currentFrameId });
         return rect;
@@ -52,12 +56,8 @@ class PositionCache {
         this.currentFrameId++;
     }
 
-    private scheduleFrameUpdate() {
-        if (this.rafId) return;
-        this.rafId = requestAnimationFrame(() => {
-            this.currentFrameId++;
-            this.rafId = null;
-        });
+    dispose(): void {
+        this._nextFrame.dispose();
     }
 }
 
@@ -266,7 +266,8 @@ export class OverlayRenderContainer extends CompositeDisposable {
                     this.cancelPendingUpdate(value);
                 }
                 this._disposed = true;
-            })
+            }),
+            this.positionCache
         );
     }
 

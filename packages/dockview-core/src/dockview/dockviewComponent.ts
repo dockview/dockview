@@ -441,6 +441,23 @@ export interface DockviewMoveSource {
     tabGroupId?: string;
 }
 
+export interface DockviewRevealEdgeGroupOptions {
+    /** Whether an edge group it creates auto-hides. Absent = inherit the
+     *  `autoHideEdgeGroups` option. */
+    autoHide?: boolean;
+}
+
+export interface DockviewRemovePanelOptions {
+    /** Overrides the `closeEmptyGroups` option for this call. */
+    removeEmptyGroup?: boolean;
+}
+
+export interface DockviewFromJSONOptions {
+    /** Keep the panels that are also in the new layout, rather than create
+     *  them again. */
+    reuseExistingPanels: boolean;
+}
+
 type MoveGroupOrPanelOptions = {
     from: {
         groupId: string;
@@ -655,7 +672,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     ): IDockviewPanel;
     removePanel(
         panel: IDockviewPanel,
-        options?: { removeEmptyGroup?: boolean }
+        options?: DockviewRemovePanelOptions
     ): void;
     getGroupPanel: (id: string) => IDockviewPanel | undefined;
     createWatermarkComponent(): IWatermarkRenderer;
@@ -691,7 +708,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
         item: IDockviewPanel | DockviewGroupPanel,
         options?: DockviewPopoutGroupOptions
     ): Promise<boolean>;
-    fromJSON(data: any, options?: { reuseExistingPanels: boolean }): void;
+    fromJSON(data: any, options?: DockviewFromJSONOptions): void;
     addEdgeGroup(
         position: EdgeGroupPosition,
         options: AddEdgeGroupOptions
@@ -699,7 +716,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
         data: DockviewMoveSource,
-        options?: { autoHide?: boolean }
+        options?: DockviewRevealEdgeGroupOptions
     ): void;
     getEdgeGroup(
         position: EdgeGroupPosition
@@ -2138,6 +2155,7 @@ export class DockviewComponent
                  */
                 this.debouncedUpdateAllPositions();
             }),
+            Disposable.from(() => this.cancelUpdateAllPositions()),
             this._onDidAddGroup,
             this._onDidRemoveGroup,
             this._onDidEdgeGroupAutoHideChange,
@@ -4152,7 +4170,7 @@ export class DockviewComponent
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
         data: DockviewMoveSource,
-        options?: { autoHide?: boolean }
+        options?: DockviewRevealEdgeGroupOptions
     ): void {
         const service = this._edgeGroupService;
         if (!service) {
@@ -4837,7 +4855,7 @@ export class DockviewComponent
 
     fromJSON(
         data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
+        options?: DockviewFromJSONOptions
     ): void {
         // One 'load' transaction for the whole deserialization; the many
         // nested add/remove mutations join it.
@@ -4846,7 +4864,7 @@ export class DockviewComponent
 
     private _doFromJSON(
         data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
+        options?: DockviewFromJSONOptions
     ): void {
         // Cancel any popout-restoration timers queued by a previous fromJSON
         // that haven't fired yet. The cancel path also disposes orphan groups
@@ -6238,8 +6256,7 @@ export class DockviewComponent
 
     removePanel(
         panel: IDockviewPanel,
-        options?: {
-            removeEmptyGroup?: boolean;
+        options?: DockviewRemovePanelOptions & {
             skipDispose?: boolean;
             skipSetActiveGroup?: boolean;
         }
@@ -6909,9 +6926,15 @@ export class DockviewComponent
     private _moving = false;
     private _updatePositionsFrameId: number | undefined;
 
+    /**
+     * Repositions every panel overlay on the next frame. A later call restarts
+     * the wait, so this runs after the frames each operation queued for its own
+     * panels and measures them again, once those have been laid out.
+     */
     private debouncedUpdateAllPositions(): void {
-        if (this._updatePositionsFrameId !== undefined) {
-            cancelAnimationFrame(this._updatePositionsFrameId);
+        this.cancelUpdateAllPositions();
+        if (this.isDisposed) {
+            return;
         }
         this._updatePositionsFrameId = requestAnimationFrame(() => {
             this._updatePositionsFrameId = undefined;
@@ -6925,6 +6948,13 @@ export class DockviewComponent
                 entry.overlayRenderContainer.updateAllPositions();
             }
         });
+    }
+
+    private cancelUpdateAllPositions(): void {
+        if (this._updatePositionsFrameId !== undefined) {
+            cancelAnimationFrame(this._updatePositionsFrameId);
+            this._updatePositionsFrameId = undefined;
+        }
     }
 
     movingLock<T>(func: () => T): T {
