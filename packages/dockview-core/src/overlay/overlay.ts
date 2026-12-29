@@ -280,10 +280,7 @@ export class Overlay extends CompositeDisposable {
         }
 
         const containerRect = this.options.container.getBoundingClientRect();
-        // without layout the header has no height to leave room for
-        if (hasLayout(containerRect)) {
-            this.applySizeLimits();
-        }
+        this.applySizeLimits(containerRect);
         const overlayRect = this._element.getBoundingClientRect();
 
         // Nothing to clamp against until both have layout; the requested
@@ -350,8 +347,9 @@ export class Overlay extends CompositeDisposable {
      */
     constrainSize(): boolean {
         if (
-            !hasLayout(this.options.container.getBoundingClientRect()) ||
-            !this.applySizeLimits()
+            !this.applySizeLimits(
+                this.options.container.getBoundingClientRect()
+            )
         ) {
             return false;
         }
@@ -360,7 +358,12 @@ export class Overlay extends CompositeDisposable {
     }
 
     /** Returns whether the size had to change. */
-    private applySizeLimits(): boolean {
+    private applySizeLimits(containerRect: DOMRect): boolean {
+        // without layout the header has no height to leave room for
+        if (!hasLayout(containerRect)) {
+            return false;
+        }
+
         const { style } = this._element;
         const limits = this.outerSizeLimits();
         const border = this.borderOutsideSize();
