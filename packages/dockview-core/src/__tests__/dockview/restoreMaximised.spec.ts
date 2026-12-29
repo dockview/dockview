@@ -360,4 +360,21 @@ describe('activating a group while another is maximised', () => {
         expect(dockview.activeGroup).toBe(groupOf(id));
         expect(groupOf('a').api.isMaximized()).toBe(true);
     });
+
+    test('closing a hidden tab leaves what is active as it is', () => {
+        const b = dockview.api.getPanel('b')!;
+        dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            inactive: true,
+            position: { referencePanel: 'b' },
+        });
+        expect(b.group.activePanel).toBe(b);
+
+        b.api.close();
+
+        expect(dockview.activePanel?.id).toBe('a');
+        expect(groupOf('c').activePanel?.id).toBe('c');
+        expect(groupOf('a').api.isMaximized()).toBe(true);
+    });
 });

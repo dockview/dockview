@@ -1994,7 +1994,10 @@ export class DockviewGroupPanelModel
             if (nextPanel) {
                 this.openPanel(nextPanel, {
                     skipSetActive: options?.skipSetActive,
-                    skipSetGroupActive: options?.skipSetActiveGroup,
+                    // a group that a maximise hides is never the active one
+                    skipSetGroupActive:
+                        options?.skipSetActiveGroup ||
+                        this.accessor.isBehindMaximizedGroup(this.groupPanel),
                 });
             } else if (!options?.skipSetActive) {
                 this.doSetActivePanel(undefined);
