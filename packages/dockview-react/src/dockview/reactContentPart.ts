@@ -47,7 +47,11 @@ export class ReactPanelContentPart implements IContentRenderer {
                 params: parameters.params,
                 api: parameters.api,
                 containerApi: parameters.containerApi,
-            }
+            },
+            undefined,
+            // a panel on show already, such as a lazy one shown for the first
+            // time, would otherwise be painted empty
+            parameters.api.isVisible
         );
     }
 

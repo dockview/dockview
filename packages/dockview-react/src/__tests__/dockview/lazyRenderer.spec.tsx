@@ -70,4 +70,43 @@ describe('dockview-react lazy renderer', () => {
         await act(async () => api.getPanel('b')?.api.setActive());
         expect(log.slice(4)).toEqual(['unmount:a', 'mount:b']);
     });
+
+    test('a panel shown for the first time renders before the next paint', async () => {
+        const api = setup();
+        act(() => {
+            api.layout(1000, 800);
+            for (const id of ['a', 'b', 'c', 'd']) {
+                api.addPanel({
+                    id,
+                    component: 'default',
+                    inactive: id !== 'a',
+                });
+            }
+        });
+        const shown = (id: string) =>
+            document.querySelector(`[data-testid="${id}"]`);
+
+        // outside `act`, which would render whatever is waiting
+        const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        const previous = env.IS_REACT_ACT_ENVIRONMENT;
+        env.IS_REACT_ACT_ENVIRONMENT = false;
+        try {
+            for (const id of ['b', 'c', 'd', 'a']) {
+                api.getPanel(id)?.api.setActive();
+                // microtasks only: a paint cannot come between them
+                for (let i = 0; i < 5; i++) {
+                    await Promise.resolve();
+                }
+                expect(shown(id)).not.toBeNull();
+            }
+
+            // closed before it could render
+            api.getPanel('b')?.api.setActive();
+            api.getPanel('b')?.api.close();
+            await Promise.resolve();
+            expect(shown('b')).toBeNull();
+        } finally {
+            env.IS_REACT_ACT_ENVIRONMENT = previous;
+        }
+    });
 });
