@@ -106,7 +106,12 @@ function visitBranch(
         );
         const expected =
             branch.size - branch.margin * (visibleIndexes.length - 1);
-        if (Math.abs(sum - expected) > 1e-6) {
+        // views that are all at their maximum leave the rest empty
+        const isFull = visibleIndexes.every(
+            (index) =>
+                branch.getChildSize(index) >= branch.children[index].maximumSize
+        );
+        if (sum - expected > 1e-6 || (expected - sum > 1e-6 && !isFull)) {
             violations.push(
                 `branch ${where}: visible children sum to ${sum}, the branch has ${expected}`
             );
@@ -151,7 +156,11 @@ function visitBranch(
             return;
         }
 
-        if (shown && !tolerated && !hasSize(child)) {
+        if (
+            shown &&
+            !tolerated &&
+            !hasSize(child, branch, location.length === 0)
+        ) {
             violations.push(
                 `leaf ${childWhere}: visible but ${child.width}x${child.height} (minimum ${child.view.minimumWidth}x${child.view.minimumHeight}, maximum ${child.view.maximumWidth}x${child.view.maximumHeight})`
             );
@@ -159,15 +168,29 @@ function visitBranch(
     });
 }
 
-function hasSize(leaf: LeafNode): boolean {
+/**
+ * The view has its size along the branch and across it. Across, the widest
+ * minimum in the branch wins over a maximum, and the outermost branch fills the
+ * container whatever its views allow.
+ */
+function hasSize(
+    child: LeafNode,
+    branch: BranchNode,
+    isRoot: boolean
+): boolean {
+    const across = isRoot
+        ? Number.POSITIVE_INFINITY
+        : Math.max(child.maximumOrthogonalSize, branch.minimumSize);
     return (
-        leaf.width > 0 &&
-        leaf.height > 0 &&
-        leaf.width >= leaf.view.minimumWidth &&
-        leaf.height >= leaf.view.minimumHeight &&
-        leaf.width <= leaf.view.maximumWidth &&
-        leaf.height <= leaf.view.maximumHeight
+        child.width > 0 &&
+        child.height > 0 &&
+        isWithin(child.size, child.minimumSize, child.maximumSize) &&
+        isWithin(child.orthogonalSize, child.minimumOrthogonalSize, across)
     );
+}
+
+function isWithin(size: number, minimum: number, maximum: number): boolean {
+    return size >= minimum - 1e-6 && size <= maximum + 1e-6;
 }
 
 /**

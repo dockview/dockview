@@ -123,6 +123,10 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 
 -   Jest with `@swc/jest` for TypeScript (Vitest for `dockview-vue`)
 -   Testing Library for React component testing
+-   The random action tester (the `*.fuzz.*` specs) runs API methods in
+    random sequences. Add an action for each new method that changes the
+    layout. For the dockview, panel, group and tab group APIs a test fails
+    when one is missing
 -   Coverage reporting with SonarCloud integration
 -   Each Jest package has its own jest.config.ts extending root configuration
 -   Browser tests (`e2e/`) wait for the layout to settle before they scroll,
