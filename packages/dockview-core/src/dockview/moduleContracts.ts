@@ -254,6 +254,9 @@ export interface ILayoutHistoryHost {
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
+    /** Fires once every listener has heard `onDidMutateLayout`, when a restore
+     *  that waited for the mutation can run. */
+    readonly onDidFinishMutation: Event<void>;
     /** Coalesced (microtask-buffered) ping after any layout change; `reasons`
      *  is the union of what changed since the last ping. The only signal for
      *  sash resize, and only a ping carrying `'geometry'` is a resize candidate. */

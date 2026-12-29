@@ -65,6 +65,18 @@ describe('tab groups of a group popped out', () => {
         }
     };
 
+    test('a blocked popout leaves a collapsed one collapsed', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        window.open = () => null;
+        arrange('grid', ['a'], true);
+        const before = tabGroups();
+
+        await dockview.api.addPopoutGroup(dockview.getGroupPanel('a')!);
+
+        expect(groupOf('a').api.location.type).toBe('grid');
+        expect(tabGroups()).toEqual(before);
+    });
+
     describe.each(['grid', 'floating'])('from %s', (place) => {
         test.each([
             [['a'], false],

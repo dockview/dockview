@@ -120,4 +120,24 @@ describe('undo and redo from inside the events of a change', () => {
         expect(saved().grid).toEqual(before.grid);
         expect(dockview.api.canUndo).toBe(false);
     });
+
+    test('others hear of the change before the undo that waited for it', () => {
+        const heard: string[] = [];
+        dockview.api.onWillMutateLayout(({ kind }) =>
+            heard.push(`will ${kind}`)
+        );
+        dockview.api.onDidMutateLayout(({ kind }) =>
+            heard.push(`did ${kind} ${ids().join('')}`)
+        );
+        once(dockview.api.onDidRemovePanel, () => dockview.api.undo());
+
+        dockview.api.getPanel('a')!.api.close();
+
+        expect(heard).toEqual([
+            'will remove',
+            'did remove bc',
+            'will load',
+            'did load abc',
+        ]);
+    });
 });

@@ -1,4 +1,5 @@
 import { DockviewComponent } from '../../dockview/dockviewComponent';
+import { IDockviewPanel } from '../../dockview/dockviewPanel';
 
 /** Apps change the layout from inside the events that report a change. */
 describe('changing the layout inside an event', () => {
@@ -294,5 +295,65 @@ describe('changing the layout inside an event', () => {
             { id: 'a', from: first.id, to: first.id },
             { id: 'b', from: first.id, to: second.id },
         ]);
+    });
+
+    describe('a panel taken out of a group being restored', () => {
+        /** [a b] [other], loaded with `act` run once `a` is added. */
+        const load = (act: (a: IDockviewPanel) => void) => {
+            add('a');
+            add('b');
+            add('other', { position: { direction: 'right' } });
+            const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+            dockview.api.clear();
+            const subscription = dockview.api.onDidAddPanel((panel) => {
+                if (panel.id === 'a') {
+                    subscription.dispose();
+                    act(panel);
+                }
+            });
+            dockview.api.fromJSON(layout);
+        };
+        const nested = () =>
+            dockview.api.addGroupFromJSON({
+                group: { id: 'nested', views: ['new'], activeView: 'new' },
+                panels: { new: { id: 'new', contentComponent: 'default' } },
+            });
+
+        test.each<[string, (a: IDockviewPanel) => void]>([
+            ['closing it', (a) => a.api.close()],
+            ['floating it', (a) => dockview.api.addFloatingGroup(a)],
+            [
+                'moving it',
+                (a) => {
+                    const target = dockview.api.addGroup();
+                    dockview.moveGroupOrPanel({
+                        from: { groupId: a.group.id, panelId: 'a' },
+                        to: { group: target as any, position: 'center' },
+                    });
+                },
+            ],
+            [
+                'restoring another group, then closing it',
+                (a) => {
+                    nested();
+                    a.api.close();
+                },
+            ],
+            [
+                'closing it, then restoring another group',
+                (a) => {
+                    a.api.close();
+                    nested();
+                },
+            ],
+        ])('%s leaves the rest', (_, act) => {
+            load(act);
+
+            const b = dockview.api.getPanel('b');
+            expect(b?.group.panels.map(({ id }) => id)).toEqual(['b']);
+            expect(dockview.groups).toContain(b!.group);
+            expect(container.contains(b!.group.element)).toBe(true);
+            expect(dockview.api.getPanel('other')).toBeDefined();
+        });
     });
 });

@@ -457,6 +457,7 @@ describe('LayoutHistory resize coalescing', () => {
             },
             onWillMutateLayout: will.event,
             onDidMutateLayout: did.event,
+            onDidFinishMutation: new Emitter<void>().event,
             onDidLayoutChange: layout.event,
             popoutRestorationPromise: Promise.resolve(),
             isEdgeGroupRestored: () => false,

@@ -140,10 +140,8 @@ export class LayoutHistoryService
         this.addDisposables(
             this._onDidChangeHistory,
             host.onWillMutateLayout((e) => this._onWill(e)),
-            host.onDidMutateLayout((e) => {
-                this._onDid(e);
-                this._runWaiting();
-            }),
+            host.onDidMutateLayout((e) => this._onDid(e)),
+            host.onDidFinishMutation(() => this._runWaiting()),
             host.onDidLayoutChange((e) => this._onLayoutChange(e)),
             { dispose: () => this._clearResizeTimer() }
         );
