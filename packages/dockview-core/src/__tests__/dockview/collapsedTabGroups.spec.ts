@@ -252,4 +252,25 @@ describe('a group whose tabs are all in a collapsed tab group', () => {
             expect(api.activePanel?.id).toBe('c');
         });
     });
+
+    test.each([
+        ['grid', 'top'],
+        ['grid', 'right'],
+        ['floating', 'top'],
+        ['edge', 'top'],
+    ] as const)('%s: a panel moved to the %s of another is shown', (location, position) => {
+        LOCATIONS[location]();
+        add('beside', { position: { direction: 'right' } });
+        const target = dockview.getGroupPanel('beside')!.group;
+        const tabGroup = api.getPanel('a')!.group.model.createTabGroup();
+        api.getPanel('a')!.group.model.addPanelToTabGroup(tabGroup.id, 'a');
+        tabGroup.collapse();
+
+        api.getPanel('a')!.api.moveTo({ group: target, position });
+
+        group = dockview.getGroupPanel('a')!.group as DockviewGroupPanel;
+        expect(group).not.toBe(target);
+        expect(group.activePanel?.id).toBe('a');
+        expect(isShown('a')).toBe(true);
+    });
 });

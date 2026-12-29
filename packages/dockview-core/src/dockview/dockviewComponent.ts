@@ -7115,6 +7115,18 @@ export class DockviewComponent
         }
     }
 
+    /**
+     * Show a panel that moved along with the group it is alone in. Like a
+     * panel moved into a new group it is always shown, so it doesn't stay in
+     * a collapsed tab group.
+     */
+    private showMovedPanel(group: DockviewGroupPanel, panelId: string): void {
+        const panel = group.panels.find(({ id }) => id === panelId);
+        if (panel && group.activePanel !== panel) {
+            group.model.openPanel(panel, { skipSetGroupActive: true });
+        }
+    }
+
     /** Move a panel into `options.to.group`, optionally into one of its tab
      *  groups. */
     private movePanelIntoGroup(
@@ -7284,6 +7296,7 @@ export class DockviewComponent
                         // if a group has one tab - we are essentially moving the 'group'
                         // which is equivalent to swapping two views in this case
                         this.gridview.moveView(sourceParentLocation, from, to);
+                        this.showMovedPanel(sourceGroup, sourceItemId);
 
                         this.fireDidMovePanel(
                             this.getGroupPanel(sourceItemId)!,
@@ -7433,6 +7446,7 @@ export class DockviewComponent
                     )
                 );
                 this.setGroupLocationForRoot(targetGroup, destinationGridview);
+                this.showMovedPanel(targetGroup, sourceItemId);
                 this.doSetGroupAndPanelActive(targetGroup);
 
                 this.fireDidMovePanel(
