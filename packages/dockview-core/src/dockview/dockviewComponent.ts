@@ -140,6 +140,7 @@ import {
     LayoutChangeReason,
     Size,
 } from '../types';
+import { Transaction } from '../transaction';
 import { ITabGroup, SerializedTabGroup } from './tabGroup';
 import {
     flatIndexOfTarget,
@@ -857,24 +858,29 @@ export class DockviewComponent
     readonly onWillDrop: Event<DockviewWillDropEvent> = this._onWillDrop.event;
 
     // Transaction boundary bracketing each top-level structural mutation.
-    // Compound operations (e.g. a drag that relocates a panel) nest via the
-    // depth counter and bracket as a single transaction. See `mutation()`.
-    private _mutationDepth = 0;
+    // Compound operations (e.g. a drag that relocates a panel) nest and
+    // bracket as a single transaction. See `mutation()`.
+    private readonly _transaction =
+        new Transaction<DockviewLayoutMutationEvent>({
+            onDidBegin: (e) => this._onWillMutateLayout.fire(e),
+            onWillCommit: () => {
+                this.releaseDisposedActiveGroup();
+                if (!this.isDisposed) {
+                    this._shellManager?.settle();
+                }
+            },
+            onDidCommit: (e) => {
+                this._onDidMutateLayout.fire(e);
+                // here rather than in each operation, so none goes unreported
+                this.fireLayoutChange('structure');
+            },
+        });
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
-    // Panel location events awaiting the end of the current transaction, keyed
-    // by the panel api that owns them so a panel reports at most once per
-    // transaction. See `deferLocationChange()`.
-    private readonly _pendingLocationChanges = new Map<object, () => void>();
     // restored groups that stay, though emptied, until the restore is done
     private readonly _restoringGroups = new Map<
         DockviewGroupPanel,
         { isEmptied: boolean }
-    >();
-    /** Emptied auto-reveal edge groups the open transaction is to remove. */
-    private readonly _pendingEdgeTeardowns = new Map<
-        DockviewGroupPanel,
-        EdgeGroupPosition
     >();
     // popout windows still opening, closed on dispose
     private readonly _openingPopoutWindows = new Set<IDisposable>();
@@ -896,9 +902,6 @@ export class DockviewComponent
         new Emitter<DockviewLayoutMutationEvent>();
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent> =
         this._onDidMutateLayout.event;
-    private readonly _onDidFinishMutation = new Emitter<void>();
-    /** Every listener has heard of a mutation: what waited for it can run. */
-    readonly onDidFinishMutation: Event<void> = this._onDidFinishMutation.event;
 
     private readonly _onWillShowOverlay =
         new Emitter<DockviewWillShowOverlayLocationEvent>();
@@ -2095,10 +2098,8 @@ export class DockviewComponent
 
         this.addDisposables(
             this._strictEvents,
-            // Drop any location events still queued for a transaction that will
-            // now never close, so the pending callbacks stop retaining their
-            // panel apis.
-            Disposable.from(() => this._pendingLocationChanges.clear()),
+            // drops what still waits for a transaction to commit
+            this._transaction,
             this.rootDropTargetContainer,
             this.floatingDropTargetContainer,
             // Safety net for a stale anchored drop overlay after an HTML5 drag.
@@ -2145,7 +2146,6 @@ export class DockviewComponent
             this._onWillDrop,
             this._onWillMutateLayout,
             this._onDidMutateLayout,
-            this._onDidFinishMutation,
             this._onDidMovePanel,
             this._onDidMovePanel.event(() => {
                 /**
@@ -4858,7 +4858,7 @@ export class DockviewComponent
         options?: DockviewFromJSONOptions
     ): void {
         // One 'load' transaction for the whole deserialization; the many
-        // nested add/remove mutations join it via the depth counter.
+        // nested add/remove mutations join it.
         this.mutation('load', () => this._doFromJSON(data, options));
     }
 
@@ -6982,11 +6982,14 @@ export class DockviewComponent
             return func();
         } finally {
             this._syncMutationDepth--;
-            // an async popout can hold the transaction open past this point
-            if (this._syncMutationDepth === 0) {
-                this.releaseDisposedActiveGroup();
+            try {
+                // an async popout can hold the transaction open past this point
+                if (this._syncMutationDepth === 0) {
+                    this.releaseDisposedActiveGroup();
+                }
+            } finally {
+                close();
             }
-            close();
         }
     }
 
@@ -7016,39 +7019,18 @@ export class DockviewComponent
      * synchronous and asynchronous brackets; the returned function must be
      * called exactly once.
      *
-     * Both ends key off the depth counter reaching zero rather than off which
-     * bracket opened first. For synchronous nesting the two are the same thing
-     * - brackets close in the order they opened - but asynchronous transactions
-     * can *overlap* rather than nest (two `addPopoutGroup` calls in flight at
-     * once, or a restore staggering several), and there the first to open is
-     * not the last to close. Reporting on the opener would fire `didMutate`
-     * while the other transaction was still doing structural work, which is the
-     * very thing the async bracket exists to prevent. Overlapping transactions
-     * therefore report as one, tagged with the kind of the last to finish.
+     * Asynchronous transactions can *overlap* rather than nest (two
+     * `addPopoutGroup` calls in flight at once, or a restore staggering
+     * several). They report as one, which ends once the last of them has done
+     * its structural work and has the kind of the first.
      */
     private openMutation(kind: DockviewLayoutMutationKind): () => void {
-        const origin = this._origin;
-        if (this._mutationDepth === 0) {
-            this._onWillMutateLayout.fire({ kind, origin });
-        }
-        this._mutationDepth++;
+        return this._transaction.begin({ kind, origin: this._origin });
+    }
 
-        return () => {
-            if (this._mutationDepth === 1) {
-                // part of the change that emptied them, so of its undo step
-                this.tearDownEmptiedEdges();
-            }
-            this._mutationDepth--;
-            if (this._mutationDepth === 0) {
-                this.releaseDisposedActiveGroup();
-                this.settleEdgeGroups();
-                this.flushLocationChanges();
-                this._onDidMutateLayout.fire({ kind, origin });
-                // here rather than in each operation, so none goes unreported
-                this.fireLayoutChange('structure');
-                this._onDidFinishMutation.fire();
-            }
-        };
+    /** Run `run` once no mutation is running, in order; now if none is. */
+    afterMutation(run: () => void): void {
+        this._transaction.afterCommit(run);
     }
 
     /**
@@ -7060,16 +7042,7 @@ export class DockviewComponent
         group: DockviewGroupPanel,
         position: EdgeGroupPosition
     ): void {
-        this._pendingEdgeTeardowns.set(group, position);
-        if (this._mutationDepth === 0) {
-            queueMicrotask(() => this.tearDownEmptiedEdges());
-        }
-    }
-
-    private tearDownEmptiedEdges(): void {
-        const pending = [...this._pendingEdgeTeardowns];
-        this._pendingEdgeTeardowns.clear();
-        for (const [group, position] of pending) {
+        const tearDown = (): void => {
             // the same transaction can have filled or removed it since
             if (
                 group.model.isEmpty &&
@@ -7077,6 +7050,12 @@ export class DockviewComponent
             ) {
                 this.removeEdgeGroup(position);
             }
+        };
+        if (this._transaction.isOpen) {
+            // part of the change that emptied it, so of its undo step
+            this._transaction.beforeCommit(group, tearDown);
+        } else {
+            queueMicrotask(tearDown);
         }
     }
 
@@ -7085,7 +7064,7 @@ export class DockviewComponent
      * transaction does this once, as it closes.
      */
     private settleEdgeGroups(): void {
-        if (this._mutationDepth === 0 && !this.isDisposed) {
+        if (!this._transaction.isOpen && !this.isDisposed) {
             this._shellManager?.settle();
         }
     }
@@ -7115,35 +7094,12 @@ export class DockviewComponent
      * floating windows without its location type changing, and this event is
      * the only signal `OverlayRenderContainer` has to re-resolve the panel's
      * z-index against its new host window.
+     *
+     * A listener that changes the layout does so as part of the transaction,
+     * as one that hears any other event of it does.
      */
     deferLocationChange(key: object, fire: () => void): void {
-        if (this._mutationDepth === 0) {
-            fire();
-            return;
-        }
-
-        this._pendingLocationChanges.set(key, fire);
-    }
-
-    /**
-     * Report every panel whose location moved during the transaction that has
-     * just closed. Each callback reads the panel's location at this point, so
-     * what it reports is where the panel ended up.
-     */
-    private flushLocationChanges(): void {
-        if (this._pendingLocationChanges.size === 0) {
-            return;
-        }
-
-        // Drain before firing: a listener is free to start another mutation,
-        // whose own location changes must queue up fresh rather than be
-        // replayed here.
-        const pending = Array.from(this._pendingLocationChanges.values());
-        this._pendingLocationChanges.clear();
-
-        for (const fire of pending) {
-            fire();
-        }
+        this._transaction.beforeCommit(key, fire);
     }
 
     /**
@@ -7165,7 +7121,7 @@ export class DockviewComponent
      * enclosing operation established, so the trigger always wins.
      */
     withOrigin<T>(origin: DockviewOrigin, func: () => T): T {
-        if (this._originDepth > 0 || this._mutationDepth > 0) {
+        if (this._originDepth > 0 || this._transaction.isOpen) {
             return func();
         }
         const previous = this._origin;
@@ -7898,7 +7854,7 @@ export class DockviewComponent
     // is serialized by the gridview (`SerializedGridview.maximizedNode`), so
     // the state round-trips through toJSON/fromJSON and is restorable on undo.
     // When the exit is a side-effect of another bracketed operation (e.g. a
-    // move that activates a different group) the depth counter folds it in.
+    // move that activates a different group) it joins that one.
     override maximizeGroup(panel: DockviewGroupPanel): void {
         if (panel.api.location.type !== 'grid') {
             // only a group in the main grid can be maximised: its location in
