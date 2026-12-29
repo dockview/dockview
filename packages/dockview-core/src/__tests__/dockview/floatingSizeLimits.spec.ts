@@ -525,6 +525,29 @@ describe('floating windows and the limits of their groups', () => {
         expect(size()).toEqual([600, 300]);
     });
 
+    test.each<[string, object, number[]]>([
+        ['alone', { floating: true }, [460, 560]],
+        [
+            'with a position',
+            { floating: { position: { left: 10, top: 10 } } },
+            [460, 560],
+        ],
+        [
+            'unless the window is given its own',
+            { floating: { width: 400, height: 410 } },
+            [400, 410],
+        ],
+        ['on the axis left out', { floating: { width: 400 } }, [400, 560]],
+        [
+            'within the limits',
+            { floating: true, maximumWidth: 350 },
+            [350, 560],
+        ],
+    ])('a window opens at the initial size of its panel %s', (_, options, expected) => {
+        add('a', { initialWidth: 460, initialHeight: 560, ...options });
+        expect(size()).toEqual(expected);
+    });
+
     test('a hidden window keeps its size', () => {
         const { group } = float(LIMITS);
         group.api.setVisible(false);

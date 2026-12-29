@@ -6219,10 +6219,12 @@ export class DockviewComponent
             const group = this.createGroup();
             this._onDidAddGroup.fire(group);
 
+            const floating =
+                typeof options.floating === 'object' ? options.floating : {};
             this.addFloatingGroup(group, {
-                ...(typeof options.floating === 'object'
-                    ? options.floating
-                    : {}),
+                ...floating,
+                width: floating.width ?? initial.width,
+                height: floating.height ?? initial.height,
                 inDragMode: false,
                 skipRemoveGroup: true,
                 skipActiveGroup: true,
