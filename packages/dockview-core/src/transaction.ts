@@ -113,10 +113,12 @@ export class Transaction<T = void> implements IDisposable {
         const errors: unknown[] = [];
         const willCommit = (): void => this.hooks.onWillCommit?.();
         attempt(willCommit, errors);
-        for (let round = 0; this._beforeCommit.size > 0; round++) {
+        let rounds = 0;
+        while (this._beforeCommit.size > 0) {
             const pending = [...this._beforeCommit.values()];
             this._beforeCommit.clear();
-            if (round === MAX_ROUNDS) {
+            rounds++;
+            if (rounds > MAX_ROUNDS) {
                 errors.push(
                     new Error(
                         'dockview: a change to the layout never ends, as a listener keeps making the change it listens for'
