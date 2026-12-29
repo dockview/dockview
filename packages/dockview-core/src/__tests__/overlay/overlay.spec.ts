@@ -1,6 +1,6 @@
 import { fireEvent } from '@testing-library/dom';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { Overlay } from '../../overlay/overlay';
+import { Overlay, OverlaySizeLimits } from '../../overlay/overlay';
 import { mockGetBoundingClientRect } from '../__test_utils__/utils';
 
 describe('overlay', () => {
@@ -1848,6 +1848,94 @@ describe('overlay', () => {
             expect(cut.element.style.width).toBe('300px');
             expect(cut.element.style.height).toBe('200px');
 
+            cut.dispose();
+        });
+    });
+
+    describe('size limits', () => {
+        const LIMITS = {
+            minimumWidth: 200,
+            maximumWidth: 400,
+            minimumHeight: 100,
+            maximumHeight: 300,
+        };
+
+        const setup = (
+            getSizeLimits: () => OverlaySizeLimits,
+            containerSize = 1000
+        ) => {
+            const container = document.createElement('div');
+            document.body.replaceChildren(container);
+            const containerRect = jest
+                .spyOn(container, 'getBoundingClientRect')
+                .mockReturnValue(
+                    new DOMRect(0, 0, containerSize, containerSize)
+                );
+            const cut = new Overlay({
+                height: 200,
+                width: 300,
+                left: 0,
+                top: 0,
+                container,
+                content: document.createElement('div'),
+            });
+            cut.getSizeLimits = getSizeLimits;
+            const size = () => [
+                cut.element.style.width,
+                cut.element.style.height,
+            ];
+            return { cut, containerRect, size };
+        };
+
+        test.each([
+            // the border counts in the size only with a border box
+            ['content-box', 0],
+            ['border-box', 4],
+        ])('leave room for the frame of the content (%s)', (boxSizing, border) => {
+            const { cut, size } = setup(() => LIMITS);
+            const content = cut.element.lastElementChild as HTMLElement;
+            const header = document.createElement('div');
+            jest.spyOn(header, 'offsetHeight', 'get').mockReturnValue(20);
+            cut.setHeader(header);
+            content.style.padding = '5px';
+            cut.element.style.border = '2px solid red';
+            cut.element.style.boxSizing = boxSizing;
+
+            cut.setBounds({ width: 900, height: 900 });
+            expect(size()).toEqual([`${410 + border}px`, `${330 + border}px`]);
+
+            cut.setBounds({ width: 10, height: 10 });
+            expect(size()).toEqual([`${210 + border}px`, `${130 + border}px`]);
+            cut.dispose();
+        });
+
+        test('constrainSize applies limits that changed, and only then', () => {
+            let limits: OverlaySizeLimits = {};
+            const { cut, size } = setup(() => limits);
+            const changed = jest.fn();
+            cut.onDidChange(changed);
+
+            expect(cut.constrainSize()).toBe(false);
+            expect(changed).not.toHaveBeenCalled();
+
+            limits = { minimumWidth: 350 };
+            expect(cut.constrainSize()).toBe(true);
+            expect(size()).toEqual(['350px', '200px']);
+            expect(changed).toHaveBeenCalledTimes(1);
+            cut.dispose();
+        });
+
+        test('wait until the container has a layout to measure', () => {
+            const { cut, containerRect, size } = setup(
+                () => ({ maximumWidth: 250 }),
+                0
+            );
+            cut.constrainSize();
+            expect(size()).toEqual(['300px', '200px']);
+
+            containerRect.mockReturnValue(new DOMRect(0, 0, 1000, 1000));
+            cut.setBounds();
+            expect(size()).toEqual(['250px', '200px']);
             cut.dispose();
         });
     });

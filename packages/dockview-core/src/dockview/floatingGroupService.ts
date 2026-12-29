@@ -166,7 +166,11 @@ export class FloatingGroupService implements IFloatingGroupService {
                         )
                             ? undefined
                             : event.height + overlay.headerHeight;
-                    overlay.setBounds({ height, width });
+                    // a change that asks for no size can come midway through
+                    // an operation, before the window's limits are settled
+                    if (height !== undefined || width !== undefined) {
+                        overlay.setBounds({ height, width });
+                    }
                 })
             );
         };

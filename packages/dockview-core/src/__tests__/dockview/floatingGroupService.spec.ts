@@ -244,16 +244,13 @@ describe('FloatingGroupService', () => {
         });
     });
 
-    test('group onDidChange tolerates an undefined event', () => {
+    test('group onDidChange that asks for no size leaves the window alone', () => {
         const { host, overlay, gridview, group, emitters } = createMocks();
         const service = new FloatingGroupService(host);
         service.add(group, overlay, gridview);
 
         expect(() => emitters.groupChange.fire(undefined)).not.toThrow();
-        expect(overlay.setBounds).toHaveBeenLastCalledWith({
-            height: undefined,
-            width: undefined,
-        });
+        expect(overlay.setBounds).not.toHaveBeenCalled();
     });
 
     describe('setAnchorGroup', () => {

@@ -27,6 +27,14 @@ export interface OverlayDragContext {
     readonly modifiers: DragModifiers;
 }
 
+/** The sizes an overlay's content can be laid out at. */
+export interface OverlaySizeLimits {
+    readonly minimumWidth?: number;
+    readonly maximumWidth?: number;
+    readonly minimumHeight?: number;
+    readonly maximumHeight?: number;
+}
+
 class OverlayLevelTracker {
     private _orderedList: HTMLElement[] = [];
 
@@ -65,6 +73,18 @@ function hasLayout(rect: DOMRect): boolean {
     return rect.width > 0 && rect.height > 0;
 }
 
+const px = (value: string) => Number.parseFloat(value) || 0;
+
+function borderSize(style: CSSStyleDeclaration): {
+    width: number;
+    height: number;
+} {
+    return {
+        width: px(style.borderLeftWidth) + px(style.borderRightWidth),
+        height: px(style.borderTopWidth) + px(style.borderBottomWidth),
+    };
+}
+
 export class Overlay extends CompositeDisposable {
     private readonly _element: HTMLElement = document.createElement('div');
 
@@ -90,6 +110,7 @@ export class Overlay extends CompositeDisposable {
 
     private _isVisible: boolean;
     private _header: HTMLElement | undefined;
+    private _getSizeLimits: (() => OverlaySizeLimits) | undefined;
 
     set minimumInViewportWidth(value: number | undefined) {
         this.options.minimumInViewportWidth = value;
@@ -97,6 +118,16 @@ export class Overlay extends CompositeDisposable {
 
     set minimumInViewportHeight(value: number | undefined) {
         this.options.minimumInViewportHeight = value;
+    }
+
+    /**
+     * Reads the limits of the content, which the overlay keeps to with room for
+     * its own frame. Set it once the header is in place, or the content's share
+     * of the first size is measured without it. Call `constrainSize` to apply
+     * the limits, now and when they change.
+     */
+    set getSizeLimits(value: () => OverlaySizeLimits) {
+        this._getSizeLimits = value;
     }
 
     get element(): HTMLElement {
@@ -249,6 +280,7 @@ export class Overlay extends CompositeDisposable {
         }
 
         const containerRect = this.options.container.getBoundingClientRect();
+        this.applySizeLimits(containerRect);
         const overlayRect = this._element.getBoundingClientRect();
 
         // Nothing to clamp against until both have layout; the requested
@@ -307,6 +339,55 @@ export class Overlay extends CompositeDisposable {
         }
 
         this._onDidChange.fire();
+    }
+
+    /**
+     * Resizes the overlay if its content's limits don't allow its size.
+     * Returns whether they didn't.
+     */
+    constrainSize(): boolean {
+        if (
+            !this.applySizeLimits(
+                this.options.container.getBoundingClientRect()
+            )
+        ) {
+            return false;
+        }
+        this.setBounds();
+        return true;
+    }
+
+    /** Returns whether the size had to change. */
+    private applySizeLimits(containerRect: DOMRect): boolean {
+        // without layout the header has no height to leave room for
+        if (!hasLayout(containerRect)) {
+            return false;
+        }
+
+        const { style } = this._element;
+        const limits = this.outerSizeLimits();
+        const border = this.borderOutsideSize();
+
+        const width = Number.parseFloat(style.width) + border.width;
+        const height = Number.parseFloat(style.height) + border.height;
+        const limitedWidth = clamp(
+            width,
+            limits.minimumWidth,
+            limits.maximumWidth
+        );
+        const limitedHeight = clamp(
+            height,
+            limits.minimumHeight,
+            limits.maximumHeight
+        );
+
+        if (limitedWidth === width && limitedHeight === height) {
+            return false;
+        }
+
+        style.width = `${limitedWidth - border.width}px`;
+        style.height = `${limitedHeight - border.height}px`;
+        return true;
     }
 
     toJSON(): AnchoredBox {
@@ -641,6 +722,8 @@ export class Overlay extends CompositeDisposable {
                             const overlayRect =
                                 this._element.getBoundingClientRect();
 
+                            const limits = this.outerSizeLimits();
+
                             const y = e.clientY - containerRect.top;
                             const x = e.clientX - containerRect.left;
 
@@ -679,10 +762,17 @@ export class Overlay extends CompositeDisposable {
                                           );
                                 top = clamp(y, 0, maxTop);
 
-                                height =
+                                const draggedHeight =
                                     startPosition!.originalY +
                                     startPosition!.originalHeight -
                                     top;
+                                height = clamp(
+                                    draggedHeight,
+                                    limits.minimumHeight,
+                                    limits.maximumHeight
+                                );
+                                // the bottom edge stays where it is
+                                top += draggedHeight - height;
 
                                 bottom = containerRect.height - top - height;
                             };
@@ -704,7 +794,11 @@ export class Overlay extends CompositeDisposable {
                                 const maxHeight =
                                     containerRect.height - Math.max(0, top);
 
-                                height = clamp(y - top, minHeight, maxHeight);
+                                height = clamp(
+                                    clamp(y - top, minHeight, maxHeight),
+                                    limits.minimumHeight,
+                                    limits.maximumHeight
+                                );
 
                                 bottom = containerRect.height - top - height;
                             };
@@ -728,10 +822,17 @@ export class Overlay extends CompositeDisposable {
 
                                 left = clamp(x, 0, maxLeft); // min is 0 (Not -Infinity) to prevent dragging beyond left edge
 
-                                width =
+                                const draggedWidth =
                                     startPosition!.originalX +
                                     startPosition!.originalWidth -
                                     left;
+                                width = clamp(
+                                    draggedWidth,
+                                    limits.minimumWidth,
+                                    limits.maximumWidth
+                                );
+                                // the right edge stays where it is
+                                left += draggedWidth - width;
 
                                 right = containerRect.width - left - width;
                             };
@@ -753,7 +854,11 @@ export class Overlay extends CompositeDisposable {
                                 const maxWidth =
                                     containerRect.width - Math.max(0, left);
 
-                                width = clamp(x - left, minWidth, maxWidth);
+                                width = clamp(
+                                    clamp(x - left, minWidth, maxWidth),
+                                    limits.minimumWidth,
+                                    limits.maximumWidth
+                                );
 
                                 right = containerRect.width - left - width;
                             };
@@ -845,19 +950,42 @@ export class Overlay extends CompositeDisposable {
     }
 
     /**
+     * The limits of the content as the element measures, so with room for its
+     * border, the header and the content's own padding.
+     */
+    private outerSizeLimits(): Required<OverlaySizeLimits> {
+        const limits = this._getSizeLimits?.() ?? {};
+        const border = borderSize(getComputedStyle(this._element));
+        const content = getComputedStyle(this.options.content);
+        const width =
+            border.width + px(content.paddingLeft) + px(content.paddingRight);
+        const height =
+            border.height +
+            px(content.paddingTop) +
+            px(content.paddingBottom) +
+            this.headerHeight;
+
+        return {
+            minimumWidth:
+                (limits.minimumWidth ?? Number.NEGATIVE_INFINITY) + width,
+            maximumWidth:
+                (limits.maximumWidth ?? Number.POSITIVE_INFINITY) + width,
+            minimumHeight:
+                (limits.minimumHeight ?? Number.NEGATIVE_INFINITY) + height,
+            maximumHeight:
+                (limits.maximumHeight ?? Number.POSITIVE_INFINITY) + height,
+        };
+    }
+
+    /**
      * How much larger the element measures than the size `setBounds` gave it:
      * its border, unless `box-sizing` already counts that in the size.
      */
     private borderOutsideSize(): { width: number; height: number } {
         const style = getComputedStyle(this._element);
-        if (style.boxSizing === 'border-box') {
-            return { width: 0, height: 0 };
-        }
-        const px = (value: string) => Number.parseFloat(value) || 0;
-        return {
-            width: px(style.borderLeftWidth) + px(style.borderRightWidth),
-            height: px(style.borderTopWidth) + px(style.borderBottomWidth),
-        };
+        return style.boxSizing === 'border-box'
+            ? { width: 0, height: 0 }
+            : borderSize(style);
     }
 
     private getMinimumWidth(width: number) {
