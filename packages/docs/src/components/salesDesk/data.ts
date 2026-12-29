@@ -4,6 +4,8 @@
  */
 
 export const SHOPS = ['Bristol', 'Leeds', 'Glasgow', 'Cardiff', 'Norwich'];
+/** Opened part way through last year. */
+export const NEW_SHOP = SHOPS.indexOf('Norwich');
 export const CATEGORIES = [
     'Bikes',
     'Parts',
@@ -110,8 +112,7 @@ export function createSales(now = new Date()): Sales {
     const days = (Date.UTC(year, month, 1) - start.getTime()) / DAY;
 
     const shopSize = [23, 19, 15, 11, 9];
-    // Norwich opened part way through last year.
-    const norwichOpened = 171;
+    const newShopOpened = 171;
     const weekdays = [0.75, 0.62, 0.7, 0.78, 0.86, 1.08, 1.85];
     const rows: number[][] = [];
     // Good and bad spells last a week or two.
@@ -148,8 +149,8 @@ export function createSales(now = new Date()): Sales {
 
         for (let shop = 0; shop < SHOPS.length; shop++) {
             let busy = shopSize[shop] * trade * (0.8 + random() * 0.4);
-            if (shop === 4) {
-                busy *= Math.min(1.25, Math.max(0, (day - norwichOpened) / 130));
+            if (shop === NEW_SHOP) {
+                busy *= Math.min(1.25, Math.max(0, (day - newShopOpened) / 130));
             } else if (shop === 2) {
                 busy *= 1 - 0.07 * years;
             }

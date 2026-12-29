@@ -248,6 +248,12 @@ export function PlanPanel() {
                         className={`site-pin ${fixed ? 'site-fixed' : ''} ${id === selected ? 'site-selected' : ''}`}
                         transform={`translate(${x} ${y})`}
                         onClick={() => select(id)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                select(id);
+                            }
+                        }}
                     >
                         <circle r={18} fill="transparent" />
                         <circle className="site-dot" r={9} />

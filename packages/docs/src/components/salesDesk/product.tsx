@@ -46,7 +46,7 @@ export function ProductPanel({
 }: IDockviewPanelProps<{ product: number }>) {
     const { report, measure } = useReport();
     const now = report.product.now[product];
-    const before = report.product.before[product];
+    const change = changeOf(now, report.product.before[product]);
     const weeks = [product * WEEKS, (product + 1) * WEEKS] as const;
     const { category, price } = PRODUCTS[product];
 
@@ -76,7 +76,7 @@ export function ProductPanel({
             <div className="sales-product">
                 <strong>{formatValue(now, measure)}</strong>
                 <span className="muted">
-                    {changeOf(now, before)} on last year
+                    {change && `${change} on last year`}
                 </span>
                 <span className="muted">
                     {CATEGORIES[category]}, £{price} each

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Canvas, type Draw, line, roundStep } from '../desk/canvas';
-import { dateOf, type Sales, SHOPS } from './data';
+import { dateOf, NEW_SHOP, type Sales, SHOPS } from './data';
 import {
     changeOf,
     formatShort,
@@ -246,7 +246,8 @@ export function ByShopPanel() {
                         <span>
                             {formatShort(report.shop.now[shop], measure)}
                             <span className="muted">
-                                {change(shop) ?? 'New last year'}
+                                {change(shop) ??
+                                    (shop === NEW_SHOP ? 'New last year' : '–')}
                             </span>
                         </span>
                         <span className="sales-mini">
