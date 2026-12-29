@@ -7035,13 +7035,19 @@ export class DockviewComponent
         }
     }
 
+    /** Whether the active group has panels. It may show none of them, when all
+     *  are in collapsed tab groups. */
+    private isActiveGroupFilled(): boolean {
+        return !!this.activeGroup && this.activeGroup.size > 0;
+    }
+
     /**
      * Make `group`, where a move landed, active. With `skipSetActive` that is
-     * done only when the move left nothing active in place of `wasActive`.
+     * done only when the move emptied the group that was active.
      */
     private activateMoveTarget(
         group: DockviewGroupPanel,
-        wasActive: IDockviewPanel | undefined,
+        wasActive: boolean,
         skipSetActive: boolean | undefined
     ): void {
         if (!skipSetActive) {
@@ -7052,7 +7058,7 @@ export class DockviewComponent
             // part of a layout load, which sets what is active when it ends
             return;
         }
-        if (wasActive && !this.activePanel) {
+        if (wasActive && !this.isActiveGroupFilled()) {
             this.doSetGroupAndPanelActive(group);
         } else {
             // reports a neighbour that took over from the moved panel
@@ -7069,7 +7075,7 @@ export class DockviewComponent
     ): void {
         const destinationGroup = options.to.group;
         const at = resolvePanelPlacement(options.to);
-        const wasActive = this.activePanel;
+        const wasActive = this.isActiveGroupFilled();
 
         if (sourceGroup === destinationGroup) {
             // A reorder within the group: the panel stays put, only its place
@@ -7186,7 +7192,7 @@ export class DockviewComponent
             // into so locations/orientation are computed against it.
             const destinationGridview =
                 this.getGridviewForGroup(destinationGroup);
-            const wasActive = this.activePanel;
+            const wasActive = this.isActiveGroupFilled();
 
             const referenceLocation = getGridLocation(destinationGroup.element);
             const targetLocation = getRelativeLocation(
@@ -7486,7 +7492,7 @@ export class DockviewComponent
                 ? getGridLocation(destinationGroup.element)
                 : undefined;
 
-        const wasActive = this.activePanel;
+        const wasActive = this.isActiveGroupFilled();
 
         // Remove panels from the source group, the active one last so no
         // other member is shown on the way out.
@@ -7635,7 +7641,7 @@ export class DockviewComponent
             return;
         }
 
-        const wasActive = this.activePanel;
+        const wasActive = this.isActiveGroupFilled();
 
         // The group whose panels end up at the target. For non-edge moves
         // we relocate `from` itself; for edge moves we move panels into a

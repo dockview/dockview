@@ -179,4 +179,45 @@ describe('moving with skipSetActive', () => {
             expectEveryGroupShowsAPanel();
         });
     });
+
+    describe('from a group whose tabs are all in a collapsed tab group', () => {
+        const collapse = (...ids: string[]) => {
+            const { group } = api.getPanel(ids[0])!;
+            const tabGroup = group.model.createTabGroup();
+            for (const id of ids) {
+                group.model.addPanelToTabGroup(tabGroup.id, id);
+            }
+            tabGroup.collapse();
+            group.api.setActive();
+            expect(api.activePanel).toBeUndefined();
+            return group;
+        };
+
+        test.each(
+            PLACES
+        )('%s: the last panel makes where it lands active', async (from) => {
+            await arrange(from, 'alone', 'a panel');
+            collapse('moved');
+            await settle();
+
+            MOVES['a panel']('center');
+            await settle();
+
+            expect(api.activePanel?.id).toBe('target');
+            expect(api.activeGroup).toBe(api.getPanel('moved')!.group);
+        });
+
+        test.each(
+            PLACES
+        )('%s: one of two leaves the group active', async (from) => {
+            await arrange(from, 'with another panel', 'a panel');
+            const group = collapse('moved', 'sibling');
+            await settle();
+
+            MOVES['a panel']('center');
+            await settle();
+
+            expect(api.activeGroup).toBe(group);
+        });
+    });
 });
