@@ -156,8 +156,8 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   Linting targets source files in packages/\*/src/\*\* (excludes tests, docs, node_modules)
 -   Current rules focus on TypeScript best practices while allowing some flexibility
 -   **Prefer a standard design pattern to a home-grown one.** Reuse what the
-    codebase has first (`Emitter`, `AsapEvent`, `CompositeDisposable`,
-    `MutableDisposable`). Otherwise use a well-known pattern, name the class
+    codebase has first (`Emitter`, `AsapEvent`, `Transaction`,
+    `CompositeDisposable`, `MutableDisposable`). Otherwise use a well-known pattern, name the class
     and its methods in that pattern's usual words, and say in its comment
     where it differs. Don't add a pattern where a plain function or field is
     enough. Flags and arrays that together track when work may run usually
