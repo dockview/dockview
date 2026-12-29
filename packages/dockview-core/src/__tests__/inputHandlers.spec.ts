@@ -2109,6 +2109,10 @@ const INVENTORY: Inventory = {
         blur: [FOCUS_TRACKING],
         selectstart: [IN_GESTURE],
     },
+    'iframeFocusTracker.ts': {
+        blur: [FOCUS_TRACKING],
+        focus: [FOCUS_TRACKING],
+    },
     'dockview/rootDropTargetService.ts': {
         drag: [NOT_A_LISTENER],
         '.createDropTarget(': [DND, DND],

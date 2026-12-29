@@ -690,6 +690,8 @@ api.addPanel({
 
 <CodeRunner id="dockview/iframe" height={600} />
 
+Clicking into an iframe makes its panel and group active, as clicking any other panel does. So does an iframe's page that takes the focus itself, for example with `autofocus`. Keys pressed while the focus is in an iframe go to its page only, so Dockview's keyboard shortcuts don't work there.
+
 ## See also
 
 - [Adding panels](/docs/core/panels/add): set a panel's `renderer` mode when it is created.

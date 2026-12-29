@@ -144,6 +144,7 @@ import {
     LayoutChangeReason,
     Size,
 } from '../types';
+import { IframeFocusTracker } from '../iframeFocusTracker';
 import { Transaction } from '../transaction';
 import { ITabGroup, SerializedTabGroup } from './tabGroup';
 import {
@@ -2034,6 +2035,10 @@ export class DockviewComponent
         this.popupService = new PopupService(this.element);
         this.addDisposables(
             this.popupService,
+            this.trackIframeFocus(
+                this.element,
+                container.ownerDocument.defaultView ?? window
+            ),
             Disposable.from(() => {
                 for (const opening of this._openingPopoutWindows) {
                     opening.dispose();
@@ -2467,6 +2472,19 @@ export class DockviewComponent
         return this.getPopouts().map((popout) => popout.window);
     }
 
+    /** Makes the group holding the iframe that gets focus in `win` active. */
+    private trackIframeFocus(element: HTMLElement, win: Window): IDisposable {
+        const tracker = new IframeFocusTracker(element, win);
+        return new CompositeDisposable(
+            tracker,
+            tracker.onDidChange(() => {
+                for (const group of this.groups) {
+                    group.model.refreshFocusState();
+                }
+            })
+        );
+    }
+
     private _doAddPopoutGroup(
         itemToPopout: DockviewPanel | DockviewGroupPanel,
         options?: DockviewPopoutGroupOptionsInternal
@@ -2891,7 +2909,12 @@ export class DockviewComponent
                 const bindFocusRouting = (anchor: DockviewGroupPanel): void => {
                     focusRoutingDisposable.value = new CompositeDisposable(
                         anchor.api.onDidActiveChange((event) => {
-                            if (event.isActive) {
+                            // focusing a window that has focus takes it from
+                            // the iframe it may be in
+                            if (
+                                event.isActive &&
+                                !_window.window?.document.hasFocus()
+                            ) {
                                 _window.window?.focus();
                             }
                         }),
@@ -2966,6 +2989,10 @@ export class DockviewComponent
                             _window.window!.innerHeight
                         );
                     }),
+                    this.trackIframeFocus(
+                        popoutGridview.element,
+                        _window.window!
+                    ),
                     overlayRenderContainer,
                     Disposable.from(() =>
                         this.disposePopoutWindow({

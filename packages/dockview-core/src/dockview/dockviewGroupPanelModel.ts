@@ -1408,6 +1408,11 @@ export class DockviewGroupPanelModel
         this.contentContainer.element.focus();
     }
 
+    /** Catch up with focus that moved without a focus event, as into an iframe. */
+    refreshFocusState(): void {
+        this.contentContainer.refreshFocusState();
+    }
+
     focusActiveTab(): void {
         this.tabsContainer.focusActiveTab();
     }
