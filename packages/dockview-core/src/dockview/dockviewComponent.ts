@@ -4861,6 +4861,9 @@ export class DockviewComponent
         const existingPanels = new Map<string, IDockviewPanel>();
         const temporaryGroups = new Map<string, DockviewGroupPanel>();
         const temporaryGroupDisposables: IDisposable[] = [];
+        const reusable = options?.reuseExistingPanels
+            ? this.panels.map((panel) => ({ panel, from: panel.group }))
+            : [];
 
         /**
          * The staging groups are detached from `_groups` and never enter the
@@ -5119,6 +5122,12 @@ export class DockviewComponent
 
         // Force position updates for always visible panels after DOM layout is complete
         this.debouncedUpdateAllPositions();
+
+        for (const { panel, from } of reusable) {
+            if (this.getGroupPanel(panel.id) === panel) {
+                this.fireDidMovePanel(panel, from);
+            }
+        }
 
         this._onDidLayoutFromJSON.fire();
     }
@@ -7020,12 +7029,17 @@ export class DockviewComponent
     /**
      * Announce that `panel` has finished relocating. Must be called once the
      * move has settled: `to` is read from the panel's current group, so an
-     * early call would report the source group as the destination.
+     * early call would report the source group as the destination. A staging
+     * group of `fromJSON` is not part of the layout, so a move into one is not
+     * announced.
      */
     private fireDidMovePanel(
         panel: IDockviewPanel,
         from: DockviewGroupPanel
     ): void {
+        if (!this.hasGroup(panel.group)) {
+            return;
+        }
         this._onDidMovePanel.fire({
             panel,
             from,

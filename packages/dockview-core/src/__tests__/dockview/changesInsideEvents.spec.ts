@@ -274,4 +274,25 @@ describe('changing the layout inside an event', () => {
             expectNoneLost();
         });
     });
+
+    test('reusing panels in fromJSON reports where each one ended up', () => {
+        add('a');
+        add('b', { position: { direction: 'right' } });
+        const layout = JSON.parse(JSON.stringify(dockview.toJSON()));
+        const [first, second] = dockview.groups;
+        dockview.api.getPanel('b')!.api.moveTo({ group: first });
+        const moved: object[] = [];
+        dockview.api.onDidMovePanel(({ panel, from, to }) => {
+            expect(dockview.groups).toContain(to);
+            expect(to.panels).toContain(panel);
+            moved.push({ id: panel.id, from: from.id, to: to.id });
+        });
+
+        dockview.api.fromJSON(layout, { reuseExistingPanels: true });
+
+        expect(moved).toEqual([
+            { id: 'a', from: first.id, to: first.id },
+            { id: 'b', from: first.id, to: second.id },
+        ]);
+    });
 });
