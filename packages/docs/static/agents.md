@@ -25,6 +25,7 @@ Do not import from `dockview-core`. It is an internal package.
 
 - Check the installed version in the project's `package.json`. Older examples may not match it.
 - Since v7, `dockview` is the plain JavaScript package. The React components are in `dockview-react`. Before v7 they were in `dockview`, so many older examples have the wrong import.
+- v9 removes some v8 API and changes which keys and clicks close a tab. Check the installed major version, then [Migrating to v9](https://dockview.dev/docs/releases/migrating/migrating-to-v9), before you reuse older code.
 - Import the stylesheet once from the package you installed, for example `dockview-react/dist/styles/dockview.css`.
 - Give the container a height. Dockview fills its parent, and a parent with no height renders a blank page with no error.
 - Give every panel a unique `id`. Its `component` must match a name you registered.
@@ -41,7 +42,8 @@ Do not import from `dockview-core`. It is an internal package.
 | Register panel components | https://dockview.dev/docs/core/panels/register |
 | Add a panel | https://dockview.dev/docs/core/panels/add |
 | Customise tabs | https://dockview.dev/docs/core/panels/tabs |
-| Keep hidden panels mounted | https://dockview.dev/docs/core/panels/rendering |
+| Choose when panel content is created and kept | https://dockview.dev/docs/core/panels/rendering |
+| Set, share out or limit sizes | https://dockview.dev/docs/core/sizing |
 | Add a floating group | https://dockview.dev/docs/core/groups/floatingGroups |
 | Open a popout window | https://dockview.dev/docs/core/groups/popoutGroups |
 | Control drag and drop | https://dockview.dev/docs/core/dnd/overview |

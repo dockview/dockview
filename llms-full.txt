@@ -15,6 +15,7 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 - Tab groups (visual tab organization with colored chips and custom chip renderers)
 - Configurable header/tab positions, tab overflow menu, and headerless groups
 - Size constraints, borderless mode, multiple render modes, and deferred panel content (`deferContent`)
+- Configurable gestures for closing tabs (`tabCloseGestures`), and double-click on a sash to even out the views beside it (`disableSashDoubleClick` turns it off)
 - Full serialization and deserialization for state persistence
 - Built-in themes plus CSS custom property theming
 - Splitview, gridview, paneview, and dockview layout strategies
@@ -346,6 +347,7 @@ theme's layout and drag-and-drop settings with defaults filled in.
 - Installation: https://dockview.dev/docs/overview/installation
 - API Reference: https://dockview.dev/docs/api/dockview/overview
 - Licensing: https://dockview.dev/docs/overview/licence
+- Migrating to v9: https://dockview.dev/docs/releases/migrating/migrating-to-v9
 - Live Demo: https://dockview.dev/demo
 - GitHub: https://github.com/dockview/dockview
 - npm: https://www.npmjs.com/package/dockview-react

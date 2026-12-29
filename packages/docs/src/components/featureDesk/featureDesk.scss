@@ -4,8 +4,13 @@
     --desk-muted: color-mix(in srgb, var(--desk-text) 72%, transparent);
     --desk-hover: var(--dv-icon-hover-background-color);
 
-    background: var(--dv-background-color, var(--dv-group-view-background-color));
+    background: var(--dv-group-view-background-color);
     color: var(--desk-text);
+
+    // The active tab is blue in this one.
+    &.dockview-theme-slate {
+        --desk-text: var(--dv-activegroup-hiddenpanel-tab-color);
+    }
 }
 
 .feature-panel {

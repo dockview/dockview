@@ -8,9 +8,11 @@ import {
     themeDracula,
     themeGithubDark,
     themeGithubLight,
+    themeGraphiteDark,
     themeLight,
     themeLightSpaced,
     themeNord,
+    themeSlate,
     themeSolarizedLight,
 } from 'dockview-react';
 import { themeConfig } from '../../config/theme.config';
@@ -19,10 +21,12 @@ import { PlaygroundContext } from './playground';
 const SOME: Record<string, DockviewTheme> = {
     'Light, spaced': themeLightSpaced,
     Light: themeLight,
+    Slate: themeSlate,
     'GitHub Light': themeGithubLight,
     'Solarized Light': themeSolarizedLight,
     'Abyss, spaced': themeAbyssSpaced,
     Abyss: themeAbyss,
+    'Graphite Dark': themeGraphiteDark,
     'GitHub Dark': themeGithubDark,
     'Catppuccin Mocha': themeCatppuccinMocha,
     Dracula: themeDracula,

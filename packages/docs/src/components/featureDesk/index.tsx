@@ -27,7 +27,7 @@ const TIPS = [
     'Drag this tab onto another group, or between two groups.',
     // The first words depend on the device.
     'the tab to pin, group or float it.',
-    'Drag the line between two groups to resize them.',
+    'Drag the line between two groups to resize them, or double-click it to even them out.',
     'Drag this tab to the edge of the layout to dock it there.',
 ];
 
