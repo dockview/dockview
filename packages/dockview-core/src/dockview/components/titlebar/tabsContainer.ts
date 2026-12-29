@@ -18,6 +18,7 @@ import { IDockviewPanel } from '../../dockviewPanel';
 import { DockviewComponent } from '../../dockviewComponent';
 import { DockviewWillShowOverlayLocationEvent } from '../../events';
 import { getPanelData } from '../../../dnd/dataTransfer';
+import { Scrollbar } from '../../../scrollbar';
 import { Tabs } from './tabs';
 import {
     createDropdownElementHandle,
@@ -134,6 +135,7 @@ export class TabsContainer
     /** The pinned second-row element (PinnedTabs `separate-row` mode), owned by
      *  the module and mounted here. Undefined when there is no row. */
     private _pinnedRow: HTMLElement | undefined = undefined;
+    private readonly _pinnedRowScrollbar = new MutableDisposable<Scrollbar>();
 
     private dropdownPart: DropdownElement | null = null;
     private _overflowTabs: string[] = [];
@@ -202,6 +204,9 @@ export class TabsContainer
             );
             this.tabs.direction = value;
         }
+        if (this._pinnedRowScrollbar.value) {
+            this._pinnedRowScrollbar.value.orientation = value;
+        }
     }
 
     get element(): HTMLElement {
@@ -248,6 +253,7 @@ export class TabsContainer
         this.tabs.setExtendedDropZone(this._element);
 
         this.addDisposables(
+            this._pinnedRowScrollbar,
             this.tabs.onDrop((e) => this._onDrop.fire(e)),
             this.tabs.onWillShowOverlay((e) => this._onWillShowOverlay.fire(e)),
             accessor.onDidOptionsChange(() => {
@@ -471,14 +477,20 @@ export class TabsContainer
         if (this._pinnedRow === el) {
             return;
         }
-        if (this._pinnedRow) {
-            this._pinnedRow.remove();
-        }
+        this._pinnedRowScrollbar.value?.element.remove();
+        this._pinnedRowScrollbar.value = undefined;
         this._pinnedRow = el;
         if (el) {
             el.classList.add('dv-pinned-row');
+            const scrollbar = new Scrollbar(el);
+            scrollbar.orientation = this._direction;
+            scrollbar.element.classList.add('dv-pinned-row-scrollable');
+            this._pinnedRowScrollbar.value = scrollbar;
             // the stylesheet gives it a line of its own before the main strip
-            this._element.insertBefore(el, this._element.firstChild);
+            this._element.insertBefore(
+                scrollbar.element,
+                this._element.firstChild
+            );
         }
         toggleClass(
             this._element,

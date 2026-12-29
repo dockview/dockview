@@ -1930,6 +1930,9 @@ const INVENTORY: Inventory = {
             'tab overflow row click',
         ],
         dragleave: [DND, DND],
+        'new Scrollbar(': [
+            ['custom scrollbar wheel', 'custom scrollbar thumb drag'],
+        ],
     },
     'dockview/components/titlebar/floatingTitleBar.ts': {
         pointerdown: [
