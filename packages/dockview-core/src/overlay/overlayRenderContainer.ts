@@ -11,6 +11,7 @@ import { RunOnceScheduler } from '../runOnceScheduler';
 import { IDockviewPanel } from '../dockview/dockviewPanel';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import { Event } from '../events';
+import { DockviewHeaderPosition } from '../dockview/options';
 import { Size } from '../types';
 
 class PositionCache {
@@ -91,6 +92,41 @@ export interface IRenderable {
  * if it were, since no frame carries this id.
  */
 const SCHEDULED = -1;
+
+function setShown(overlay: HTMLElement, shown: boolean): void {
+    overlay.style.visibility = shown ? '' : 'hidden';
+    overlay.style.pointerEvents = shown ? '' : 'none';
+}
+
+function toggleHeaderClass(
+    overlay: HTMLElement,
+    header: DockviewHeaderPosition
+): void {
+    for (const side of ['bottom', 'left', 'right'] as const) {
+        toggleClass(
+            overlay,
+            `dv-render-overlay-header-${side}`,
+            header === side
+        );
+    }
+}
+
+/**
+ * Clip an overlay to a peek's reveal window, so an `always` panel emerges from
+ * the strip's inner edge as the container slides, rather than appearing on the
+ * dock side of it. `box` is in page coordinates (`getDomNodePagePosition`) but
+ * `clip` is a viewport rect, so it is shifted by the scroll offset (otherwise
+ * the clip is wrong in a scrolled document).
+ */
+function peekClip(clip: DOMRect, box: Rect, view: Window | null): string {
+    const sx = view?.scrollX ?? 0;
+    const sy = view?.scrollY ?? 0;
+    const top = Math.max(0, clip.top + sy - box.top);
+    const left = Math.max(0, clip.left + sx - box.left);
+    const right = Math.max(0, box.left + box.width - (clip.right + sx));
+    const bottom = Math.max(0, box.top + box.height - (clip.bottom + sy));
+    return `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+}
 
 /**
  * A collapsed edge group's content container is `display: none` (0x0) while
@@ -306,6 +342,22 @@ export class OverlayRenderContainer extends CompositeDisposable {
         this.positionCache.invalidate();
     }
 
+    /** In a floating window, an overlay takes the window's rounded corners. */
+    private windowClip(
+        floating: boolean,
+        container: Element,
+        box: Rect
+    ): string {
+        const grid = floating ? floatingWindowGrid(container) : null;
+        return grid
+            ? floatingWindowClip(
+                  box,
+                  this.positionCache.getPosition(grid),
+                  cornerRadii(grid)
+              )
+            : '';
+    }
+
     updateAllPositions(): void {
         if (this._disposed) {
             return;
@@ -457,8 +509,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 mapEntry.positioned && !collapsedEdge;
 
             if (collapsedEdge && !mapEntry.forceVisible) {
-                mapEntry.element.style.visibility = 'hidden';
-                mapEntry.element.style.pointerEvents = 'none';
+                setShown(mapEntry.element, false);
             }
         }
 
@@ -529,7 +580,6 @@ export class OverlayRenderContainer extends CompositeDisposable {
             const forceVisible = entry.forceVisible ?? false;
             const clip = entry.clip;
 
-            const collapsedEdge = isInCollapsedEdgeGroup(panel);
             const hidden = !forceVisible && !panel.api.isVisible;
 
             const box = this.positionCache.getPosition(
@@ -546,10 +596,9 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 // A collapsed edge's 0x0 is a real collapse, not a
                 // container awaiting layout: hide and keep the last real
                 // box (as a hidden grid panel does) until expand or peek.
-                if (collapsedEdge && !forceVisible) {
+                if (!forceVisible && isInCollapsedEdgeGroup(panel)) {
                     entry.retainPreviousGeometry = false;
-                    focusContainer.style.visibility = 'hidden';
-                    focusContainer.style.pointerEvents = 'none';
+                    setShown(focusContainer, false);
                     // a closing peek leaves its clip and lift behind
                     focusContainer.style.clipPath = '';
                     focusContainer.style.zIndex = '';
@@ -557,8 +606,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 }
                 if (entry.retainPreviousGeometry) {
                     if (hidden) {
-                        focusContainer.style.visibility = 'hidden';
-                        focusContainer.style.pointerEvents = 'none';
+                        setShown(focusContainer, false);
                     }
                     return;
                 }
@@ -578,13 +626,7 @@ export class OverlayRenderContainer extends CompositeDisposable {
             // leave a hidden panel visually visible at a stale position,
             // because onDidDimensionsChange skips non-visible panels and
             // never recomputes their box on subsequent resizes.
-            if (!hidden) {
-                focusContainer.style.visibility = '';
-                focusContainer.style.pointerEvents = '';
-            } else {
-                focusContainer.style.visibility = 'hidden';
-                focusContainer.style.pointerEvents = 'none';
-            }
+            setShown(focusContainer, !hidden);
             // When force-shown for an auto-hide peek, lift the overlay above
             // the peek's own (opaque) backdrop so the content is visible.
             // For a floating panel the stacking is owned by
@@ -599,61 +641,18 @@ export class OverlayRenderContainer extends CompositeDisposable {
                 focusContainer.style.zIndex = '';
             }
 
-            // Clip to the peek's reveal window so an `always` panel emerges
-            // from the strip's inner edge as the container slides, rather
-            // than appearing on the dock side of it. `box` is in page
-            // coordinates (`getDomNodePagePosition`) but `clip` is a
-            // viewport rect, so shift it by the scroll offset before taking
-            // the inset (otherwise the clip is wrong in a scrolled document).
-            if (clip) {
-                const view = this.element.ownerDocument.defaultView;
-                const sx = view?.scrollX ?? 0;
-                const sy = view?.scrollY ?? 0;
-                const top = clip.top + sy;
-                const left = clip.left + sx;
-                const insetTop = Math.max(0, top - box.top);
-                const insetLeft = Math.max(0, left - box.left);
-                const insetRight = Math.max(
-                    0,
-                    box.left + width - (clip.right + sx)
-                );
-                const insetBottom = Math.max(
-                    0,
-                    box.top + height - (clip.bottom + sy)
-                );
-                focusContainer.style.clipPath = `inset(${insetTop}px ${insetRight}px ${insetBottom}px ${insetLeft}px)`;
-            } else {
-                // In a floating window, take the window's rounded corners.
-                const grid =
-                    panel.group.api.location.type === 'floating'
-                        ? floatingWindowGrid(referenceContainer.element)
-                        : null;
-                focusContainer.style.clipPath = grid
-                    ? floatingWindowClip(
-                          { left: box.left, top: box.top, width, height },
-                          this.positionCache.getPosition(grid),
-                          cornerRadii(grid)
-                      )
-                    : '';
-            }
+            const floating = panel.group.api.location.type === 'floating';
+            focusContainer.style.clipPath = clip
+                ? peekClip(clip, box, this.element.ownerDocument.defaultView)
+                : this.windowClip(floating, referenceContainer.element, box);
 
-            toggleClass(
-                focusContainer,
-                'dv-render-overlay-float',
-                panel.group.api.location.type === 'floating'
-            );
+            toggleClass(focusContainer, 'dv-render-overlay-float', floating);
             // Rounds the corners away from the group's header. A peek shows
             // the content under its own title bar, so it counts as on top.
             const header = forceVisible
                 ? 'top'
                 : (panel.group.api.getHeaderPosition?.() ?? 'top');
-            for (const side of ['bottom', 'left', 'right'] as const) {
-                toggleClass(
-                    focusContainer,
-                    `dv-render-overlay-header-${side}`,
-                    header === side
-                );
-            }
+            toggleHeaderClass(focusContainer, header);
         };
 
         const positionShown = () => {
