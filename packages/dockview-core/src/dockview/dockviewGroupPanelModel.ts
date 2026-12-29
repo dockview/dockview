@@ -1653,6 +1653,12 @@ export class DockviewGroupPanelModel
             target: tabGroup ? { tabGroup, index: at?.index } : undefined,
         });
 
+        if (!this._strip.has(panel.id)) {
+            // a listener of the add has closed or moved the panel
+            this.contentContainer.showInstead(panel, this._activePanel);
+            return index - 1;
+        }
+
         if (tabGroup && this._strip.tabGroupOf(panel.id) === tabGroup) {
             this._bracketTabGroupMutation(() => {
                 tabGroup.notifyPanelChange(panel.id, 'add');
@@ -1973,6 +1979,11 @@ export class DockviewGroupPanelModel
 
         this.doRemovePanel(panel);
 
+        if (this.isDisposed) {
+            // a listener of the removal has removed the group
+            return panel;
+        }
+
         // removing a tab can change the header's extent (e.g. drop a wrap row)
         this.invalidateHeaderSize();
 
@@ -1983,7 +1994,10 @@ export class DockviewGroupPanelModel
             if (nextPanel) {
                 this.openPanel(nextPanel, {
                     skipSetActive: options?.skipSetActive,
-                    skipSetGroupActive: options?.skipSetActiveGroup,
+                    // a group that a maximise hides is never the active one
+                    skipSetGroupActive:
+                        options?.skipSetActiveGroup ||
+                        this.accessor.isBehindMaximizedGroup(this.groupPanel),
                 });
             } else if (!options?.skipSetActive) {
                 this.doSetActivePanel(undefined);

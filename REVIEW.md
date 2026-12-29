@@ -24,6 +24,7 @@ hours and open and close panels constantly.
    often, in what order and with what state visible), CSS classes and
    variables, and the saved layout format are what apps build on. A change to
    any of them is deliberate, documented and tested, never a side effect.
+   Objects that public API methods take or return have named, exported types.
    Whenever what `toJSON()` returns changes, `onDidLayoutChange` fires, and
    only once the change is complete.
 3. **Clean lifecycles.** Every listener, timer, observer and renderer a change

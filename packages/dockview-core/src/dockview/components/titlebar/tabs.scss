@@ -632,7 +632,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     height: auto;
     min-height: #{dv.ref('tabs-and-actions-container-height')};
 
-    > .dv-pinned-row {
+    > .dv-pinned-row-scrollable {
         grid-area: 1 / 1 / 2 / -1;
     }
 
@@ -641,7 +641,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     }
 
     // the strip, inside its scrollbar when it has a custom one
-    > .dv-scrollable,
+    > .dv-scrollable:not(.dv-pinned-row-scrollable),
     > .dv-tabs-container {
         grid-area: 2 / 2;
     }
@@ -666,7 +666,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         width: auto;
         min-width: #{dv.ref('tabs-and-actions-container-height')};
 
-        > .dv-pinned-row {
+        > .dv-pinned-row-scrollable {
             grid-area: 1 / 1 / -1 / 2;
         }
 
@@ -674,7 +674,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
             grid-area: 1 / 2;
         }
 
-        > .dv-scrollable,
+        > .dv-scrollable:not(.dv-pinned-row-scrollable),
         > .dv-tabs-container {
             grid-area: 2 / 2;
         }
@@ -712,9 +712,12 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     padding-inline: 4px;
     background-color: #{dv.ref('tabs-and-actions-container-background-color')};
     border-bottom: 1px solid #{dv.ref('separator-border')};
+    // scrolled by the header's own scrollbar
+    overflow: auto;
+    scrollbar-width: none;
 
     // runs down the header, reading as the tabs of a vertical strip do
-    .dv-groupview-header-vertical > & {
+    .dv-groupview-header-vertical & {
         writing-mode: vertical-rl;
         border-bottom: none;
         border-right: 1px solid #{dv.ref('separator-border')};
@@ -723,6 +726,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
 .dv-pinned-tab {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 4px;
     box-sizing: border-box;

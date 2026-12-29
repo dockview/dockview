@@ -29,6 +29,19 @@ interface IPinnedRowHost {
     middleClickCloses(group: DockviewGroupPanel): boolean;
 }
 
+/** How far `start` to `end` lies outside `from` to `to`, negative before it. */
+function overshoot(
+    start: number,
+    end: number,
+    from: number,
+    to: number
+): number {
+    if (start < from) {
+        return start - from;
+    }
+    return Math.max(0, end - to);
+}
+
 /**
  * The pinned second row (`mode: 'separate-row'`). Renders each pinned panel as
  * a lightweight tab in a strip mounted above the main tab bar via the core
@@ -58,6 +71,8 @@ class SecondRowController extends CompositeDisposable {
     private _mounted = false;
     /** Id of the row tab currently being dragged, or `undefined` when idle. */
     private _dragPanelId: string | undefined;
+    /** The panel whose tab was last shown as active, if it has one here. */
+    private _shownId: string | undefined;
     /** A rebuild requested while a drag was in flight, replayed on dragend. */
     private _pendingRender = false;
     /** Row tab currently carrying a drop indicator, so it can be cleared. */
@@ -150,6 +165,11 @@ class SecondRowController extends CompositeDisposable {
             // Active changes are frequent (every tab click) but don't change the
             // pinned set, so flip the active class without rebuilding the row.
             this.group.model.onDidActivePanelChange(() => this._syncActive()),
+            // the row now runs the other way, so what is in view has changed
+            this.group.api.onDidHeaderDirectionChange(() => {
+                this._shownId = undefined;
+                this._syncActive();
+            }),
             { dispose: () => this._unmount() }
         );
 
@@ -191,13 +211,13 @@ class SecondRowController extends CompositeDisposable {
             );
         }
 
-        this._syncActive();
-
         if (pinned.length > 0) {
             this._mount();
         } else {
             this._unmount();
         }
+
+        this._syncActive();
     }
 
     /** The panel of the row tab `event` landed on, if any. */
@@ -233,12 +253,32 @@ class SecondRowController extends CompositeDisposable {
         return el;
     }
 
-    /** Flip the `--active` class to the group's active panel, no rebuild. */
+    /**
+     * Flip the `--active` class to the group's active panel, no rebuild, and
+     * bring its tab into view when it was not the active one already.
+     */
     private _syncActive(): void {
         const activeId = this.group.model.activePanel?.id;
         for (const [id, el] of this._tabEls) {
             el.classList.toggle('dv-pinned-tab--active', id === activeId);
         }
+        const active =
+            activeId === undefined ? undefined : this._tabEls.get(activeId);
+        const shownId = active && activeId;
+        if (active && shownId !== this._shownId) {
+            this._reveal(active);
+        }
+        this._shownId = shownId;
+    }
+
+    /** Scroll the row no further than it takes to show all of `tab`. */
+    private _reveal(tab: HTMLElement): void {
+        const row = this._row.getBoundingClientRect();
+        const rect = tab.getBoundingClientRect();
+        this._row.scrollBy?.({
+            left: overshoot(rect.left, rect.right, row.left, row.right),
+            top: overshoot(rect.top, rect.bottom, row.top, row.bottom),
+        });
     }
 
     /** Update one row tab's title in place, no rebuild. */

@@ -55,7 +55,9 @@ for (const [theme, mode, position, count] of THEMES.flatMap((theme) =>
         const parts = [...header.children].map((element) => ({
           name: element.className.split(' ')[0],
           rect: element.getBoundingClientRect(),
+          isEmpty: element.childElementCount === 0,
         }));
+        const isRail = position === 'left' || position === 'right';
         for (const { name, rect } of parts) {
           if (
             rect.left < outer.left - 1 ||
@@ -66,6 +68,17 @@ for (const [theme, mode, position, count] of THEMES.flatMap((theme) =>
             problems.push(`${name} leaves the header`);
           }
         }
+        // an actions container with nothing in it takes no room along the header
+        problems.push(
+          ...parts
+            .filter(
+              ({ name, rect, isEmpty }) =>
+                isEmpty &&
+                name.endsWith('-actions-container') &&
+                (isRail ? rect.height : rect.width) > 1,
+            )
+            .map(({ name }) => `${name} is empty but takes room`),
+        );
         parts.forEach((a, i) => {
           for (const b of parts.slice(i + 1)) {
             const x =
@@ -106,7 +119,6 @@ for (const [theme, mode, position, count] of THEMES.flatMap((theme) =>
           }
         }
         // the lines of tabs fill the header's depth
-        const isRail = position === 'left' || position === 'right';
         const depth = (rects: DOMRect[]) =>
           isRail
             ? Math.max(...rects.map((r) => r.right)) -
