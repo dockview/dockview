@@ -20,6 +20,9 @@ import {
 } from './gridviewPanelApi';
 
 export interface DockviewGroupMoveParams {
+    /**
+     * The group to move to, or beside. When left out, a panel moves relative to its own group, and a group moves to an edge of the layout
+     */
     group?: DockviewGroupPanel;
     position?: Position;
     /**
