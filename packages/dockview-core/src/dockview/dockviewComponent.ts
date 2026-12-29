@@ -2379,11 +2379,20 @@ export class DockviewComponent
         this.constrainFloatingWindow(item);
     }
 
-    /** Resizes a floating window that the limits of its groups don't allow. */
+    /**
+     * Resizes a floating window that the limits of its groups don't allow. A
+     * transaction does this once, as it commits: on the way, a group can be
+     * alone in the window whose limits don't count in the end.
+     */
     private constrainFloatingWindow(item: DockviewFloatingGroupPanel): void {
-        if (item.overlay.constrainSize()) {
-            this.fireAppResize();
-        }
+        this._transaction.beforeCommit(item, () => {
+            if (
+                this.floatingGroups.includes(item) &&
+                item.overlay.constrainSize()
+            ) {
+                this.fireAppResize();
+            }
+        });
     }
 
     /**

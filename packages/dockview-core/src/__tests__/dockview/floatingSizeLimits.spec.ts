@@ -479,6 +479,52 @@ describe('floating windows and the limits of their groups', () => {
         expect([gridview.width, gridview.height]).toEqual([200, 300]);
     });
 
+    /**
+     * Each rearranges a window of 600 by 300 where only the panel `a` has a
+     * maximum. On the way `a` is alone in the window or in front, but not in
+     * the end, so its maximum never applies.
+     */
+    const REARRANGES: Record<string, () => void> = {
+        'moving the group beside it to its other side': () => {
+            const b = add('b', {
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+            dockview.floatingGroups[0].position({ width: 600 });
+            b.group.api.moveTo({
+                group: api.getPanel('a')!.group,
+                position: 'left',
+            });
+        },
+        'moving the panel beside it to its other side': () => {
+            const b = add('b', {
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+            dockview.floatingGroups[0].position({ width: 600 });
+            b.api.moveTo({
+                group: api.getPanel('a')!.group,
+                position: 'left',
+            });
+        },
+        'moving the panel beside it in front of it': () => {
+            const b = add('b', {
+                position: { referencePanel: 'a', direction: 'right' },
+            });
+            dockview.floatingGroups[0].position({ width: 600 });
+            b.api.moveTo({ group: api.getPanel('a')!.group });
+        },
+        'splitting off the panel in front of it': () => {
+            const b = add('b', { position: { referencePanel: 'a' } });
+            dockview.floatingGroups[0].position({ width: 600 });
+            b.api.moveTo({ group: b.group, position: 'right' });
+        },
+    };
+
+    test.each(Object.keys(REARRANGES))('%s keeps the size', (way) => {
+        float({ maximumWidth: 200 });
+        REARRANGES[way]();
+        expect(size()).toEqual([600, 300]);
+    });
+
     test('a hidden window keeps its size', () => {
         const { group } = float(LIMITS);
         group.api.setVisible(false);
