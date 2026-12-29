@@ -150,6 +150,16 @@ state, a timeout or a swallowed error leaves the cause in place, and it comes
 back by another route. Say where the fix belongs instead. If the author
 explains why a patch is the best that can be done now, it is not a finding.
 
+### Home-grown versions of a standard pattern
+
+Flags, depth counters and arrays that together track when work may run are
+often a well-known pattern written by hand, with its edge cases missed: a
+listener that throws, a nested call, a dispose part way. Look for an existing
+class that does the job, or a standard pattern that names it, and check that a
+class named after a pattern behaves as the name promises or says where it
+doesn't. A pattern that adds more than the plain code it replaces is a finding
+too.
+
 ### Guards that only some callers reach
 
 The same action often has several ways in: the dockview, group and panel APIs,
