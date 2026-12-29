@@ -4,7 +4,7 @@ import { Droptarget, Position } from '../dnd/droptarget';
 import { DockviewComponent, DockviewOrigin } from './dockviewComponent';
 import {
     addClasses,
-    borderSize,
+    borderInsideSize,
     getActiveElement,
     isAncestor,
     removeClasses,
@@ -1948,11 +1948,7 @@ export class DockviewGroupPanelModel
         const headerSize = (this._cachedHeaderSize ??=
             this.measureHeaderSize());
 
-        // only a group in a floating window has a border, so the others are
-        // laid out without reading their styles
-        const border = this.container.closest('.dv-resize-container')
-            ? borderSize(getComputedStyle(this.container))
-            : { width: 0, height: 0 };
+        const border = borderInsideSize(this.container);
 
         return {
             width: Math.max(

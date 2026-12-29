@@ -59,6 +59,20 @@ export function borderSize(style: CSSStyleDeclaration): {
 }
 
 /**
+ * How much of an element's own size its borders take up: none unless
+ * `box-sizing` counts them in it.
+ */
+export function borderInsideSize(element: HTMLElement): {
+    width: number;
+    height: number;
+} {
+    const style = getComputedStyle(element);
+    return style.boxSizing === 'border-box'
+        ? borderSize(style)
+        : { width: 0, height: 0 };
+}
+
+/**
  * The size of an element's content box in whole pixels, as
  * {@link watchElementResize} reports it. Zero without layout.
  */

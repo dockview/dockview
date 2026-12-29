@@ -132,7 +132,7 @@ describe('the sizes saved for a floating window', () => {
     test('a border on its groups is left out of the size panels are given', () => {
         const style = document.createElement('style');
         style.textContent =
-            '.dv-resize-container .dv-groupview { border: 2px solid; }';
+            '.dv-resize-container .dv-groupview { box-sizing: border-box; border: 2px solid; }';
         document.head.append(style);
 
         const docked = api.addPanel({ id: 'docked', component: 'default' });
