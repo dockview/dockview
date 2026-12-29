@@ -106,6 +106,23 @@
         // the leading ones: the first tabs disappear and stop hit-testing.
         > .dv-scrollable {
             align-self: stretch;
+            // All the length the rest leaves. A length worked out from the
+            // tabs depends on how they wrapped before, and stays short when
+            // the header grows.
+            flex: 1 1 0;
+        }
+
+        // The one-row height above is a row's thickness. Along this header it
+        // would keep that much room even for an empty actions container.
+        > .dv-pre-actions-container,
+        > .dv-left-actions-container,
+        > .dv-right-actions-container {
+            height: auto;
+        }
+
+        // room to drag the group by, however many tabs there are
+        > .dv-void-container {
+            flex: none;
         }
     }
 }
