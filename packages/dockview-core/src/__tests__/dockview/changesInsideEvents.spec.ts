@@ -98,4 +98,65 @@ describe('changing the layout inside an event', () => {
             expect(groups()).toEqual(['a new*']);
         });
     });
+
+    describe('a panel being added', () => {
+        const shown = () =>
+            [
+                ...container.querySelectorAll(
+                    '.dv-content-container > .content'
+                ),
+            ].map(({ id }) => id);
+
+        beforeEach(() => {
+            dockview.updateOptions({
+                createComponent: ({ id }) => {
+                    const element = document.createElement('div');
+                    element.className = 'content';
+                    element.id = id;
+                    return { element, init: () => {} };
+                },
+            });
+            add('a');
+            add('b');
+        });
+
+        test.each([
+            ['its group', {}],
+            ['a new group', { position: { direction: 'right' } }],
+            ['a floating window', { floating: true }],
+            ['a tab of its group', { inactive: true }],
+        ])('closing it in %s shows what was there before', (_, options) => {
+            dockview.api.onDidAddPanel((panel) => panel.api.close());
+
+            add('new', options);
+
+            expect(groups()).toEqual(['a b*']);
+            expect(shown()).toEqual(['b']);
+            expect(dockview.activePanel?.id).toBe('b');
+        });
+
+        test('closing it in an empty group leaves the group empty', () => {
+            const group = dockview.api.addGroup();
+            dockview.updateOptions({ closeEmptyGroups: false });
+            dockview.api.onDidAddPanel((panel) => panel.api.close());
+
+            add('new', { position: { referenceGroup: group } });
+
+            expect(groups()).toEqual(['a b*', '']);
+            expect(shown()).toEqual(['b']);
+        });
+
+        test('moving it shows and activates it only where it went', () => {
+            add('z', { position: { direction: 'right' } });
+            dockview.api.onDidAddPanel((panel) =>
+                panel.api.moveTo({ group: dockview.api.getPanel('a')!.group })
+            );
+
+            add('new');
+
+            expect(groups()).toEqual(['a b new*', 'z*']);
+            expect(shown()).toEqual(['new', 'z']);
+            expect(dockview.activePanel?.id).toBe('new');
+        });
+    });
 });

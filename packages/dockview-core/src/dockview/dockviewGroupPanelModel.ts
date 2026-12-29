@@ -1646,6 +1646,12 @@ export class DockviewGroupPanelModel
             target: tabGroup ? { tabGroup, index: at?.index } : undefined,
         });
 
+        if (!this._strip.has(panel.id)) {
+            // a listener of the add has closed or moved the panel
+            this.contentContainer.showInstead(panel, this._activePanel);
+            return index - 1;
+        }
+
         if (tabGroup && this._strip.tabGroupOf(panel.id) === tabGroup) {
             this._bracketTabGroupMutation(() => {
                 tabGroup.notifyPanelChange(panel.id, 'add');

@@ -5893,6 +5893,13 @@ export class DockviewComponent
         const shouldSkipSetActive = (group: DockviewGroupPanel) =>
             !!options.inactive && group.model.size > 0;
 
+        const activate = (group: DockviewGroupPanel, added: DockviewPanel) => {
+            // a listener of the add can have closed or moved the panel
+            if (!options.inactive && group.model.containsPanel(added)) {
+                this.doSetGroupAndPanelActive(group);
+            }
+        };
+
         if (options.position) {
             if (isPanelOptionsWithPanel(options.position)) {
                 const referencePanel =
@@ -5943,9 +5950,7 @@ export class DockviewComponent
                     at,
                 });
 
-                if (!options.inactive) {
-                    this.doSetGroupAndPanelActive(group);
-                }
+                activate(group, panel);
 
                 // the add sized the group along its edge; only the other
                 // dimension is left to apply
@@ -5979,9 +5984,7 @@ export class DockviewComponent
                 at,
             });
 
-            if (!options.inactive) {
-                this.doSetGroupAndPanelActive(group);
-            }
+            activate(group, panel);
         } else if (referenceGroup) {
             const target = toTarget(
                 <Direction>options.position?.direction || 'within'
@@ -6003,9 +6006,7 @@ export class DockviewComponent
                     height: initial?.height,
                 });
 
-                if (!options.inactive) {
-                    this.doSetGroupAndPanelActive(referenceGroup);
-                }
+                activate(referenceGroup, panel);
             } else {
                 // A floating / popout reference splits its own window, the
                 // same way an edge drop onto that group does.
@@ -6038,9 +6039,7 @@ export class DockviewComponent
                     at,
                 });
 
-                if (!options.inactive) {
-                    this.doSetGroupAndPanelActive(group);
-                }
+                activate(group, panel);
             }
         } else {
             const group = this.createGroupAtLocation(
@@ -6058,9 +6057,7 @@ export class DockviewComponent
                 at,
             });
 
-            if (!options.inactive) {
-                this.doSetGroupAndPanelActive(group);
-            }
+            activate(group, panel);
         }
 
         return panel;
