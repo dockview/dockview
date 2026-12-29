@@ -1,4 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * A panel dropped on a group's edge must land in the region the drop overlay
@@ -33,9 +34,10 @@ test('a panel dropped on a group’s top edge lands inside that group', async ({
     const above = await box(page, 'tr');
 
     const tab = (await page.locator('.dv-tab', { hasText: /^tl$/ }).boundingBox())!;
-    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    const grip = tabGrip(tab);
+    await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
-    await page.mouse.move(tab.x + tab.width / 2 + 8, tab.y + tab.height / 2, { steps: 3 });
+    await page.mouse.move(grip.x + 8, grip.y, { steps: 3 });
     // the target's top quadrant, clear of its tab strip
     await page.mouse.move(target.x + target.width / 2, target.y + 45, { steps: 18 });
 
@@ -79,9 +81,10 @@ test('distribute sizing shares the target column after a panel drop', async ({
     const expectedHeight = (target.height + above.height) / 3;
 
     const tab = (await page.locator('.dv-tab', { hasText: /^tl$/ }).boundingBox())!;
-    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    const grip = tabGrip(tab);
+    await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
-    await page.mouse.move(tab.x + tab.width / 2 + 8, tab.y + tab.height / 2, {
+    await page.mouse.move(grip.x + 8, grip.y, {
         steps: 3,
     });
     await page.mouse.move(target.x + target.width / 2, target.y + 45, {
