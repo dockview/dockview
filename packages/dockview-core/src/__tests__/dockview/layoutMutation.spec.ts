@@ -357,7 +357,7 @@ describe('layout mutation events', () => {
             floating: true,
         });
         dockview.maximizeGroup(p1.group);
-        floating.api.setActive();
+        floating.group.api.setActive();
         expect(dockview.isMaximizedGroup(p1.group)).toBe(true);
 
         dockview.maximizeGroup(p1.group);
