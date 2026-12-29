@@ -5086,7 +5086,7 @@ export class DockviewComponent
                 'dockview: failed to deserialize layout. Reverting changes',
                 err
             );
-            for (const group of [...this._restoringGroups.keys()]) {
+            for (const group of this._restoringGroups.keys()) {
                 if (!othersRestoring.has(group)) {
                     this._restoringGroups.delete(group);
                 }
@@ -5624,7 +5624,7 @@ export class DockviewComponent
     private settleRestoredGroups(
         others: ReadonlySet<DockviewGroupPanel>
     ): void {
-        for (const [group, { isEmptied }] of [...this._restoringGroups]) {
+        for (const [group, { isEmptied }] of this._restoringGroups) {
             if (others.has(group)) {
                 continue;
             }
