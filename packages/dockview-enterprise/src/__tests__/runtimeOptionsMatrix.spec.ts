@@ -170,7 +170,7 @@ function normalize(el: HTMLElement): void {
         'for',
         'aria-controls',
         'aria-labelledby',
-        'aria-level',
+        'data-dv-overlay-level',
     ]) {
         el.removeAttribute(name);
     }

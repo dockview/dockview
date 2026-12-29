@@ -20,6 +20,9 @@ import {
 } from './gridviewPanelApi';
 
 export interface DockviewGroupMoveParams {
+    /**
+     * The group to move to, or beside. When left out, a panel moves relative to its own group, and a group moves to an edge of the layout
+     */
     group?: DockviewGroupPanel;
     position?: Position;
     /**
@@ -27,7 +30,9 @@ export interface DockviewGroupMoveParams {
      */
     index?: number;
     /**
-     * Whether to skip setting the group as active after moving
+     * Leave what is active as it is. A group merged into goes on showing the
+     * panel it shows. If the move leaves the active group empty, where it
+     * lands becomes active.
      */
     skipSetActive?: boolean;
 }

@@ -303,9 +303,7 @@ export class DockviewPanelApiImpl
                 from: { groupId: this._group.id, panelId: this.panel.id },
                 to: {
                     group: options.group ?? this._group,
-                    position: options.group
-                        ? (options.position ?? 'center')
-                        : 'center',
+                    position: options.position ?? 'center',
                     at,
                 },
                 skipSetActive: options.skipSetActive,
