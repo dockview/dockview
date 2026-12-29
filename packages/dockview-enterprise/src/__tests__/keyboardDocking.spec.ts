@@ -159,6 +159,27 @@ describe('accessibility: keyboard docking', () => {
         });
     });
 
+    test('a split of an edge group is not allowed, and tab-into is', () => {
+        make(true);
+        dockview.api.addEdgeGroup('left', { id: 'edge' });
+        dockview.addPanel({ id: 'p1', component: 'default', title: 'P1' });
+        const edge = dockview.groups.find(({ id }) => id === 'edge')!;
+
+        // from its own group, the only other one is the edge group
+        fireEvent.keyDown(dockview.element, { key: 'm', ctrlKey: true });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowRight' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        fireEvent.keyDown(dockview.element, { key: 'ArrowLeft' });
+        expect(container.querySelector('.dv-drop-target')).toBeNull();
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        expect(region().textContent).toBe('That move is not allowed.');
+
+        // still in move mode, to pick again
+        fireEvent.keyDown(dockview.element, { key: 'c' });
+        fireEvent.keyDown(dockview.element, { key: 'Enter' });
+        expect(dockview.getGroupPanel('p1')!.group).toBe(edge);
+    });
+
     test('Escape cancels without changing the layout', () => {
         make(true);
         twoGroups();
@@ -985,6 +1006,25 @@ describe('accessibility: focus across maximize', () => {
         group.api.exitMaximized();
         expect(group.api.isMaximized()).toBe(false);
         expect(container.contains(document.activeElement)).toBe(true);
+    });
+
+    test('F6 to a group hidden by a maximise shows it', () => {
+        make();
+        dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({
+            id: 'p2',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        const [g1, g2] = dockview.groups;
+        g1.api.maximize();
+        const tab = g1.element.querySelector('.dv-tab') as HTMLElement;
+        tab.focus();
+
+        fireEvent.keyDown(tab, { key: 'F6' });
+
+        expect(dockview.activeGroup).toBe(g2);
+        expect(g2.api.isVisible).toBe(true);
     });
 
     test('maximizing a different group restores focus into the maximized group', () => {

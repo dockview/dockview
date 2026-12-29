@@ -371,7 +371,11 @@ export class AutoEdgeGroupService
         e.preventDefault();
         this.host.revealEdgeGroupWithData(
             e.position,
-            { groupId: data.groupId, panelId: data.panelId ?? undefined },
+            {
+                groupId: data.groupId,
+                panelId: data.panelId ?? undefined,
+                tabGroupId: data.tabGroupId,
+            },
             { autoHide: true }
         );
     }

@@ -112,6 +112,7 @@ export abstract class SplitviewPanel
                     this._maximumSize = event.maximumSize;
                 }
                 this.updateConstraints();
+                this._onDidChange.fire({});
             }),
             this.api.onDidSizeChange((event) => {
                 this._onDidChange.fire({ size: event.size });

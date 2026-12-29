@@ -1,3 +1,4 @@
+import type { DockviewOrigin } from '../../dockview/dockviewComponent';
 import { fireEvent } from '@testing-library/dom';
 import { fromPartial } from '@total-typescript/shoehorn';
 import {
@@ -45,6 +46,7 @@ function makeAccessor(
         api: overrides.api ?? ({} as any),
         popupService,
         getPopupServiceForGroup: () => popupService,
+        withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
     });
 
     return { accessor, openPopover, close };
@@ -229,7 +231,7 @@ describe('ContextMenuController', () => {
 
     describe('popover z-index for floating groups', () => {
         // Floating overlays live in the shell as siblings of the popover anchor
-        // and AriaLevelTracker sets their inline z-index. Without bumping the
+        // and OverlayLevelTracker sets their inline z-index. Without bumping the
         // popover above that, a context menu opened from inside a floating
         // group renders behind it (#1203 regression).
         function dispatchContextMenu(target: HTMLElement): MouseEvent {
@@ -248,7 +250,7 @@ describe('ContextMenuController', () => {
             const controller = new ContextMenuController(accessor);
 
             const floating = document.createElement('div');
-            floating.style.zIndex = '1001'; // simulates AriaLevelTracker output
+            floating.style.zIndex = '1001'; // simulates OverlayLevelTracker output
             const tab = document.createElement('div');
             floating.appendChild(tab);
             document.body.appendChild(floating);
@@ -1355,6 +1357,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 tabGroupColorPalette: palette,
             });
             return { accessor, openPopover };
@@ -1586,6 +1589,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover };
         }
@@ -1817,6 +1821,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 pinnedTabsService:
                     overrides.hasService === false ? undefined : ({} as any),
             });
@@ -1993,6 +1998,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
                 tabGroupColorPalette: palette,
             });
             return { accessor, openPopover };
@@ -2085,6 +2091,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             const controller = new ContextMenuController(accessor);
 
@@ -2163,6 +2170,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover, close };
         }
@@ -2368,6 +2376,7 @@ describe('ContextMenuController', () => {
                 api: {} as any,
                 popupService,
                 getPopupServiceForGroup: () => popupService,
+                withOrigin: <T>(_: DockviewOrigin, func: () => T) => func(),
             });
             return { accessor, openPopover };
         }
@@ -2729,7 +2738,7 @@ describe('tab context menu and Enter on the focused tab', () => {
             expect(document.querySelector('.dv-context-menu')).not.toBeNull();
 
             fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
-            fireEvent.click(closeButton);
+            fireEvent.click(closeButton, { detail: 1 });
             expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
             // let the one-shot contextmenu guard expire before the next test
             jest.advanceTimersByTime(500);

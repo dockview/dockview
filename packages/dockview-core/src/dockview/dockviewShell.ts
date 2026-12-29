@@ -344,10 +344,39 @@ export class EdgeGroupView implements IView {
     }
 }
 
+/** The least room the grid is left with, whatever its groups need. */
+const MINIMUM_GRID_SIZE = 100;
+
+/** What the groups in the grid need; read as it is on each layout. */
+export interface IGridLimits {
+    readonly minimumWidth: number;
+    readonly minimumHeight: number;
+}
+
+const NO_GRID_LIMITS: IGridLimits = { minimumWidth: 0, minimumHeight: 0 };
+
+/**
+ * The least size of `view`, which holds the grid, on `axis`: what the groups
+ * in the grid need, or without room for that, what the edge groups at their
+ * minimum leave.
+ */
+function minimumGridSize(axis: Splitview, view: IView, needed: number): number {
+    const available = axis.size - axis.minimumSizeBeside(view);
+    return Math.max(MINIMUM_GRID_SIZE, Math.min(needed, available));
+}
+
 class CenterView implements IView {
     readonly priority = LayoutPriority.High;
-    readonly minimumSize = 100;
     readonly maximumSize = Number.POSITIVE_INFINITY;
+
+    /** The splitview this view sits in. */
+    axis: Splitview | undefined;
+
+    get minimumSize(): number {
+        return this.axis
+            ? minimumGridSize(this.axis, this, this._limits.minimumHeight)
+            : MINIMUM_GRID_SIZE;
+    }
 
     private readonly _onDidChange = new Emitter<{
         size?: number;
@@ -365,7 +394,8 @@ class CenterView implements IView {
         private readonly _layoutDockview: (
             width: number,
             height: number
-        ) => void
+        ) => void,
+        private readonly _limits: IGridLimits
     ) {}
 
     layout(size: number, orthogonalSize: number): void {
@@ -398,9 +428,16 @@ class MiddleColumnView implements IView, IDisposable {
 
     readonly onDidChange: Event<{ size?: number; orthogonalSize?: number }> =
         this._onDidChange.event;
-    readonly minimumSize = 100;
     readonly maximumSize = Number.POSITIVE_INFINITY;
     readonly priority = LayoutPriority.High;
+
+    get minimumSize(): number {
+        return minimumGridSize(
+            this._outerAxis,
+            this,
+            this._limits.minimumWidth
+        );
+    }
 
     private _topIndex: number | undefined;
     private _centerIndex: number;
@@ -410,7 +447,12 @@ class MiddleColumnView implements IView, IDisposable {
         return this._element;
     }
 
-    constructor(centerView: CenterView, gap = 0) {
+    constructor(
+        centerView: CenterView,
+        private readonly _outerAxis: Splitview,
+        private readonly _limits: IGridLimits,
+        gap = 0
+    ) {
         this._element = document.createElement('div');
         this._element.className = 'dv-shell-middle-column';
         this._element.style.height = '100%';
@@ -425,6 +467,7 @@ class MiddleColumnView implements IView, IDisposable {
             disableSashDoubleClick: true,
         });
 
+        centerView.axis = this._splitview;
         this._centerIndex = 0;
         this._splitview.addView(centerView, { type: 'distribute' }, 0);
     }
@@ -554,6 +597,9 @@ export class ShellManager implements IDisposable {
 
     private readonly _disposables = new CompositeDisposable();
 
+    /** An edge group's sash was dragged. */
+    readonly onDidSashEnd: Event<void>;
+
     // Retained for updateTheme() recalculations.
     private readonly _viewConfigs = new Map<
         EdgeGroupPosition,
@@ -572,7 +618,8 @@ export class ShellManager implements IDisposable {
         dockviewElement: HTMLElement,
         layoutGrid: (width: number, height: number) => void,
         gap = 0,
-        defaultCollapsedSize = 35
+        defaultCollapsedSize = 35,
+        gridLimits: IGridLimits = NO_GRID_LIMITS
     ) {
         this._defaultCollapsedSize = defaultCollapsedSize;
 
@@ -583,10 +630,6 @@ export class ShellManager implements IDisposable {
         this._shellElement.style.position = 'relative';
         container.appendChild(this._shellElement);
 
-        const centerView = new CenterView(dockviewElement, layoutGrid);
-
-        this._middleColumn = new MiddleColumnView(centerView, gap);
-
         this._outerSplitview = new Splitview(this._shellElement, {
             orientation: Orientation.HORIZONTAL,
             proportionalLayout: false,
@@ -594,6 +637,22 @@ export class ShellManager implements IDisposable {
             // edge group sashes, as in the inner splitview
             disableSashDoubleClick: true,
         });
+
+        const centerView = new CenterView(
+            dockviewElement,
+            layoutGrid,
+            gridLimits
+        );
+        this._middleColumn = new MiddleColumnView(
+            centerView,
+            this._outerSplitview,
+            gridLimits,
+            gap
+        );
+        this.onDidSashEnd = Event.any(
+            this._outerSplitview.onDidSashEnd,
+            this._middleColumn.axis.onDidSashEnd
+        );
         this._middleIndex = 0;
         this._outerSplitview.addView(
             this._middleColumn,
@@ -804,6 +863,12 @@ export class ShellManager implements IDisposable {
 
         this._applyThemeSizing();
         this._relayout();
+    }
+
+    /** Has the edge groups make room for what the grid now needs. */
+    settle(): void {
+        this._outerSplitview.settle();
+        this._middleColumn.axis.settle();
     }
 
     /** The splitview `position`'s view sits in. */
@@ -1182,7 +1247,15 @@ export class ShellManager implements IDisposable {
     }
 
     fromJSON(data: SerializedEdgeGroups): void {
-        for (const position of EDGE_POSITIONS) {
+        // the open groups last, once the others are out of their way: a group
+        // that has to make room for another does not get it back
+        const isOpen = (position: EdgeGroupPosition) =>
+            !!data[position]?.visible && !data[position]?.collapsed;
+        const positions = [
+            ...EDGE_POSITIONS.filter((position) => !isOpen(position)),
+            ...EDGE_POSITIONS.filter(isOpen),
+        ];
+        for (const position of positions) {
             const state = data[position];
             const view = this._getView(position);
             if (!state || !view) {

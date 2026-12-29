@@ -48,6 +48,13 @@ export interface IGridPanelComponentView extends IGridPanelView {
     init: (params: GridviewInitParameters) => void;
 }
 
+export interface GridviewMovePanelOptions {
+    direction: Direction;
+    /** The id of the panel to move it next to. */
+    reference: string;
+    size?: number;
+}
+
 export interface IGridviewComponent extends IBaseGrid<GridviewPanel> {
     readonly orientation: Orientation;
     readonly onDidLayoutFromJSON: Event<void>;
@@ -59,10 +66,7 @@ export interface IGridviewComponent extends IBaseGrid<GridviewPanel> {
     focus(): void;
     fromJSON(serializedGridview: SerializedGridviewComponent): void;
     toJSON(): SerializedGridviewComponent;
-    movePanel(
-        panel: IGridviewPanel,
-        options: { direction: Direction; reference: string; size?: number }
-    ): void;
+    movePanel(panel: IGridviewPanel, options: GridviewMovePanelOptions): void;
     setVisible(panel: IGridviewPanel, visible: boolean): void;
     setActive(panel: IGridviewPanel): void;
     readonly onDidRemoveGroup: Event<GridviewPanel>;
@@ -158,6 +162,12 @@ export class GridviewComponent
 
         this._options = { ...this.options, ...options };
 
+        if ('hideBorders' in options) {
+            this.gridview.styles = options.hideBorders
+                ? { separatorBorder: 'transparent' }
+                : undefined;
+        }
+
         if (hasOrientationChanged) {
             this.gridview.orientation = options.orientation!;
         }
@@ -188,14 +198,8 @@ export class GridviewComponent
         };
     }
 
-    setVisible(panel: GridviewPanel, visible: boolean): void {
-        this.gridview.setViewVisible(getGridLocation(panel.element), visible);
-    }
-
     setActive(panel: GridviewPanel): void {
-        this._groups.forEach((value, _key) => {
-            value.value.setActive(panel === value.value);
-        });
+        this.doSetGroupActive(panel);
     }
 
     focus(): void {
@@ -220,6 +224,13 @@ export class GridviewComponent
                     const view = this.options.createComponent({
                         id: data.id,
                         name: data.component,
+                    });
+                    // the views are laid out before they are initialised
+                    view.api.setConstraints({
+                        minimumWidth: data.minimumWidth,
+                        maximumWidth: data.maximumWidth,
+                        minimumHeight: data.minimumHeight,
+                        maximumHeight: data.maximumHeight,
                     });
 
                     queue.push(() =>
@@ -294,10 +305,7 @@ export class GridviewComponent
         this.gridview.clear();
     }
 
-    movePanel(
-        panel: GridviewPanel,
-        options: { direction: Direction; reference: string; size?: number }
-    ): void {
+    movePanel(panel: GridviewPanel, options: GridviewMovePanelOptions): void {
         // Validate before mutating: resolve the reference group and target
         // first, so an invalid reference/direction throws while `panel` is
         // still in the grid rather than leaving it removed and dangling.
@@ -418,11 +426,11 @@ export class GridviewComponent
                 if (!event.isFocused) {
                     return;
                 }
-                this._groups.forEach((groupItem) => {
-                    const group = groupItem.value;
-                    group.setActive(group === panel);
-                });
-            })
+                this.doSetGroupActive(panel);
+            }),
+            panel.onDidUpdate(() =>
+                this._bufferOnDidLayoutChange.fire('panelParameters')
+            )
         );
 
         this._groups.set(panel.id, {

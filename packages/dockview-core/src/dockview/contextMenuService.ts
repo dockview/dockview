@@ -1,4 +1,4 @@
-import { findRelativeZIndexParent } from '../dom';
+import { findRelativeZIndexParent, isElement } from '../dom';
 import { CompositeDisposable } from '../lifecycle';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
@@ -31,11 +31,11 @@ function popoverZIndexFor(
     if (group.api?.isPeeking?.()) {
         return 'calc(var(--dv-overlay-z-index, 999) + 100)';
     }
-    if (!(target instanceof HTMLElement)) {
+    if (!isElement(target)) {
         return undefined;
     }
     // Floating overlays live in the shell as siblings of the popover anchor
-    // and the AriaLevelTracker sets their inline z-index. Without this, a
+    // and the OverlayLevelTracker sets their inline z-index. Without this, a
     // popover opened from inside a floating group would render behind it
     // because they share the shell stacking context.
     const relativeParent = findRelativeZIndexParent(target);
@@ -374,7 +374,10 @@ export class ContextMenuController implements IContextMenuService {
                 return buildItem(
                     'Float',
                     close,
-                    () => this.accessor.api.addFloatingGroup(panel),
+                    () =>
+                        this.accessor.withOrigin('user', () =>
+                            this.accessor.api.addFloatingGroup(panel)
+                        ),
                     panel.api.location.type === 'floating'
                 );
             case 'popout':
@@ -383,7 +386,9 @@ export class ContextMenuController implements IContextMenuService {
                     close,
                     () => {
                         // errors are caught and logged inside addPopoutGroup
-                        void this.accessor.api.addPopoutGroup(panel);
+                        void this.accessor.withOrigin('user', () =>
+                            this.accessor.api.addPopoutGroup(panel)
+                        );
                     },
                     panel.api.location.type === 'popout'
                 );

@@ -355,6 +355,14 @@ export class Splitview {
         );
     }
 
+    /** What the views other than `view`, and the gaps, take at the least. */
+    minimumSizeBeside(view: IView): number {
+        return this.viewItems.reduce(
+            (r, item) => (item.view === view ? r : r + item.minimumSize),
+            this.gapsSize(this.visibleViewCount)
+        );
+    }
+
     get maximumSize(): number {
         return this.length === 0
             ? Number.POSITIVE_INFINITY
@@ -1895,6 +1903,32 @@ export class Splitview {
         }
     }
 
+    /**
+     * Lays the views out again if one is outside its limits, or could take
+     * space that is left over, as the limits of a view that holds others
+     * change with those it holds.
+     */
+    settle(): void {
+        if (this.layoutSize <= 0) {
+            return;
+        }
+        for (const item of this.viewItems) {
+            if (
+                item.visible &&
+                (item.size < item.minimumSize || item.size > item.maximumSize)
+            ) {
+                this.onDidChange(item, undefined);
+            }
+        }
+        const used = this.viewItems.reduce((sum, { size }) => sum + size, 0);
+        if (
+            this.layoutSize - used > 1e-6 &&
+            this.viewItems.some((i) => i.visible && i.size < i.maximumSize)
+        ) {
+            this.relayout();
+        }
+    }
+
     private relayout(
         lowPriorityIndexes?: number[],
         highPriorityIndexes?: number[]
@@ -2041,10 +2075,18 @@ export class Splitview {
             this._proportions = this.viewItems.map((i) =>
                 i.visible ? i.size / contentSize : undefined
             );
+            // visible views that are all at their maximum need not fill the
+            // space that a hidden one has its share of
+            const isCapped = this.viewItems.every(
+                (i) => !i.visible || i.size >= i.maximumSize
+            );
+            const space = isCapped
+                ? Math.max(contentSize, this.layoutSize)
+                : contentSize;
             this._hiddenProportions = this.viewItems.map((i) =>
                 i.visible || i.cachedVisibleSize === undefined
                     ? undefined
-                    : i.cachedVisibleSize / contentSize
+                    : i.cachedVisibleSize / space
             );
         }
     }

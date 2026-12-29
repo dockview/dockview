@@ -249,7 +249,7 @@ export function isEventWithin(
         return elements.some((el) => path.includes(el));
     }
     const target = event.target;
-    return target instanceof Node && elements.some((el) => el.contains(target));
+    return isElement(target) && elements.some((el) => el.contains(target));
 }
 
 /** Every shadow root between `element` and its document, innermost first. An
@@ -307,24 +307,20 @@ export function getDomNodePagePosition(domNode: Element): {
 }
 
 /**
- * Check whether an element is in the DOM (including the Shadow DOM)
- * @see https://terodox.tech/how-to-tell-if-an-element-is-in-the-dom-including-the-shadow-dom/
+ * Whether an element is in a document (any window's), or a shadow root in one.
  */
 export function isInDocument(element: Element): boolean {
-    let currentElement: Element | ParentNode = element;
+    return element.isConnected;
+}
 
-    while (currentElement?.parentNode) {
-        if (currentElement.parentNode === document) {
-            return true;
-        } else if (currentElement.parentNode instanceof DocumentFragment) {
-            // handle shadow DOMs
-            currentElement = (currentElement.parentNode as ShadowRoot).host;
-        } else {
-            currentElement = currentElement.parentNode;
-        }
-    }
-
-    return false;
+/**
+ * Whether an event's target is an element. Duck-typed, not `instanceof`, so it
+ * holds for an element created by a popout window.
+ */
+export function isElement(
+    target: EventTarget | null | undefined
+): target is HTMLElement {
+    return (target as Node | null)?.nodeType === Node.ELEMENT_NODE;
 }
 
 /** Duck-typed so it holds for a shadow root from another window's realm. */
@@ -389,28 +385,24 @@ function allTagsNamesInclusiveOfShadowDoms(
 ) {
     const iframes: HTMLElement[] = [];
 
-    function findIframesInNode(node: Element) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-            if (tagNames.includes(node.tagName)) {
-                iframes.push(node as HTMLElement);
-            }
+    // A document, a shadow root or an element. Told apart without `instanceof`,
+    // which is false for the nodes of a popout window.
+    function findIframesInNode(node: ParentNode) {
+        const { tagName, shadowRoot } = node as Element;
+        if (tagNames.includes(tagName)) {
+            iframes.push(node as HTMLElement);
+        }
 
-            if (node.shadowRoot) {
-                findIframesInNode(<any>node.shadowRoot);
-            }
+        if (shadowRoot) {
+            findIframesInNode(shadowRoot);
+        }
 
-            for (const child of node.children) {
-                findIframesInNode(child);
-            }
+        for (const child of node.children) {
+            findIframesInNode(child);
         }
     }
 
-    // Document → walk from its root element. Element → walk from itself.
-    const startEl =
-        rootNode instanceof Document
-            ? rootNode.documentElement
-            : (rootNode as Element);
-    findIframesInNode(startEl);
+    findIframesInNode(rootNode);
 
     return iframes;
 }
@@ -506,11 +498,11 @@ const USER_SELECT_PROPERTIES = ['user-select', '-webkit-user-select'];
  * element does not clear one natively, and a pointer drag should not either.
  */
 export function disableTextSelection(rootNode: ParentNode = document) {
-    const doc =
-        rootNode instanceof Document ? rootNode : rootNode.ownerDocument;
-    const root = doc?.documentElement;
+    // a document has no owner
+    const doc = rootNode.ownerDocument ?? (rootNode as Document);
+    const root = doc.documentElement;
 
-    if (!doc || !root) {
+    if (!root) {
         return { release: () => undefined };
     }
 
@@ -796,7 +788,7 @@ export function isNestedControl(
     target: EventTarget | null,
     container: Element
 ): boolean {
-    if (!(target instanceof Element) || !container.contains(target)) {
+    if (!isElement(target) || !container.contains(target)) {
         return false;
     }
     const control = target.closest(

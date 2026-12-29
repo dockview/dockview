@@ -36,6 +36,7 @@ export interface IContentContainer extends IDisposable {
     element: HTMLElement;
     layout(width: number, height: number): void;
     openPanel: (panel: IDockviewPanel) => void;
+    showInstead(panel: IDockviewPanel, next: IDockviewPanel | undefined): void;
     closePanel: () => void;
     show(): void;
     hide(): void;
@@ -230,6 +231,21 @@ export class ContentContainer
         }
     }
 
+    /** Show `next`, if anything, in place of `panel` where that is on display. */
+    public showInstead(
+        panel: IDockviewPanel,
+        next: IDockviewPanel | undefined
+    ): void {
+        if (this.panel !== panel) {
+            return;
+        }
+        if (next) {
+            this.openPanel(next);
+        } else {
+            this.closePanel();
+        }
+    }
+
     public openPanel(panel: IDockviewPanel): void {
         if (this.panel === panel) {
             return;
@@ -252,11 +268,10 @@ export class ContentContainer
     }
 
     public closePanel(): void {
-        if (this.panel) {
-            if (this.panel.api.renderer === 'onlyWhenVisible') {
-                this.panel.view.content.element.remove();
-                this.panel.view.content.onHide?.();
-            }
+        // a panel that was moved is shown by its new group
+        if (this.panel?.view.content.element.parentElement === this._element) {
+            this.panel.view.content.element.remove();
+            this.panel.view.content.onHide?.();
         }
         this.panel = undefined;
     }

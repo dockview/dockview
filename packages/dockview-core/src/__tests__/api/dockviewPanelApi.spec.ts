@@ -360,6 +360,17 @@ describe('groupPanelApi', () => {
         });
     });
 
+    test('moveTo with a position and no target group is relative to the current group', () => {
+        const { cut, accessor, group, panel } = createFixture();
+        cut.moveTo({ position: 'right' });
+        expect(accessor.moveGroupOrPanel).toHaveBeenCalledTimes(1);
+        expect(accessor.moveGroupOrPanel).toHaveBeenCalledWith({
+            from: { groupId: group.id, panelId: panel.id },
+            to: { group, position: 'right', at: undefined },
+            skipSetActive: undefined,
+        });
+    });
+
     test('moveTo with a target group forwards position, index and skipSetActive', () => {
         const { cut, accessor, group, panel } = createFixture();
         const targetGroup = fromPartial<DockviewGroupPanel>({
@@ -750,5 +761,13 @@ describe('groupPanelApi', () => {
         expect(events).toEqual(['always']);
 
         disposable.dispose();
+    });
+
+    test('setConstraints throws, as constraints apply to groups', () => {
+        const { cut } = createFixture();
+
+        expect(() => cut.setConstraints()).toThrow(
+            'dockview: constraints apply to groups, use panel.group.api.setConstraints'
+        );
     });
 });

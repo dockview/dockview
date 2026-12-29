@@ -17,16 +17,24 @@ hours and open and close panels constantly.
 
 1. **A consistent layout.** After every operation, in every place a group can
    be, the model, the DOM and the events agree. Nothing is left half moved,
-   shown when it should be hidden, or attached to the wrong window.
+   shown when it should be hidden, or attached to the wrong window. Minimum
+   and maximum sizes still hold: adding, removing, hiding or splitting a panel
+   can change the limits of everything around it.
 2. **The contract with apps.** The API, options, events (which fire, how
    often, in what order and with what state visible), CSS classes and
    variables, and the saved layout format are what apps build on. A change to
    any of them is deliberate, documented and tested, never a side effect.
+   Objects that public API methods take or return have named, exported types.
+   Whenever what `toJSON()` returns changes, `onDidLayoutChange` fires, and
+   only once the change is complete.
 3. **Clean lifecycles.** Every listener, timer, observer and renderer a change
    creates is disposed, and an operation that fails part way leaves nothing
    behind.
 4. **Saved layouts.** A layout saved before the change still loads, and saving
-   then restoring gives back the same layout, including through undo and redo.
+   then restoring gives back the same layout, including through undo and redo:
+   the same sizes, active panels and visibility, even when it is saved straight
+   after a change. Undo reverts only its own step, so settings changed since
+   then stay as they are.
 5. **Every host.** The change works in every framework binding and in popout
    windows, which have their own `window` and `document`.
 6. **Work the app pays for.** Renderers do real work when laid out, so a
@@ -77,6 +85,13 @@ another operation, a dispose, the same work requested again. Check that it
 still applies when it runs, and that the tests wait for it instead of passing
 before it happens.
 
+### State kept in two places
+
+A copy of state that the browser or another object owns goes stale when the
+owner changes it: a stored scroll offset is wrong as soon as the browser clamps
+or scrolls the element itself. Read the value from its owner. Where a copy is
+unavoidable, check that every way the original can change updates it.
+
 ### Paths the tests don't run
 
 Check the change against each of these it can reach, and list what you
@@ -92,6 +107,9 @@ checked:
 - **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
   `reuseExistingPanels`, which undo and redo use and which stages reused
   panels in temporary groups.
+- **Options changed later:** `updateOptions` reaches what is already open
+  (tabs, groups, floating windows and popouts), not only what is created
+  afterwards.
 
 Check these together, not only one at a time: the change in each state its
 code can be in (maximised, peeking, popped out) through each operation that
@@ -100,14 +118,55 @@ survive review here sit where two of these meet. Where a feature has many
 such combinations, ask for one table-driven test that checks the same
 invariants in every cell rather than one test per case.
 
+The tables below exist. A change that adds to one of their axes (a place for a
+group, a kind of move, an operation, an option, a header arrangement) adds it
+to the table, and a fix for a combination they leave out adds the case that
+would have caught it:
+
+- `moveMatrix.spec.ts`: each kind of move, from and to every place.
+- `relocationEventMatrix.spec.ts`: the events each way of moving a panel
+  reports.
+- `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and
+  `layoutRoundTripMatrix.spec.ts`: each layout change fires the event, is
+  restored, and is undone alone.
+- `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
+- `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
+- `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
+  `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
+- `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+
+Mark a case that fails for a known bug with `test.failing`, so that the fix has
+to take the mark off. jsdom has no layout and no `ResizeObserver`: a rule about
+measured sizes or real popout windows needs its cases in e2e.
+
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
 
+### Fixes that patch the symptom
+
+Ask why the bug could happen, and whether the change removes that reason. A
+fix that adds a special case where the bug was seen, a flag to work around bad
+state, a timeout or a swallowed error leaves the cause in place, and it comes
+back by another route. Say where the fix belongs instead. If the author
+explains why a patch is the best that can be done now, it is not a finding.
+
+### Guards that only some callers reach
+
+The same action often has several ways in: the dockview, group and panel APIs,
+a drag, a menu, a keyboard shortcut. A guard (a check that refuses, ignores or
+limits the action) in one of them leaves the others open. Put it in the shared
+code they all end in, and test it through every call that reaches it.
+
+Test a guard with a real component, not a mock. A mocked group or accessor
+returns what the test tells it to, so the test passes even when the real one
+never gets into that state or the call goes round the guard.
+
 ## Findings
 
-- **Important:** a bug the change adds or makes reachable, a test that can't
-  fail for what it claims or runs a different branch from the code it covers,
-  or a change to the contract with apps that isn't documented. Give a file and
+- **Important:** a bug the change adds or makes reachable, a bug fix that
+  leaves the cause in place without saying so, a test that can't fail for what
+  it claims or runs a different branch from the code it covers, or a change to
+  the contract with apps that isn't documented. Give a file and
   line, and either a failing test or an exact trace from a concrete scenario.
   Without that, report it as a Nit and say what would confirm it.
 - **Pre-existing:** a bug the change didn't introduce or make reachable.
@@ -131,12 +190,18 @@ descriptions" in `AGENTS.md`.
 - Formatting and lint: Biome runs in CI.
 - Files under `__generated__/`: the `gen` check verifies them.
 - `packages/docs/src/generated/api.output.json`, which is generated.
-- SonarCloud smells, unless they hide a bug: the `sonar` check reports them.
+- Individual SonarCloud smells, unless they hide a bug: the `sonar` check
+  reports them. That any are open is reported once, see below.
 
 ## When review is done
 
 Code added during review, whether a fix or a behaviour the maintainer asked
 for, gets the same checks as the rest of the change: its own interactions,
 not only the finding it answers. A reviewer who hasn't seen earlier rounds
-reads the whole change, not only the commits since the last round. Review is done when that round finds nothing
-Important.
+reads the whole change, not only the commits since the last round.
+
+Review is done when that round finds nothing Important and SonarCloud lists no
+open issues for the PR. A green `sonar` check or a passed Quality Gate doesn't
+show that: both pass with issues open, so read the list itself, using the query
+in `AGENTS.md`. An open issue of any severity is Important until it is fixed,
+or accepted in SonarCloud with a reason.

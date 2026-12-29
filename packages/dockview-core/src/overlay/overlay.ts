@@ -27,7 +27,7 @@ export interface OverlayDragContext {
     readonly modifiers: DragModifiers;
 }
 
-class AriaLevelTracker {
+class OverlayLevelTracker {
     private _orderedList: HTMLElement[] = [];
 
     push(element: HTMLElement): void {
@@ -48,14 +48,14 @@ class AriaLevelTracker {
 
     private update(): void {
         for (let i = 0; i < this._orderedList.length; i++) {
-            this._orderedList[i].setAttribute('aria-level', `${i}`);
+            this._orderedList[i].dataset.dvOverlayLevel = `${i}`;
             this._orderedList[i].style.zIndex =
                 `calc(var(--dv-overlay-z-index, 999) + ${i * 2})`;
         }
     }
 }
 
-const arialLevelTracker = new AriaLevelTracker();
+const overlayLevelTracker = new OverlayLevelTracker();
 
 /**
  * A detached element, or one under a `display: none` ancestor, measures 0x0;
@@ -89,6 +89,7 @@ export class Overlay extends CompositeDisposable {
     private horiziontalAlignment: 'left' | 'right' | undefined;
 
     private _isVisible: boolean;
+    private _header: HTMLElement | undefined;
 
     set minimumInViewportWidth(value: number | undefined) {
         this.options.minimumInViewportWidth = value;
@@ -112,7 +113,25 @@ export class Overlay extends CompositeDisposable {
      * available to the group beneath the header.
      */
     get headerHeight(): number {
-        return this.options.header?.offsetHeight ?? 0;
+        return this._header?.offsetHeight ?? 0;
+    }
+
+    /** Puts `header` above the content in place of any other, or takes it out. */
+    setHeader(header: HTMLElement | undefined): void {
+        if (this._header !== header) {
+            this._header?.remove();
+        }
+        this._header = header;
+        toggleClass(
+            this._element,
+            'dv-resize-container-with-titlebar',
+            !!header
+        );
+        if (header) {
+            this.options.content.before(header);
+        }
+        // the content has more or less room
+        this._onDidChange.fire();
     }
 
     constructor(
@@ -170,16 +189,8 @@ export class Overlay extends CompositeDisposable {
         this.setupResize('bottomleft');
         this.setupResize('bottomright');
 
-        if (this.options.header) {
-            toggleClass(
-                this._element,
-                'dv-resize-container-with-titlebar',
-                true
-            );
-            this._element.appendChild(this.options.header);
-        }
-
         this._element.appendChild(this.options.content);
+        this.setHeader(this.options.header);
         this.options.container.appendChild(this._element);
 
         // if input bad resize within acceptable boundaries
@@ -192,7 +203,7 @@ export class Overlay extends CompositeDisposable {
             ...('right' in this.options && { right: this.options.right }),
         });
 
-        arialLevelTracker.push(this._element);
+        overlayLevelTracker.push(this._element);
     }
 
     setVisible(isVisible: boolean): void {
@@ -206,7 +217,7 @@ export class Overlay extends CompositeDisposable {
     }
 
     bringToFront(): void {
-        arialLevelTracker.push(this._element);
+        overlayLevelTracker.push(this._element);
     }
 
     setBounds(bounds: Partial<AnchoredBox> = {}): void {
@@ -321,8 +332,9 @@ export class Overlay extends CompositeDisposable {
         }
 
         if (hasLayout(element)) {
-            result.width = element.width;
-            result.height = element.height;
+            const border = this.borderOutsideSize();
+            result.width = element.width - border.width;
+            result.height = element.height - border.height;
         } else {
             // Unmeasurable while hidden: report the styled size rather than
             // persisting a 0x0 window.
@@ -377,7 +389,7 @@ export class Overlay extends CompositeDisposable {
                 this.options.content,
                 'pointerdown',
                 () => {
-                    arialLevelTracker.push(this._element);
+                    overlayLevelTracker.push(this._element);
                 },
                 true
             )
@@ -793,8 +805,13 @@ export class Overlay extends CompositeDisposable {
                                 bounds.right = right;
                             }
 
-                            bounds.height = height;
-                            bounds.width = width;
+                            const border = this.borderOutsideSize();
+                            if (height !== undefined) {
+                                bounds.height = height - border.height;
+                            }
+                            if (width !== undefined) {
+                                bounds.width = width - border.width;
+                            }
 
                             this.setBounds(bounds);
                         }
@@ -827,6 +844,22 @@ export class Overlay extends CompositeDisposable {
         );
     }
 
+    /**
+     * How much larger the element measures than the size `setBounds` gave it:
+     * its border, unless `box-sizing` already counts that in the size.
+     */
+    private borderOutsideSize(): { width: number; height: number } {
+        const style = getComputedStyle(this._element);
+        if (style.boxSizing === 'border-box') {
+            return { width: 0, height: 0 };
+        }
+        const px = (value: string) => Number.parseFloat(value) || 0;
+        return {
+            width: px(style.borderLeftWidth) + px(style.borderRightWidth),
+            height: px(style.borderTopWidth) + px(style.borderBottomWidth),
+        };
+    }
+
     private getMinimumWidth(width: number) {
         if (typeof this.options.minimumInViewportWidth === 'number') {
             return width - this.options.minimumInViewportWidth;
@@ -842,7 +875,7 @@ export class Overlay extends CompositeDisposable {
     }
 
     override dispose(): void {
-        arialLevelTracker.destroy(this._element);
+        overlayLevelTracker.destroy(this._element);
         this._element.remove();
         super.dispose();
     }

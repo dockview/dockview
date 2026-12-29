@@ -375,6 +375,37 @@ describe('gridview', () => {
             expect(views[1].width).toBeGreaterThan(0);
         });
 
+        test.each([
+            1, 2,
+        ])('a new root keeps %i hidden views hidden, and gives a view added to it all the room', (count) => {
+            const gridview = createGridview();
+            const { width, height } = gridview;
+            const views = Array.from(
+                { length: count },
+                () => new MockGridview()
+            );
+            views.forEach((view, index) => {
+                gridview.addView(view, Sizing.Distribute, [index]);
+            });
+            views.forEach((_, index) =>
+                gridview.setViewVisible([index], false)
+            );
+
+            gridview.insertOrthogonalSplitviewAtRoot();
+            const added = new MockGridview();
+            gridview.addView(added, Sizing.Distribute, [1]);
+
+            expect(views.map((view) => isVisible(gridview, view))).toEqual(
+                views.map(() => false)
+            );
+            expect([added.width, added.height]).toEqual([width, height]);
+
+            gridview.setViewVisible(getGridLocation(views[0].element), true);
+            expect(views[0].width).toBe(width);
+            expect(views[0].height).toBeGreaterThan(0);
+            expect(views[0].height + added.height).toBe(height);
+        });
+
         test('removing a view keeps a hidden view hidden when its branch is merged into the grandparent', () => {
             const gridview = createGridview();
             const [first, removed, hidden, last] = [
@@ -2011,6 +2042,30 @@ describe('gridview', () => {
 
             gridview.layout(900, 600);
             expect(views.map((v) => v.width)).toEqual([300, 300, 300]);
+        });
+
+        test('the grid keeps its size when the promoted branch is smaller', () => {
+            const gridview = new Gridview(
+                true,
+                { separatorBorder: '' },
+                Orientation.HORIZONTAL
+            );
+            gridview.layout(1000, 600);
+
+            const limited = new MockGridview('1');
+            limited.maximumWidth = 350;
+            gridview.addView(limited, Sizing.Distribute, [0]);
+            gridview.addView(new MockGridview('2'), Sizing.Distribute, [0, 1]);
+            expect(limited.width).toBe(350);
+
+            gridview.normalize();
+
+            expect([gridview.width, gridview.height]).toEqual([1000, 600]);
+
+            const added = new MockGridview('3');
+            gridview.insertOrthogonalSplitviewAtRoot();
+            gridview.addView(added, Sizing.Distribute, [1]);
+            expect([limited.width, added.width]).toEqual([350, 650]);
         });
 
         test('a flipped grid keeps the proportions of its rebuilt branches (#1692)', () => {

@@ -29,6 +29,19 @@ interface IPinnedRowHost {
     middleClickCloses(group: DockviewGroupPanel): boolean;
 }
 
+/** How far `start` to `end` lies outside `from` to `to`, negative before it. */
+function overshoot(
+    start: number,
+    end: number,
+    from: number,
+    to: number
+): number {
+    if (start < from) {
+        return start - from;
+    }
+    return Math.max(0, end - to);
+}
+
 /**
  * The pinned second row (`mode: 'separate-row'`). Renders each pinned panel as
  * a lightweight tab in a strip mounted above the main tab bar via the core
@@ -58,6 +71,8 @@ class SecondRowController extends CompositeDisposable {
     private _mounted = false;
     /** Id of the row tab currently being dragged, or `undefined` when idle. */
     private _dragPanelId: string | undefined;
+    /** The panel whose tab was last shown as active, if it has one here. */
+    private _shownId: string | undefined;
     /** A rebuild requested while a drag was in flight, replayed on dragend. */
     private _pendingRender = false;
     /** Row tab currently carrying a drop indicator, so it can be cleared. */
@@ -150,6 +165,11 @@ class SecondRowController extends CompositeDisposable {
             // Active changes are frequent (every tab click) but don't change the
             // pinned set, so flip the active class without rebuilding the row.
             this.group.model.onDidActivePanelChange(() => this._syncActive()),
+            // the row now runs the other way, so what is in view has changed
+            this.group.api.onDidHeaderDirectionChange(() => {
+                this._shownId = undefined;
+                this._syncActive();
+            }),
             { dispose: () => this._unmount() }
         );
 
@@ -191,13 +211,13 @@ class SecondRowController extends CompositeDisposable {
             );
         }
 
-        this._syncActive();
-
         if (pinned.length > 0) {
             this._mount();
         } else {
             this._unmount();
         }
+
+        this._syncActive();
     }
 
     /** The panel of the row tab `event` landed on, if any. */
@@ -233,12 +253,32 @@ class SecondRowController extends CompositeDisposable {
         return el;
     }
 
-    /** Flip the `--active` class to the group's active panel, no rebuild. */
+    /**
+     * Flip the `--active` class to the group's active panel, no rebuild, and
+     * bring its tab into view when it was not the active one already.
+     */
     private _syncActive(): void {
         const activeId = this.group.model.activePanel?.id;
         for (const [id, el] of this._tabEls) {
             el.classList.toggle('dv-pinned-tab--active', id === activeId);
         }
+        const active =
+            activeId === undefined ? undefined : this._tabEls.get(activeId);
+        const shownId = active && activeId;
+        if (active && shownId !== this._shownId) {
+            this._reveal(active);
+        }
+        this._shownId = shownId;
+    }
+
+    /** Scroll the row no further than it takes to show all of `tab`. */
+    private _reveal(tab: HTMLElement): void {
+        const row = this._row.getBoundingClientRect();
+        const rect = tab.getBoundingClientRect();
+        this._row.scrollBy?.({
+            left: overshoot(rect.left, rect.right, row.left, row.right),
+            top: overshoot(rect.top, rect.bottom, row.top, row.bottom),
+        });
     }
 
     /** Update one row tab's title in place, no rebuild. */
@@ -261,12 +301,26 @@ class SecondRowController extends CompositeDisposable {
         );
     }
 
-    /** Horizontal midpoint (viewport x) of each row tab, in order. */
+    /** Whether the row runs down a left or right header. */
+    private get _isVertical(): boolean {
+        const position = this.group.model.headerPosition;
+        return position === 'left' || position === 'right';
+    }
+
+    /** Midpoint of each row tab along the row (viewport coordinates), in order. */
     private _tabMidpoints(tabs: HTMLElement[]): number[] {
+        const vertical = this._isVertical;
         return tabs.map((el) => {
             const rect = el.getBoundingClientRect();
-            return rect.left + rect.width / 2;
+            return vertical
+                ? rect.top + rect.height / 2
+                : rect.left + rect.width / 2;
         });
+    }
+
+    /** Where the pointer is along the row (viewport coordinates). */
+    private _pointerAlong(event: DragEvent): number {
+        return this._isVertical ? event.clientY : event.clientX;
     }
 
     private _onDragStart(event: DragEvent): void {
@@ -301,7 +355,7 @@ class SecondRowController extends CompositeDisposable {
             if (event.dataTransfer) {
                 event.dataTransfer.dropEffect = 'move';
             }
-            this._showIndicator(this._insertionSlot(event.clientX));
+            this._showIndicator(this._insertionSlot(this._pointerAlong(event)));
             return;
         }
         // …or a main-strip tab of this group dragged in to be pinned.
@@ -310,7 +364,7 @@ class SecondRowController extends CompositeDisposable {
             if (event.dataTransfer) {
                 event.dataTransfer.dropEffect = 'move';
             }
-            this._showIndicator(this._insertionSlot(event.clientX));
+            this._showIndicator(this._insertionSlot(this._pointerAlong(event)));
         }
     }
 
@@ -339,7 +393,7 @@ class SecondRowController extends CompositeDisposable {
             if (fromIndex !== -1) {
                 const targetIndex = computePinnedRowDropIndex(
                     this._tabMidpoints(tabs),
-                    event.clientX,
+                    this._pointerAlong(event),
                     fromIndex
                 );
                 if (targetIndex !== fromIndex) {
@@ -368,7 +422,7 @@ class SecondRowController extends CompositeDisposable {
         event.preventDefault();
         // Slot in the pinned block the pointer landed on (0..pinnedCount),
         // computed against the pre-pin row before the block grows.
-        const slot = this._insertionSlot(event.clientX);
+        const slot = this._insertionSlot(this._pointerAlong(event));
         this._clearIndicator();
         // Pinning appends the panel to the pinned block and re-renders the
         // row; move it to the drop slot within the block.
@@ -407,13 +461,13 @@ class SecondRowController extends CompositeDisposable {
         return panel;
     }
 
-    /** Insertion slot (0..count) for a pointer at `pointerX`, where the drop
+    /** Insertion slot (0..count) for a pointer at `pointer` along the row, where the drop
      *  indicator is drawn. */
-    private _insertionSlot(pointerX: number): number {
+    private _insertionSlot(pointer: number): number {
         const midpoints = this._tabMidpoints(this._rowTabs());
         let slot = 0;
         for (const midpoint of midpoints) {
-            if (pointerX > midpoint) {
+            if (pointer > midpoint) {
                 slot++;
             }
         }
@@ -492,24 +546,24 @@ class SecondRowController extends CompositeDisposable {
  * Compute the strip index a dragged pinned tab should move to when reordered
  * within the pinned row.
  *
- * `tabMidpoints` are the horizontal midpoints of the row tabs in their current
- * order; the insertion slot is the number of midpoints the pointer has passed.
+ * `tabMidpoints` are the midpoints of the row tabs along the row, in their
+ * current order; the insertion slot is the number of midpoints the pointer has passed.
  * Because `moveTo` pulls the dragged tab out before re-inserting it, a slot to
- * the right of its current position shifts left by one. Pure (no DOM), so the
+ * after its current position shifts left by one. Pure (no DOM), so the
  * geometry-free index math is unit testable (jsdom has no layout).
  *
- * @param tabMidpoints midpoint x of each pinned row tab, in order
- * @param pointerX     the drop pointer's x
+ * @param tabMidpoints midpoint of each pinned row tab, in order
+ * @param pointer      where the drop pointer is along the row
  * @param fromIndex    the dragged tab's current index in the row
  */
 export function computePinnedRowDropIndex(
     tabMidpoints: number[],
-    pointerX: number,
+    pointer: number,
     fromIndex: number
 ): number {
     let slot = 0;
     for (const midpoint of tabMidpoints) {
-        if (pointerX > midpoint) {
+        if (pointer > midpoint) {
             slot++;
         }
     }

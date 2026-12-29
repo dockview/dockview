@@ -6,14 +6,27 @@ import {
 } from './dom';
 import { addDisposableListener } from './events';
 import { CompositeDisposable, Disposable } from './lifecycle';
+import { RunOnceScheduler } from './runOnceScheduler';
 import { clamp } from './math';
 
 export class Scrollbar extends CompositeDisposable {
     private readonly _element: HTMLElement;
     private readonly _scrollbar: HTMLElement;
-    private _scrollOffset: number = 0;
+    /** Where a wheel or a drag of the scrollbar asked to scroll to, until the
+     *  next frame does so. */
+    private _requestedOffset: number | undefined;
     private _animationTimer: any;
-    private _pendingStyleFrame: number | undefined;
+    /**
+     * wheel / scroll / pointermove handlers can each fire many times per frame,
+     * and `calculateScrollbarStyles` both reads layout (`clientWidth`/
+     * `scrollWidth`) and writes styles + `scrollLeft`/`scrollTop`; running it
+     * synchronously per event caused repeated read→write→read reflow. Batching
+     * to a frame keeps a burst of events to a single measure+write.
+     */
+    private readonly _styleUpdate = new RunOnceScheduler(
+        () => this.calculateScrollbarStyles(),
+        'frame'
+    );
     private _orientation: 'horizontal' | 'vertical' = 'horizontal';
     public static readonly MouseWheelSpeed = 1;
 
@@ -28,7 +41,7 @@ export class Scrollbar extends CompositeDisposable {
         if (this._orientation === value) {
             return;
         }
-        this._scrollOffset = 0;
+        this._requestedOffset = undefined;
         this._orientation = value;
         removeClasses(
             this._scrollbar,
@@ -56,8 +69,9 @@ export class Scrollbar extends CompositeDisposable {
 
         this.addDisposables(
             addDisposableListener(this.element, 'wheel', (event) => {
-                this._scrollOffset += event.deltaY * Scrollbar.MouseWheelSpeed;
-                this.scheduleStyleUpdate();
+                this.requestOffset(
+                    this.offset + event.deltaY * Scrollbar.MouseWheelSpeed
+                );
             }),
             addDisposableListener(this._scrollbar, 'pointerdown', (event) => {
                 event.preventDefault();
@@ -72,7 +86,7 @@ export class Scrollbar extends CompositeDisposable {
                     this._orientation === 'horizontal'
                         ? event.clientX
                         : event.clientY;
-                const originalScrollOffset = this._scrollOffset;
+                const originalOffset = this.offset;
 
                 const onPointerMove = (event: PointerEvent) => {
                     const delta =
@@ -90,8 +104,7 @@ export class Scrollbar extends CompositeDisposable {
                             : this.scrollableElement.scrollHeight;
                     const p = clientSize / scrollSize;
 
-                    this._scrollOffset = originalScrollOffset + delta / p;
-                    this.scheduleStyleUpdate();
+                    this.requestOffset(originalOffset + delta / p);
                 };
 
                 const onEnd = () => {
@@ -107,14 +120,10 @@ export class Scrollbar extends CompositeDisposable {
                 doc.addEventListener('pointercancel', onEnd);
             }),
             addDisposableListener(this.element, 'scroll', () => {
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
             addDisposableListener(this.scrollableElement, 'scroll', () => {
-                this._scrollOffset =
-                    this._orientation === 'horizontal'
-                        ? this.scrollableElement.scrollLeft
-                        : this.scrollableElement.scrollTop;
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
             watchElementResize(this.element, () => {
                 toggleClass(this.element, 'dv-scrollable-resizing', true);
@@ -128,13 +137,10 @@ export class Scrollbar extends CompositeDisposable {
                     toggleClass(this.element, 'dv-scrollable-resizing', false);
                 }, 500);
 
-                this.scheduleStyleUpdate();
+                this._styleUpdate.schedule();
             }),
+            this._styleUpdate,
             Disposable.from(() => {
-                if (this._pendingStyleFrame !== undefined) {
-                    cancelAnimationFrame(this._pendingStyleFrame);
-                    this._pendingStyleFrame = undefined;
-                }
                 if (this._animationTimer !== undefined) {
                     clearTimeout(this._animationTimer);
                     this._animationTimer = undefined;
@@ -143,22 +149,18 @@ export class Scrollbar extends CompositeDisposable {
         );
     }
 
-    /**
-     * Coalesce the scrollbar restyle to one pass per animation frame. The
-     * wheel / scroll / pointermove handlers can each fire many times per frame,
-     * and `calculateScrollbarStyles` both reads layout (`clientWidth`/
-     * `scrollWidth`) and writes styles + `scrollLeft`/`scrollTop`; running it
-     * synchronously per event caused repeated read→write→read reflow. Batching
-     * to a frame keeps a burst of events to a single measure+write.
-     */
-    private scheduleStyleUpdate(): void {
-        if (this._pendingStyleFrame !== undefined) {
-            return;
-        }
-        this._pendingStyleFrame = requestAnimationFrame(() => {
-            this._pendingStyleFrame = undefined;
-            this.calculateScrollbarStyles();
-        });
+    private get offset(): number {
+        return (
+            this._requestedOffset ??
+            (this._orientation === 'horizontal'
+                ? this.scrollableElement.scrollLeft
+                : this.scrollableElement.scrollTop)
+        );
+    }
+
+    private requestOffset(offset: number): void {
+        this._requestedOffset = offset;
+        this._styleUpdate.schedule();
     }
 
     private calculateScrollbarStyles(): void {
@@ -184,20 +186,17 @@ export class Scrollbar extends CompositeDisposable {
                 this._scrollbar.style.width = '';
             }
 
-            this._scrollOffset = clamp(
-                this._scrollOffset,
-                0,
-                scrollSize - clientSize
-            );
+            const offset = clamp(this.offset, 0, scrollSize - clientSize);
 
-            if (this._orientation === 'horizontal') {
-                this.scrollableElement.scrollLeft = this._scrollOffset;
-            } else {
-                this.scrollableElement.scrollTop = this._scrollOffset;
+            if (this._requestedOffset !== undefined) {
+                if (this._orientation === 'horizontal') {
+                    this.scrollableElement.scrollLeft = offset;
+                } else {
+                    this.scrollableElement.scrollTop = offset;
+                }
             }
 
-            const percentageComplete =
-                this._scrollOffset / (scrollSize - clientSize);
+            const percentageComplete = offset / (scrollSize - clientSize);
 
             if (this._orientation === 'horizontal') {
                 this._scrollbar.style.left = `${(clientSize - px) * percentageComplete}px`;
@@ -206,15 +205,13 @@ export class Scrollbar extends CompositeDisposable {
                 this._scrollbar.style.top = `${(clientSize - px) * percentageComplete}px`;
                 this._scrollbar.style.left = '';
             }
+        } else if (this._orientation === 'horizontal') {
+            this._scrollbar.style.width = '0px';
+            this._scrollbar.style.left = '0px';
         } else {
-            if (this._orientation === 'horizontal') {
-                this._scrollbar.style.width = '0px';
-                this._scrollbar.style.left = '0px';
-            } else {
-                this._scrollbar.style.height = '0px';
-                this._scrollbar.style.top = '0px';
-            }
-            this._scrollOffset = 0;
+            this._scrollbar.style.height = '0px';
+            this._scrollbar.style.top = '0px';
         }
+        this._requestedOffset = undefined;
     }
 }

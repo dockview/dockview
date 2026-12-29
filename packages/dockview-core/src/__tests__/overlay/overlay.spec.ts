@@ -1,3 +1,5 @@
+import { fireEvent } from '@testing-library/dom';
+import { fromPartial } from '@total-typescript/shoehorn';
 import { Overlay } from '../../overlay/overlay';
 import { mockGetBoundingClientRect } from '../__test_utils__/utils';
 
@@ -351,7 +353,7 @@ describe('overlay', () => {
         cut.dispose();
     });
 
-    test('aria-level attributes and corresponding z-index', () => {
+    test('overlay level attribute and corresponding z-index', () => {
         const container = document.createElement('div');
         const content = document.createElement('div');
 
@@ -372,47 +374,75 @@ describe('overlay', () => {
         const zIndexValue = (delta: number) =>
             `calc(var(--dv-overlay-z-index, 999) + ${delta})`;
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
+        // aria-level is not a valid attribute of role="dialog" and must be >= 1
+        expect(overlay1.element.hasAttribute('aria-level')).toBe(false);
 
         const overlay2 = createOverlay();
         const overlay3 = createOverlay();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('2');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(4));
 
         overlay2.bringToFront();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('0');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('2');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('1');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(0));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(4));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(2));
 
         overlay1.bringToFront();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('2');
-        expect(overlay2.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '2'
+        );
+        expect(overlay2.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(4));
         expect(overlay2.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
 
         overlay2.dispose();
 
-        expect(overlay1.element.getAttribute('aria-level')).toBe('1');
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay1.element.getAttribute('data-dv-overlay-level')).toBe(
+            '1'
+        );
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay1.element.style.zIndex).toBe(zIndexValue(2));
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
 
         overlay1.dispose();
 
-        expect(overlay3.element.getAttribute('aria-level')).toBe('0');
+        expect(overlay3.element.getAttribute('data-dv-overlay-level')).toBe(
+            '0'
+        );
         expect(overlay3.element.style.zIndex).toBe(zIndexValue(0));
     });
 
@@ -1730,6 +1760,95 @@ describe('overlay', () => {
             expect(bounds.height).toBeGreaterThan(0);
 
             overlay.dispose();
+        });
+    });
+
+    describe('with a border', () => {
+        const rect = (width: number, height: number) =>
+            fromPartial<DOMRect>({
+                left: 0,
+                top: 0,
+                right: width,
+                bottom: height,
+                width,
+                height,
+            });
+
+        const create = (boxSizing: string) => {
+            const container = document.createElement('div');
+            const content = document.createElement('div');
+            document.body.append(container);
+            const cut = new Overlay({
+                height: 200,
+                width: 300,
+                left: 0,
+                top: 0,
+                container,
+                content,
+            });
+            cut.element.style.border = '1px solid red';
+            cut.element.style.boxSizing = boxSizing;
+
+            const border = boxSizing === 'border-box' ? 0 : 2;
+            jest.spyOn(container, 'getBoundingClientRect').mockReturnValue(
+                rect(1000, 800)
+            );
+            // what a browser reports: the border sits outside a content box
+            jest.spyOn(cut.element, 'getBoundingClientRect').mockImplementation(
+                () =>
+                    rect(
+                        Number.parseFloat(cut.element.style.width) + border,
+                        Number.parseFloat(cut.element.style.height) + border
+                    )
+            );
+            return cut;
+        };
+
+        afterEach(() => {
+            document.body.replaceChildren();
+        });
+
+        test.each([
+            'content-box',
+            'border-box',
+        ])('toJSON gives back the size that was set (%s)', (boxSizing) => {
+            const cut = create(boxSizing);
+
+            for (let i = 0; i < 3; i++) {
+                const saved = cut.toJSON();
+                expect(saved).toMatchObject({ width: 300, height: 200 });
+                cut.setBounds(saved);
+            }
+
+            cut.dispose();
+        });
+
+        test.each([
+            'content-box',
+            'border-box',
+        ])('a resize drag that does not move keeps the size (%s)', (boxSizing) => {
+            const cut = create(boxSizing);
+            const { width, height } = cut.element.getBoundingClientRect();
+            const handle = cut.element.querySelector(
+                '.dv-resize-handle-bottomright'
+            )!;
+
+            fireEvent.pointerDown(handle);
+            for (let i = 0; i < 2; i++) {
+                fireEvent(
+                    window,
+                    new MouseEvent('pointermove', {
+                        clientX: width,
+                        clientY: height,
+                    })
+                );
+            }
+            fireEvent.pointerUp(window);
+
+            expect(cut.element.style.width).toBe('300px');
+            expect(cut.element.style.height).toBe('200px');
+
+            cut.dispose();
         });
     });
 });

@@ -10,7 +10,7 @@ import {
 
 export interface DroptargetEvent {
     readonly position: Position;
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     readonly nativeEvent: DragEvent | PointerEvent;
     /**
      * The resolved cell was marked `edge` by a {@link PositionResolver}: an

@@ -1468,6 +1468,24 @@ describe('pinned tabs: separate-row mode', () => {
         expect(moveTo).not.toHaveBeenCalled();
     });
 
+    test('a row down a vertical header reorders by the pointer height', () => {
+        const dockview = make({ enabled: true, mode: 'separate-row' });
+        const { a, order } = setupThreePinned(dockview);
+        a.group.api.setHeaderPosition('left');
+        rowTabs().forEach((el, i) => {
+            (el as HTMLElement).getBoundingClientRect = () =>
+                new DOMRect(0, i * 20, 16, 20);
+        });
+        const at = { bubbles: true, clientX: 8, clientY: 55 };
+
+        const [from] = rowTabs();
+        from.dispatchEvent(new MouseEvent('dragstart', { bubbles: true }));
+        from.dispatchEvent(new MouseEvent('dragover', at));
+        from.dispatchEvent(new MouseEvent('drop', at));
+
+        expect(order()).toEqual(['b', 'c', 'a']);
+    });
+
     test('a reorder keeps the active panel active (skipSetActive)', () => {
         const dockview = make({ enabled: true, mode: 'separate-row' });
         const { a, b } = setupThreePinned(dockview);

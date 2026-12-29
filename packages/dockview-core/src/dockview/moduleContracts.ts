@@ -33,10 +33,13 @@ import {
 } from './options';
 import {
     DockviewActivePanelChangeEvent,
+    DockviewFromJSONOptions,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
+    DockviewMoveSource,
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
+    DockviewRevealEdgeGroupOptions,
     GroupNavigationDirection,
     SerializedDockview,
 } from './dockviewComponent';
@@ -69,6 +72,7 @@ export interface IContextMenuHost {
      */
     readonly pinnedTabsService: IPinnedTabsService | undefined;
     getPopupServiceForGroup(group: DockviewGroupPanel): PopupService;
+    withOrigin<T>(origin: DockviewOrigin, func: () => T): T;
 }
 
 /** @internal */
@@ -245,14 +249,14 @@ export interface IAdvancedDnDService extends IDisposable {
 export interface ILayoutHistoryHost {
     readonly options: DockviewComponentOptions;
     toJSON(): SerializedDockview;
-    fromJSON(
-        data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
-    ): void;
+    fromJSON(data: SerializedDockview, options?: DockviewFromJSONOptions): void;
     /** Fires before a structural mutation; used to capture the pre-image. */
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
+    /** Fires once every listener has heard `onDidMutateLayout`, when a restore
+     *  that waited for the mutation can run. */
+    readonly onDidFinishMutation: Event<void>;
     /** Coalesced (microtask-buffered) ping after any layout change; `reasons`
      *  is the union of what changed since the last ping. The only signal for
      *  sash resize, and only a ping carrying `'geometry'` is a resize candidate. */
@@ -261,6 +265,14 @@ export interface ILayoutHistoryHost {
      *  completes. Popouts re-open asynchronously, so undo/redo holds its guard
      *  until this resolves. Already-resolved when nothing is restoring. */
     readonly popoutRestorationPromise: Promise<void>;
+    /** Whether a popout window of a loaded layout is opening, which is part of
+     *  the load rather than a step of its own. */
+    readonly isRestoringPopouts: boolean;
+    /** Whether the edge group at `position` came from a restored layout rather
+     *  than the app. `fromJSON` removes one that did when the layout lacks it,
+     *  and marks each one it creates, so undo/redo puts back what it was. */
+    isEdgeGroupRestored(position: EdgeGroupPosition): boolean;
+    setEdgeGroupRestored(position: EdgeGroupPosition, value: boolean): void;
 }
 
 /** Entry labels: the mutation kinds plus the synthetic `'resize'` (sash drag,
@@ -287,6 +299,9 @@ export interface ILayoutHistoryService extends IDisposable {
     redo(): void;
     /** Drop both stacks (e.g. on document switch). */
     clear(): void;
+    /** The layout change about to be reported is the app's own resize: an undo
+     *  step only with `undoableProgrammaticMutations`. */
+    absorbResize(): void;
 }
 
 // --- DndCompass ---
@@ -589,8 +604,8 @@ export interface IAutoEdgeGroupHost {
      *  item into it. The primitive behind drag-revealed edges. */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
-        options?: { autoHide?: boolean }
+        data: DockviewMoveSource,
+        options?: DockviewRevealEdgeGroupOptions
     ): void;
 }
 

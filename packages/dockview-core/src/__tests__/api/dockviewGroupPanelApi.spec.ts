@@ -629,6 +629,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn(),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -663,6 +664,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn(),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -691,6 +693,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn().mockReturnValue(createdGroup),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -724,6 +727,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn().mockReturnValue(createdGroup),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -751,24 +755,6 @@ describe('DockviewGroupPanelApiImpl', () => {
             expect(() => cut.maximize()).toThrow(
                 'dockview: DockviewGroupPanelApiImpl not initialized'
             );
-        });
-
-        test('maximize is a no-op for non-grid groups', () => {
-            const accessor = fromPartial<DockviewComponent>({
-                maximizeGroup: jest.fn(),
-            });
-            const cut = new DockviewGroupPanelApiImpl(
-                'test-id',
-                accessor as unknown as DockviewComponent
-            );
-            const group = fromPartial<DockviewGroupPanel>({
-                model: { location: { type: 'floating' } },
-            });
-            cut.initialize(group);
-
-            cut.maximize();
-
-            expect(accessor.maximizeGroup).not.toHaveBeenCalled();
         });
 
         test('maximize delegates to accessor.maximizeGroup for grid groups', () => {

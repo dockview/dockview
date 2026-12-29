@@ -515,7 +515,7 @@ function contentRaisesRow(handle: DragHandle, role: WindowRole): Row {
             );
             const other = present(dockview.getFloatingWindowForGroup(above));
             const level = (w: DockviewFloatingGroupPanel) =>
-                Number(w.overlay.element.getAttribute('aria-level'));
+                Number(w.overlay.element.getAttribute('data-dv-overlay-level'));
             return {
                 dockview,
                 group,
@@ -1133,6 +1133,29 @@ const ROWS: Row[] = [
         options: NOT_CLOSE_OPTION,
     },
     {
+        id: 'tab group chip open keys',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group, tabGroup } = tabGroupScene();
+            const chip = present(
+                group.element.querySelector<HTMLElement>('.dv-tab-group-chip')
+            );
+            return {
+                dockview,
+                group,
+                fire: (init) =>
+                    fireEvent.keyDown(chip, { key: 'Enter', ...init }),
+                fireFromEditable: () =>
+                    fireEvent.keyDown(textField(chip), { key: 'Enter' }),
+                acted: () => tabGroup.collapsed,
+            };
+        },
+        veto: 'blocks',
+        editable: 'blocks',
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
+    {
         id: 'tab group chip context menu',
         event: 'contextmenu',
         setup(): Scene {
@@ -1504,7 +1527,7 @@ const ROWS: Row[] = [
             const below = overlay();
             const above = overlay();
             const level = (o: Overlay) =>
-                Number(o.element.getAttribute('aria-level'));
+                Number(o.element.getAttribute('data-dv-overlay-level'));
             return {
                 fire: () => fireEvent.pointerDown(below.content),
                 acted: () => level(below.cut) > level(above.cut),
@@ -1519,18 +1542,26 @@ const ROWS: Row[] = [
         id: 'custom scrollbar wheel',
         event: 'wheel',
         setup(): Scene {
-            const scrollbar = new Scrollbar(document.createElement('div'));
+            const list = document.createElement('div');
+            Object.defineProperty(list, 'scrollWidth', { value: 1000 });
+            const scrollbar = new Scrollbar(list);
             document.body.appendChild(scrollbar.element);
             cleanups.push(() => {
                 scrollbar.dispose();
                 scrollbar.element.remove();
             });
-            const offset = () =>
-                (scrollbar as unknown as { _scrollOffset: number })
-                    ._scrollOffset;
             return {
-                fire: () => fireEvent.wheel(scrollbar.element, { deltaY: 10 }),
-                acted: () => offset() !== 0,
+                fire: () => {
+                    const frame = jest
+                        .spyOn(window, 'requestAnimationFrame')
+                        .mockImplementation((callback) => {
+                            callback(0);
+                            return 0;
+                        });
+                    fireEvent.wheel(scrollbar.element, { deltaY: 10 });
+                    frame.mockRestore();
+                },
+                acted: () => list.scrollLeft !== 0,
             };
         },
         veto: {
@@ -1851,6 +1882,7 @@ const INVENTORY: Inventory = {
         dragend: [DND],
     },
     'dockview/components/tab/tab.ts': {
+        dragstart: ['tab HTML5 dragstart'],
         auxclick: ['tab middle-click close'],
         mousedown: ['tab middle-button mousedown'],
         contextmenu: ['tab context menu'],
@@ -1868,7 +1900,7 @@ const INVENTORY: Inventory = {
         pointerdown: [KEEPS_FOCUS],
     },
     'dnd/pointer/longPress.ts': {
-        pointerdown: ['tab touch long-press menu'],
+        pointerdown: ['tab touch long-press menu', IN_GESTURE],
         contextmenu: [
             'tab touch long-press menu',
             IN_GESTURE,
@@ -1876,8 +1908,8 @@ const INVENTORY: Inventory = {
         ],
         click: [out('swallows the release click after a long-press')],
         pointermove: [IN_GESTURE],
-        pointerup: [IN_GESTURE],
-        pointercancel: [IN_GESTURE],
+        pointerup: [IN_GESTURE, IN_GESTURE],
+        pointercancel: [IN_GESTURE, IN_GESTURE],
     },
     'dockview/components/titlebar/voidContainer.ts': {
         pointerdown: [
@@ -1898,6 +1930,9 @@ const INVENTORY: Inventory = {
             'tab overflow row click',
         ],
         dragleave: [DND, DND],
+        'new Scrollbar(': [
+            ['custom scrollbar wheel', 'custom scrollbar thumb drag'],
+        ],
     },
     'dockview/components/titlebar/floatingTitleBar.ts': {
         pointerdown: [
@@ -1914,6 +1949,7 @@ const INVENTORY: Inventory = {
     },
     'dockview/components/titlebar/tabGroupChip.ts': {
         click: ['tab group chip click'],
+        keydown: ['tab group chip open keys'],
         contextmenu: ['tab group chip context menu'],
         'new LongPressDetector(': ['tab group chip touch long-press menu'],
     },

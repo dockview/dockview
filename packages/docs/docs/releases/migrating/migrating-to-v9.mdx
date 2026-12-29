@@ -45,6 +45,24 @@ keeps the tab strip in order and fires the tab group events:
 To move a tab into a tab group in one step, use
 `panel.api.moveTo({ group, at: { tabGroup, index } })`.
 
+## `panel.api.moveTo` uses `position` without a `group`
+
+`panel.api.moveTo({ position: 'right' })` splits the panel off to the right of
+its own group. In v8 the `position` was ignored unless you also passed a
+`group`, so the panel stayed in its group. A panel that is alone in its group
+still stays where it is, but is no longer made active by the call. If
+`closeEmptyGroups` is `false` it is split off too, leaving its group empty.
+
+It now throws, as it does with a `group`, if the panel is in an edge group,
+which can't be split, or if `at` names a tab group.
+
+If you relied on the panel staying in its group, leave out `position`:
+
+```diff
+- panel.api.moveTo({ position: 'right', index: 0 });
++ panel.api.moveTo({ index: 0 });
+```
+
 ## `panel.isPinned` reads `false` while pinning is off <EnterpriseBadge variant="inline" /> {#panelispinned-reads-false-while-pinning-is-off}
 
 In v8, the panel's own `isPinned` stayed `true` for a pinned tab while pinning
@@ -98,6 +116,16 @@ and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
 middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
 the `auxclick` event.
 
+## `skipSetActive` applies to every move
+
+In v8 `moveTo` with `skipSetActive: true` still made the panel or group active
+when it moved to the side of a group. In v9 every move leaves what is active as
+it is, and a group that others are merged into goes on showing the panel it
+shows. If the move leaves the active group empty, the group it lands in becomes
+active.
+
+If you relied on the panel becoming active, leave out `skipSetActive`.
+
 ## Double-clicking a sash
 
 Double-clicking a sash now evens out the two views beside it, and
@@ -112,6 +140,23 @@ The title bar of an auto-hide edge group, on the peek and on a pinned group,
 no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
 Close a panel from its tab or with `panel.api.close()`. CSS that hid
 `.dv-edge-peek-close` can be deleted.
+
+## `panel.api.setConstraints` throws
+
+Constraints apply to groups only. In v8 `setConstraints` was also on a panel's
+API, where it did nothing. In v9 it is gone from the `DockviewPanelApi` type
+and throws if it is called. Set the constraints of the panel's group instead:
+
+```diff
+- panel.api.setConstraints({ minimumWidth: 200 });
++ panel.group.api.setConstraints({ minimumWidth: 200 });
+```
+
+## Floating windows no longer have `aria-level`
+
+Dockview kept the stacking order of floating windows in `aria-level`, which is
+not valid on a dialog. It now uses an internal attribute. If you read the order
+from `aria-level`, read the computed `z-index` instead.
 
 ## Your own panel and panel API implementations
 
@@ -138,8 +183,13 @@ example in a test double:
 Code that switches over these types exhaustively needs a case for the new
 value:
 
-- `LayoutChangeReason` adds `'edgeGroupSettings'`, reported when an edge
-  group's auto-hide or pinned tab position changes.
+- `LayoutChangeReason` adds:
+  - `'edgeGroupSettings'`: an edge group's auto-hide or pinned tab position
+    changed, or it was collapsed, expanded, hidden or shown.
+  - `'groupSettings'`: a group's lock, or its header's position or visibility,
+    changed.
+  - `'panelRenderer'`: a panel's renderer changed.
+  - `'panelPinned'`: a panel was pinned or unpinned.
 - <EnterpriseBadge variant="inline" /> `DockviewPanelRenderer` adds `'lazy'`. See
   [Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
 - `Sizing` adds `{ type: 'adjacent' }` (`Sizing.Adjacent`, for removals) and

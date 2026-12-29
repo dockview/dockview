@@ -35,6 +35,7 @@ let _tabId = 0;
 const nextTabId = (): string => `dv-tab-${_tabId++}`;
 
 export class Tab extends CompositeDisposable {
+    private _collapseFrame = 0;
     private readonly _element: HTMLElement;
     private readonly dropTarget: IDropTarget;
     private readonly pointerDropTarget: IDropTarget;
@@ -211,18 +212,21 @@ export class Tab extends CompositeDisposable {
                 // gets no `dragend` to strip the class again.
                 if (
                     !event.defaultPrevented &&
-                    !(event instanceof PointerEvent) &&
+                    // not `instanceof`: a popout's events are of its own window
+                    event.type === 'dragstart' &&
                     themeSettingsOf(this.accessor.options.theme)
                         .tabAnimation === 'smooth'
                 ) {
                     // Delay collapse to next frame so the browser
                     // captures the full drag image first.
-                    requestAnimationFrame(() => {
+                    this._collapseFrame = requestAnimationFrame(() => {
                         toggleClass(this.element, 'dv-tab--dragging', true);
                     });
                 }
             },
             onDragEnd: (event) => {
+                // the drag may end before that frame
+                cancelAnimationFrame(this._collapseFrame);
                 this._onDragEnd.fire(event);
             },
         };
@@ -486,7 +490,7 @@ export class Tab extends CompositeDisposable {
             this._element.previousElementSibling,
             this._element.nextElementSibling,
         ]) {
-            if (!(sibling instanceof HTMLElement)) {
+            if (!sibling) {
                 continue;
             }
             const other = sibling.getBoundingClientRect();

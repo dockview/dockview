@@ -921,7 +921,7 @@ export function isAnyEdgeGroupEnabled(set: EdgeGroupSet | undefined): boolean {
 export type TabAnimation = 'smooth' | 'default';
 
 export interface DockviewDndOverlayEvent extends IAcceptableEvent {
-    /** Narrow with `instanceof DragEvent` before reading `dataTransfer`. */
+    /** Narrow with `'dataTransfer' in event`: `instanceof` fails in a popout. */
     nativeEvent: DragEvent | PointerEvent;
     target: DockviewGroupDropLocation;
     position: Position;

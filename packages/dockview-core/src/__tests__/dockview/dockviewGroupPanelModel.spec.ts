@@ -267,12 +267,14 @@ describe('dockviewGroupPanelModel', () => {
             onDidTitleChange: new Emitter().event,
             onDidParametersChange: new Emitter().event,
             onDidChangePinned: new Emitter().event,
+            onDidRendererChange: new Emitter().event,
         });
 
         dockview = fromPartial<DockviewComponent>({
             options: {},
             createWatermarkComponent: () => new Watermark(),
             doSetGroupActive: jest.fn(),
+            isBehindMaximizedGroup: () => false,
             id: 'dockview-1',
             removePanel: removePanelMock,
             removeGroup: removeGroupMock,

@@ -123,8 +123,15 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 
 -   Jest with `@swc/jest` for TypeScript (Vitest for `dockview-vue`)
 -   Testing Library for React component testing
+-   The random action tester (the `*.fuzz.*` specs) runs API methods in
+    random sequences. Add an action for each new method that changes the
+    layout. For the dockview, panel, group and tab group APIs a test fails
+    when one is missing
 -   Coverage reporting with SonarCloud integration
 -   Each Jest package has its own jest.config.ts extending root configuration
+-   Browser tests (`e2e/`) wait for the layout to settle before they scroll,
+    measure or drag: poll for the expected state instead of sleeping for a
+    fixed time
 
 ### Code Quality
 
@@ -137,6 +144,13 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     and prefer gating any behavioural change behind an opt-in option. Passing
     tests are necessary but not sufficient here — the absence of a test
     asserting the old behaviour is not permission to change it.
+-   **Bug fixes must fix the cause, not patch the symptom.** Find why the bug
+    happens and correct it where the responsibility lies, so every way of
+    reaching it is fixed. A special case at the reported call site, a flag that
+    works around the state, a timeout or a swallowed error is a patch. If the
+    right fix is too large or too risky for the change, or you can't find a
+    clean one, say so and raise it with the maintainer before settling for a
+    patch.
 -   Biome handles both linting and formatting; its configuration lives in the
     root `biome.json` and extends the recommended rules
 -   Linting targets source files in packages/\*/src/\*\* (excludes tests, docs, node_modules)
@@ -181,6 +195,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   When fixing a bug, write a failing test that reproduces it first, then make it pass.
 -   Code comments describe the current state of the code, not its history. Don't reference the fix, PR, or what changed unless that context is critical to understanding the code as it stands.
 -   Keep comments brief and concise.
+-   An object that a public API method takes or returns has a named, exported
+    type, not one written inline in the signature. Reuse a type that already
+    has the shape before adding one.
 
 ### Making and Reviewing Changes
 

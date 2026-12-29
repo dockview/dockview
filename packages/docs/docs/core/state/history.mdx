@@ -114,6 +114,11 @@ kept in a closure) is not captured by the snapshot; this is the same constraint
 that [`fromJSON`](/docs/core/state/load) already imposes.
 :::
 
+Settings are not steps: a panel's `title`, `params`, renderer, size limits and
+pin, a group's lock and header, and whether an edge group is collapsed or
+hidden. Undoing or redoing a step leaves them as they are now, unless that step
+changed them.
+
 ### History depth
 
 The stack is a bounded ring. `depth` (default `25`) caps how many undo steps are
@@ -140,6 +145,9 @@ Dockview binds no keyboard shortcuts itself; wiring `Ctrl+Z` / `Ctrl+Shift+Z`
 (or toolbar buttons) to `api.undo()` / `api.redo()` is the host app's call. Use
 `canUndo` / `canRedo` to drive the disabled state of your controls, and listen
 to `onDidChangeHistory` to keep them in sync as the stacks change.
+
+Called from inside an event of a layout change, `undo()` and `redo()` wait until
+that change has finished.
 
 <DocRef declaration="DockviewApi" methods={['undo', 'redo', 'canUndo', 'canRedo', 'clearHistory', 'onDidChangeHistory']} />
 
