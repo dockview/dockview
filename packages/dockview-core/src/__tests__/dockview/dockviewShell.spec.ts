@@ -542,6 +542,23 @@ describe('ShellManager', () => {
                 shell.dispose();
             });
 
+            test('leaves out the padding of the shell', () => {
+                const shell = new ShellManager(
+                    container,
+                    dockviewElement,
+                    layoutGrid
+                );
+                setVisible(shell, true);
+                setShellSize(shell, 800, 600);
+                shell.element.style.padding = '10px';
+                layoutGrid.mockClear();
+
+                shell.layoutFromElement();
+
+                expect(layoutGrid).toHaveBeenCalledWith(780, 580);
+                shell.dispose();
+            });
+
             test('skips when the shell is hidden', () => {
                 const shell = new ShellManager(
                     container,

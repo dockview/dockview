@@ -183,6 +183,7 @@
 }
 
 .dv-resize-container .dv-groupview {
+    box-sizing: border-box;
     border: var(--dv-floating-group-border, none);
 }
 

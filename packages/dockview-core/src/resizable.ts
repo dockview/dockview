@@ -1,4 +1,4 @@
-import { isInDocument, watchElementResize } from './dom';
+import { contentSize, isInDocument, watchElementResize } from './dom';
 import { CompositeDisposable } from './lifecycle';
 
 export abstract class Resizable extends CompositeDisposable {
@@ -100,8 +100,7 @@ export abstract class Resizable extends CompositeDisposable {
             return;
         }
 
-        const width = Math.round(this._element.clientWidth);
-        const height = Math.round(this._element.clientHeight);
+        const { width, height } = contentSize(this._element);
 
         if (width === 0 || height === 0) {
             return;

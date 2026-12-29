@@ -308,4 +308,103 @@ test.describe('floating groups', () => {
             await expect.poll(room).toEqual([300, 250]);
         });
     }
+
+    test('the groups fill the space a spaced theme leaves them, and are saved and restored at that size', async ({
+        page,
+    }) => {
+        await page.goto('/e2e/fixtures/index.html?theme=abyssSpaced');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.evaluate(() =>
+            (window as any).__dv.setupFloatingSplitAlways()
+        );
+
+        /** Makes a change and reads the sizes before the next frame. */
+        const sizesAfter = (change: string, value?: unknown) =>
+            page.evaluate(
+                ([name, argument]) => {
+                    const dv = (window as any).__dv;
+                    dv[name as string](argument);
+                    const grid = document.querySelector(
+                        '.dv-resize-container > .dv-grid-view'
+                    )!;
+                    const edge = grid.getBoundingClientRect();
+                    const groups = [
+                        ...grid.querySelectorAll('.dv-groupview'),
+                    ].map((group) => group.getBoundingClientRect());
+                    const { grid: saved, position } =
+                        dv.snapshot().floatingGroups[0];
+                    return {
+                        right: Math.round(
+                            edge.right - Math.max(...groups.map((g) => g.right))
+                        ),
+                        bottom: Math.round(
+                            edge.bottom -
+                                Math.max(...groups.map((g) => g.bottom))
+                        ),
+                        window: position.width,
+                        saved: saved.width,
+                    };
+                },
+                [change, value]
+            );
+
+        const inset = { right: 10, bottom: 10 };
+        expect(await sizesAfter('snapshot')).toEqual({
+            ...inset,
+            window: 360,
+            saved: 340,
+        });
+        // a move alone, which no resize follows
+        expect(
+            await sizesAfter('positionFloating', { left: 40, top: 40 })
+        ).toEqual({ ...inset, window: 360, saved: 340 });
+        expect(
+            await sizesAfter('positionFloating', { width: 420, height: 260 })
+        ).toEqual({ ...inset, window: 420, saved: 400 });
+
+        const before = await page.evaluate(() =>
+            (window as any).__dv.snapshot()
+        );
+        await sizesAfter('restore', before);
+        const after = await page.evaluate(() =>
+            (window as any).__dv.snapshot()
+        );
+        expect(after.floatingGroups).toEqual(before.floatingGroups);
+        expect(after.grid).toEqual(before.grid);
+    });
+
+    for (const boxSizing of ['content-box', 'border-box']) {
+        test(`panels are given the size their content has inside a group's border (${boxSizing})`, async ({
+            page,
+        }) => {
+            await page.goto('/e2e/fixtures/index.html?theme=abyssSpaced');
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.addStyleTag({
+                content: `* { box-sizing: ${boxSizing}; }`,
+            });
+            await page.evaluate(() => (window as any).__dv.setupFloating());
+
+            await expect
+                .poll(() =>
+                    page.evaluate(() =>
+                        ['main', 'floater'].map((id) => {
+                            const { panel, group } = (
+                                window as any
+                            ).__dv.panelSize(id);
+                            const content = group
+                                .querySelector('.dv-content-container')
+                                .getBoundingClientRect();
+                            return [
+                                panel.width - content.width,
+                                panel.height - content.height,
+                            ];
+                        })
+                    )
+                )
+                .toEqual([
+                    [0, 0],
+                    [0, 0],
+                ]);
+        });
+    }
 });
