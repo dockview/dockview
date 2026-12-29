@@ -141,6 +141,14 @@ measured sizes or real popout windows needs its cases in e2e.
 A fix should hold for its whole class of bug across these, not only for the
 case that was reported.
 
+### Fixes that patch the symptom
+
+Ask why the bug could happen, and whether the change removes that reason. A
+fix that adds a special case where the bug was seen, a flag to work around bad
+state, a timeout or a swallowed error leaves the cause in place, and it comes
+back by another route. Say where the fix belongs instead. If the author
+explains why a patch is the best that can be done now, it is not a finding.
+
 ### Guards that only some callers reach
 
 The same action often has several ways in: the dockview, group and panel APIs,
@@ -154,9 +162,10 @@ never gets into that state or the call goes round the guard.
 
 ## Findings
 
-- **Important:** a bug the change adds or makes reachable, a test that can't
-  fail for what it claims or runs a different branch from the code it covers,
-  or a change to the contract with apps that isn't documented. Give a file and
+- **Important:** a bug the change adds or makes reachable, a bug fix that
+  leaves the cause in place without saying so, a test that can't fail for what
+  it claims or runs a different branch from the code it covers, or a change to
+  the contract with apps that isn't documented. Give a file and
   line, and either a failing test or an exact trace from a concrete scenario.
   Without that, report it as a Nit and say what would confirm it.
 - **Pre-existing:** a bug the change didn't introduce or make reachable.
