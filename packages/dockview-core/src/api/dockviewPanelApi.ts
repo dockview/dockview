@@ -59,7 +59,7 @@ export interface DockviewPanelApi
     extends Omit<
         GridviewPanelApi,
         // omit properties that do not make sense here
-        'setVisible' | 'onDidConstraintsChange'
+        'setVisible' | 'setConstraints' | 'onDidConstraintsChange'
     > {
     /**
      * The id of the tab component renderer
@@ -344,13 +344,18 @@ export class DockviewPanelApiImpl
                 from: { groupId: this._group.id, panelId: this.panel.id },
                 to: {
                     group: options.group ?? this._group,
-                    position: options.group
-                        ? (options.position ?? 'center')
-                        : 'center',
+                    position: options.position ?? 'center',
                     at,
                 },
                 skipSetActive: options.skipSetActive,
             })
+        );
+    }
+
+    /** Not in {@link DockviewPanelApi}: a panel has the size of its group. */
+    override setConstraints(): void {
+        throw new Error(
+            'dockview: constraints apply to groups, use panel.group.api.setConstraints'
         );
     }
 

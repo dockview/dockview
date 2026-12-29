@@ -18,6 +18,12 @@ Constraints come with several caveats. They are not serialized with layouts and 
     methods={['setConstraints', 'onDidConstraintsChange']}
 />
 
+## Floating groups
+
+A [floating group](/docs/core/groups/floatingGroups) can't be resized past its constraints, and its window is resized to fit when they change. With several groups in one window, the window keeps to the sizes that satisfy all of them.
+
+The default minimum size of a group doesn't stop a floating window from being made smaller. Set `minimumWidth` and `minimumHeight` for that.
+
 ## See also
 
 - [Resizing](/docs/core/panels/resizing): set a panel or group's exact height and width programmatically

@@ -211,6 +211,11 @@ export {
     GridviewApi,
     DockviewApi,
     type DockviewGetTabGroupsOptions,
+    type DockviewCreateTabGroupOptions,
+    type DockviewDissolveTabGroupOptions,
+    type DockviewAddPanelToTabGroupOptions,
+    type DockviewTabGroupPanelOptions,
+    type DockviewMoveTabGroupOptions,
 } from './api/component.api';
 export {
     createDockview,

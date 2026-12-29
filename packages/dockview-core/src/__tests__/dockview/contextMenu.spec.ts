@@ -231,7 +231,7 @@ describe('ContextMenuController', () => {
 
     describe('popover z-index for floating groups', () => {
         // Floating overlays live in the shell as siblings of the popover anchor
-        // and AriaLevelTracker sets their inline z-index. Without bumping the
+        // and OverlayLevelTracker sets their inline z-index. Without bumping the
         // popover above that, a context menu opened from inside a floating
         // group renders behind it (#1203 regression).
         function dispatchContextMenu(target: HTMLElement): MouseEvent {
@@ -250,7 +250,7 @@ describe('ContextMenuController', () => {
             const controller = new ContextMenuController(accessor);
 
             const floating = document.createElement('div');
-            floating.style.zIndex = '1001'; // simulates AriaLevelTracker output
+            floating.style.zIndex = '1001'; // simulates OverlayLevelTracker output
             const tab = document.createElement('div');
             floating.appendChild(tab);
             document.body.appendChild(floating);
@@ -2738,7 +2738,7 @@ describe('tab context menu and Enter on the focused tab', () => {
             expect(document.querySelector('.dv-context-menu')).not.toBeNull();
 
             fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'touch' });
-            fireEvent.click(closeButton);
+            fireEvent.click(closeButton, { detail: 1 });
             expect(dockview.panels.map((p) => p.id)).toEqual(['p1']);
             // let the one-shot contextmenu guard expire before the next test
             jest.advanceTimersByTime(500);

@@ -105,6 +105,29 @@ describe('auto edge groups (two-band drag reveal)', () => {
         service.dispose();
     });
 
+    test('dropping a tab group names it, so only it is docked', () => {
+        const { service, willDrop, reveal } = createHost();
+
+        willDrop.fire({
+            kind: 'edge',
+            position: 'left',
+            nativeEvent: { clientX: 4, clientY: 500 },
+            getData: () => ({
+                groupId: 'g1',
+                panelId: null,
+                tabGroupId: 'tg1',
+            }),
+            preventDefault: () => {},
+        });
+
+        expect(reveal).toHaveBeenCalledWith(
+            'left',
+            { groupId: 'g1', panelId: undefined, tabGroupId: 'tg1' },
+            { autoHide: true }
+        );
+        service.dispose();
+    });
+
     test('inner-band drop is left to core (no reveal, no preventDefault)', () => {
         const { service, willDrop, reveal } = createHost();
         const preventDefault = jest.fn();

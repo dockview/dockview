@@ -320,3 +320,61 @@ describe('adding a floating panel while a group is maximised', () => {
         dockview.dispose();
     });
 });
+
+describe('activating a group while another is maximised', () => {
+    let dockview: DockviewComponent;
+
+    beforeEach(() => {
+        dockview = create();
+        dockview.addPanel({ id: 'a', component: 'default' });
+        dockview.addPanel({
+            id: 'b',
+            component: 'default',
+            position: { direction: 'right' },
+        });
+        dockview.addPanel({
+            id: 'float',
+            component: 'default',
+            floating: true,
+        });
+        dockview.api.getPanel('a')!.group.api.maximize();
+    });
+
+    afterEach(() => {
+        dockview.dispose();
+    });
+
+    const groupOf = (id: string) => dockview.api.getPanel(id)!.group;
+
+    test('one hidden by the maximise ends it', () => {
+        groupOf('b').api.setActive();
+
+        expect(dockview.activeGroup).toBe(groupOf('b'));
+        expect(groupOf('b').api.isVisible).toBe(true);
+        expect(dockview.hasMaximizedGroup()).toBe(false);
+    });
+
+    test.each(['a', 'float'])('one that shows (%s) keeps it', (id) => {
+        groupOf(id).api.setActive();
+
+        expect(dockview.activeGroup).toBe(groupOf(id));
+        expect(groupOf('a').api.isMaximized()).toBe(true);
+    });
+
+    test('closing a hidden tab leaves what is active as it is', () => {
+        const b = dockview.api.getPanel('b')!;
+        dockview.addPanel({
+            id: 'c',
+            component: 'default',
+            inactive: true,
+            position: { referencePanel: 'b' },
+        });
+        expect(b.group.activePanel).toBe(b);
+
+        b.api.close();
+
+        expect(dockview.activePanel?.id).toBe('a');
+        expect(groupOf('c').activePanel?.id).toBe('c');
+        expect(groupOf('a').api.isMaximized()).toBe(true);
+    });
+});

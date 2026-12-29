@@ -23,6 +23,7 @@ import {
     IValueDisposable,
     MutableDisposable,
 } from '../../../lifecycle';
+import { RunOnceScheduler } from '../../../runOnceScheduler';
 import { Scrollbar } from '../../../scrollbar';
 import { longestIncreasingRun } from '../../../array';
 import { PointerDragController } from '../../../dnd/pointer/pointerDragController';
@@ -85,7 +86,13 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _scrollbar = new MutableDisposable<Scrollbar>();
 
     private _tabs: IValueDisposable<Tab>[] = [];
-    private _overflowRefreshPending = false;
+    /** Re-evaluates overflow after the tab list changed, the way the
+     *  `OverflowObserver` does, which only fires when the strip itself
+     *  resizes. */
+    private readonly _overflowRefresh = new RunOnceScheduler(
+        () => this._measureOverflow(),
+        'microtask'
+    );
     private readonly _tabMap = new Map<string, IValueDisposable<Tab>>();
     private selectedIndex = -1;
     private _showTabsOverflowControl = false;
@@ -508,6 +515,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         ];
 
         this.addDisposables(
+            this._overflowRefresh,
             ...forwarders,
             this._scrollbar,
             this._onOverflowTabsChange,
@@ -1265,7 +1273,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         const value: IValueDisposable<Tab> = { value: tab, disposable };
 
         this.addTab(value, index);
-        this._scheduleOverflowRefresh();
+        this._overflowRefresh.schedule();
 
         // A new tab may sit between a chip and its tab group's first tab.
         this._tabGroupManager.render();
@@ -1310,7 +1318,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         refocus?.focus();
 
         this._tabGroupManager.render();
-        this._scheduleOverflowRefresh();
+        this._overflowRefresh.schedule();
         this._reorder.remeasure();
     }
 
@@ -1340,7 +1348,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         disposable.dispose();
         value.dispose();
         value.element.remove();
-        this._scheduleOverflowRefresh();
+        this._overflowRefresh.schedule();
 
         this._reorder.remeasure();
     }
@@ -1385,27 +1393,17 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         }
     }
 
-    /** Re-evaluate overflow after the tab list changed: the `OverflowObserver`
-     *  only fires when the strip itself resizes. Coalesced on a microtask and
-     *  evaluated the way the observer does. */
-    private _scheduleOverflowRefresh(): void {
-        if (this._overflowRefreshPending || !this._showTabsOverflowControl) {
+    private _measureOverflow(): void {
+        if (!this._showTabsOverflowControl) {
             return;
         }
-        this._overflowRefreshPending = true;
-        queueMicrotask(() => {
-            this._overflowRefreshPending = false;
-            if (this.isDisposed || !this._showTabsOverflowControl) {
-                return;
-            }
-            const el = this._tabsList;
-            const hasOverflow =
-                el.scrollWidth > el.clientWidth ||
-                el.scrollHeight > el.clientHeight;
-            this.toggleDropdown({ reset: !hasOverflow });
-            // an added tab may be pinned
-            this._applyPinnedSticky();
-        });
+        const el = this._tabsList;
+        const hasOverflow =
+            el.scrollWidth > el.clientWidth ||
+            el.scrollHeight > el.clientHeight;
+        this.toggleDropdown({ reset: !hasOverflow });
+        // an added tab may be pinned
+        this._applyPinnedSticky();
     }
 
     private toggleDropdown(options: { reset: boolean }): void {

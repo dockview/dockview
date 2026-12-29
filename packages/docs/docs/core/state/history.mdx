@@ -146,6 +146,9 @@ Dockview binds no keyboard shortcuts itself; wiring `Ctrl+Z` / `Ctrl+Shift+Z`
 `canUndo` / `canRedo` to drive the disabled state of your controls, and listen
 to `onDidChangeHistory` to keep them in sync as the stacks change.
 
+Called from inside an event of a layout change, `undo()` and `redo()` wait until
+that change has finished.
+
 <DocRef declaration="DockviewApi" methods={['undo', 'redo', 'canUndo', 'canRedo', 'clearHistory', 'onDidChangeHistory']} />
 
 `onDidChangeHistory` fires whenever the undo/redo stacks change (on every push,

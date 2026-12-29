@@ -46,7 +46,7 @@ test.describe('floating groups', () => {
         // `always`-rendered panel (its content lives in the overlay render
         // container) mounted the overlay but dropped it *behind* the floating
         // window's opaque background, so the content was invisible until the
-        // window was dragged (which re-applied the stacking via the aria-level
+        // window was dragged (which re-applied the stacking via the overlay level
         // observer). Existing float tests use the default `onlyWhenVisible`
         // renderer, which mounts content inline and so never exercised this.
         await page.goto('/e2e/fixtures/index.html');
@@ -246,4 +246,66 @@ test.describe('floating groups', () => {
         expect(shorter.window[1]).toBe(before.window[1] - 40);
         expect(shorter.first[0]).toBe(wider.first[0]);
     });
+
+    // slate insets the group within the window
+    for (const theme of ['abyss', 'slate']) {
+        test(`a floating window can't be resized past the limits of its group (${theme})`, async ({
+            page,
+        }) => {
+            await page.goto(`/e2e/fixtures/index.html?theme=${theme}`);
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.evaluate(() => {
+                (window as any).__dockview.addPanel({
+                    id: 'limited',
+                    component: 'default',
+                    minimumWidth: 300,
+                    maximumWidth: 400,
+                    minimumHeight: 250,
+                    maximumHeight: 350,
+                    floating: {
+                        position: { left: 200, top: 200 },
+                        width: 350,
+                        height: 300,
+                    },
+                });
+            });
+            // the room the window has for its group
+            const room = () =>
+                page.evaluate(() => {
+                    const grid = document.querySelector(
+                        '.dv-resize-container > .dv-grid-view'
+                    )!;
+                    const style = getComputedStyle(grid);
+                    const px = (value: string) => Number.parseFloat(value);
+                    return [
+                        grid.clientWidth -
+                            px(style.paddingLeft) -
+                            px(style.paddingRight),
+                        grid.clientHeight -
+                            px(style.paddingTop) -
+                            px(style.paddingBottom),
+                    ];
+                });
+            const drag = async (corner: string, by: number) => {
+                const handle = page.locator(`.dv-resize-handle-${corner}`);
+                const box = (await handle.boundingBox())!;
+                const x = box.x + box.width / 2;
+                const y = box.y + box.height / 2;
+                await page.mouse.move(x, y);
+                await page.mouse.down();
+                await page.mouse.move(x + 1, y + 1);
+                await page.mouse.move(x + by, y + by, { steps: 5 });
+                await page.mouse.up();
+            };
+
+            await drag('bottomright', 150);
+            await expect.poll(room).toEqual([400, 350]);
+            await drag('bottomright', -250);
+            await expect.poll(room).toEqual([300, 250]);
+            await drag('topleft', -150);
+            await expect.poll(room).toEqual([400, 350]);
+            await drag('topleft', 250);
+            await expect.poll(room).toEqual([300, 250]);
+        });
+    }
 });

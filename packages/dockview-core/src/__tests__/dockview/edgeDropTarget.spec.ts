@@ -140,3 +140,86 @@ describe('createEdgeDropTarget', () => {
         expect(dock).not.toHaveBeenCalled();
     });
 });
+
+describe('what lands at the layout edge', () => {
+    const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+    let dockview: DockviewComponent;
+
+    beforeEach(() => {
+        dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: () => new TestPanel(),
+            modules: AllModules,
+        } as never);
+        dockview.layout(1000, 800);
+        for (const id of ['a', 'b', 'c']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+    });
+
+    afterEach(() => {
+        transfer.clearData(PanelTransfer.prototype);
+        dockview.dispose();
+    });
+
+    const layout = () =>
+        dockview.groups.map((group) => group.panels.map(({ id }) => id));
+
+    const drag = (panelId: string | null, tabGroupId?: string) => {
+        const from = {
+            groupId: dockview.groups[0].id,
+            panelId,
+            tabGroupId,
+        };
+        transfer.setData(
+            [new PanelTransfer(dockview.id, from.groupId, panelId, tabGroupId)],
+            PanelTransfer.prototype
+        );
+        return from;
+    };
+
+    describe.each([
+        [
+            'a drop on the edge',
+            () =>
+                dockview.dockToLayoutEdge(
+                    new MouseEvent('drop') as never,
+                    'left'
+                ),
+        ],
+        [
+            'a drop into an edge group',
+            (from: ReturnType<typeof drag>) =>
+                dockview.revealEdgeGroupWithData('left', from),
+        ],
+    ])('%s', (_, drop) => {
+        test('takes only the tab group that was dragged', () => {
+            const { model } = dockview.groups[0];
+            const { id } = model.createTabGroup({ label: 'group' });
+            model.addPanelToTabGroup(id, 'a');
+            model.addPanelToTabGroup(id, 'b');
+
+            drop(drag(null, id));
+
+            expect(layout()).toEqual([['c'], ['a', 'b']]);
+            expect(dockview.groups[1].model.getTabGroups()).toHaveLength(1);
+        });
+
+        test.each([
+            ['panel', 'gone', undefined, 'No panel with id gone'],
+            ['tab group', null, 'gone', 'tab group gone does not exist'],
+        ])('of a %s closed during the drag changes nothing', (_, panelId, tabGroupId, message) => {
+            const from = drag(panelId, tabGroupId);
+
+            expect(() => drop(from)).toThrow(message);
+            expect(layout()).toEqual([['a', 'b', 'c']]);
+        });
+
+        test('of a group closed during the drag changes nothing', () => {
+            const from = drag(null);
+            dockview.api.closeAllGroups();
+
+            expect(() => drop(from)).toThrow('Failed to find group id');
+            expect(layout()).toEqual([]);
+        });
+    });
+});

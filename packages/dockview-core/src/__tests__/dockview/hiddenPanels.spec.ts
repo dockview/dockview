@@ -470,6 +470,34 @@ describe('hidden panels', () => {
         });
     });
 
+    describe('size limits', () => {
+        test('hiding the last shown panel lifts its size limits from the group', async () => {
+            const dockview = createDockview();
+            const p0 = dockview.addPanel({
+                id: 'p0',
+                component: 'default',
+                maximumWidth: 290,
+            });
+            dockview.addPanel({
+                id: 'p1',
+                component: 'default',
+                position: { referencePanel: 'p0', direction: 'above' },
+            });
+            expect(p0.group.maximumWidth).toBe(290);
+
+            p0.api.setHidden(true);
+
+            expect(p0.group.maximumWidth).toBe(Number.MAX_SAFE_INTEGER);
+            const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
+            const other = createDockview();
+            other.fromJSON(saved);
+            await other.popoutRestorationPromise;
+            expect(JSON.parse(JSON.stringify(other.toJSON()))).toEqual(saved);
+            other.dispose();
+            dockview.dispose();
+        });
+    });
+
     describe('serialization', () => {
         test('round-trips the hidden flag and keeps the hidden panel out of the strip', () => {
             const source = createDockview();

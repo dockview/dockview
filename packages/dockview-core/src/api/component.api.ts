@@ -1,10 +1,14 @@
 import {
     DockviewActivePanelChangeEvent,
+    DockviewFromJSONOptions,
     DockviewPanelPinnedChangeEvent,
     DockviewPanelHiddenChangeEvent,
     DockviewLayoutMutationEvent,
     DockviewMaximizedGroupChangeEvent,
+    DockviewMoveSource,
     DockviewPopoutGroupOptions,
+    DockviewRemovePanelOptions,
+    DockviewRevealEdgeGroupOptions,
     FloatingGroupOptions,
     GroupNavigationDirection,
     IDockviewComponent,
@@ -33,9 +37,9 @@ import {
     resolveMessages,
 } from '../dockview/accessibilityMessages';
 import { Parameters } from '../panel/types';
-import { Direction } from '../gridview/baseComponentGridview';
 import {
     AddGridviewComponentOptions,
+    GridviewMovePanelOptions,
     IGridviewComponent,
     SerializedGridviewComponent,
 } from '../gridview/gridviewComponent';
@@ -81,7 +85,7 @@ import {
     DockviewTabGroupCollapsedChangeEvent,
     DockviewTabGroupPanelChangeEvent,
 } from '../dockview/events';
-import { ITabGroup } from '../dockview/tabGroup';
+import { ITabGroup, TabGroupOptions } from '../dockview/tabGroup';
 import { DockviewTabGroupColorEntry } from '../dockview/tabGroupAccent';
 import {
     PaneviewComponentOptions,
@@ -562,10 +566,7 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
     /**
      * Move a panel in a particular direction relative to another panel.
      */
-    movePanel(
-        panel: IGridviewPanel,
-        options: { direction: Direction; reference: string; size?: number }
-    ): void {
+    movePanel(panel: IGridviewPanel, options: GridviewMovePanelOptions): void {
         this.component.movePanel(panel, options);
     }
 
@@ -611,6 +612,35 @@ export class GridviewApi implements CommonApi<SerializedGridviewComponent> {
 
 export interface DockviewGetTabGroupsOptions {
     groupId: string;
+}
+
+export interface DockviewCreateTabGroupOptions
+    extends Pick<TabGroupOptions, 'label' | 'color' | 'componentParams'> {
+    groupId: string;
+}
+
+export interface DockviewDissolveTabGroupOptions {
+    groupId: string;
+    tabGroupId: string;
+}
+
+export interface DockviewAddPanelToTabGroupOptions {
+    groupId: string;
+    tabGroupId: string;
+    panelId: string;
+    index?: number;
+}
+
+/** A panel, and the group it is in. */
+export interface DockviewTabGroupPanelOptions {
+    groupId: string;
+    panelId: string;
+}
+
+export interface DockviewMoveTabGroupOptions {
+    groupId: string;
+    tabGroupId: string;
+    index: number;
 }
 
 export class DockviewApi implements CommonApi<SerializedDockview> {
@@ -1048,7 +1078,7 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      */
     removePanel(
         panel: IDockviewPanel,
-        options?: { removeEmptyGroup?: boolean }
+        options?: DockviewRemovePanelOptions
     ): void {
         this.component.withOrigin('api', () =>
             this.component.removePanel(panel, options)
@@ -1153,7 +1183,7 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      */
     fromJSON(
         data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
+        options?: DockviewFromJSONOptions
     ): void {
         this.component.withOrigin('api', () =>
             this.component.fromJSON(data, options)
@@ -1334,8 +1364,8 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
-        options?: { autoHide?: boolean }
+        data: DockviewMoveSource,
+        options?: DockviewRevealEdgeGroupOptions
     ): void {
         this.component.revealEdgeGroupWithData(position, data, options);
     }
@@ -1416,12 +1446,7 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         return group.model;
     }
 
-    createTabGroup(options: {
-        groupId: string;
-        label?: string;
-        color?: string;
-        componentParams?: Record<string, unknown>;
-    }): ITabGroup {
+    createTabGroup(options: DockviewCreateTabGroupOptions): ITabGroup {
         const model = this._getGroupModel(options.groupId);
         return this.component.withOrigin('api', () =>
             model.createTabGroup({
@@ -1432,19 +1457,14 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         );
     }
 
-    dissolveTabGroup(options: { groupId: string; tabGroupId: string }): void {
+    dissolveTabGroup(options: DockviewDissolveTabGroupOptions): void {
         const model = this._getGroupModel(options.groupId);
         this.component.withOrigin('api', () =>
             model.dissolveTabGroup(options.tabGroupId)
         );
     }
 
-    addPanelToTabGroup(options: {
-        groupId: string;
-        tabGroupId: string;
-        panelId: string;
-        index?: number;
-    }): void {
+    addPanelToTabGroup(options: DockviewAddPanelToTabGroupOptions): void {
         const model = this._getGroupModel(options.groupId);
         this.component.withOrigin('api', () =>
             model.addPanelToTabGroup(
@@ -1455,10 +1475,7 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         );
     }
 
-    removePanelFromTabGroup(options: {
-        groupId: string;
-        panelId: string;
-    }): void {
+    removePanelFromTabGroup(options: DockviewTabGroupPanelOptions): void {
         const model = this._getGroupModel(options.groupId);
         this.component.withOrigin('api', () =>
             model.removePanelFromTabGroup(options.panelId)
@@ -1471,19 +1488,14 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
         return this._getGroupModel(options.groupId).getTabGroupsInTabOrder();
     }
 
-    getTabGroupForPanel(options: {
-        groupId: string;
-        panelId: string;
-    }): ITabGroup | undefined {
+    getTabGroupForPanel(
+        options: DockviewTabGroupPanelOptions
+    ): ITabGroup | undefined {
         const model = this._getGroupModel(options.groupId);
         return model.getTabGroupForPanel(options.panelId);
     }
 
-    moveTabGroup(options: {
-        groupId: string;
-        tabGroupId: string;
-        index: number;
-    }): void {
+    moveTabGroup(options: DockviewMoveTabGroupOptions): void {
         const model = this._getGroupModel(options.groupId);
         model.moveTabGroup(options.tabGroupId, options.index);
     }

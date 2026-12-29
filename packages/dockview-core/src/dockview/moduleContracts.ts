@@ -33,10 +33,13 @@ import {
 } from './options';
 import {
     DockviewActivePanelChangeEvent,
+    DockviewFromJSONOptions,
     DockviewLayoutMutationEvent,
     DockviewLayoutMutationKind,
+    DockviewMoveSource,
     DockviewOrigin,
     DockviewPanelPinnedChangeEvent,
+    DockviewRevealEdgeGroupOptions,
     GroupNavigationDirection,
     SerializedDockview,
 } from './dockviewComponent';
@@ -246,14 +249,13 @@ export interface IAdvancedDnDService extends IDisposable {
 export interface ILayoutHistoryHost {
     readonly options: DockviewComponentOptions;
     toJSON(): SerializedDockview;
-    fromJSON(
-        data: SerializedDockview,
-        options?: { reuseExistingPanels: boolean }
-    ): void;
+    fromJSON(data: SerializedDockview, options?: DockviewFromJSONOptions): void;
     /** Fires before a structural mutation; used to capture the pre-image. */
     readonly onWillMutateLayout: Event<DockviewLayoutMutationEvent>;
     /** Fires after a structural mutation; used to capture the post-image. */
     readonly onDidMutateLayout: Event<DockviewLayoutMutationEvent>;
+    /** Runs once no mutation is running, in order; now if none is. */
+    afterMutation(run: () => void): void;
     /** Coalesced (microtask-buffered) ping after any layout change; `reasons`
      *  is the union of what changed since the last ping. The only signal for
      *  sash resize, and only a ping carrying `'geometry'` is a resize candidate. */
@@ -601,8 +603,8 @@ export interface IAutoEdgeGroupHost {
      *  item into it. The primitive behind drag-revealed edges. */
     revealEdgeGroupWithData(
         position: EdgeGroupPosition,
-        data: { groupId: string; panelId?: string | null },
-        options?: { autoHide?: boolean }
+        data: DockviewMoveSource,
+        options?: DockviewRevealEdgeGroupOptions
     ): void;
 }
 
