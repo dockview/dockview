@@ -272,7 +272,7 @@ describe('onDidLocationChange', () => {
      * from one floating window to another is `floating` -> `floating`, and
      * `OverlayRenderContainer.correctLayerPosition` resolves an `always`
      * rendered panel's z-index from the window that hosts its group. Suppress
-     * the event and the panel keeps the *old* window's aria-level and renders
+     * the event and the panel keeps the *old* window's overlay level and renders
      * behind the new one.
      */
     test('a group moved between floating windows re-resolves its panels z-index', async () => {
@@ -326,7 +326,7 @@ describe('onDidLocationChange', () => {
 
             const windowB = local.getFloatingWindowForGroup(anchorB)!;
             const level = Number(
-                windowB.overlay.element.getAttribute('aria-level')
+                windowB.overlay.element.getAttribute('data-dv-overlay-level')
             );
             expect(level).toBeGreaterThan(0);
 
