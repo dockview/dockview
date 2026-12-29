@@ -100,3 +100,49 @@ describe('undo steps in the main grid', () => {
         expect(dockview.canUndo).toBe(false);
     });
 });
+
+describe('undo steps with an auto-revealed edge group', () => {
+    let dockview: DockviewComponent;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    beforeEach(async () => {
+        dockview = new DockviewComponent(document.createElement('div'), {
+            createComponent: () => ({
+                element: document.createElement('div'),
+                init: () => {},
+            }),
+            layoutHistory: { enabled: true, coalesceMs: 0 },
+        });
+        dockview.layout(1000, 600);
+        for (const id of ['a', 'b']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+        dockview.api.revealEdgeGroupWithData('left', {
+            groupId: panelOf(dockview, 'b').group.id,
+            panelId: 'b',
+        });
+        await settle();
+        dockview.api.clearHistory();
+    });
+
+    afterEach(() => dockview.dispose());
+
+    test('emptying it is one step, which undo reverts', async () => {
+        panelOf(dockview, 'b').api.close();
+        await settle();
+        expect(dockview.api.getEdgeGroup('left')).toBeUndefined();
+
+        dockview.api.undo();
+        await settle();
+
+        expect(panelOf(dockview, 'b').api.location.type).toBe('edge');
+        expect(dockview.api.canUndo).toBe(false);
+    });
+
+    test('clearing the layout leaves nothing to undo', async () => {
+        dockview.api.clear();
+        await settle();
+
+        expect(dockview.api.canUndo).toBe(false);
+    });
+});
