@@ -7647,6 +7647,14 @@ export class DockviewComponent
     // When the exit is a side-effect of another bracketed operation (e.g. a
     // move that activates a different group) the depth counter folds it in.
     override maximizeGroup(panel: DockviewGroupPanel): void {
+        if (panel.api.location.type !== 'grid') {
+            // only a group in the main grid can be maximised: its location in
+            // another grid would be that of an unrelated group in this one
+            console.warn(
+                'dockview: You can only maximize a group that is in the main grid'
+            );
+            return;
+        }
         if (this.isMaximizedGroup(panel)) {
             // not a change of layout, but another group may be active
             this.doSetGroupActive(panel);
