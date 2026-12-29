@@ -155,6 +155,13 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     root `biome.json` and extends the recommended rules
 -   Linting targets source files in packages/\*/src/\*\* (excludes tests, docs, node_modules)
 -   Current rules focus on TypeScript best practices while allowing some flexibility
+-   **Prefer a standard design pattern to a home-grown one.** Reuse what the
+    codebase has first (`Emitter`, `AsapEvent`, `CompositeDisposable`,
+    `MutableDisposable`). Otherwise use a well-known pattern, name the class
+    and its methods in that pattern's usual words, and say in its comment
+    where it differs. Don't add a pattern where a plain function or field is
+    enough. Flags and arrays that together track when work may run usually
+    mean a pattern is missing.
 -   **SonarCloud must introduce no new issues.** Every PR runs a SonarCloud
     analysis (the `sonar` check). A PR is not ready to merge while it reports
     any new issues, even if the Quality Gate still passes — treat "New issues:
