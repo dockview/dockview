@@ -1,0 +1,48 @@
+---
+title: Persisting the workspace
+description: Save every window and its layout together, and restore them at the next start.
+sidebar_position: 3
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+The orchestrator keeps the workspace: the list of open windows, the layout of
+each, and each window's position and size if your host records them. It lives
+in the orchestrator rather than in any one window because only the
+orchestrator can reopen windows at the next start.
+
+## Restoring a window
+
+When a window installs, it asks the orchestrator for its stored layout. If
+there is one, the window loads it with `fromJSON`. If not, it calls your
+`buildDefaults`.
+
+If the stored layout fails to load, for example because it uses a component
+the app no longer registers, the window logs the error and builds its
+defaults. The stored layout is kept until a panel or group in the window is
+added, removed or moved, so a fix to the app can still restore it.
+
+`ready` resolves once the window has its first layout:
+
+```ts
+const { restored } = await multiWindow.ready;
+```
+
+`restored` is `true` if a stored layout was loaded and `false` if the window
+built its defaults.
+
+## Saving changes
+
+After that, the window sends its layout to the orchestrator each time it
+changes, debounced by `debounceMs` (300 ms by default). Saving the workspace
+to disk is the orchestrator's job; see
+[The orchestrator](/docs/enterprise/multiWindow/orchestrator#saving-the-workspace).
+
+The orchestrator doesn't read the layouts it stores, apart from their panel
+ids. It checks those so that two windows never hold the same panel.
+
+## Managing layouts yourself
+
+Pass `workspace: false` to turn this off. The window then neither loads nor
+reports its layout, and saving and restoring is up to you.

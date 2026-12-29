@@ -1,0 +1,131 @@
+---
+title: Electron
+description: Run MultiWindowOrchestrator in an Electron main process and connect each window to it over IPC.
+sidebar_position: 7
+enterprise: true
+sidebar_custom_props:
+    enterprise: true
+---
+
+In Electron, [`MultiWindowOrchestrator`](/docs/enterprise/multiWindow/orchestrator) runs
+in the main process. Each window gets a transport that forwards its calls over
+IPC to the transport the orchestrator created for that window.
+
+## Main process
+
+The main process creates the orchestrator, opens the windows, and passes
+messages between each window and its transport:
+
+```ts
+// main.ts
+import { app, BrowserWindow, ipcMain } from 'electron';
+import { MultiWindowOrchestrator, type MultiWindowTransport } from 'dockview-enterprise';
+
+// Windows that close because the app is quitting stay in the workspace.
+let quitting = false;
+app.on('before-quit', () => {
+    quitting = true;
+});
+
+const orchestrator = new MultiWindowOrchestrator({
+    createWindow: (windowId) => open(windowId), // a detach needs a window
+});
+// By the sending renderer, so a window cannot speak for another.
+const transports = new Map<number, MultiWindowTransport>();
+
+function open(windowId: string): BrowserWindow {
+    const win = new BrowserWindow({ webPreferences: { preload: PRELOAD } });
+    const contentsId = win.webContents.id;
+    const transport = orchestrator.connect(windowId);
+    transports.set(contentsId, transport);
+
+    // Messages to this window: forward each subscription to its renderer.
+    const send = (channel: string) => (payload: unknown) => {
+        if (!win.isDestroyed()) {
+            win.webContents.send(channel, payload);
+        }
+    };
+    const subscriptions = Promise.all([
+        transport.onDidRelease(send('dockview:release')),
+        transport.onDidMove(send('dockview:moved')),
+        transport.onDidRequestHistory(send('dockview:request')),
+        transport.onDidChangeHistory(send('dockview:history')),
+    ]);
+
+    win.on('closed', () => {
+        transports.delete(contentsId);
+        void subscriptions.then((all) => all.forEach((s) => s.dispose()));
+        if (!quitting) {
+            orchestrator.disconnect(windowId);
+        }
+    });
+    win.loadURL(`${APP_URL}?window=${windowId}`);
+    return win;
+}
+
+// Requests from a window: one channel, the method name selects the call.
+ipcMain.handle('dockview', (event, method: string, ...args: unknown[]) => {
+    const transport = transports.get(event.sender.id);
+    if (!transport) {
+        throw new Error('not a dockview window');
+    }
+    return (transport[method as keyof MultiWindowTransport] as (...a: unknown[]) => unknown)(...args);
+});
+```
+
+## Renderer
+
+In each window, the transport sends method calls with `invoke` and receives
+messages with `on`:
+
+```ts
+// renderer.ts (through a contextBridge-exposed `ipc` in a real app)
+const windowId = new URL(location.href).searchParams.get('window')!;
+
+const request = <K extends keyof MultiWindowTransport>(method: K) =>
+    ((...args: unknown[]) => ipcRenderer.invoke('dockview', method, ...args)) as MultiWindowTransport[K];
+
+const subscription = (channel: string) => (handler: (payload: any) => void) => {
+    const listener = (_event: unknown, payload: unknown) => handler(payload);
+    ipcRenderer.on(channel, listener);
+    return Promise.resolve({ dispose: () => ipcRenderer.off(channel, listener) });
+};
+
+const transport: MultiWindowTransport = {
+    windowId,
+    startDrag: request('startDrag'),
+    peekDrag: request('peekDrag'),
+    acceptDrag: request('acceptDrag'),
+    endDrag: request('endDrag'),
+    takeDetachedDrag: request('takeDetachedDrag'),
+    reportMove: request('reportMove'),
+    loadLayout: request('loadLayout'),
+    reportLayout: request('reportLayout'),
+    resetHistory: request('resetHistory'),
+    reportLocalStep: request('reportLocalStep'),
+    undo: request('undo'),
+    redo: request('redo'),
+    getHistory: request('getHistory'),
+    onDidRelease: subscription('dockview:release'),
+    onDidMove: subscription('dockview:moved'),
+    onDidRequestHistory: subscription('dockview:request'),
+    onDidChangeHistory: subscription('dockview:history'),
+};
+
+installMultiWindow(api, transport, { buildDefaults });
+```
+
+## Notes
+
+`invoke` passes a rejection in the main process back to the window as a
+rejection, which `peekDrag`, `acceptDrag` and `reportLayout` rely on.
+
+When a window closes, its subscriptions are disposed so nothing is sent to
+it again. It is only disconnected if the user closed it: `disconnect` removes
+the window and its layout from the workspace, and windows closing because the
+app is quitting should still be there at the next start.
+
+To restore windows at the next start, save the workspace from
+`onDidChangeWorkspace`, pass it back as `workspace`, and open a window for
+each window in it. See
+[Saving the workspace](/docs/enterprise/multiWindow/orchestrator#saving-the-workspace).
