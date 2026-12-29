@@ -2155,6 +2155,7 @@ export class DockviewComponent
                  */
                 this.debouncedUpdateAllPositions();
             }),
+            Disposable.from(() => this.cancelUpdateAllPositions()),
             this._onDidAddGroup,
             this._onDidRemoveGroup,
             this._onDidEdgeGroupAutoHideChange,
@@ -6925,9 +6926,15 @@ export class DockviewComponent
     private _moving = false;
     private _updatePositionsFrameId: number | undefined;
 
+    /**
+     * Repositions every panel overlay on the next frame. A later call restarts
+     * the wait, so this runs after the frames each operation queued for its own
+     * panels and measures them again, once those have been laid out.
+     */
     private debouncedUpdateAllPositions(): void {
-        if (this._updatePositionsFrameId !== undefined) {
-            cancelAnimationFrame(this._updatePositionsFrameId);
+        this.cancelUpdateAllPositions();
+        if (this.isDisposed) {
+            return;
         }
         this._updatePositionsFrameId = requestAnimationFrame(() => {
             this._updatePositionsFrameId = undefined;
@@ -6941,6 +6948,13 @@ export class DockviewComponent
                 entry.overlayRenderContainer.updateAllPositions();
             }
         });
+    }
+
+    private cancelUpdateAllPositions(): void {
+        if (this._updatePositionsFrameId !== undefined) {
+            cancelAnimationFrame(this._updatePositionsFrameId);
+            this._updatePositionsFrameId = undefined;
+        }
     }
 
     movingLock<T>(func: () => T): T {
