@@ -629,6 +629,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn(),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -663,6 +664,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn(),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -691,6 +693,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn().mockReturnValue(createdGroup),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',
@@ -724,6 +727,7 @@ describe('DockviewGroupPanelApiImpl', () => {
                 addGroup: jest.fn().mockReturnValue(createdGroup),
                 moveGroupOrPanel: jest.fn(),
                 withOrigin: jest.fn((_origin: any, fn: () => any) => fn()),
+                mutation: jest.fn((_kind: any, fn: () => any) => fn()),
             });
             const cut = new DockviewGroupPanelApiImpl(
                 'test-id',

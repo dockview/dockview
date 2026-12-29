@@ -109,4 +109,15 @@ describe('undo and redo from inside the events of a change', () => {
 
         expect(() => dockview.api.getPanel('a')!.api.close()).not.toThrow();
     });
+
+    test('moving a group to a side of the layout is one step', () => {
+        const before = saved();
+        const group = dockview.api.getPanel('a')!.group;
+
+        group.api.moveTo({ position: 'bottom' });
+        dockview.api.undo();
+
+        expect(saved().grid).toEqual(before.grid);
+        expect(dockview.api.canUndo).toBe(false);
+    });
 });
