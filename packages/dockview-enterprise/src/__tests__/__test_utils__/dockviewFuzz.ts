@@ -255,6 +255,7 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
         c.group()?.api.setConstraints({
             minimumWidth: 50 + c.random[1] * 150,
             minimumHeight: 50 + c.random[2] * 100,
+            ...(c.id % 2 && { maximumWidth: 200 + c.random[2] * 200 }),
         }),
     collapse: (c) => c.group()?.api.collapse(),
     expand: (c) => c.group()?.api.expand(),
@@ -356,9 +357,32 @@ function layout(dockview: DockviewComponent, width: number, height: number) {
     dockview.api.layout(width, height);
 }
 
-/** jsdom has no layout: what is in a floating window is as large as it. */
+/**
+ * jsdom has no layout: a floating window is where its styles put it, and what
+ * is in it is as large as it.
+ */
 function mockFloatingSizes(): jest.SpyInstance[] {
-    return (['width', 'height'] as const).map((axis) =>
+    const px = (value: string) => Number.parseFloat(value);
+    const rect = jest
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+            if (!this.classList.contains('dv-resize-container')) {
+                return new DOMRect(0, 0, 1000, 600);
+            }
+            const { style } = this as HTMLElement;
+            const [width, height] = [px(style.width), px(style.height)];
+            return new DOMRect(
+                style.left === 'auto'
+                    ? 1000 - px(style.right) - width
+                    : px(style.left),
+                style.top === 'auto'
+                    ? 600 - px(style.bottom) - height
+                    : px(style.top),
+                width,
+                height
+            );
+        });
+    const content = (['width', 'height'] as const).map((axis) =>
         jest
             .spyOn(
                 Element.prototype,
@@ -369,9 +393,10 @@ function mockFloatingSizes(): jest.SpyInstance[] {
                 const window = this.closest<HTMLElement>(
                     '.dv-resize-container'
                 );
-                return window ? Number.parseFloat(window.style[axis]) || 0 : 0;
+                return window ? px(window.style[axis]) || 0 : 0;
             })
     );
+    return [rect, ...content];
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
@@ -477,10 +502,66 @@ const comparing =
         }
     };
 
+type FloatingWindow = DockviewComponent['floatingGroups'][number];
+type WindowSizes = Map<FloatingWindow, { width: number; height: number }>;
+
+function windowSizes(dockview: DockviewComponent): WindowSizes {
+    return new Map(
+        dockview.floatingGroups.map((window) => {
+            const { width, height } =
+                window.overlay.element.getBoundingClientRect();
+            return [window, { width, height }];
+        })
+    );
+}
+
+/** Actions that ask a floating window for a size. */
+const SIZES_WINDOWS = ['setSize', 'setPanelSize'];
+
+/**
+ * A floating window is within the limits of the groups shown in it, and only
+ * changes from the size it had `before` to be so.
+ */
+function findWindowSizeProblems(
+    dockview: DockviewComponent,
+    before?: WindowSizes
+): string[] {
+    const problems: string[] = [];
+    for (const [window, size] of windowSizes(dockview)) {
+        const { gridview } = window;
+        const shown = dockview.groups.filter(
+            (group) =>
+                gridview.element.contains(group.element) && group.api.isVisible
+        );
+        if (!shown.length) {
+            continue;
+        }
+        for (const [axis, minimum, maximum] of [
+            ['width', 'minimumWidth', 'maximumWidth'],
+            ['height', 'minimumHeight', 'maximumHeight'],
+        ] as const) {
+            // the default minimum of a group does not limit its window
+            const least = shown.some((group) => group.hasOwnMinimum(minimum))
+                ? gridview[minimum]
+                : 0;
+            const most = Math.max(least, gridview[maximum]);
+            const was = before?.get(window)?.[axis] ?? size[axis];
+            const wanted = Math.min(Math.max(was, least), most);
+            if (Math.abs(size[axis] - wanted) > 1.01) {
+                problems.push(
+                    `a floating window that was ${was} in ${axis} is ${size[axis]} but should be ${wanted}`
+                );
+            }
+        }
+    }
+    return problems;
+}
+
 /** Everything that does not agree about the layout. */
 function findProblems(
     dockview: DockviewComponent,
-    listener: Listener
+    listener: Listener,
+    windowsBefore?: WindowSizes
 ): string[] {
     const { api } = dockview;
     const problems = [...listener.problems];
@@ -509,7 +590,23 @@ function findProblems(
     if (api.activeGroup && !api.groups.includes(api.activeGroup)) {
         problems.push('the active group is not in the layout');
     }
-    problems.push(...findPanelProblems(api), ...findGroupProblems(api));
+    same(
+        'watermarks',
+        [dockview.element.querySelectorAll('.dv-watermark-container').length],
+        [
+            api.groups.some(
+                ({ api: { location, isVisible } }) =>
+                    location.type === 'grid' && isVisible
+            )
+                ? 0
+                : 1,
+        ]
+    );
+    problems.push(
+        ...findPanelProblems(api),
+        ...findGroupProblems(api),
+        ...findWindowSizeProblems(dockview, windowsBefore)
+    );
 
     for (const gridview of [
         dockview['gridview'],
@@ -612,6 +709,9 @@ async function runStep(
     { action, random, id }: Step
 ): Promise<string | undefined> {
     const before = read(dockview);
+    const windowsBefore = SIZES_WINDOWS.includes(action)
+        ? undefined
+        : windowSizes(dockview);
     let isRefused = false;
     try {
         await ACTIONS[action](new Context(dockview, random, id));
@@ -630,7 +730,7 @@ async function runStep(
     const now = read(dockview);
     const [problem] = [
         isRefused && difference(before, now),
-        ...findProblems(dockview, listener),
+        ...findProblems(dockview, listener, windowsBefore),
     ].filter(Boolean);
     if (problem) {
         return `after ${action}, ${problem}`;

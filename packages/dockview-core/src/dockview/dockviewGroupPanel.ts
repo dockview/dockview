@@ -123,7 +123,7 @@ export class DockviewGroupPanel
     constructor(
         accessor: DockviewComponent,
         id: string,
-        options: GroupOptions
+        private readonly options: GroupOptions
     ) {
         super(
             id,
@@ -194,6 +194,18 @@ export class DockviewGroupPanel
         // the override is in place: the grid is told the new values once
         super.applyConstraints(event);
         this._lastConstraints = this.currentConstraints();
+    }
+
+    /**
+     * Whether a minimum was asked for on this axis, on the group or its active
+     * panel, rather than it being the default every group has.
+     */
+    hasOwnMinimum(axis: 'minimumWidth' | 'minimumHeight'): boolean {
+        return [
+            this._explicitConstraints,
+            this.activePanel,
+            this.options.constraints,
+        ].some((constraints) => typeof constraints?.[axis] === 'number');
     }
 
     private currentConstraints(): Required<Constraints> {
