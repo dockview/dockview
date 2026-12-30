@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-dark.svg?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
-</picture>
+<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-logo-white.png?raw=true" alt="Dockview: docking layouts for the web" width="600">
 
 <h1>dockview-react</h1>
 
@@ -20,7 +17,10 @@
 
 ---
 
-![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-dark.webp?raw=true">
+  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-light.webp?raw=true" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+</picture>
 
 **[Live demo](https://dockview.dev/demo)** ·
 **[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
@@ -31,11 +31,6 @@
 Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases/migrating/migrating-to-v9).
 
 ## Features
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-dark.webp?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-light.webp?raw=true" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
-</picture>
 
 - Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
 - Floating groups inside the layout, and popout groups in their own browser window
@@ -51,6 +46,10 @@ Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases
 [Dockview Enterprise](https://dockview.dev/docs/overview/licence) is a separate,
 commercially licensed package. It adds lazy rendering, undo and redo, pinned tabs,
 multi-row tabs, auto-hide edge groups, smart guides and keyboard docking.
+
+The trading example from the [live demo](https://dockview.dev/demo?example=trading):
+
+![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
 
 ## Quick Start
 

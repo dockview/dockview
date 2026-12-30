@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-dark.svg?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
-</picture>
+<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-logo-white.png?raw=true" alt="Dockview: docking layouts for the web" width="600">
 
 <h1>dockview-enterprise</h1>
 

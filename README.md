@@ -1,9 +1,7 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="static/img/dockview-lockup-dark.svg">
-  <img src="static/img/dockview-lockup-light.svg" alt="Dockview" width="480">
-</picture>
+<img src="static/img/dockview-logo-white.png#gh-light-mode-only" alt="Dockview: docking layouts for the web" width="600">
+<img src="static/img/dockview-logo-navy.png#gh-dark-mode-only" alt="Dockview: docking layouts for the web" width="600">
 
 <h1>docking engine for the web</h1>
 
@@ -20,7 +18,8 @@
 
 ---
 
-![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](static/img/demo-hero.webp)
+<img src="static/img/demo-features-light.webp#gh-light-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+<img src="static/img/demo-features-dark.webp#gh-dark-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
 
 **[Live demo](https://dockview.dev/demo)** ·
 **[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
@@ -31,11 +30,6 @@
 Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases/migrating/migrating-to-v9).
 
 ## Features
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="static/img/demo-features-dark.webp">
-  <img src="static/img/demo-features-light.webp" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
-</picture>
 
 - Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
 - Floating groups inside the layout, and popout groups in their own browser window
@@ -51,6 +45,10 @@ Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases
 [Dockview Enterprise](https://dockview.dev/docs/overview/licence) is a separate,
 commercially licensed package. It adds lazy rendering, undo and redo, pinned tabs,
 multi-row tabs, auto-hide edge groups, smart guides and keyboard docking.
+
+The trading example from the [live demo](https://dockview.dev/demo?example=trading):
+
+![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](static/img/demo-hero.webp)
 
 ## Packages
 
