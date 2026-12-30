@@ -20,27 +20,32 @@
 
 ---
 
-![A Dockview layout showing docked, tabbed and split panels in a trading workbench](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
+![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
 
-Please see the website: https://dockview.dev
+**[Live demo](https://dockview.dev/demo)** ·
+**[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
+**[Documentation](https://dockview.dev/docs/overview/introduction)** ·
+**[Theme builder](https://dockview.dev/theme-builder)** ·
+**[What's new in v9](https://dockview.dev/docs/releases/whats-new/whats-new-v9)**
+
+Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases/migrating/migrating-to-v9).
 
 ## Features
 
--   Serialization / deserialization with full layout management
--   Support for split-views, grid-views and 'dockable' views
--   Themeable and customizable
--   Tab and Group docking / Drag n' Drop
--   Touch & mobile support
--   Popout Windows
--   Floating Groups
--   Edge Groups
--   Tab Groups
--   Extensive API
--   Supports Shadow DOMs
--   High test coverage
--   Documentation website with live examples
--   Transparent builds and Code Analysis
--   Security in mind - verified publishing and builds through GitHub Actions
+- Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
+- Floating groups inside the layout, and popout groups in their own browser window
+- Edge groups: panels docked to the sides of the layout that collapse to a strip
+- Tab groups: named, coloured sets of tabs that collapse
+- Save the whole layout to JSON and load it back
+- Light and dark themes, all customisable with CSS variables
+- ARIA roles, screen reader announcements and keyboard focus
+- Context menus for tabs, custom tab components and header actions
+- Works in shadow DOM and under a strict Content Security Policy
+- No runtime dependencies outside the Dockview packages
+
+[Dockview Enterprise](https://dockview.dev/docs/overview/licence) is a separate,
+commercially licensed package. It adds lazy rendering, undo and redo, pinned tabs,
+multi-row tabs, auto-hide edge groups, smart guides and keyboard docking.
 
 ## Quick Start
 
@@ -49,45 +54,44 @@ matching bindings instead: [`dockview-react`](https://www.npmjs.com/package/dock
 [`dockview-vue`](https://www.npmjs.com/package/dockview-vue) or
 [`dockview-angular`](https://www.npmjs.com/package/dockview-angular).
 
-Install from [npm](https://www.npmjs.com/package/dockview):
-
-```
+```sh
 npm install dockview
 ```
 
-Import the stylesheet:
-
-```css
-@import 'dockview/dist/styles/dockview.css';
+```html
+<div id="app" style="height: 100dvh"></div>
 ```
 
-Create a dockview instance and pass a theme:
-
 ```ts
-import { DockviewComponent, themeDark } from 'dockview';
+import { createDockview, themeDark } from 'dockview';
+import 'dockview/dist/styles/dockview.css';
 
-const element = document.getElementById('app');
-
-const dockview = new DockviewComponent(element, {
+const api = createDockview(document.getElementById('app')!, {
     theme: themeDark,
-    createComponent: (options) => {
-        switch (options.name) {
-            case 'my-component':
-                return {
-                    init: (params) => {
-                        params.containerElement.textContent = 'Hello World';
-                    },
-                };
-        }
+    createComponent: () => {
+        const element = document.createElement('div');
+
+        return {
+            element,
+            init: ({ title }) => {
+                element.textContent = `Hello from ${title}`;
+            },
+        };
     },
 });
 
-dockview.addPanel({
-    id: 'panel_1',
-    component: 'my-component',
+api.addPanel({ id: 'panel_1', component: 'default', title: 'Panel 1' });
+api.addPanel({
+    id: 'panel_2',
+    component: 'default',
+    title: 'Panel 2',
+    position: { referencePanel: 'panel_1', direction: 'right' },
 });
 ```
 
-See the [documentation](https://dockview.dev) for full examples.
+The element around Dockview needs a height of its own. If its height is auto, the
+layout collapses to zero and nothing shows.
+
+See the [documentation](https://dockview.dev/docs/overview/introduction) for more examples.
 
 Want to verify our builds? Go [here](https://www.npmjs.com/package/dockview#Provenance).
