@@ -132,6 +132,8 @@ would have caught it:
   restored, and is undone alone.
 - `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
 - `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
+- `dragSourceRemoved.spec.ts`: what is being dragged is closed, moved or
+  replaced before the drop.
 - `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
   `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
 - `header-layout.spec.ts` (e2e): each header arrangement, position and theme.

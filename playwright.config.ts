@@ -8,6 +8,7 @@ const DRAG_SPECS = [
     'dnd-compass',
     'dnd-docking',
     'dnd-layout-edge',
+    'drag-source-removed',
     'drop-lands-where-shown',
     'drop-position-resolver',
     'layout-history-drags',
