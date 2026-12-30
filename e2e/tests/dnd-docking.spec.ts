@@ -1,15 +1,15 @@
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
- * Pointer drag-and-drop docking (dndStrategy: 'pointer'). Real-browser only:
- * the pointer backend attaches move/up listeners and computes drop zones from
+ * Drag-and-drop docking. Real-browser only: drop zones are computed from
  * live element geometry, which jsdom's no-layout DOM can't produce.
  *
  * The compass (content-centre / outer-cell) drops are covered by
  * `dnd-compass.spec.ts`; these cover the tab-strip seams it doesn't: reordering
  * within a strip, and merging by dropping onto another group's header.
  */
-test.describe('pointer dnd docking', () => {
+test.describe('dnd docking', () => {
     const tabTitles = (page: Page) =>
         page.evaluate(() => (window as any).__dv.tabTitles());
 
@@ -21,10 +21,11 @@ test.describe('pointer dnd docking', () => {
         const t = (await page
             .locator('.dv-tab', { hasText: fromTab })
             .boundingBox())!;
-        await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+        const grip = tabGrip(t);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
         // small nudge to enter drag mode, then travel to the target
-        await page.mouse.move(t.x + t.width / 2 + 6, t.y + t.height / 2, {
+        await page.mouse.move(grip.x + 6, grip.y, {
             steps: 3,
         });
         await page.mouse.move(to.x, to.y, { steps: 14 });
