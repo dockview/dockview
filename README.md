@@ -1,6 +1,7 @@
 <div align="center">
 
-<img src="static/img/dockview-logo-white.png" alt="Dockview: docking layouts for the web" width="600">
+<img src="static/img/dockview-logo-white.png#gh-light-mode-only" alt="Dockview: docking layouts for the web" width="600">
+<img src="static/img/dockview-logo-navy.png#gh-dark-mode-only" alt="Dockview: docking layouts for the web" width="600">
 
 <h1>docking engine for the web</h1>
 
@@ -17,10 +18,8 @@
 
 ---
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="static/img/demo-features-dark.webp">
-  <img src="static/img/demo-features-light.webp" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
-</picture>
+<img src="static/img/demo-features-light.webp#gh-light-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+<img src="static/img/demo-features-dark.webp#gh-dark-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
 
 **[Live demo](https://dockview.dev/demo)** ·
 **[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
