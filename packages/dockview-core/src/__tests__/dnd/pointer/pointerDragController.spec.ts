@@ -370,6 +370,97 @@ describe('PointerDragController', () => {
         document.body.removeChild(root);
     });
 
+    describe('a target that captures', () => {
+        const controller = PointerDragController.getInstance();
+        let disposables: { dispose(): void }[];
+        let outer: ReturnType<typeof makeTarget>;
+        let inner: ReturnType<typeof makeTarget>;
+        let show: jest.Mock | undefined;
+
+        beforeEach(() => {
+            const outerEl = document.createElement('div');
+            const innerEl = document.createElement('div');
+            outerEl.append(innerEl);
+            document.body.append(outerEl);
+            outer = makeTarget(outerEl);
+            inner = makeTarget(innerEl);
+            outer.target.capture = () => show;
+            jest.spyOn(document, 'elementsFromPoint').mockReturnValue([
+                innerEl,
+                outerEl,
+            ]);
+            disposables = [
+                controller.registerTarget(outer.target),
+                controller.registerTarget(inner.target),
+            ];
+            controller.beginDrag({
+                pointerEvent: makePointerEvent('pointermove'),
+                source: document.createElement('div'),
+                getData: () => ({ dispose: jest.fn() }),
+            });
+        });
+
+        afterEach(() => {
+            controller.cancel();
+            disposables.forEach((disposable) => disposable.dispose());
+            document.body.replaceChildren();
+            jest.restoreAllMocks();
+        });
+
+        const move = () =>
+            window.dispatchEvent(
+                makePointerEvent('pointermove', { clientX: 5 })
+            );
+
+        test('takes the point, and the drop, from one inside it', () => {
+            show = undefined;
+            move();
+            expect(inner.handleDragOver).toHaveBeenCalledTimes(1);
+
+            // the overlay of the target left goes before the new one is drawn
+            show = jest.fn(() =>
+                expect(inner.handleDragLeave).toHaveBeenCalledTimes(1)
+            );
+            move();
+            expect(show).toHaveBeenCalledTimes(1);
+            expect(inner.handleDragOver).toHaveBeenCalledTimes(1);
+
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(outer.handleDrop).toHaveBeenCalledTimes(1);
+            expect(inner.handleDrop).not.toHaveBeenCalled();
+        });
+
+        test('leaves the last target when a listener throws as it takes the point', () => {
+            show = undefined;
+            move();
+            outer.target.capture = () => {
+                throw new Error('from a listener');
+            };
+            const onError = jest.fn((event: Event) => event.preventDefault());
+            window.addEventListener('error', onError);
+            move();
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            window.removeEventListener('error', onError);
+
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(inner.handleDragLeave).toHaveBeenCalledTimes(1);
+            expect(inner.handleDrop).not.toHaveBeenCalled();
+            expect(outer.handleDrop).not.toHaveBeenCalled();
+        });
+
+        test('is left when it no longer takes the point', () => {
+            show = jest.fn();
+            move();
+            show = undefined;
+            move();
+            expect(outer.handleDragLeave).toHaveBeenCalledTimes(1);
+
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(inner.handleDrop).toHaveBeenCalledTimes(1);
+            expect(outer.handleDrop).not.toHaveBeenCalled();
+        });
+    });
+
     describe('iframe shielding', () => {
         test("beginDrag shields iframes in the source's owning document; teardown releases", () => {
             const controller = PointerDragController.getInstance();

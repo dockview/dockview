@@ -5,6 +5,9 @@ import {
 } from '../../dockview/rootDropTargetService';
 import { fireEvent } from '@testing-library/dom';
 import { DroptargetOverlayModel, Position } from '../../dnd/droptarget';
+import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
+import { PointerDragController } from '../../dnd/pointer/pointerDragController';
+import { PointerDropTarget } from '../../dnd/pointer/pointerDropTarget';
 import { DockviewComponentOptions } from '../../dockview/options';
 import {
     createOffsetDragEnterEvent,
@@ -19,6 +22,7 @@ function createHost(
         element: document.createElement('div'),
         options: options as DockviewComponentOptions,
         isGridEmpty: () => true,
+        isPlacedByGroup: () => false,
         rootDropTargetOverrideTarget: () => undefined,
         dispatchUnhandledDragOver: () => false,
     });
@@ -217,6 +221,139 @@ describe('RootDropTargetService', () => {
                 };
                 expect(resolveAt(custom, WIDTH / 2, 20, 'header')).toBe('top');
             });
+        });
+    });
+
+    describe('a pointer drag at the right edge, over a target of a group', () => {
+        function dropOver(
+            className: string,
+            x: number,
+            options: Partial<DockviewComponentOptions> = {},
+            {
+                data = true,
+                isPlacedByGroup = false,
+                cover = undefined as HTMLElement | undefined,
+            } = {}
+        ): string[] {
+            const host = createHost(options);
+            const inner = document.createElement('div');
+            inner.className = className;
+            host.element.append(inner);
+            document.body.append(host.element);
+            for (const element of [host.element, inner]) {
+                jest.spyOn(element, 'offsetWidth', 'get').mockReturnValue(1000);
+                jest.spyOn(element, 'offsetHeight', 'get').mockReturnValue(600);
+            }
+            const under = [...(cover ? [cover] : []), inner, host.element];
+            document.elementsFromPoint = () => under;
+            document.elementFromPoint = () => under[0];
+            const transfer =
+                LocalSelectionTransfer.getInstance<PanelTransfer>();
+            if (data) {
+                transfer.setData(
+                    [new PanelTransfer(host.id, 'group', 'panel')],
+                    PanelTransfer.prototype
+                );
+            }
+
+            const service = new RootDropTargetService({
+                ...host,
+                isGridEmpty: () => false,
+                isPlacedByGroup: () => isPlacedByGroup,
+                dispatchUnhandledDragOver: () => true,
+            });
+            const group = new PointerDropTarget(inner, {
+                acceptedTargetZones: ['center'],
+                canDisplayOverlay: () => true,
+            });
+            const events: string[] = [];
+            service.onWillShowOverlay(() => events.push('layout shows'));
+            service.onDrop(({ position }) => events.push(`layout ${position}`));
+            group.onWillShowOverlay(() => events.push('group shows'));
+            group.onDrop(({ position }) => events.push(`group ${position}`));
+
+            const at = { pointerId: 1, clientX: x, clientY: 300 };
+            PointerDragController.getInstance().beginDrag({
+                pointerEvent: new PointerEvent('pointermove', at),
+                source: document.createElement('div'),
+                getData: () => ({ dispose: () => {} }),
+            });
+            window.dispatchEvent(new PointerEvent('pointermove', at));
+            window.dispatchEvent(new PointerEvent('pointerup', at));
+
+            transfer.clearData(PanelTransfer.prototype);
+            service.dispose();
+            group.dispose();
+            host.element.remove();
+            return events;
+        }
+
+        const { elementsFromPoint, elementFromPoint } = document;
+        afterEach(() => {
+            Object.assign(document, { elementsFromPoint, elementFromPoint });
+        });
+
+        test('docks to the layout', () => {
+            expect(dropOver('dv-content-container', 996)).toEqual([
+                'layout shows',
+                'layout right',
+            ]);
+        });
+
+        test('goes to the group past the band, on its tab bar, or with dndEdges off', () => {
+            const toGroup = ['group shows', 'group center'];
+            expect(dropOver('dv-content-container', 900)).toEqual(toGroup);
+            expect(dropOver('dv-tabs-and-actions-container', 996)).toEqual(
+                toGroup
+            );
+            expect(
+                dropOver('dv-content-container', 996, { dndEdges: false })
+            ).toEqual(toGroup);
+        });
+
+        test('goes to the target there from anything but a panel of this layout', () => {
+            expect(
+                dropOver('dv-content-container', 996, {}, { data: false })
+            ).toEqual(['group shows', 'group center']);
+        });
+
+        test('goes to the group where that works out the drop itself', () => {
+            expect(
+                dropOver(
+                    'dv-content-container',
+                    996,
+                    {},
+                    { isPlacedByGroup: true }
+                )
+            ).toEqual(['group shows', 'group center']);
+        });
+
+        test('goes to a tab bar with something else on top of it', () => {
+            expect(
+                dropOver(
+                    'dv-tabs-and-actions-container',
+                    996,
+                    {},
+                    { cover: document.createElement('div') }
+                )
+            ).toEqual(['group shows', 'group center']);
+        });
+
+        test('goes to the group with a `dropPositionResolver`, wherever it is', () => {
+            const dropPositionResolver = {
+                resolve: ({ zones }: { zones: ReadonlySet<Position> }) => ({
+                    position: (zones.has('right')
+                        ? 'right'
+                        : 'center') as Position,
+                }),
+            };
+            for (const x of [500, 996]) {
+                expect(
+                    dropOver('dv-content-container', x, {
+                        dropPositionResolver,
+                    })
+                ).toEqual(['group shows', 'group center']);
+            }
         });
     });
 });

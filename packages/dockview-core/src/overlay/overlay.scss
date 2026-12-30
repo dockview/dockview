@@ -106,7 +106,7 @@
     gap: 4px;
     padding: 0 4px 0 8px;
     box-sizing: border-box;
-    background-color: #{dv.ref('group-view-background-color')};
+    background-color: #{dv.ref('tabs-and-actions-container-background-color')};
     border: var(--dv-edge-peek-border, 1px solid #{dv.ref('separator-border')});
     border-bottom: none;
     border-top-left-radius: #{dv.ref('edge-peek-border-radius')};

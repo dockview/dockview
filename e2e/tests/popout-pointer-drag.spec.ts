@@ -10,7 +10,7 @@ import { test, expect, Page } from '@playwright/test';
  */
 test.describe('cross-window pointer drag', () => {
     const popoutWithSash = async (page: Page, context) => {
-        await page.goto('/e2e/fixtures/index.html');
+        await page.goto('/e2e/fixtures/index.html?dnd=pointer');
         await page.waitForFunction(() => (window as any).__ready === true);
         await page.evaluate(() => {
             (window as any).__dv.addPanel('alpha');

@@ -242,6 +242,29 @@ export class PointerDragController extends CompositeDisposable {
         return undefined;
     }
 
+    /** The outermost target around `innermost` that takes the point first. */
+    private _captureFromOutside(
+        innermost: IPointerDropTargetHandle,
+        event: PointerDragEvent
+    ): { target: IPointerDropTargetHandle; show: () => void } | undefined {
+        const around: IPointerDropTargetHandle[] = [];
+        let element = innermost.element.parentElement;
+        while (element) {
+            const target = this._targetByElement.get(element);
+            if (target?.capture) {
+                around.unshift(target);
+            }
+            element = element.parentElement;
+        }
+        for (const target of around) {
+            const show = target.capture?.(event, innermost.element);
+            if (show) {
+                return { target, show };
+            }
+        }
+        return undefined;
+    }
+
     private _handleMove(e: PointerEvent): void {
         this._lastPointerEvent = e;
         this._ghost?.update(e.clientX, e.clientY);
@@ -252,15 +275,29 @@ export class PointerDragController extends CompositeDisposable {
             pointerEvent: e,
         };
 
-        const newTarget = this._findTargetUnder(e.clientX, e.clientY);
+        const innermost = this._findTargetUnder(e.clientX, e.clientY);
+        let captured: ReturnType<typeof this._captureFromOutside>;
+        try {
+            captured =
+                innermost && this._captureFromOutside(innermost, dragEvent);
+        } catch (error) {
+            // An app's listener threw: nothing is under the pointer, so that
+            // the last target doesn't take the drop.
+            this._currentTarget?.handleDragLeave();
+            this._currentTarget = undefined;
+            throw error;
+        }
+        const newTarget = captured?.target ?? innermost;
 
         if (newTarget !== this._currentTarget) {
             this._currentTarget?.handleDragLeave();
             this._currentTarget = newTarget;
         }
 
-        if (newTarget) {
-            newTarget.handleDragOver(dragEvent);
+        if (captured) {
+            captured.show();
+        } else {
+            newTarget?.handleDragOver(dragEvent);
         }
 
         this._onDragMoveCallback?.(dragEvent);
