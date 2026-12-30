@@ -370,6 +370,69 @@ describe('PointerDragController', () => {
         document.body.removeChild(root);
     });
 
+    describe('Escape', () => {
+        const press = (target: Node, key: string) =>
+            fireEvent.keyDown(target, { key });
+
+        function begin(source = document.createElement('div')) {
+            const controller = PointerDragController.getInstance();
+            const onDragEnd = jest.fn();
+            const dispose = jest.fn();
+            controller.beginDrag({
+                pointerEvent: makePointerEvent('pointermove'),
+                source,
+                getData: () => ({ dispose }),
+                onDragEnd,
+            });
+            return { controller, onDragEnd, dispose };
+        }
+
+        test('cancels the drag, and only that', () => {
+            const { controller, onDragEnd, dispose } = begin();
+            const page = jest.fn();
+            document.addEventListener('keydown', page);
+
+            // false: the default was prevented
+            expect(press(document.body, 'Escape')).toBe(false);
+            expect(controller.active).toBeUndefined();
+            expect(dispose).toHaveBeenCalledTimes(1);
+            expect(onDragEnd).toHaveBeenCalledTimes(1);
+            expect(onDragEnd.mock.calls[0][1]).toBe(false);
+            expect(page).not.toHaveBeenCalled();
+
+            // with no drag left the key is the page's
+            expect(press(document.body, 'Escape')).toBe(true);
+            expect(page).toHaveBeenCalledTimes(1);
+            document.removeEventListener('keydown', page);
+        });
+
+        test('leaves other keys alone', () => {
+            const { controller, onDragEnd } = begin();
+            expect(press(document.body, 'a')).toBe(true);
+            expect(controller.active).toBeDefined();
+            expect(onDragEnd).not.toHaveBeenCalled();
+        });
+
+        test('is no longer listened for after a drop', () => {
+            begin();
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(press(document.body, 'Escape')).toBe(true);
+        });
+
+        test("is heard in the source's own window", () => {
+            const iframe = document.createElement('iframe');
+            document.body.appendChild(iframe);
+            const popout = iframe.contentDocument!;
+            const source = popout.createElement('div');
+            popout.body.appendChild(source);
+
+            const { controller } = begin(source);
+            press(popout.body, 'Escape');
+            expect(controller.active).toBeUndefined();
+            iframe.remove();
+        });
+    });
+
     describe('a target that captures', () => {
         const controller = PointerDragController.getInstance();
         let disposables: { dispose(): void }[];

@@ -54,6 +54,7 @@ export class PointerDragController extends CompositeDisposable {
     private _moveListener: IDisposable | undefined;
     private _upListener: IDisposable | undefined;
     private _cancelListener: IDisposable | undefined;
+    private _keyListener: IDisposable | undefined;
     private _iframeShield: { release: () => void } | undefined;
     private _selectionShield: { release: () => void } | undefined;
     private _onDragMoveCallback?: (e: PointerDragEvent) => void;
@@ -154,6 +155,22 @@ export class PointerDragController extends CompositeDisposable {
         // not the main one.
         const targetWindow: Window =
             source.ownerDocument?.defaultView ?? globalThis.window;
+
+        // The browser cancels an HTML5 drag on Escape. Captured, so that the
+        // same key press doesn't also close something underneath.
+        this._keyListener = addDisposableListener(
+            targetWindow,
+            'keydown',
+            (e) => {
+                if (e.key !== 'Escape') {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                this.cancel();
+            },
+            true
+        );
 
         this._moveListener = addDisposableListener(
             targetWindow,
@@ -350,8 +367,10 @@ export class PointerDragController extends CompositeDisposable {
         this._moveListener?.dispose();
         this._upListener?.dispose();
         this._cancelListener?.dispose();
+        this._keyListener?.dispose();
         this._moveListener = undefined;
         this._upListener = undefined;
         this._cancelListener = undefined;
+        this._keyListener = undefined;
     }
 }
