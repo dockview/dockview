@@ -37,7 +37,7 @@ Angular bindings for dockview using standalone components and NgModule.
 
 ## Known Issues
 
-- Angular peer deps (`>=21.0.6`) conflict with root devDependencies (`@angular ^17.0.0`). The peer dep version is set for end-user compatibility, while dev uses v17 for build tooling.
+- Unit tests load zone.js through the test setup, and new Angular apps don't have it. Test a change to rendering both ways (see `component-inputs.spec.ts`) and in a real app (see the root `AGENTS.md`).
 
 ## Dependencies
 

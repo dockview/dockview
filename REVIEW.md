@@ -35,8 +35,9 @@ hours and open and close panels constantly.
    the same sizes, active panels and visibility, even when it is saved straight
    after a change. Undo reverts only its own step, so settings changed since
    then stay as they are.
-5. **Every host.** The change works in every framework binding and in popout
-   windows, which have their own `window` and `document`.
+5. **Every host.** The change works in every framework binding, on every
+   framework version it supports, and in popout windows, which have their own
+   `window` and `document`.
 6. **Work the app pays for.** Renderers do real work when laid out, so a
    change doesn't add layout passes or lay content out at a wrong size on the
    way to the right one.
@@ -159,6 +160,15 @@ class that does the job, or a standard pattern that names it, and check that a
 class named after a pattern behaves as the name promises or says where it
 doesn't. A pattern that adds more than the plain code it replaces is a finding
 too.
+
+### Framework behaviour that unit tests don't show
+
+A framework's test tools can hide a bug that every real app has. They run
+change detection for the test, load zone.js, or render outside a production
+build. For a change to a binding, or to when core creates, updates or disposes
+what a binding renders, check that the PR says which real apps it was run in
+and on which framework versions (see "Making and Reviewing Changes" in
+`AGENTS.md`). If it doesn't, that is an Important finding.
 
 ### Guards that only some callers reach
 

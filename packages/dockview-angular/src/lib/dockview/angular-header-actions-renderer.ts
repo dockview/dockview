@@ -18,6 +18,7 @@ import {
     IDockviewPanel,
     IHeaderActionsRenderer,
 } from 'dockview';
+import { setComponentInputs } from '../utils/component-inputs';
 
 /**
  * Angular implementation of a header-actions renderer. Mirrors the React
@@ -75,7 +76,7 @@ export class AngularHeaderActionsRenderer implements IHeaderActionsRenderer {
         const initialProps: IDockviewHeaderActionsProps = {
             api: parameters.api,
             containerApi: parameters.containerApi,
-            panels: this.group.model.panels,
+            panels: [...this.group.model.panels],
             activePanel: this.group.model.activePanel,
             isGroupActive: this.group.api.isActive,
             group: this.group,
@@ -92,13 +93,13 @@ export class AngularHeaderActionsRenderer implements IHeaderActionsRenderer {
 
         this.subscriptions = new DockviewCompositeDisposable(
             this.group.model.onDidAddPanel(() => {
-                this.assign({ panels: this.group.model.panels });
+                this.assignPanels();
             }),
             this.group.model.onDidRemovePanel(() => {
-                this.assign({ panels: this.group.model.panels });
+                this.assignPanels();
             }),
             this.group.model.onDidChangeTabOrder(() => {
-                this.assign({ panels: this.group.model.panels });
+                this.assignPanels();
             }),
             this.group.model.onDidActivePanelChange(() => {
                 this.assign({
@@ -133,16 +134,16 @@ export class AngularHeaderActionsRenderer implements IHeaderActionsRenderer {
         }
     }
 
+    private assignPanels(): void {
+        // The group changes its array in place. A signal input only reacts to a
+        // new one.
+        this.assign({ panels: [...this.group.model.panels] });
+    }
+
     private assign(partial: Partial<IDockviewHeaderActionsProps>): void {
         if (!this.componentRef) {
             return;
         }
-        const instance = this.componentRef.instance as Record<string, unknown>;
-        for (const key of Object.keys(partial) as Array<
-            keyof IDockviewHeaderActionsProps
-        >) {
-            instance[key] = partial[key];
-        }
-        this.componentRef.changeDetectorRef.markForCheck();
+        setComponentInputs(this.componentRef, partial);
     }
 }

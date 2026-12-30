@@ -252,41 +252,46 @@ function onReady(event: DockviewReadyEvent) {
 ```ts
 // don't forget the stylesheet (or add it to the "styles" array in angular.json)
 import 'dockview-angular/dist/styles/dockview.css';
-import { Component, Input, NgModule, Type } from '@angular/core';
-import { BrowserModule } from '@angular/platform-browser';
-import { DockviewAngularModule } from 'dockview-angular';
+import { Component, input } from '@angular/core';
+import {
+    DockviewAngularModule,
+    themeAbyss,
+    type DockviewPanelApi,
+    type DockviewReadyEvent,
+} from 'dockview-angular';
 
 @Component({
     selector: 'my-panel',
-    template: `<div style="padding: 16px">{{ api.title }}</div>`,
+    template: `<div style="padding: 16px">{{ api().title }}</div>`,
 })
 export class MyPanelComponent {
-    @Input() api: any;
+    readonly api = input.required<DockviewPanelApi>();
 }
 
 @Component({
     selector: 'app-root',
+    imports: [DockviewAngularModule],
     template: `
-        <div style="height:100dvh">
+        <div style="height: 100dvh">
             <dv-dockview
+                [theme]="theme"
                 [components]="components"
-                class="dockview-theme-abyss"
                 (ready)="onReady($event)"
-            >
-            </dv-dockview>
+            ></dv-dockview>
         </div>
     `,
 })
 export class AppComponent {
-    components: Record<string, Type<any>> = { default: MyPanelComponent };
+    theme = themeAbyss;
+    components = { default: MyPanelComponent };
 
-    onReady(event: any) {
-        event.api.addPanel({
+    onReady({ api }: DockviewReadyEvent) {
+        api.addPanel({
             id: 'panel_1',
             component: 'default',
             title: 'Panel 1',
         });
-        event.api.addPanel({
+        api.addPanel({
             id: 'panel_2',
             component: 'default',
             title: 'Panel 2',
@@ -294,13 +299,6 @@ export class AppComponent {
         });
     }
 }
-
-@NgModule({
-    declarations: [AppComponent, MyPanelComponent],
-    imports: [BrowserModule, DockviewAngularModule],
-    bootstrap: [AppComponent],
-})
-export class AppModule {}
 ```
 
 </FrameworkSpecific>
