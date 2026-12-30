@@ -135,6 +135,8 @@ would have caught it:
 - `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
   `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
 - `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+- `tab-overflow-dropdown.spec.ts` (e2e): the hidden tab count after each change
+  that moves tabs along the strip.
 
 Mark a case that fails for a known bug with `test.failing`, so that the fix has
 to take the mark off. jsdom has no layout and no `ResizeObserver`: a rule about
