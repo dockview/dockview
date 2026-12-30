@@ -26,4 +26,10 @@ export interface IPointerDropTargetHandle {
      * it. A target that merely declines on drop still shadows its ancestors.
      */
     isHitTestTransparent?(x: number, y: number): boolean;
+    /**
+     * Take a point ahead of the targets inside this one, as a target further
+     * out does with HTML5, whose events are captured from the outside in.
+     * Returns what draws the overlay when the target takes the point.
+     */
+    capture?(event: PointerDragEvent): (() => void) | undefined;
 }

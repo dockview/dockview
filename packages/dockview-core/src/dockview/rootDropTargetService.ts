@@ -247,6 +247,10 @@ export class RootDropTargetService implements IRootDropTargetService {
             overlayModel,
             getOverrideTarget: () => host.rootDropTargetOverrideTarget(),
             getPositionResolver,
+            // The layout's edges win over the groups there, but not over
+            // their tab bars: a finger is less exact than a mouse, and would
+            // dock a tab it means to reorder.
+            canCapture: (event) => !isOverGroupHeader(event, host.element),
         });
 
         this.onWillShowOverlay = Event.any(

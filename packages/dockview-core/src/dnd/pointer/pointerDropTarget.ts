@@ -43,6 +43,22 @@ export interface PointerDropTargetOptions {
     getPositionResolver?: () => PositionResolver | undefined;
     /** See `DroptargetOptions.isHitTestTransparent`. */
     isHitTestTransparent?: () => boolean;
+    /** See `DroptargetOptions.canCapture`. */
+    canCapture?: (event: PointerEvent) => boolean;
+}
+
+interface ResolvedPosition {
+    position: Position;
+    edge: boolean;
+    edgeGroup: boolean;
+}
+
+/** Where a drag over a target would drop, and the box its overlay is in. */
+interface ResolvedDragOver {
+    resolved: ResolvedPosition;
+    outline: HTMLElement;
+    width: number;
+    height: number;
 }
 
 /** Pointer-driven counterpart to `Droptarget` with identical visual output. */
@@ -95,6 +111,7 @@ export class PointerDropTarget
             handleDragLeave: () => this._onDragLeave(),
             handleDrop: (e) => this._onDropEvent(e),
             isHitTestTransparent: options.isHitTestTransparent,
+            capture: options.canCapture && ((e) => this._capture(e)),
         };
 
         this.addDisposables(
@@ -142,63 +159,74 @@ export class PointerDropTarget
         super.dispose();
     }
 
+    private _capture(event: PointerDragEvent): (() => void) | undefined {
+        if (!this.options.canCapture?.(event.pointerEvent)) {
+            return undefined;
+        }
+        const over = this._resolveDragOver(event);
+        return over && (() => this._show(over));
+    }
+
     private _onDragOver(event: PointerDragEvent): void {
-        if (this._disabled) {
+        const over = this._resolveDragOver(event);
+        if (over) {
+            this._show(over);
+        } else {
             this._clearOwnOverlay();
-            return;
+        }
+    }
+
+    /** Where the drag would drop; `undefined` where this target has no drop. */
+    private _resolveDragOver(
+        event: PointerDragEvent
+    ): ResolvedDragOver | undefined {
+        if (this._disabled || this._acceptedTargetZonesSet.size === 0) {
+            return undefined;
         }
 
-        const overrideTarget = this.options.getOverrideTarget?.();
-
-        if (this._acceptedTargetZonesSet.size === 0) {
-            this._clearOwnOverlay();
-            return;
-        }
-
-        const outlineEl = this.options.getOverlayOutline?.() ?? this.element;
-        const width = outlineEl.offsetWidth;
-        const height = outlineEl.offsetHeight;
+        const outline = this.options.getOverlayOutline?.() ?? this.element;
+        const width = outline.offsetWidth;
+        const height = outline.offsetHeight;
 
         if (width === 0 || height === 0) {
-            return;
+            return undefined;
         }
 
-        const rect = outlineEl.getBoundingClientRect();
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
-
+        const rect = outline.getBoundingClientRect();
         const resolved = this._resolvePosition(
-            x,
-            y,
+            event.clientX - rect.left,
+            event.clientY - rect.top,
             width,
             height,
             event.pointerEvent
         );
 
-        if (resolved === null) {
-            // The resolver declined this point: render nothing.
-            this._clearOwnOverlay();
-            return;
-        }
-
-        const quadrant = resolved.position;
-
-        if (!this.options.canDisplayOverlay(event.pointerEvent, quadrant)) {
-            this._clearOwnOverlay();
-            return;
+        if (
+            resolved === null ||
+            !this.options.canDisplayOverlay(
+                event.pointerEvent,
+                resolved.position
+            )
+        ) {
+            return undefined;
         }
 
         const willShow = new WillShowOverlayEvent({
             nativeEvent: event.pointerEvent,
-            position: quadrant,
+            position: resolved.position,
             edge: resolved.edge,
             edgeGroup: resolved.edgeGroup,
         });
         this._onWillShowOverlay.fire(willShow);
-        if (willShow.defaultPrevented) {
-            this._clearOwnOverlay();
-            return;
-        }
+        return willShow.defaultPrevented
+            ? undefined
+            : { resolved, outline, width, height };
+    }
+
+    private _show(over: ResolvedDragOver): void {
+        const { resolved, outline, width, height } = over;
+        const quadrant = resolved.position;
+        const overrideTarget = this.options.getOverrideTarget?.();
 
         // An `edge` cell reports its position but renders nothing. The consumer
         // (e.g. the layout-edge dock) owns the preview + commit. The anchored
@@ -217,7 +245,7 @@ export class PointerDropTarget
 
         if (overrideTarget) {
             renderAnchoredOverlay({
-                outlineElement: outlineEl,
+                outlineElement: outline,
                 targetModel: overrideTarget,
                 quadrant,
                 width,
@@ -291,7 +319,7 @@ export class PointerDropTarget
         width: number,
         height: number,
         event: DragEvent | PointerEvent
-    ): { position: Position; edge: boolean; edgeGroup: boolean } | null {
+    ): ResolvedPosition | null {
         const resolver = this.options.getPositionResolver?.();
         if (resolver) {
             const result = resolver.resolve({

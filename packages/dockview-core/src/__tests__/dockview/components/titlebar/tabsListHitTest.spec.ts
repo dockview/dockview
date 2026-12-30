@@ -81,7 +81,7 @@ function makePointerEvent(
 }
 
 /**
- * A layout root containing a `Tabs` strip, wired to the same
+ * A layout root containing a `Tabs` strip in its group header, wired to the same
  * `RootDropTargetService` the component uses, so a release resolves through the
  * real pointer hit-test.
  */
@@ -90,6 +90,7 @@ function createFixture(
     locked: DockviewGroupPanelLocked = false
 ): {
     tabs: Tabs;
+    rootElement: HTMLElement;
     rootService: RootDropTargetService;
     tabsList: HTMLElement;
     dispose: () => void;
@@ -146,7 +147,10 @@ function createFixture(
     const tabs = new Tabs(group, accessor, {
         showTabsOverflowControl: false,
     });
-    rootElement.appendChild(tabs.element);
+    const header = document.createElement('div');
+    header.className = 'dv-tabs-and-actions-container';
+    header.append(tabs.element);
+    rootElement.append(header);
 
     tabs.openPanel(createMockPanel('panel-a'), 0);
     tabs.openPanel(createMockPanel('panel-b'), 1);
@@ -158,6 +162,7 @@ function createFixture(
 
     return {
         tabs,
+        rootElement,
         rootService,
         tabsList,
         dispose: () => {
@@ -647,7 +652,7 @@ describe('tabs - strip is a pointer hit-test stop', () => {
             );
             if (c.expected === 'edge') {
                 // Not stranded: the walk reached the layout root.
-                expect(hit).toBe(fixture.tabs.element.parentElement);
+                expect(hit).toBe(fixture.rootElement);
             } else {
                 expect(onRootDrop).not.toHaveBeenCalled();
             }

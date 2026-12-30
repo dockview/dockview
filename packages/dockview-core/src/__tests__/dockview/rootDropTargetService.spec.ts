@@ -5,6 +5,8 @@ import {
 } from '../../dockview/rootDropTargetService';
 import { fireEvent } from '@testing-library/dom';
 import { DroptargetOverlayModel, Position } from '../../dnd/droptarget';
+import { PointerDragController } from '../../dnd/pointer/pointerDragController';
+import { PointerDropTarget } from '../../dnd/pointer/pointerDropTarget';
 import { DockviewComponentOptions } from '../../dockview/options';
 import {
     createOffsetDragEnterEvent,
@@ -217,6 +219,78 @@ describe('RootDropTargetService', () => {
                 };
                 expect(resolveAt(custom, WIDTH / 2, 20, 'header')).toBe('top');
             });
+        });
+    });
+
+    describe('a pointer drag at the right edge, over a target of a group', () => {
+        function dropOver(
+            className: string,
+            x: number,
+            options: Partial<DockviewComponentOptions> = {}
+        ): string[] {
+            const host = createHost(options);
+            const inner = document.createElement('div');
+            inner.className = className;
+            host.element.append(inner);
+            document.body.append(host.element);
+            for (const element of [host.element, inner]) {
+                jest.spyOn(element, 'offsetWidth', 'get').mockReturnValue(1000);
+                jest.spyOn(element, 'offsetHeight', 'get').mockReturnValue(600);
+            }
+            document.elementsFromPoint = () => [inner, host.element];
+            document.elementFromPoint = () => inner;
+
+            const service = new RootDropTargetService({
+                ...host,
+                isGridEmpty: () => false,
+                dispatchUnhandledDragOver: () => true,
+            });
+            const group = new PointerDropTarget(inner, {
+                acceptedTargetZones: ['center'],
+                canDisplayOverlay: () => true,
+            });
+            const events: string[] = [];
+            service.onWillShowOverlay(() => events.push('layout shows'));
+            service.onDrop(({ position }) => events.push(`layout ${position}`));
+            group.onWillShowOverlay(() => events.push('group shows'));
+            group.onDrop(({ position }) => events.push(`group ${position}`));
+
+            const at = { pointerId: 1, clientX: x, clientY: 300 };
+            PointerDragController.getInstance().beginDrag({
+                pointerEvent: new PointerEvent('pointermove', at),
+                source: document.createElement('div'),
+                getData: () => ({ dispose: () => {} }),
+            });
+            window.dispatchEvent(new PointerEvent('pointermove', at));
+            window.dispatchEvent(new PointerEvent('pointerup', at));
+
+            service.dispose();
+            group.dispose();
+            host.element.remove();
+            return events;
+        }
+
+        const { elementsFromPoint, elementFromPoint } = document;
+        afterEach(() => {
+            Object.assign(document, { elementsFromPoint, elementFromPoint });
+        });
+
+        test('docks to the layout', () => {
+            expect(dropOver('dv-content-container', 996)).toEqual([
+                'layout shows',
+                'layout right',
+            ]);
+        });
+
+        test('goes to the group past the band, on its tab bar, or with dndEdges off', () => {
+            const toGroup = ['group shows', 'group center'];
+            expect(dropOver('dv-content-container', 900)).toEqual(toGroup);
+            expect(dropOver('dv-tabs-and-actions-container', 996)).toEqual(
+                toGroup
+            );
+            expect(
+                dropOver('dv-content-container', 996, { dndEdges: false })
+            ).toEqual(toGroup);
         });
     });
 });
