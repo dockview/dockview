@@ -22,7 +22,7 @@ function createHost(
         element: document.createElement('div'),
         options: options as DockviewComponentOptions,
         isGridEmpty: () => true,
-        isInEdgeGroupBand: () => false,
+        isPlacedByGroup: () => false,
         rootDropTargetOverrideTarget: () => undefined,
         dispatchUnhandledDragOver: () => false,
     });
@@ -231,7 +231,7 @@ describe('RootDropTargetService', () => {
             options: Partial<DockviewComponentOptions> = {},
             {
                 data = true,
-                isInEdgeGroupBand = false,
+                isPlacedByGroup = false,
                 cover = undefined as HTMLElement | undefined,
             } = {}
         ): string[] {
@@ -259,7 +259,7 @@ describe('RootDropTargetService', () => {
             const service = new RootDropTargetService({
                 ...host,
                 isGridEmpty: () => false,
-                isInEdgeGroupBand: () => isInEdgeGroupBand,
+                isPlacedByGroup: () => isPlacedByGroup,
                 dispatchUnhandledDragOver: () => true,
             });
             const group = new PointerDropTarget(inner, {
@@ -317,13 +317,13 @@ describe('RootDropTargetService', () => {
             ).toEqual(['group shows', 'group center']);
         });
 
-        test('goes to the group where it docks to an edge group', () => {
+        test('goes to the group where that works out the drop itself', () => {
             expect(
                 dropOver(
                     'dv-content-container',
                     996,
                     {},
-                    { isInEdgeGroupBand: true }
+                    { isPlacedByGroup: true }
                 )
             ).toEqual(['group shows', 'group center']);
         });

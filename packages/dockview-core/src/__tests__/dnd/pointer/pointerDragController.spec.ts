@@ -430,6 +430,24 @@ describe('PointerDragController', () => {
             expect(inner.handleDrop).not.toHaveBeenCalled();
         });
 
+        test('leaves the last target when a listener throws as it takes the point', () => {
+            show = undefined;
+            move();
+            outer.target.capture = () => {
+                throw new Error('from a listener');
+            };
+            const onError = jest.fn((event: Event) => event.preventDefault());
+            window.addEventListener('error', onError);
+            move();
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            window.removeEventListener('error', onError);
+
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(inner.handleDragLeave).toHaveBeenCalledTimes(1);
+            expect(inner.handleDrop).not.toHaveBeenCalled();
+            expect(outer.handleDrop).not.toHaveBeenCalled();
+        });
+
         test('is left when it no longer takes the point', () => {
             show = jest.fn();
             move();

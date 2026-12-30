@@ -7,9 +7,9 @@ const DRAG_SPECS = [
     'close-empty-groups',
     'dnd-compass',
     'dnd-docking',
+    'dnd-layout-edge',
     'drop-lands-where-shown',
     'drop-position-resolver',
-    'layout-edge-drop',
     'multi-row-tabs',
     'painted-frames',
 ];

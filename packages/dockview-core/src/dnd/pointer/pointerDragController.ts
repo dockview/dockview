@@ -276,8 +276,17 @@ export class PointerDragController extends CompositeDisposable {
         };
 
         const innermost = this._findTargetUnder(e.clientX, e.clientY);
-        const captured =
-            innermost && this._captureFromOutside(innermost, dragEvent);
+        let captured: ReturnType<typeof this._captureFromOutside>;
+        try {
+            captured =
+                innermost && this._captureFromOutside(innermost, dragEvent);
+        } catch (error) {
+            // An app's listener threw: nothing is under the pointer, so that
+            // the last target doesn't take the drop.
+            this._currentTarget?.handleDragLeave();
+            this._currentTarget = undefined;
+            throw error;
+        }
         const newTarget = captured?.target ?? innermost;
 
         if (newTarget !== this._currentTarget) {

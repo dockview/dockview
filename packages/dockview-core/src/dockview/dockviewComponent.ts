@@ -1675,7 +1675,10 @@ export class DockviewComponent
         return !!this._moduleRegistry.services.autoEdgeGroupService;
     }
 
-    isInEdgeGroupBand(event: DragEvent | PointerEvent): boolean {
+    isPlacedByGroup(event: DragEvent | PointerEvent): boolean {
+        if (this._dndCompassService?.resolver) {
+            return true;
+        }
         const { left, top, width, height } =
             this.element.getBoundingClientRect();
         return !!this._moduleRegistry.services.autoEdgeGroupService?.resolveEdge(

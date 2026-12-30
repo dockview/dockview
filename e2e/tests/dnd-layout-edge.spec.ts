@@ -140,3 +140,22 @@ test('with dockToEdgeGroups a drop 12px in makes an edge group, with its own ove
         .toEqual([true]);
     expect(await grid(page)).toBe('["a1",["b1","c1"]]');
 });
+
+test('with the compass on, a cell at the edge keeps the drop', async ({
+    page,
+    dnd,
+}) => {
+    test.skip(dnd !== 'pointer', 'the edge wins with the mouse');
+    await setup(page, { dndCompass: true });
+    await page.evaluate(() =>
+        (window as any).__dockview.getGroupPanel('c1').api.setSize({
+            height: 155,
+        })
+    );
+    await drag(page, 'a2', { x: 900, y: HEIGHT - 5 });
+    await expect(page.locator('.dv-dnd-compass')).toBeVisible();
+    await expect(page.locator('.dv-drop-target-edge')).toHaveCount(0);
+    await page.mouse.up();
+    // not along the whole layout
+    expect(await grid(page)).toBe('["a1",["b1","c1","a2"]]');
+});
