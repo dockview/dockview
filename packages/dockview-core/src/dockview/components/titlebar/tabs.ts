@@ -224,9 +224,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     /**
      * Freeze the pinned (overflow-excluded) tabs to the left edge: give each the
      * `dv-tab--pinned-sticky` class and a `--dv-pinned-sticky-left` offset so the
-     * CSS `position: sticky` rule holds it in place as the strip scrolls. Clears
-     * the styling from any tab that is no longer pinned, and from all tabs when
-     * the feature is off.
+     * CSS `position: sticky` rule holds it in place as the strip scrolls. The
+     * strip gets a backdrop as wide as the block, which hides the tabs scrolled
+     * under it. Clears the styling from any tab that is no longer pinned, and
+     * from all tabs when the feature is off.
      */
     private _applyPinnedSticky(): void {
         const pinned = this._pinnedSticky
@@ -259,6 +260,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         if (pinned.length === 0) {
             this._hasPinnedStickyStyling = false;
+            this._setPinnedBackdrop(undefined);
             return;
         }
 
@@ -269,6 +271,14 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // frozen block keeps the theme's tab spacing; a bare width sum would
         // collapse the gaps in spaced themes.
         const lefts = pinned.map((tab) => tab.value.element.offsetLeft);
+        const last = pinned[pinned.length - 1].value.element;
+        const inset =
+            Number.parseFloat(getComputedStyle(this._tabsList).paddingLeft) ||
+            0;
+        this._setPinnedBackdrop({
+            width: lefts[lefts.length - 1] + last.offsetWidth,
+            inset,
+        });
         pinned.forEach((tab, index) => {
             const el = tab.value.element;
             el.classList.add('dv-tab--pinned-sticky');
@@ -278,6 +288,22 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             );
         });
         this._hasPinnedStickyStyling = true;
+    }
+
+    /** Size the backdrop behind the frozen pinned tabs: its width from the
+     *  strip's start, and the strip's padding there. */
+    private _setPinnedBackdrop(
+        size: { width: number; inset: number } | undefined
+    ): void {
+        const { classList, style } = this._tabsList;
+        classList.toggle('dv-tabs-container--pinned-sticky', !!size);
+        if (size) {
+            style.setProperty('--dv-pinned-sticky-width', `${size.width}px`);
+            style.setProperty('--dv-pinned-sticky-inset', `${size.inset}px`);
+        } else {
+            style.removeProperty('--dv-pinned-sticky-width');
+            style.removeProperty('--dv-pinned-sticky-inset');
+        }
     }
 
     get showTabsOverflowControl(): boolean {

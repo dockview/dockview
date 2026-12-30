@@ -70,6 +70,10 @@ function resolveOptions(options: DockviewComponentOptions): {
     };
 }
 
+function isSameLayout(a: SerializedDockview, b: SerializedDockview): boolean {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * Undo / redo for layout mutations. Snapshot strategy: each recorded mutation
  * keeps a full `toJSON()` pre-image (`before`) and post-image (`after`); undo
@@ -245,6 +249,11 @@ export class LayoutHistoryService
             return;
         }
         const after = this._snapshot();
+        this._baseline = after;
+        // A move back to where it was isn't an undo step.
+        if (isSameLayout(before, after)) {
+            return;
+        }
         this._push({
             kind: e.kind,
             origin: e.origin,
@@ -252,7 +261,6 @@ export class LayoutHistoryService
             after,
             timestamp: Date.now(),
         });
-        this._baseline = after;
     }
 
     /** Push an entry, invalidate redo, trim to depth, and notify. */
@@ -339,7 +347,7 @@ export class LayoutHistoryService
         }
         this._baseline = pending.after;
         // A drag that nets no change (e.g. settled back) isn't an undo step.
-        if (JSON.stringify(pending.before) === JSON.stringify(pending.after)) {
+        if (isSameLayout(pending.before, pending.after)) {
             return;
         }
         this._push({

@@ -57,7 +57,9 @@ function loadModule(file: string): Record<string, unknown> {
 const INTERNAL = new Set([
     '--dv-max-tab-rows', // written by the tab strip when rows are capped
     '--dv-pinned-row-width', // the pinned row's share of a vertical header
+    '--dv-pinned-sticky-inset', // written by the strip for its pinned tabs
     '--dv-pinned-sticky-left', // written per pinned tab
+    '--dv-pinned-sticky-width', // written by the strip for its pinned tabs
     '--dv-tab-group-color', // written per tab group and swatch
     '--dv-wrap-vertical-tab-height', // written by the wrapping tab strip
     '--dv-transition-duration', // scoped to each drop target's own rule

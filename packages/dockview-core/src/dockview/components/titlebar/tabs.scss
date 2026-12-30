@@ -604,18 +604,43 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 // (the cumulative width of the pinned tabs before it), so the pinned block stays
 // frozen to the left edge as the strip scrolls horizontally while unpinned tabs
 // slide underneath. Inert unless the class is present (nothing sets it without
-// the module), so the default layout is unchanged. Tabs already carry an opaque
-// active/inactive background, so scrolling tabs don't show through. Scoped to
-// the horizontal, non-wrapping strip; sticky-left has no meaning in a vertical
-// header or a wrapped (no horizontal scroll) layout.
+// the module), so the default layout is unchanged. Scoped to the horizontal,
+// non-wrapping strip; sticky-left has no meaning in a vertical header or a
+// wrapped (no horizontal scroll) layout.
 .dv-tabs-container:not(.dv-tabs-container--wrap):not(
         .dv-tabs-container-vertical
-    )
+    ) {
     > .dv-tab.dv-tab--pinned-sticky {
-    position: sticky;
-    left: var(--dv-pinned-sticky-left, 0);
-    // Stack above the unpinned tabs scrolling beneath the frozen pinned block.
-    z-index: 2;
+        position: sticky;
+        left: var(--dv-pinned-sticky-left, 0);
+        // Above the backdrop.
+        z-index: 12;
+    }
+
+    // The backdrop: hides the tabs scrolled under the pinned block, as a
+    // theme's tabs and the gaps between them can be see-through. Painted like
+    // the strip (its colour over the group's). The margins make it take no
+    // room in the strip.
+    &.dv-tabs-container--pinned-sticky::before {
+        content: '';
+        position: sticky;
+        left: 0;
+        flex: none;
+        align-self: stretch;
+        // Above the dividers and tab group lines of the tabs beneath.
+        z-index: 11;
+        width: var(--dv-pinned-sticky-width);
+        margin-left: calc(-1 * var(--dv-pinned-sticky-inset));
+        margin-right: calc(
+            var(--dv-pinned-sticky-inset) - var(--dv-pinned-sticky-width) -
+                var(--dv-tab-gap, 0px)
+        );
+        background: linear-gradient(
+                #{dv.ref('tabs-and-actions-container-background-color')},
+                #{dv.ref('tabs-and-actions-container-background-color')}
+            )
+            #{dv.ref('group-view-background-color')};
+    }
 }
 
 // Pinned tabs, second-row mode (`mode: 'separate-row'`). The pinned row is

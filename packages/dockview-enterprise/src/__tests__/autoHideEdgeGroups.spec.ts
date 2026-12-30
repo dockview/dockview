@@ -630,8 +630,8 @@ describe('auto-hide edge groups', () => {
             ) as HTMLElement;
             expect(bar.style.backgroundColor).toBe('rgb(22, 18, 31)');
 
-            // The colour is resolved once and set inline, so a runtime theme
-            // change (which repaints the strip) must re-resolve it.
+            // The app styles the strip itself, so its colour is set inline and
+            // a theme change must re-resolve it.
             stripBar.style.backgroundColor = 'rgb(237, 237, 238)';
             d.updateOptions({ theme: themeSlate });
             expect(bar.style.backgroundColor).toBe('rgb(237, 237, 238)');
@@ -660,6 +660,38 @@ describe('auto-hide edge groups', () => {
             expect(peek()!.style.backgroundColor).toBe('rgb(28, 28, 28)');
 
             d.dispose();
+        });
+
+        test('chrome that matches already is left to the stylesheet', () => {
+            const sheet = document.createElement('style');
+            sheet.textContent = `
+                .dv-tabs-and-actions-container, .dv-edge-peek-header {
+                    background-color: rgb(1, 2, 3);
+                }
+                .dv-groupview, .dv-edge-peek {
+                    background-color: rgb(4, 5, 6);
+                }`;
+            document.head.append(sheet);
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.peekEdgeGroup('left', true);
+            const header = container.querySelector<HTMLElement>(
+                '.dv-edge-peek-header'
+            )!;
+            expect(getComputedStyle(header).backgroundColor).toBe(
+                'rgb(1, 2, 3)'
+            );
+            expect(header.style.backgroundColor).toBe('');
+            expect(peek()!.style.backgroundColor).toBe('');
+
+            d.api.pinEdgeGroup('left');
+            expect(
+                strip(d).querySelector<HTMLElement>('.dv-edge-peek-header')!
+                    .style.backgroundColor
+            ).toBe('');
+
+            d.dispose();
+            sheet.remove();
         });
 
         test('the docked title bar has no close button', () => {

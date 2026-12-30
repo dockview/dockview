@@ -151,6 +151,39 @@ describe('tabs: sticky pinned tabs', () => {
         tabs.element.remove();
     });
 
+    test('the backdrop is as wide as the pinned block, from the start of the strip', () => {
+        const tabs = createTabs();
+        for (const id of ['a', 'b', 'c']) {
+            tabs.openPanel(createMockPanel(id));
+        }
+        document.body.append(tabs.element);
+        const list = tabs.tabs[0].element.parentElement!;
+        const { classList, style } = list;
+        const backdrop = () => [
+            classList.contains('dv-tabs-container--pinned-sticky'),
+            style.getPropertyValue('--dv-pinned-sticky-width'),
+            style.getPropertyValue('--dv-pinned-sticky-inset'),
+        ];
+        style.paddingLeft = '6px';
+        pinTabs(tabs, (id) => id !== 'c');
+        giveOffset(tabs, 'a', 6);
+        giveOffset(tabs, 'b', 114);
+        jest.spyOn(tabs.tabs[1].element, 'offsetWidth', 'get').mockReturnValue(
+            80
+        );
+
+        tabs.setPinnedSticky(true);
+        expect(backdrop()).toEqual([true, '194px', '6px']);
+
+        pinTabs(tabs, () => false);
+        expect(backdrop()).toEqual([false, '', '']);
+
+        pinTabs(tabs, (id) => id !== 'c');
+        tabs.setPinnedSticky(false);
+        expect(backdrop()).toEqual([false, '', '']);
+        tabs.element.remove();
+    });
+
     test('stays inert while disabled even with excluded tabs', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));
