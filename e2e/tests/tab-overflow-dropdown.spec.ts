@@ -42,6 +42,28 @@ test.describe('tab overflow dropdown', () => {
         await expect(overflow).toHaveCount(0);
     });
 
+    test('disableTabsOverflowList removes the dropdown while running, and brings it back', async ({
+        page,
+    }) => {
+        await setup(page);
+        const handle = page.locator('.dv-tabs-overflow-dropdown-default');
+        await expect(handle).toBeVisible();
+        const disable = (disableTabsOverflowList: boolean) =>
+            page.evaluate(
+                (options) =>
+                    (window as any).__dockview.updateOptions(options),
+                { disableTabsOverflowList }
+            );
+
+        await disable(true);
+        await expect(handle).toHaveCount(0);
+        await page.setViewportSize({ width: 280, height: 500 });
+        await expect(handle).toHaveCount(0);
+
+        await disable(false);
+        await expect(handle).toBeVisible();
+    });
+
     /**
      * Regression: selecting a hidden tab must not scroll the *page*. The
      * activation used to call a bare `scrollIntoView()` (which defaults to

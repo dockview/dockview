@@ -112,6 +112,21 @@ describe('multi-row tabs seam', () => {
         cut.dispose();
     });
 
+    test('disableTabsOverflowList takes away a dropdown that is shown', () => {
+        const cut = createComponent();
+        const a = cut.addPanel({ id: 'a', component: 'component' });
+        cut.addPanel({ id: 'b', component: 'component' });
+        const dropdown = (): Element | null =>
+            a.group.element.querySelector('.dv-tabs-overflow-dropdown-root');
+        cut.setForcedOverflow(a.group, (id) => id === 'b');
+        expect(dropdown()).not.toBeNull();
+
+        cut.updateOptions({ disableTabsOverflowList: true });
+        expect(dropdown()).toBeNull();
+
+        cut.dispose();
+    });
+
     test('host setForcedOverflow routes a panel into the dropdown even when nothing clips', () => {
         const cut = createComponent();
         const a = cut.addPanel({ id: 'a', component: 'component' });
