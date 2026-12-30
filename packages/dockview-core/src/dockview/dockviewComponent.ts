@@ -1592,17 +1592,21 @@ export class DockviewComponent
 
         if (data) {
             this.validateMoveSource(data);
-            this.moveGroupOrPanel({
-                from: {
-                    groupId: data.groupId,
-                    panelId: data.panelId ?? undefined,
-                    tabGroupId: data.tabGroupId,
-                },
-                to: {
-                    group: this.orthogonalize(position),
-                    position: 'center',
-                },
-            });
+            // the group made for the drop is part of the move, so of its undo
+            // step
+            this.mutation('move', () =>
+                this.moveGroupOrPanel({
+                    from: {
+                        groupId: data.groupId,
+                        panelId: data.panelId ?? undefined,
+                        tabGroupId: data.tabGroupId,
+                    },
+                    to: {
+                        group: this.orthogonalize(position),
+                        position: 'center',
+                    },
+                })
+            );
         } else {
             this._onDidDrop.fire(
                 new DockviewDidDropEvent({

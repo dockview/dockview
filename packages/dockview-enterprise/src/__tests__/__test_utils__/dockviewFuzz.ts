@@ -4,6 +4,8 @@
 // survive a reload and undoing and redoing every step.
 import {
     DockviewComponent,
+    LocalSelectionTransfer,
+    PanelTransfer,
     SerializedDockview,
     themeLight,
     type DockviewComponentOptions,
@@ -81,6 +83,31 @@ class Context {
 }
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+/** Drops what is dragged at an edge of the whole layout. */
+export function dropAtLayoutEdge(
+    dockview: DockviewComponent,
+    edge: (typeof EDGES)[number],
+    dragged: { groupId: string; panelId?: string; tabGroupId?: string }
+): void {
+    const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+    transfer.setData(
+        [
+            new PanelTransfer(
+                dockview.id,
+                dragged.groupId,
+                dragged.panelId ?? null,
+                dragged.tabGroupId
+            ),
+        ],
+        PanelTransfer.prototype
+    );
+    try {
+        dockview.dockToLayoutEdge(new MouseEvent('drop') as DragEvent, edge);
+    } finally {
+        transfer.clearData(PanelTransfer.prototype);
+    }
+}
 
 /**
  * Every way to change a layout. `dockviewFuzzCoverage.spec.ts` checks that they
@@ -190,6 +217,30 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
             c.group(0)?.api.moveTo({
                 group,
                 position: pick(POSITIONS, c.random[2]),
+            });
+        }
+    },
+    dropPanelAtLayoutEdge: (c) => {
+        const panel = c.panel(1);
+        if (panel) {
+            dropAtLayoutEdge(c.dockview, c.edge(), {
+                groupId: panel.group.id,
+                panelId: panel.id,
+            });
+        }
+    },
+    dropGroupAtLayoutEdge: (c) => {
+        const group = c.group(1);
+        if (group) {
+            dropAtLayoutEdge(c.dockview, c.edge(), { groupId: group.id });
+        }
+    },
+    dropTabGroupAtLayoutEdge: (c) => {
+        const found = c.tabGroup(1);
+        if (found) {
+            dropAtLayoutEdge(c.dockview, c.edge(), {
+                groupId: found.groupId,
+                tabGroupId: found.tabGroup.id,
             });
         }
     },

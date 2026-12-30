@@ -9,6 +9,7 @@ const DRAG_SPECS = [
     'dnd-docking',
     'drop-lands-where-shown',
     'drop-position-resolver',
+    'layout-history-drags',
     'multi-row-tabs',
     'painted-frames',
 ];

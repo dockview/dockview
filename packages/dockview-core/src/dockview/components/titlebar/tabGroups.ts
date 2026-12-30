@@ -66,6 +66,8 @@ export interface TabGroupManagerCallbacks {
         event: DragEvent | PointerEvent
     ): void;
     onChipDrop(tabGroup: ITabGroup, event: DroptargetEvent): void;
+    /** The chips and underlines were laid out. */
+    onDidPosition?(): void;
 }
 
 interface ChipRendererEntry {
@@ -294,10 +296,12 @@ export class TabGroupManager {
     }
 
     positionUnderlines(): void {
+        this._ensureIndicator();
         this._indicator?.positionUnderlines();
     }
 
     trackUnderlines(): void {
+        this._ensureIndicator();
         this._indicator?.trackUnderlines();
     }
 
@@ -337,6 +341,8 @@ export class TabGroupManager {
         for (let i = children.length - 1; i >= 0; i--) {
             const real = realChildren[i];
             if (real === chipEl) {
+                // whole, even if it is partly under the pinned tabs
+                children[i].classList.remove('dv-pinned-sticky-clipped');
                 continue; // keep the chip only
             }
             children[i].remove();
@@ -449,6 +455,8 @@ export class TabGroupManager {
             );
         });
         clone.style.position = 'absolute';
+        // whole, even if it is partly under the pinned tabs
+        clone.style.setProperty('clip-path', 'none');
         return clone;
     }
 
@@ -493,6 +501,7 @@ export class TabGroupManager {
             getDirection: () => this._ctx.getDirection(),
             getHeaderPosition: () => this._ctx.group.model.headerPosition,
             getColorPalette: () => this._ctx.accessor.tabGroupColorPalette,
+            onDidPosition: () => this._callbacks.onDidPosition?.(),
         });
     }
 
