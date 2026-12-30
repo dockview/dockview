@@ -184,6 +184,46 @@ describe('tabs: sticky pinned tabs', () => {
         tabs.element.remove();
     });
 
+    test('a pinned tab that changes size is measured again', () => {
+        const resized = new Map<Element, () => void>();
+        jest.spyOn(window, 'ResizeObserver').mockImplementation((callback) =>
+            fromPartial<ResizeObserver>({
+                observe: (element) =>
+                    resized.set(element, () =>
+                        callback([], fromPartial<ResizeObserver>({}))
+                    ),
+                disconnect: () => {},
+            })
+        );
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+            (callback) => {
+                callback(0);
+                return 0;
+            }
+        );
+        const tabs = createTabs();
+        for (const id of ['a', 'b', 'c']) {
+            tabs.openPanel(createMockPanel(id));
+        }
+        pinTabs(tabs, (id) => id !== 'c');
+        giveOffset(tabs, 'a', 0);
+        giveOffset(tabs, 'b', 108);
+        tabs.setPinnedSticky(true);
+        expect(stickyOffset(tabs, 'b')).toBe('108px');
+
+        // shortening the title of a moves b
+        giveOffset(tabs, 'b', 40);
+        resized.get(tabs.tabs[0].element)!();
+        expect(stickyOffset(tabs, 'b')).toBe('40px');
+        expect(
+            tabs.tabs[0].element.parentElement!.style.getPropertyValue(
+                '--dv-pinned-sticky-width'
+            )
+        ).toBe('40px');
+        jest.restoreAllMocks();
+        tabs.element.remove();
+    });
+
     test('stays inert while disabled even with excluded tabs', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));

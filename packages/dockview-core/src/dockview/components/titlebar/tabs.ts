@@ -118,6 +118,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      *  {@link _applyPinnedSticky} bail early when there is nothing to do (the
      *  common case for components that never enable the feature). */
     private _hasPinnedStickyStyling = false;
+    private _stickyTabs: HTMLElement[] = [];
+    private readonly _stickyTabsResize = new MutableDisposable<IDisposable>();
     private _direction: DockviewHeaderDirection = 'horizontal';
     private _voidContainerListeners: IDisposable | null = null;
 
@@ -261,6 +263,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         if (pinned.length === 0) {
             this._hasPinnedStickyStyling = false;
             this._setPinnedBackdrop(undefined);
+            this._watchStickyTabs([]);
             return;
         }
 
@@ -288,6 +291,24 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             );
         });
         this._hasPinnedStickyStyling = true;
+        this._watchStickyTabs(pinned.map((tab) => tab.value.element));
+    }
+
+    /** Measure again when a pinned tab changes size, as with its title. */
+    private _watchStickyTabs(elements: HTMLElement[]): void {
+        const watched = this._stickyTabs;
+        if (
+            elements.length === watched.length &&
+            elements.every((element, index) => element === watched[index])
+        ) {
+            return;
+        }
+        this._stickyTabs = elements;
+        this._stickyTabsResize.value = new CompositeDisposable(
+            ...elements.map((element) =>
+                watchElementResize(element, () => this._applyPinnedSticky())
+            )
+        );
     }
 
     /** Size the backdrop behind the frozen pinned tabs: its width from the
@@ -548,6 +569,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._observerDisposable,
             this._pointerActivation,
             this._activeTabResize,
+            this._stickyTabsResize,
             watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,

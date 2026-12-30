@@ -164,3 +164,42 @@ test('no tab shows through the pinned ones it is scrolled under, in any theme', 
         }
     }
 });
+
+test('pinned tabs that get narrower uncover the tab after them', async ({
+    page,
+}) => {
+    await open(page);
+    await page.evaluate(() => {
+        const dockview = (window as any).__dockview;
+        for (const id of ['pinned one', 'pinned two', 'next']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+        dockview.getGroupPanel('pinned one').api.setPinned(true);
+        dockview.getGroupPanel('pinned two').api.setPinned(true);
+    });
+    /** How far the next tab is from the backdrop, but for rounding. */
+    const gap = () =>
+        page.evaluate(() => {
+            const strip = document.querySelector('.dv-tabs-container')!;
+            const next = [...strip.querySelectorAll('.dv-tab')].find(
+                (tab) => tab.textContent === 'next'
+            )!;
+            const { width } = getComputedStyle(strip, '::before');
+            const distance =
+                next.getBoundingClientRect().left -
+                strip.getBoundingClientRect().left -
+                Number.parseFloat(width);
+            return Math.abs(distance) < 2 ? 0 : distance;
+        });
+    await expect.poll(gap).toBe(0);
+    await page.evaluate(() =>
+        (window as any).__dockview.getGroupPanel('pinned one').api.setTitle('1')
+    );
+    await expect.poll(gap).toBe(0);
+    await page.evaluate(() =>
+        (window as any).__dockview.updateOptions({
+            pinnedTabs: { enabled: true, compact: true },
+        })
+    );
+    await expect.poll(gap).toBe(0);
+});
