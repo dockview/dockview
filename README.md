@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="static/img/dockview-lockup-dark.svg">
-  <img src="static/img/dockview-lockup-light.svg" alt="Dockview" width="480">
+  <source media="(prefers-color-scheme: dark)" srcset="static/img/dockview-readme-banner-navy.png">
+  <img src="static/img/dockview-readme-banner-light.png" alt="Dockview: docking layouts for the web" width="860">
 </picture>
 
 <h1>docking engine for the web</h1>

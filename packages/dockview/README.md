@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-dark.svg?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-readme-banner-navy.png?raw=true">
+  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-readme-banner-light.png?raw=true" alt="Dockview: docking layouts for the web" width="860">
 </picture>
 
 <h1>dockview</h1>
