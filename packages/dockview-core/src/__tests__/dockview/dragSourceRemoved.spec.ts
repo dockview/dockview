@@ -173,6 +173,34 @@ describe('removing what is being dragged', () => {
         expect(ends).toHaveLength(1);
     });
 
+    test("a floating window's title bar drag ends when its group closes", () => {
+        dockview.updateOptions({ floatingGroupDragHandle: 'titlebar' });
+        dockview.addFloatingGroup(panel('p1'));
+        dockview.addPanel({
+            id: 'p4',
+            component: 'default',
+            position: { referencePanel: 'p1', direction: 'right' },
+        });
+        const bar = query('.dv-floating-titlebar');
+        const over = panel('target').group.element.querySelector(
+            '.dv-content-container'
+        )!;
+        jest.spyOn(document, 'elementsFromPoint').mockReturnValue([over]);
+        const touch = { pointerId: 1, pointerType: 'touch' };
+        fireEvent.pointerDown(bar, { ...touch, clientX: 10, clientY: 10 });
+        // the long press that redocks a floating group
+        jest.advanceTimersByTime(1000);
+        fireEvent.pointerMove(window, { ...touch, clientX: 250 });
+        expect(controller.active?.source).toBe(bar);
+
+        panel('p1').group.api.close();
+        // the window goes on with its other group
+        expect(bar.isConnected).toBe(true);
+        expect(controller.active).toBeUndefined();
+        expect(ends.map((end) => end.dropped)).toEqual([false]);
+        expect(panel('p4').api.location.type).toBe('floating');
+    });
+
     test.each([
         'tab',
         'group header',
