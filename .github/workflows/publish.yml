@@ -53,6 +53,10 @@ jobs:
             - run: npx nx run-many -t build --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx run-many -t build:bundle --projects=dockview-core,dockview,dockview-enterprise,dockview-vue,dockview-react,dockview-angular
             - run: npx nx release version 0.0.0-experimental-$(git rev-parse --short HEAD)-$(date +%Y%m%d) --git-commit=false --git-tag=false
+            # npm orders these versions by commit hash, not date, so a `^` range
+            # can resolve to an older experimental release.
+            - name: Pin the exact version between the packages
+              run: sed -i 's/"\^0\.0\.0-experimental-/"0.0.0-experimental-/' packages/*/package.json
             - name: Publish to npm
               run: |
                   for pkg in dockview-core dockview dockview-enterprise dockview-vue dockview-react dockview-angular; do
