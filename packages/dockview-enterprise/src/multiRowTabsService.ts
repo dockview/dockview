@@ -223,8 +223,9 @@ class WrapController extends CompositeDisposable {
     private _wrapped = false;
     /** True when the wrapped header is vertical (columns), false for rows. */
     private _vertical = false;
-    /** The effective (capped) line count last propagated via relayout. */
-    private _rowCount = 0;
+    /** The effective (capped) line count last propagated via relayout, or
+     *  `undefined` when the header has changed axis since. */
+    private _rowCount: number | undefined = 0;
     private _maxRows: number | undefined;
     private _forcedIds: ReadonlySet<string> = new Set();
     private _observer: ResizeObserver | undefined;
@@ -264,8 +265,13 @@ class WrapController extends CompositeDisposable {
         const wrap = isWrapMode(this.host.options.overflow) && !!list;
 
         if (wrap && list) {
-            this._vertical = list.classList.contains(VERTICAL_TABS_CLASS);
+            const vertical = list.classList.contains(VERTICAL_TABS_CLASS);
             const first = !this._wrapped;
+            if (!first && vertical !== this._vertical) {
+                // As many lines as before still need the header sized again.
+                this._rowCount = undefined;
+            }
+            this._vertical = vertical;
             this._wrapped = true;
             list.classList.add(WRAP_CLASS);
 

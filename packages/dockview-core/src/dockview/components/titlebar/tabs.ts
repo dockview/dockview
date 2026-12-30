@@ -381,6 +381,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // scroll listener, otherwise they keep firing toggleDropdown (which
             // bypasses the refreshOverflow flag guard) and leak until disposal.
             this._observerDisposable.value = Disposable.NONE;
+            this._onOverflowTabsChange.fire({
+                tabs: [],
+                tabGroups: [],
+                pinnedTabs: [],
+                reset: true,
+            });
         }
     }
 

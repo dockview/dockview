@@ -615,6 +615,47 @@ test.describe('multi-row tabs (wrap mode)', () => {
         expect(after).not.toEqual(before);
     });
 
+    for (const count of [1, 3]) {
+        test(`docking an auto-hidden edge group shows its ${count} wrapped tab(s)`, async ({
+            page,
+        }) => {
+            await page.goto('/e2e/fixtures/index.html?overflow=wrap');
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.evaluate((count) => {
+                const dockview = (window as any).__dockview;
+                dockview.addPanel({ id: 'main', component: 'default' });
+                dockview.addEdgeGroup('left', {
+                    id: 'edge',
+                    initialSize: 200,
+                });
+                for (let i = 0; i < count; i++) {
+                    dockview.addPanel({
+                        id: `Tool ${i}`,
+                        component: 'default',
+                        position: { referenceGroup: 'edge' },
+                    });
+                }
+                dockview.autoHideEdgeGroup('left');
+            }, count);
+            const edge = page.locator('.dv-groupview-edge');
+            const header = edge.locator('.dv-tabs-and-actions-container');
+            const width = async () =>
+                Math.round((await header.boundingBox())!.width);
+            await expect.poll(width).toBeLessThan(60);
+
+            await edge.locator('.dv-tab').first().click();
+            await page.locator('.dv-edge-peek-pin').click();
+
+            await expect.poll(width).toBeGreaterThan(190);
+            await expect(edge.locator('.dv-tab')).toHaveCount(count);
+            await expect(
+                edge.locator('.dv-tabs-overflow-dropdown-root')
+            ).toHaveCount(0);
+            // hits the tab only if it isn't clipped
+            await edge.locator('.dv-tab').last().click();
+        });
+    }
+
     test('vertical header: no wrap class without the opt-in', async ({
         page,
     }) => {

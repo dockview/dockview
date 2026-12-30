@@ -609,6 +609,35 @@ describe('multi-row tabs (wrap mode)', () => {
         dockview.dispose();
     });
 
+    describe.each([1, 2])('moving a header with tabs on %i line(s)', (from) => {
+        test.each([1, 2])('to %i line(s) sizes it for its new side', (to) => {
+            const dockview = makeVertical(undefined);
+            const first = dockview.addPanel({ id: 'p0', component: 'default' });
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            const list = first.group.model.tabsListElement;
+            const header = headerOf(list);
+            header.style.setProperty(
+                '--dv-tabs-and-actions-container-height',
+                '35px'
+            );
+            stampCols(list, from === 1 ? [0, 0] : [44, 0]);
+            stampRows(list, to === 1 ? [0, 0] : [0, 44]);
+            dockview.updateOptions({ overflow: { mode: 'wrap' } });
+            const onTheSide = header.style.width;
+            expect(onTheSide).not.toBe('');
+
+            const relayout = jest.spyOn(dockview, 'relayoutGroup');
+            first.group.api.setHeaderPosition('bottom');
+            expect(header.style.width).toBe('');
+            expect(relayout).toHaveBeenCalledWith(first.group);
+
+            first.group.api.setHeaderPosition('left');
+            expect(header.style.width).toBe(onTheSide);
+
+            dockview.dispose();
+        });
+    });
+
     test('turning wrap off clears the pinned vertical header width', () => {
         const dockview = makeVertical({ mode: 'wrap' });
         const first = dockview.addPanel({ id: 'p0', component: 'default' });
