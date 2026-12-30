@@ -351,6 +351,11 @@ const config = {
                         position: 'left',
                     },
                     { to: '/demo', label: 'Demo', position: 'left' },
+                    {
+                        to: '/theme-builder',
+                        label: 'Theme builder',
+                        position: 'left',
+                    },
                     { to: '/blog', label: 'Blog', position: 'left' },
                     { to: '/whats-new', label: "What's new", position: 'left' },
                     {
