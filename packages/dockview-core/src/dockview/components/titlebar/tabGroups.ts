@@ -296,10 +296,12 @@ export class TabGroupManager {
     }
 
     positionUnderlines(): void {
+        this._ensureIndicator();
         this._indicator?.positionUnderlines();
     }
 
     trackUnderlines(): void {
+        this._ensureIndicator();
         this._indicator?.trackUnderlines();
     }
 
@@ -453,6 +455,8 @@ export class TabGroupManager {
             );
         });
         clone.style.position = 'absolute';
+        // whole, even if it is partly under the pinned tabs
+        clone.style.setProperty('clip-path', 'none');
         return clone;
     }
 

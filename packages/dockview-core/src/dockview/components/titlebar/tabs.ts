@@ -1454,6 +1454,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private _measureOverflow(): void {
+        // an added tab may be pinned
+        this._applyPinnedSticky();
         if (!this._showTabsOverflowControl) {
             return;
         }
@@ -1462,8 +1464,6 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             el.scrollWidth > el.clientWidth ||
             el.scrollHeight > el.clientHeight;
         this.toggleDropdown({ reset: !hasOverflow });
-        // an added tab may be pinned
-        this._applyPinnedSticky();
     }
 
     private toggleDropdown(options: { reset: boolean }): void {

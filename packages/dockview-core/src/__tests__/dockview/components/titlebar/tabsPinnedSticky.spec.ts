@@ -152,6 +152,30 @@ describe('tabs: sticky pinned tabs', () => {
         tabs.element.remove();
     });
 
+    test('a tab added without the overflow list is laid out too', async () => {
+        const tabs = createTabs();
+        tabs.showTabsOverflowControl = false;
+        tabs.openPanel(createMockPanel('a'));
+        pinTabs(tabs, (id) => id === 'a');
+        giveOffset(tabs, 'a', 0);
+        tabs.setPinnedSticky(true);
+        jest.spyOn(tabs.tabs[0].element, 'offsetWidth', 'get').mockReturnValue(
+            100
+        );
+        const strip = tabs.tabs[0].element.parentElement!;
+        strip.scrollLeft = 50;
+
+        tabs.openPanel(createMockPanel('b'));
+        giveOffset(tabs, 'b', 100);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(
+            tabs.tabs[1].element.style.getPropertyValue(
+                '--dv-pinned-sticky-clip'
+            )
+        ).toBe('51px');
+        tabs.element.remove();
+    });
+
     test('the offset leaves out the padding of the strip', () => {
         const tabs = createTabs();
         tabs.openPanel(createMockPanel('a'));

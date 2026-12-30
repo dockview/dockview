@@ -214,3 +214,82 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
     );
     await expect.poll(gap).toBe(0);
 });
+
+/** Once the strip has scrolled to the tab that was made active. */
+const scrollStrip = async (page: Page, left: number) => {
+    await page.waitForTimeout(300);
+    await page.evaluate((left) => {
+        document.querySelector('.dv-tabs-container')!.scrollLeft = left;
+    }, left);
+};
+
+test('a tab dragged from under the pinned ones has a whole ghost', async ({
+    page,
+}) => {
+    await open(page);
+    await page.evaluate(() => {
+        const dockview = (window as any).__dockview;
+        dockview.updateOptions({ dndStrategy: 'pointer' });
+        for (let i = 0; i < 30; i++) {
+            dockview.addPanel({ id: `a long name ${i}`, component: 'default' });
+        }
+        dockview.getGroupPanel('a long name 0').api.setPinned(true);
+    });
+    await scrollStrip(page, 40);
+    const tab = page.locator('.dv-tab.dv-pinned-sticky-clipped');
+    await expect(tab).toHaveCount(1);
+    const box = (await tab.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + 60, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, y + 60, { steps: 5 });
+    const ghost = page.locator('.dv-tab-ghost-drag');
+    await expect(ghost).toBeVisible();
+    await expect(ghost).toHaveCSS('clip-path', 'none');
+    await page.mouse.up();
+});
+
+test('tabs that a drag moves aside are cut off where they are then', async ({
+    page,
+}) => {
+    await open(page);
+    await page.evaluate(() => {
+        const dockview = (window as any).__dockview;
+        const { themeAbyss } = (window as any).dockview;
+        dockview.updateOptions({
+            dndStrategy: 'pointer',
+            theme: { ...themeAbyss, tabAnimation: 'smooth' },
+        });
+        const add = (id: string, position?: object) =>
+            dockview.addPanel({ id, component: 'default', position });
+        for (let i = 0; i < 30; i++) {
+            add(`panel ${i}`);
+        }
+        add('other', { referencePanel: 'panel 0', direction: 'below' });
+        dockview.getGroupPanel('panel 0').api.setPinned(true);
+        dockview.getGroupPanel('panel 1').api.setPinned(true);
+    });
+    // with two tabs partly under the pinned ones
+    await scrollStrip(page, 90);
+    await expect(
+        page.locator('.dv-tab.dv-pinned-sticky-clipped')
+    ).toHaveCount(2);
+    const other = (await page
+        .locator('.dv-tab', { hasText: /^other$/ })
+        .boundingBox())!;
+    const pinned = (await page
+        .locator('.dv-tab--pinned-sticky')
+        .last()
+        .boundingBox())!;
+    const right = pinned.x + pinned.width;
+    await page.mouse.move(other.x + 10, other.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(right + 40, pinned.y + 60, { steps: 5 });
+    await page.mouse.move(right - 15, pinned.y + 15, { steps: 5 });
+    // the first of them makes room, which uncovers the second
+    await expect(page.locator('.dv-tab--shifting')).toHaveCount(1);
+    await expect(
+        page.locator('.dv-tab.dv-pinned-sticky-clipped:not(.dv-tab--shifting)')
+    ).toHaveCount(0);
+    await page.mouse.up();
+});

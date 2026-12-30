@@ -588,6 +588,8 @@ export class Tab extends CompositeDisposable {
         }
 
         newNode.style.position = 'absolute';
+        // whole, even if it is partly under the pinned tabs
+        newNode.style.setProperty('clip-path', 'none');
         newNode.classList.add('dv-tab-ghost-drag');
 
         return newNode;
