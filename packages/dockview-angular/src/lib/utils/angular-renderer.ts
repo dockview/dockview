@@ -13,6 +13,7 @@ import {
     ViewContainerRef,
 } from '@angular/core';
 import { IContentRenderer, IFrameworkPart, Parameters } from 'dockview';
+import { setComponentInputs } from './component-inputs';
 
 export interface AngularRendererOptions<T = unknown> {
     component: Type<T> | TemplateRef<T>;
@@ -114,18 +115,8 @@ export class AngularRenderer<T = unknown>
 
     update(params: Parameters): void {
         // Only component can have parameters
-        if (!this.componentRef) {
-            return;
-        }
-
-        const instance = this.componentRef.instance as Record<string, unknown>;
-
-        for (const key of Object.keys(params)) {
-            instance[key] = params[key];
-        }
-
-        if (this.viewRef) {
-            this.viewRef.markForCheck();
+        if (this.componentRef) {
+            setComponentInputs(this.componentRef, params);
         }
     }
 
@@ -168,11 +159,7 @@ export class AngularRenderer<T = unknown>
             }
         );
 
-        // Set initial parameters. NOTE: this runs before `viewRef` is assigned
-        // below, so update()'s markForCheck is a no-op here; the initial render
-        // is instead driven by the explicit detectChanges() at the end of this
-        // method. Keep that ordering — assigning viewRef first would make
-        // update() mark-for-check without a following tick and paint stale.
+        // Set before the first render, so `ngOnInit` sees the values.
         this.update(parameters);
 
         this.viewRef = this.componentRef.hostView as EmbeddedViewRef<T>;

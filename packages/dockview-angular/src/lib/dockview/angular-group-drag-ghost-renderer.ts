@@ -12,6 +12,7 @@ import {
     IDockviewGroupPanel,
     DockviewApi,
 } from 'dockview';
+import { setComponentInputs } from '../utils/component-inputs';
 
 export interface IDockviewAngularGroupDragGhostProps {
     group: IDockviewGroupPanel;
@@ -46,9 +47,10 @@ export class AngularGroupDragGhostRenderer implements IGroupDragGhostRenderer {
             elementInjector: this.injector,
         });
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
-        instance['group'] = params.group;
-        instance['api'] = params.api;
+        setComponentInputs(this.componentRef, {
+            group: params.group,
+            api: params.api,
+        });
 
         const hostView = this.componentRef.hostView as EmbeddedViewRef<any>;
         const rootNode = hostView.rootNodes[0] as HTMLElement;

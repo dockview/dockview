@@ -249,6 +249,7 @@ describe('AngularFrameworkComponentFactory', () => {
             };
 
             const renderer = factory.createTabComponent(options);
+            renderer!.init({ ...options, params: {}, api: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();
@@ -264,6 +265,7 @@ describe('AngularFrameworkComponentFactory', () => {
             };
 
             const renderer = factory.createTabComponent(options);
+            renderer!.init({ ...options, params: {}, api: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();
@@ -294,6 +296,7 @@ describe('AngularFrameworkComponentFactory', () => {
     describe('createWatermarkComponent', () => {
         it('should create watermark component successfully', () => {
             const renderer = factory.createWatermarkComponent();
+            renderer.init({ containerApi: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();
@@ -381,6 +384,7 @@ describe('AngularFrameworkComponentFactory', () => {
             };
 
             const renderer = factory.createTabComponent(options);
+            renderer!.init({ ...options, params: {}, api: {} } as any);
 
             expect(renderer).toBeDefined();
             expect(renderer.element).toBeTruthy();

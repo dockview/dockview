@@ -8,6 +8,7 @@ import {
     createComponent,
 } from '@angular/core';
 import { ITabGroupChipRenderer, ITabGroup, DockviewApi } from 'dockview';
+import { setComponentInputs } from '../utils/component-inputs';
 
 export interface IDockviewAngularTabGroupChipProps {
     tabGroup: ITabGroup;
@@ -42,9 +43,10 @@ export class AngularTabGroupChipRenderer implements ITabGroupChipRenderer {
             elementInjector: this.injector,
         });
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
-        instance['tabGroup'] = params.tabGroup;
-        instance['api'] = params.api;
+        setComponentInputs(this.componentRef, {
+            tabGroup: params.tabGroup,
+            api: params.api,
+        });
 
         const hostView = this.componentRef.hostView as EmbeddedViewRef<any>;
         const rootNode = hostView.rootNodes[0] as HTMLElement;
@@ -59,9 +61,7 @@ export class AngularTabGroupChipRenderer implements ITabGroupChipRenderer {
             return;
         }
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
-        instance['tabGroup'] = params.tabGroup;
-        this.componentRef.changeDetectorRef.markForCheck();
+        setComponentInputs(this.componentRef, { tabGroup: params.tabGroup });
     }
 
     dispose(): void {

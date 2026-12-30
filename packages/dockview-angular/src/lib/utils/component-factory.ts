@@ -76,10 +76,7 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        // Do not render yet: the core calls `init()` with the full panel
-        // parameters (api, params, ...) right after creating the component.
-        // Rendering here would run the component's first change detection
-        // (and `ngOnInit`) before those inputs are set.
+        // Core calls `init` with the panel's values next, which renders it.
         return renderer;
     }
 
@@ -154,7 +151,6 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        renderer.init(options);
         return renderer;
     }
 
@@ -169,7 +165,6 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        renderer.init({});
         return renderer;
     }
 
