@@ -57,7 +57,9 @@ export class AngularGroupDragGhostRenderer implements IGroupDragGhostRenderer {
         this._element.appendChild(rootNode);
 
         this.appRef.attachView(hostView);
-        this.componentRef.changeDetectorRef.markForCheck();
+        // The browser copies the ghost as soon as `dragstart` has been handled,
+        // which is before Angular's next check.
+        this.componentRef.changeDetectorRef.detectChanges();
     }
 
     dispose(): void {

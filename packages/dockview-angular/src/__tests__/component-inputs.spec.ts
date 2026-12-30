@@ -135,6 +135,23 @@ class SignalActions {
 }
 
 @Component({
+    selector: 'decorator-ghost',
+    template: `<i class="ghost">{{ group?.panels?.length }}</i>`,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class DecoratorGhost {
+    @Input() group?: { panels: unknown[] };
+}
+
+@Component({
+    selector: 'signal-ghost',
+    template: `<i class="ghost">{{ group().panels.length }}</i>`,
+})
+class SignalGhost {
+    readonly group = input.required<{ panels: unknown[] }>();
+}
+
+@Component({
     selector: 'signal-chip',
     template: `<i class="part">{{ tabGroup().label }}</i>`,
 })
@@ -154,6 +171,7 @@ class SignalChip {
             [watermarkComponent]="watermarkComponent"
             [rightHeaderActionsComponent]="rightHeaderActionsComponent"
             [tabGroupChipComponent]="tabGroupChipComponent"
+            [groupDragGhostComponent]="groupDragGhostComponent"
             (ready)="onReady($event)"
         ></dv-dockview>
     `,
@@ -165,6 +183,7 @@ class HostComponent {
     watermarkComponent?: Type<unknown>;
     rightHeaderActionsComponent?: Type<unknown>;
     tabGroupChipComponent?: Type<unknown>;
+    groupDragGhostComponent?: Type<unknown>;
 
     api!: DockviewApi;
     whenReady: (api: DockviewApi) => void = () => undefined;
@@ -386,6 +405,34 @@ describe.each([
         api.getPanel('p1')!.api.setActive();
         await settle();
         expect(rendered()).toEqual(['3|p1']);
+    });
+
+    // The browser copies the ghost as soon as `dragstart` has been handled.
+    test.each([
+        ['decorator', DecoratorGhost],
+        ['signal', SignalGhost],
+    ])('a drag ghost with %s inputs is drawn at once', async (_, component) => {
+        await mount({
+            groupDragGhostComponent: component,
+            whenReady: (api) => {
+                api.addPanel({ id: 'p1', component: 'blank' });
+                api.addPanel({ id: 'p2', component: 'blank' });
+            },
+        });
+
+        const event = new Event('dragstart', { bubbles: true });
+        Object.assign(event, {
+            dataTransfer: {
+                items: [],
+                setData: jest.fn(),
+                setDragImage: jest.fn(),
+            },
+        });
+        fixture.nativeElement
+            .querySelector('.dv-void-container')
+            .dispatchEvent(event);
+
+        expect(document.querySelector('.ghost')?.textContent).toBe('2');
     });
 
     test('a tab group chip with signal inputs follows the tab group', async () => {
