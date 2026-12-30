@@ -420,7 +420,7 @@ const config = {
                                 // (vanilla-cookieconsent auto-binds the data-cc
                                 // attribute), letting visitors change or
                                 // withdraw analytics consent at any time.
-                                html: '<button type="button" class="footer__link-item" data-cc="show-preferencesModal" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left">Cookie settings</button>',
+                                html: '<button type="button" class="footer__link-item" data-cc="show-preferencesModal">Cookie settings</button>',
                             },
                         ],
                     },
@@ -448,7 +448,7 @@ const config = {
                 // name, number and place of registration remain. Keep in step
                 // with LICENSOR_DISCLOSURE in the dockview-licencing repo
                 // (src/lib/legal.ts).
-                copyright: `Copyright © ${new Date().getFullYear()} Dockview Ltd<br /><span style="opacity:0.7;font-size:0.85em">Dockview Ltd, registered in England and Wales (no. 17326398).</span>`,
+                copyright: `<span>Copyright © ${new Date().getFullYear()} Dockview Ltd</span><span>Dockview Ltd, registered in England and Wales (no. 17326398).</span>`,
             },
             prism: {
                 theme: lightCodeTheme,

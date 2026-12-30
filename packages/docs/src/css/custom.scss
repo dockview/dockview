@@ -1243,7 +1243,85 @@ li > p > .enterprise-badge--inline:first-child {
     --ifm-footer-link-color: var(--ifm-color-content-secondary);
     --ifm-footer-link-hover-color: var(--ifm-color-primary);
     --ifm-footer-title-color: var(--ifm-heading-color);
-    border-top: 1px solid var(--ifm-color-emphasis-200);
+    --ifm-footer-link-horizontal-spacing: 0;
+    --ifm-footer-padding-vertical: 2rem;
+    --ifm-footer-padding-horizontal: 0;
+    border-top: 1px solid var(--dv-border);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+
+    > .container {
+        padding: 0 2rem;
+    }
+
+    .footer__links {
+        margin-bottom: 1.5rem;
+    }
+
+    .footer__title {
+        margin-bottom: 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    .footer__items {
+        margin-bottom: 0;
+    }
+
+    .footer__item {
+        margin-top: 0;
+    }
+
+    .footer__link-item {
+        display: inline-block;
+        padding: 3px 0;
+        line-height: 1.5;
+    }
+
+    button.footer__link-item {
+        border: 0;
+        font: inherit;
+        color: var(--ifm-footer-link-color);
+        background: none;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--ifm-footer-link-hover-color);
+        }
+    }
+
+    .footer__link-item svg {
+        width: 11px;
+        height: 11px;
+    }
+
+    .footer__copyright {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--dv-border);
+        font-size: 0.75rem;
+        text-align: left;
+        color: var(--ifm-color-content-secondary);
+    }
+
+    @media (max-width: 996px) {
+        > .container {
+            padding: 0 1rem;
+        }
+
+        .footer__links {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 1.25rem 0;
+        }
+
+        .footer__col {
+            margin-bottom: 0;
+        }
+    }
 }
 
 /* Pricing page: the two editions presented side by side above the feature
