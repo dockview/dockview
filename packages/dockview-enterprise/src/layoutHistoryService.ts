@@ -15,7 +15,7 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
-import { withLiveSettings } from './layoutSettings';
+import { withLiveSettings, isSameJson } from './layoutSettings';
 
 const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
@@ -68,10 +68,6 @@ function resolveOptions(options: DockviewComponentOptions): {
         recordResize: o?.recordResize ?? true,
         coalesceMs: o?.coalesceMs ?? DEFAULT_COALESCE_MS,
     };
-}
-
-function isSameLayout(a: SerializedDockview, b: SerializedDockview): boolean {
-    return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /**
@@ -251,7 +247,7 @@ export class LayoutHistoryService
         const after = this._snapshot();
         this._baseline = after;
         // A move back to where it was isn't an undo step.
-        if (isSameLayout(before, after)) {
+        if (isSameJson(before, after)) {
             return;
         }
         this._push({
@@ -347,7 +343,7 @@ export class LayoutHistoryService
         }
         this._baseline = pending.after;
         // A drag that nets no change (e.g. settled back) isn't an undo step.
-        if (isSameLayout(pending.before, pending.after)) {
+        if (isSameJson(pending.before, pending.after)) {
             return;
         }
         this._push({

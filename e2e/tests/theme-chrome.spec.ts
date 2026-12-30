@@ -205,3 +205,49 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
     );
     await expect.poll(gap).toBe(0);
 });
+
+test('the pinned tabs have the colour the app gives the strip, and the theme its own', async ({
+    page,
+}) => {
+    await open(page);
+    await page.evaluate(() => {
+        const dockview = (window as any).__dockview;
+        for (const id of ['pinned one', 'next']) {
+            dockview.addPanel({ id, component: 'default' });
+        }
+        dockview.getGroupPanel('pinned one').api.setPinned(true);
+    });
+    const colours = () =>
+        page.evaluate(() => {
+            const strip = document.querySelector('.dv-tabs-container')!;
+            return {
+                strip: getComputedStyle(
+                    strip.closest('.dv-tabs-and-actions-container')!
+                ).backgroundColor,
+                backdrop: getComputedStyle(
+                    strip,
+                    '::before'
+                ).backgroundImage.match(/rgba?\([^)]*\)/)![0],
+            };
+        });
+    const themed = await colours();
+    expect(themed.backdrop).toBe(themed.strip);
+
+    await recolour(page);
+    expect(await colours()).toEqual({
+        strip: 'rgb(40, 50, 60)',
+        backdrop: 'rgb(40, 50, 60)',
+    });
+
+    await page.addStyleTag({
+        content: `.dv-tabs-and-actions-container {
+            background: rgb(1, 2, 3) !important;
+        }`,
+    });
+    await page.evaluate(() =>
+        (window as any).__dockview.addPanel({ id: 'z', component: 'default' })
+    );
+    await expect
+        .poll(colours)
+        .toEqual({ strip: 'rgb(1, 2, 3)', backdrop: 'rgb(1, 2, 3)' });
+});

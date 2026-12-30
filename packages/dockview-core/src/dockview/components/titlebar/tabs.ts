@@ -281,6 +281,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         this._setPinnedBackdrop({
             width: lefts[lefts.length - 1] + last.offsetWidth,
             inset,
+            color: this._ownStripColor(),
         });
         pinned.forEach((tab, index) => {
             const el = tab.value.element;
@@ -311,10 +312,34 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         );
     }
 
+    /** The colour the app gives the strip in place of the theme's, if any. */
+    private _ownStripColor(): string | undefined {
+        const header = this._element.parentElement;
+        if (!header) {
+            return undefined;
+        }
+        const { style } = this._tabsList;
+        const inline = style.backgroundColor;
+        const colorWith = (value: string): string => {
+            style.backgroundColor = value;
+            return getComputedStyle(this._tabsList).backgroundColor;
+        };
+        const themed = colorWith(
+            'var(--dv-tabs-and-actions-container-background-color)'
+        );
+        const none = colorWith('transparent');
+        const own = colorWith(inline);
+
+        const color =
+            own === none ? getComputedStyle(header).backgroundColor : own;
+        return color === themed ? undefined : color;
+    }
+
     /** Size the backdrop behind the frozen pinned tabs: its width from the
-     *  strip's start, and the strip's padding there. */
+     *  strip's start, and the strip's padding there. Its colour is the
+     *  theme's unless one is given. */
     private _setPinnedBackdrop(
-        size: { width: number; inset: number } | undefined
+        size: { width: number; inset: number; color?: string } | undefined
     ): void {
         const { classList, style } = this._tabsList;
         classList.toggle('dv-tabs-container--pinned-sticky', !!size);
@@ -325,6 +350,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             style.removeProperty('--dv-pinned-sticky-width');
             style.removeProperty('--dv-pinned-sticky-inset');
         }
+        // An empty value removes it.
+        style.setProperty('--dv-pinned-sticky-color', size?.color ?? '');
     }
 
     get showTabsOverflowControl(): boolean {

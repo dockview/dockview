@@ -315,6 +315,8 @@ export class TabGroupManager {
         // Clone the entire tabs list so cloned nodes inherit all
         // theme styles, CSS variables and class-based rules.
         const clone = this._ctx.tabsList.cloneNode(true) as HTMLElement;
+        // The backdrop of the pinned tabs would cover the chip.
+        clone.classList.remove('dv-tabs-container--pinned-sticky');
 
         if (isVertical) {
             // Force horizontal orientation for the drag ghost by

@@ -635,9 +635,16 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
             var(--dv-pinned-sticky-inset) - var(--dv-pinned-sticky-width) -
                 var(--dv-tab-gap, 0px)
         );
+        // The colour is set where the app styles the strip itself.
         background: linear-gradient(
-                #{dv.ref('tabs-and-actions-container-background-color')},
-                #{dv.ref('tabs-and-actions-container-background-color')}
+                var(
+                    --dv-pinned-sticky-color,
+                    #{dv.ref('tabs-and-actions-container-background-color')}
+                ),
+                var(
+                    --dv-pinned-sticky-color,
+                    #{dv.ref('tabs-and-actions-container-background-color')}
+                )
             )
             #{dv.ref('group-view-background-color')};
     }

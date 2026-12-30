@@ -694,6 +694,29 @@ describe('auto-hide edge groups', () => {
             sheet.remove();
         });
 
+        test('a see-through title bar is made opaque, whatever is behind it', () => {
+            const sheet = document.createElement('style');
+            // The layout is the group's colour, as in the spaced themes.
+            sheet.textContent = `
+                .dv-tabs-and-actions-container, .dv-edge-peek-header {
+                    background-color: transparent;
+                }
+                .dv-groupview, body {
+                    background-color: rgb(4, 5, 6);
+                }`;
+            document.head.append(sheet);
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.peekEdgeGroup('left', true);
+            expect(
+                container.querySelector<HTMLElement>('.dv-edge-peek-header')!
+                    .style.backgroundColor
+            ).toBe('rgb(4, 5, 6)');
+
+            d.dispose();
+            sheet.remove();
+        });
+
         test('the docked title bar has no close button', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);

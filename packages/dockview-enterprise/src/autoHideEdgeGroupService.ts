@@ -283,7 +283,7 @@ class EdgeGroupController extends CompositeDisposable {
     private _matchBackground(element: HTMLElement, source: HTMLElement): void {
         element.style.backgroundColor = '';
         const background = resolveOpaqueBackground(source);
-        if (resolveOpaqueBackground(element) !== background) {
+        if (getComputedStyle(element).backgroundColor !== background) {
             element.style.backgroundColor = background;
         }
     }
