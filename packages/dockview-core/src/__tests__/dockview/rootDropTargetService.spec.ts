@@ -292,5 +292,22 @@ describe('RootDropTargetService', () => {
                 dropOver('dv-content-container', 996, { dndEdges: false })
             ).toEqual(toGroup);
         });
+
+        test('goes to the group with a `dropPositionResolver`, wherever it is', () => {
+            const dropPositionResolver = {
+                resolve: ({ zones }: { zones: ReadonlySet<Position> }) => ({
+                    position: (zones.has('right')
+                        ? 'right'
+                        : 'center') as Position,
+                }),
+            };
+            for (const x of [500, 996]) {
+                expect(
+                    dropOver('dv-content-container', x, {
+                        dropPositionResolver,
+                    })
+                ).toEqual(['group shows', 'group center']);
+            }
+        });
     });
 });
