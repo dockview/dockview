@@ -92,7 +92,7 @@ export function contentSize(element: HTMLElement): {
 }
 
 export function watchElementResize(
-    element: HTMLElement,
+    element: HTMLElement | HTMLElement[],
     cb: (entry: ResizeObserverEntry) => void
 ): IDisposable {
     const pendingFrames = new Set<number>();
@@ -119,11 +119,16 @@ export function watchElementResize(
         }
     });
 
-    observer.observe(element);
+    const elements = Array.isArray(element) ? element : [element];
+    for (const each of elements) {
+        observer.observe(each);
+    }
 
     return {
         dispose: () => {
-            observer.unobserve(element);
+            for (const each of elements) {
+                observer.unobserve(each);
+            }
             observer.disconnect();
             for (const frame of pendingFrames) {
                 cancelAnimationFrame(frame);

@@ -717,6 +717,37 @@ describe('auto-hide edge groups', () => {
             sheet.remove();
         });
 
+        test('its colour is worked out without a transition, which is put back', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const stripBar = strip(d).querySelector<HTMLElement>(
+                '.dv-tabs-and-actions-container'
+            )!;
+            stripBar.style.backgroundColor = 'rgb(1, 2, 3)';
+            d.api.pinEdgeGroup('left');
+            const bar = strip(d).querySelector<HTMLElement>(
+                '.dv-edge-peek-header'
+            )!;
+
+            const transitions: string[] = [];
+            const { getComputedStyle } = window;
+            jest.spyOn(window, 'getComputedStyle').mockImplementation(
+                (element, pseudo) => {
+                    if (element === bar) {
+                        transitions.push(bar.style.transition);
+                    }
+                    return getComputedStyle(element, pseudo);
+                }
+            );
+            d.updateOptions({ theme: themeSlateDark });
+            jest.restoreAllMocks();
+
+            expect(new Set(transitions)).toEqual(new Set(['none']));
+            expect(bar.style.transition).toBe('');
+            expect(bar.style.backgroundColor).toBe('rgb(1, 2, 3)');
+            d.dispose();
+        });
+
         test('the docked title bar has no close button', () => {
             const d = make(true);
             collapsedEdgeWithPanel(d);

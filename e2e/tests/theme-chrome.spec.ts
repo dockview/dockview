@@ -130,10 +130,22 @@ test('no tab shows through the pinned ones it is scrolled under, in any theme', 
     expect(themes.length).toBeGreaterThan(20);
 
     const pinned = page.locator('.dv-tab--pinned-sticky');
-    for (const theme of themes) {
+    // and last with a strip that the app paints itself
+    for (const theme of [...themes, 'themeGraphite', 'own strip']) {
+        if (theme === 'own strip') {
+            await page.addStyleTag({
+                content: `.dv-tabs-and-actions-container {
+                    background: linear-gradient(90deg, red, blue) !important;
+                }
+                .dv-tab { background: transparent !important }`,
+            });
+        }
         await page.evaluate((theme) => {
             const dockview = (window as any).__dockview;
-            dockview.updateOptions({ theme: (window as any).dockview[theme] });
+            const option = (window as any).dockview[theme];
+            if (option) {
+                dockview.updateOptions({ theme: option });
+            }
             dockview.getGroupPanel('panel 1').api.setActive();
         }, theme);
         await expect(pinned).toHaveCount(2);
@@ -172,31 +184,28 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
     await page.evaluate(() => {
         const dockview = (window as any).__dockview;
         const others = Array.from({ length: 30 }, (_, i) => `panel ${i}`);
-        for (const id of ['pinned one', 'pinned two', 'next', ...others]) {
+        for (const id of ['pinned one', 'pinned two', 'a long next', ...others]) {
             dockview.addPanel({ id, component: 'default' });
         }
-        dockview.getGroupPanel('next').api.setActive();
         dockview.getGroupPanel('pinned one').api.setPinned(true);
         dockview.getGroupPanel('pinned two').api.setPinned(true);
+        document.querySelector('.dv-tabs-container')!.scrollLeft = 30;
     });
-    /** How far the next tab is from the backdrop, but for rounding. */
+    /** How far what is left of the next tab is from the pinned ones. */
     const gap = () =>
         page.evaluate(() => {
-            const strip = document.querySelector('.dv-tabs-container')!;
-            const next = [...strip.querySelectorAll('.dv-tab')].find(
-                (tab) => tab.textContent === 'next'
+            const pinned = document.querySelectorAll('.dv-tab--pinned-sticky');
+            const next = document.querySelector<HTMLElement>(
+                '.dv-tab.dv-pinned-sticky-clipped'
             )!;
-            const { width } = getComputedStyle(strip, '::before');
+            const clip = next.style.getPropertyValue('--dv-pinned-sticky-clip');
             const distance =
-                next.getBoundingClientRect().left -
-                strip.getBoundingClientRect().left -
-                Number.parseFloat(width);
+                next.getBoundingClientRect().left +
+                Number.parseFloat(clip) -
+                pinned[1].getBoundingClientRect().right;
+            // but for rounding
             return Math.abs(distance) < 2 ? 0 : distance;
         });
-    // now, as a scroll measures the pinned tabs again
-    await page.evaluate(() => {
-        document.querySelector('.dv-tabs-container')!.scrollLeft = 0;
-    });
     await expect.poll(gap).toBe(0);
     await page.evaluate(() =>
         (window as any).__dockview.updateOptions({
@@ -204,50 +213,4 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
         })
     );
     await expect.poll(gap).toBe(0);
-});
-
-test('the pinned tabs have the colour the app gives the strip, and the theme its own', async ({
-    page,
-}) => {
-    await open(page);
-    await page.evaluate(() => {
-        const dockview = (window as any).__dockview;
-        for (const id of ['pinned one', 'next']) {
-            dockview.addPanel({ id, component: 'default' });
-        }
-        dockview.getGroupPanel('pinned one').api.setPinned(true);
-    });
-    const colours = () =>
-        page.evaluate(() => {
-            const strip = document.querySelector('.dv-tabs-container')!;
-            return {
-                strip: getComputedStyle(
-                    strip.closest('.dv-tabs-and-actions-container')!
-                ).backgroundColor,
-                backdrop: getComputedStyle(
-                    strip,
-                    '::before'
-                ).backgroundImage.match(/rgba?\([^)]*\)/)![0],
-            };
-        });
-    const themed = await colours();
-    expect(themed.backdrop).toBe(themed.strip);
-
-    await recolour(page);
-    expect(await colours()).toEqual({
-        strip: 'rgb(40, 50, 60)',
-        backdrop: 'rgb(40, 50, 60)',
-    });
-
-    await page.addStyleTag({
-        content: `.dv-tabs-and-actions-container {
-            background: rgb(1, 2, 3) !important;
-        }`,
-    });
-    await page.evaluate(() =>
-        (window as any).__dockview.addPanel({ id: 'z', component: 'default' })
-    );
-    await expect
-        .poll(colours)
-        .toEqual({ strip: 'rgb(1, 2, 3)', backdrop: 'rgb(1, 2, 3)' });
 });

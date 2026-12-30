@@ -118,8 +118,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      *  {@link _applyPinnedSticky} bail early when there is nothing to do (the
      *  common case for components that never enable the feature). */
     private _hasPinnedStickyStyling = false;
+    /** How far the pinned block reaches into the strip. */
+    private _pinnedWidth = 0;
     private _stickyTabs: HTMLElement[] = [];
-    private readonly _stickyTabsResize = new MutableDisposable<IDisposable>();
+    private readonly _stickyListeners = new MutableDisposable<IDisposable>();
     private _direction: DockviewHeaderDirection = 'horizontal';
     private _voidContainerListeners: IDisposable | null = null;
 
@@ -226,10 +228,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     /**
      * Freeze the pinned (overflow-excluded) tabs to the left edge: give each the
      * `dv-tab--pinned-sticky` class and a `--dv-pinned-sticky-left` offset so the
-     * CSS `position: sticky` rule holds it in place as the strip scrolls. The
-     * strip gets a backdrop as wide as the block, which hides the tabs scrolled
-     * under it. Clears the styling from any tab that is no longer pinned, and
-     * from all tabs when the feature is off.
+     * CSS `position: sticky` rule holds it in place as the strip scrolls,
+     * and cut off the tabs that scroll under it. Clears the styling from any
+     * tab that is no longer pinned, and from all tabs when the feature is off.
      */
     private _applyPinnedSticky(): void {
         const pinned = this._pinnedSticky
@@ -262,8 +263,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         if (pinned.length === 0) {
             this._hasPinnedStickyStyling = false;
-            this._setPinnedBackdrop(undefined);
-            this._watchStickyTabs([]);
+            this._pinnedWidth = 0;
+            this._clipUnderPinned();
+            this._stickyTabs = [];
+            this._stickyListeners.value = Disposable.NONE;
             return;
         }
 
@@ -275,28 +278,53 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // collapse the gaps in spaced themes.
         const lefts = pinned.map((tab) => tab.value.element.offsetLeft);
         const last = pinned[pinned.length - 1].value.element;
-        const inset =
+        this._pinnedWidth = lefts[lefts.length - 1] + last.offsetWidth;
+        // A sticky `left` counts from inside the strip's padding.
+        const padding =
             Number.parseFloat(getComputedStyle(this._tabsList).paddingLeft) ||
             0;
-        this._setPinnedBackdrop({
-            width: lefts[lefts.length - 1] + last.offsetWidth,
-            inset,
-            color: this._ownStripColor(),
-        });
         pinned.forEach((tab, index) => {
             const el = tab.value.element;
             el.classList.add('dv-tab--pinned-sticky');
             el.style.setProperty(
                 '--dv-pinned-sticky-left',
-                `${lefts[index]}px`
+                `${lefts[index] - padding}px`
             );
         });
         this._hasPinnedStickyStyling = true;
-        this._watchStickyTabs(pinned.map((tab) => tab.value.element));
+        this._clipUnderPinned();
+        this._watchStickyTabs();
     }
 
-    /** Measure again when a pinned tab changes size, as with its title. */
-    private _watchStickyTabs(elements: HTMLElement[]): void {
+    /** Cut off whatever is scrolled under the pinned block at its right edge,
+     *  and just past it, as the offsets are rounded. */
+    private _clipUnderPinned(): void {
+        const { scrollLeft } = this._tabsList;
+        const edge = scrollLeft + this._pinnedWidth;
+        const children = Array.from(this._tabsList.children) as HTMLElement[];
+        const hidden = children.map((child) =>
+            scrollLeft > 0 && !child.classList.contains('dv-tab--pinned-sticky')
+                ? edge - child.offsetLeft + 1
+                : 0
+        );
+        children.forEach((child, index) => {
+            const isClipped = this._pinnedWidth > 0 && hidden[index] > 0;
+            toggleClass(child, 'dv-pinned-sticky-clipped', isClipped);
+            if (isClipped) {
+                child.style.setProperty(
+                    '--dv-pinned-sticky-clip',
+                    `${hidden[index]}px`
+                );
+            } else {
+                child.style.removeProperty('--dv-pinned-sticky-clip');
+            }
+        });
+    }
+
+    /** Keep up with the strip's scrolling, and with tabs that change size, as
+     *  with their titles. */
+    private _watchStickyTabs(): void {
+        const elements = this._tabs.map((tab) => tab.value.element);
         const watched = this._stickyTabs;
         if (
             elements.length === watched.length &&
@@ -305,53 +333,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             return;
         }
         this._stickyTabs = elements;
-        this._stickyTabsResize.value = new CompositeDisposable(
-            ...elements.map((element) =>
-                watchElementResize(element, () => this._applyPinnedSticky())
+        this._stickyListeners.value = new CompositeDisposable(
+            watchElementResize(elements, () => this._applyPinnedSticky()),
+            addDisposableListener(this._tabsList, 'scroll', () =>
+                this._clipUnderPinned()
             )
         );
-    }
-
-    /** The colour the app gives the strip in place of the theme's, if any. */
-    private _ownStripColor(): string | undefined {
-        const header = this._element.parentElement;
-        if (!header) {
-            return undefined;
-        }
-        const { style } = this._tabsList;
-        const inline = style.backgroundColor;
-        const colorWith = (value: string): string => {
-            style.backgroundColor = value;
-            return getComputedStyle(this._tabsList).backgroundColor;
-        };
-        const themed = colorWith(
-            'var(--dv-tabs-and-actions-container-background-color)'
-        );
-        const none = colorWith('transparent');
-        const own = colorWith(inline);
-
-        const color =
-            own === none ? getComputedStyle(header).backgroundColor : own;
-        return color === themed ? undefined : color;
-    }
-
-    /** Size the backdrop behind the frozen pinned tabs: its width from the
-     *  strip's start, and the strip's padding there. Its colour is the
-     *  theme's unless one is given. */
-    private _setPinnedBackdrop(
-        size: { width: number; inset: number; color?: string } | undefined
-    ): void {
-        const { classList, style } = this._tabsList;
-        classList.toggle('dv-tabs-container--pinned-sticky', !!size);
-        if (size) {
-            style.setProperty('--dv-pinned-sticky-width', `${size.width}px`);
-            style.setProperty('--dv-pinned-sticky-inset', `${size.inset}px`);
-        } else {
-            style.removeProperty('--dv-pinned-sticky-width');
-            style.removeProperty('--dv-pinned-sticky-inset');
-        }
-        // An empty value removes it.
-        style.setProperty('--dv-pinned-sticky-color', size?.color ?? '');
     }
 
     get showTabsOverflowControl(): boolean {
@@ -557,6 +544,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 onChipDrop: (tabGroup, event) => {
                     this._handleChipDrop(tabGroup, event);
                 },
+                onDidPosition: () => {
+                    if (this._hasPinnedStickyStyling) {
+                        this._clipUnderPinned();
+                    }
+                },
             }
         );
 
@@ -596,7 +588,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._observerDisposable,
             this._pointerActivation,
             this._activeTabResize,
-            this._stickyTabsResize,
+            this._stickyListeners,
             watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,

@@ -66,6 +66,8 @@ export interface TabGroupManagerCallbacks {
         event: DragEvent | PointerEvent
     ): void;
     onChipDrop(tabGroup: ITabGroup, event: DroptargetEvent): void;
+    /** The chips and underlines were laid out. */
+    onDidPosition?(): void;
 }
 
 interface ChipRendererEntry {
@@ -315,8 +317,6 @@ export class TabGroupManager {
         // Clone the entire tabs list so cloned nodes inherit all
         // theme styles, CSS variables and class-based rules.
         const clone = this._ctx.tabsList.cloneNode(true) as HTMLElement;
-        // The backdrop of the pinned tabs would cover the chip.
-        clone.classList.remove('dv-tabs-container--pinned-sticky');
 
         if (isVertical) {
             // Force horizontal orientation for the drag ghost by
@@ -339,6 +339,8 @@ export class TabGroupManager {
         for (let i = children.length - 1; i >= 0; i--) {
             const real = realChildren[i];
             if (real === chipEl) {
+                // whole, even if it is partly under the pinned tabs
+                children[i].classList.remove('dv-pinned-sticky-clipped');
                 continue; // keep the chip only
             }
             children[i].remove();
@@ -495,6 +497,7 @@ export class TabGroupManager {
             getDirection: () => this._ctx.getDirection(),
             getHeaderPosition: () => this._ctx.group.model.headerPosition,
             getColorPalette: () => this._ctx.accessor.tabGroupColorPalette,
+            onDidPosition: () => this._callbacks.onDidPosition?.(),
         });
     }
 

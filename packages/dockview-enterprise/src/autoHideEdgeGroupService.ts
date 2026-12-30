@@ -281,11 +281,17 @@ class EdgeGroupController extends CompositeDisposable {
      * one that is see-through.
      */
     private _matchBackground(element: HTMLElement, source: HTMLElement): void {
-        element.style.backgroundColor = '';
+        const { style } = element;
+        // A transition would have the old colour read back.
+        style.setProperty('transition', 'none', 'important');
+        style.backgroundColor = '';
         const background = resolveOpaqueBackground(source);
         if (getComputedStyle(element).backgroundColor !== background) {
-            element.style.backgroundColor = background;
+            style.backgroundColor = background;
         }
+        // Settles the colour before transitions are back.
+        element.getBoundingClientRect();
+        style.removeProperty('transition');
     }
 
     /** Map a pointer/keyboard target to the panel of the strip tab under it, or

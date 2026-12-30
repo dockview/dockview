@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/dom';
 import { Tabs } from '../../../../dockview/components/titlebar/tabs';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { DockviewGroupPanel } from '../../../../dockview/dockviewGroupPanel';
@@ -151,40 +152,54 @@ describe('tabs: sticky pinned tabs', () => {
         tabs.element.remove();
     });
 
-    test('the backdrop is as wide as the pinned block, from the start of the strip', () => {
+    test('the offset leaves out the padding of the strip', () => {
         const tabs = createTabs();
-        for (const id of ['a', 'b', 'c']) {
-            tabs.openPanel(createMockPanel(id));
-        }
-        document.body.append(tabs.element);
-        const list = tabs.tabs[0].element.parentElement!;
-        const { classList, style } = list;
-        const backdrop = () => [
-            classList.contains('dv-tabs-container--pinned-sticky'),
-            style.getPropertyValue('--dv-pinned-sticky-width'),
-            style.getPropertyValue('--dv-pinned-sticky-inset'),
-        ];
-        style.paddingLeft = '6px';
-        pinTabs(tabs, (id) => id !== 'c');
-        giveOffset(tabs, 'a', 6);
-        giveOffset(tabs, 'b', 114);
-        jest.spyOn(tabs.tabs[1].element, 'offsetWidth', 'get').mockReturnValue(
-            80
-        );
+        tabs.openPanel(createMockPanel('a'));
+        tabs.openPanel(createMockPanel('b'));
+        pinTabs(tabs, () => true);
+        giveOffset(tabs, 'a', 16);
+        giveOffset(tabs, 'b', 116);
+        tabs.tabs[0].element.parentElement!.style.paddingLeft = '16px';
 
         tabs.setPinnedSticky(true);
-        expect(backdrop()).toEqual([true, '194px', '6px']);
-
-        pinTabs(tabs, () => false);
-        expect(backdrop()).toEqual([false, '', '']);
-
-        pinTabs(tabs, (id) => id !== 'c');
-        tabs.setPinnedSticky(false);
-        expect(backdrop()).toEqual([false, '', '']);
+        expect(stickyOffset(tabs, 'a')).toBe('0px');
+        expect(stickyOffset(tabs, 'b')).toBe('100px');
         tabs.element.remove();
     });
 
-    test('a pinned tab that changes size is measured again', () => {
+    test('what is scrolled under the pinned block is cut off at its edge', () => {
+        const tabs = createTabs();
+        for (const id of ['a', 'b', 'c', 'd']) {
+            tabs.openPanel(createMockPanel(id));
+        }
+        pinTabs(tabs, (id) => id === 'a');
+        giveOffset(tabs, 'a', 6);
+        giveOffset(tabs, 'b', 108);
+        giveOffset(tabs, 'c', 200);
+        giveOffset(tabs, 'd', 300);
+        const [a, b, c, d] = tabs.tabs.map((tab) => tab.element);
+        jest.spyOn(a, 'offsetWidth', 'get').mockReturnValue(94);
+        tabs.setPinnedSticky(true);
+        const clips = () =>
+            [a, b, c, d].map((element) =>
+                element.classList.contains('dv-pinned-sticky-clipped')
+                    ? element.style.getPropertyValue('--dv-pinned-sticky-clip')
+                    : ''
+            );
+        expect(clips()).toEqual(['', '', '', '']);
+
+        // the block reaches 100px in, so to 250 with the strip scrolled by 150
+        const strip = a.parentElement!;
+        strip.scrollLeft = 150;
+        fireEvent.scroll(strip);
+        expect(clips()).toEqual(['', '143px', '51px', '']);
+
+        tabs.setPinnedSticky(false);
+        expect(clips()).toEqual(['', '', '', '']);
+        tabs.element.remove();
+    });
+
+    test('a tab that changes size has the strip measured again', () => {
         const resized = new Map<Element, () => void>();
         jest.spyOn(window, 'ResizeObserver').mockImplementation((callback) =>
             fromPartial<ResizeObserver>({
@@ -215,11 +230,6 @@ describe('tabs: sticky pinned tabs', () => {
         giveOffset(tabs, 'b', 40);
         resized.get(tabs.tabs[0].element)!();
         expect(stickyOffset(tabs, 'b')).toBe('40px');
-        expect(
-            tabs.tabs[0].element.parentElement!.style.getPropertyValue(
-                '--dv-pinned-sticky-width'
-            )
-        ).toBe('40px');
         jest.restoreAllMocks();
         tabs.element.remove();
     });

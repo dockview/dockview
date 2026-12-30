@@ -609,45 +609,24 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 // wrapped (no horizontal scroll) layout.
 .dv-tabs-container:not(.dv-tabs-container--wrap):not(
         .dv-tabs-container-vertical
-    ) {
+    )
     > .dv-tab.dv-tab--pinned-sticky {
-        position: sticky;
-        left: var(--dv-pinned-sticky-left, 0);
-        // Above the backdrop.
-        z-index: 12;
-    }
+    position: sticky;
+    left: var(--dv-pinned-sticky-left, 0);
+    // Stack above the unpinned tabs scrolling beneath the frozen pinned block.
+    z-index: 2;
+}
 
-    // The backdrop: hides the tabs scrolled under the pinned block, as a
-    // theme's tabs and the gaps between them can be see-through. Painted like
-    // the strip (its colour over the group's). The margins make it take no
-    // room in the strip.
-    &.dv-tabs-container--pinned-sticky::before {
-        content: '';
-        position: sticky;
-        left: 0;
-        flex: none;
-        align-self: stretch;
-        // Above the dividers and tab group lines of the tabs beneath.
-        z-index: 11;
-        width: var(--dv-pinned-sticky-width);
-        margin-left: calc(-1 * var(--dv-pinned-sticky-inset));
-        margin-right: calc(
-            var(--dv-pinned-sticky-inset) - var(--dv-pinned-sticky-width) -
-                var(--dv-tab-gap, 0px)
-        );
-        // The colour is set where the app styles the strip itself.
-        background: linear-gradient(
-                var(
-                    --dv-pinned-sticky-color,
-                    #{dv.ref('tabs-and-actions-container-background-color')}
-                ),
-                var(
-                    --dv-pinned-sticky-color,
-                    #{dv.ref('tabs-and-actions-container-background-color')}
-                )
-            )
-            #{dv.ref('group-view-background-color')};
-    }
+// Cut off where it goes under the pinned block, as a theme's tabs and the gaps
+// between them can be see-through. A tab moved aside by a drag has left the
+// place it was measured at.
+.dv-tabs-container:not(.dv-tabs-container--wrap):not(
+        .dv-tabs-container-vertical
+    )
+    > .dv-pinned-sticky-clipped:not(.dv-tab--shifting):not(
+        .dv-tab-group-chip--shifting
+    ) {
+    clip-path: inset(-100vmax -100vmax -100vmax var(--dv-pinned-sticky-clip));
 }
 
 // Pinned tabs, second-row mode (`mode: 'separate-row'`). The pinned row is
