@@ -1,0 +1,310 @@
+.market-desk {
+    .desk-last {
+        // Holds still as the digits change.
+        min-width: 80px;
+        margin-left: -8px;
+        font-size: 16px;
+    }
+
+    .desk-switch {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-left: -10px;
+        color: var(--desk-text);
+
+        i {
+            position: relative;
+            width: 26px;
+            height: 15px;
+            border-radius: 8px;
+            background: var(--desk-muted);
+            transition: background 0.15s;
+
+            &::after {
+                content: '';
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                width: 11px;
+                height: 11px;
+                border-radius: 50%;
+                background: #fff;
+                transition: transform 0.15s;
+            }
+        }
+
+        &[aria-checked='true'] i {
+            background: var(--desk-up-solid);
+
+            &::after {
+                transform: translateX(11px);
+            }
+        }
+    }
+
+    .desk-ohlc {
+        margin-left: 10px;
+
+        @container (max-width: 480px) {
+            display: none;
+        }
+    }
+
+    .desk-balances {
+        max-width: 420px;
+    }
+
+    .desk-cancel {
+        color: var(--desk-muted);
+
+        &:hover {
+            color: var(--desk-text);
+            text-decoration: underline;
+        }
+    }
+
+    // ── Order book and trades ────────────────────────────────────────────────
+
+    .desk-level {
+        position: relative;
+        display: grid;
+        flex: none;
+        grid-template-columns: 1fr 1fr 1fr;
+        align-items: center;
+        height: 20px;
+        padding: 0 12px;
+        font-size: 11.5px;
+
+        &.up,
+        &.down {
+            color: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background: var(--desk-hover);
+            }
+        }
+
+        span {
+            position: relative;
+            text-align: right;
+            white-space: nowrap;
+
+            &:first-of-type {
+                text-align: left;
+            }
+        }
+
+        // Size so far, as a bar behind the row
+        i {
+            position: absolute;
+            inset: 1px 0 1px auto;
+            background: var(--desk-down-bar);
+        }
+
+        &.up i {
+            background: var(--desk-up-bar);
+        }
+
+        // Marks a price where the visitor has an order
+        em {
+            position: absolute;
+            top: 5px;
+            left: -8px;
+            width: 3px;
+            height: 6px;
+            background: currentColor;
+        }
+    }
+
+    .desk-level--head {
+        height: 28px;
+        color: var(--desk-muted);
+        font-size: 11px;
+
+        select {
+            max-width: 62px;
+            margin-left: 4px;
+            color: var(--desk-text);
+            cursor: pointer;
+        }
+
+        option {
+            background: var(--desk-background);
+        }
+    }
+
+    .desk-ladder {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .desk-middle {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        height: 32px;
+        padding: 0 12px;
+        color: var(--desk-muted);
+        font-size: 11px;
+
+        b {
+            font-size: 15px;
+            font-weight: 600;
+        }
+    }
+
+    // ── Order form ───────────────────────────────────────────────────────────
+
+    .desk-form {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin: 0;
+        padding: 10px 12px;
+
+        > * {
+            flex-shrink: 0;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 32px;
+            padding: 0 10px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            background: var(--desk-field);
+            color: var(--desk-muted);
+
+            &:focus-within {
+                border-color: var(--desk-muted);
+            }
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            outline: 0;
+            color: var(--desk-text);
+            text-align: right;
+
+            &::placeholder {
+                color: var(--desk-muted);
+            }
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 3px 0;
+            margin: 1px 0;
+            font-size: 11.5px;
+        }
+
+        dt {
+            color: var(--desk-muted);
+            font-weight: 400;
+        }
+
+        dd {
+            margin: 0;
+            text-align: right;
+        }
+    }
+
+    .desk-sides {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-radius: 4px;
+        background: var(--desk-field);
+
+        button {
+            height: 28px;
+            border-radius: 4px;
+            color: var(--desk-muted);
+            font-weight: 500;
+
+            &[aria-pressed='true'] {
+                background: var(--desk-up-solid);
+                color: #fff;
+
+                &.down {
+                    background: var(--desk-down-solid);
+                }
+            }
+        }
+    }
+
+    .desk-types {
+        display: flex;
+        gap: 14px;
+
+        button {
+            height: 20px;
+            color: var(--desk-muted);
+
+            &[aria-pressed='true'] {
+                color: var(--desk-text);
+                font-weight: 500;
+            }
+        }
+    }
+
+    .desk-shares {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+
+        button {
+            height: 22px;
+            border: 1px solid var(--desk-border);
+            border-radius: 3px;
+            color: var(--desk-muted);
+            font-size: 11px;
+
+            &:hover,
+            &[aria-pressed='true'] {
+                border-color: var(--desk-muted);
+                color: var(--desk-text);
+            }
+        }
+    }
+
+    .desk-submit {
+        height: 32px;
+        border-radius: 4px;
+        background: var(--desk-up-solid);
+        color: #fff;
+        font-weight: 600;
+
+        &.down {
+            background: var(--desk-down-solid);
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+
+    @media (max-width: 1240px) {
+        .desk-volume {
+            display: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .desk-switch i,
+        .desk-switch i::after {
+            transition: none;
+        }
+    }
+}

@@ -95,6 +95,11 @@ const config = {
             return {
                 name: 'custom-webpack',
                 configureWebpack: (config, isServer, utils) => {
+                    // `import text from './file.tsx?raw'` gives the source of a
+                    // file, so the usual loaders have to leave it alone.
+                    for (const rule of config.module.rules) {
+                        rule.resourceQuery ??= { not: [/raw/] };
+                    }
                     return {
                         // externals: ['react', 'react-dom'],
                         devtool: 'source-map',
@@ -105,6 +110,7 @@ const config = {
                                     enforce: 'pre',
                                     use: ['source-map-loader'],
                                 },
+                                { resourceQuery: /raw/, type: 'asset/source' },
                             ],
                         },
                         resolve: {
@@ -323,43 +329,49 @@ const config = {
                     src: 'img/brand/dockview-mark.svg',
                     srcDark: 'img/brand/dockview-mark.svg',
                 },
+                // Laid out by src/theme/Navbar/Content: 'left' items are the
+                // tabs in the second row, 'right' items the actions beside
+                // the search box.
                 items: [
-                    {
-                        type: 'search',
-                        position: 'right',
-                    },
                     {
                         type: 'doc',
                         docId: 'overview/introduction',
-                        position: 'right',
+                        position: 'left',
                         label: 'Docs',
                     },
                     {
                         type: 'docSidebar',
-                        position: 'right',
+                        position: 'left',
                         sidebarId: 'api',
                         label: 'API',
                     },
                     {
                         to: '/examples',
                         label: 'Examples',
-                        position: 'right',
+                        position: 'left',
                     },
-                    { to: '/demo', label: 'Demo', position: 'right' },
-                    { to: '/blog', label: 'Blog', position: 'right' },
+                    { to: '/demo', label: 'Demo', position: 'left' },
+                    {
+                        to: '/theme-builder',
+                        label: 'Theme builder',
+                        position: 'left',
+                    },
+                    { to: '/blog', label: 'Blog', position: 'left' },
+                    { to: '/whats-new', label: "What's new", position: 'left' },
+                    {
+                        href: 'https://github.com/dockview/dockview',
+                        position: 'right',
+                        className: 'header-github-link',
+                        label: 'GitHub',
+                    },
                     {
                         // The in-site licensing / edition-comparison page. Its
                         // "Purchase a licence" CTA links out to the separate
                         // marketing deployment at /enterprise.
                         to: '/docs/overview/licence',
-                        label: 'Licensing',
+                        label: 'Get a licence',
                         position: 'right',
-                    },
-                    {
-                        href: 'https://github.com/dockview/dockview',
-                        position: 'right',
-                        className: 'header-github-link',
-                        'aria-label': 'GitHub repository',
+                        className: 'header-licence-link',
                     },
                 ],
             },
@@ -413,7 +425,7 @@ const config = {
                                 // (vanilla-cookieconsent auto-binds the data-cc
                                 // attribute), letting visitors change or
                                 // withdraw analytics consent at any time.
-                                html: '<button type="button" class="footer__link-item" data-cc="show-preferencesModal" style="background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left">Cookie settings</button>',
+                                html: '<button type="button" class="footer__link-item" data-cc="show-preferencesModal">Cookie settings</button>',
                             },
                         ],
                     },
@@ -441,7 +453,7 @@ const config = {
                 // name, number and place of registration remain. Keep in step
                 // with LICENSOR_DISCLOSURE in the dockview-licencing repo
                 // (src/lib/legal.ts).
-                copyright: `Copyright © ${new Date().getFullYear()} Dockview Ltd<br /><span style="opacity:0.7;font-size:0.85em">Dockview Ltd, registered in England and Wales (no. 17326398).</span>`,
+                copyright: `<span>Copyright © ${new Date().getFullYear()} Dockview Ltd</span><span>Dockview Ltd, registered in England and Wales (no. 17326398).</span>`,
             },
             prism: {
                 theme: lightCodeTheme,
@@ -475,6 +487,12 @@ const config = {
                 indexName: 'Documentation Website',
                 contextualSearch: true,
                 searchPagePath: 'search',
+                translations: {
+                    button: {
+                        buttonText: 'Search docs...',
+                        buttonAriaLabel: 'Search docs',
+                    },
+                },
             },
         }),
 };

@@ -11,7 +11,6 @@ import DocItemTOCDesktop from '@theme/DocItem/TOC/Desktop';
 import DocItemContent from '@theme/DocItem/Content';
 import DocBreadcrumbs from '@theme/DocBreadcrumbs';
 import ContentVisibility from '@theme/ContentVisibility';
-import { FrameworkSelector } from '@site/src/components/frameworkSpecific';
 import styles from './styles.module.css';
 /**
  * Decide if the toc should be rendered, on mobile or desktop viewports
@@ -34,8 +33,7 @@ function useDocTOC() {
 }
 export default function DocItemLayout({ children }) {
     const docTOC = useDocTOC();
-    const { metadata, frontMatter } = useDoc();
-    const showFrameworkSelector = !frontMatter.hide_framework_selector;
+    const { metadata } = useDoc();
     return (
         <div className={clsx('row', docTOC.desktop && 'doc-has-toc')}>
             <div className={clsx('col', !docTOC.hidden && styles.docItemCol)}>
@@ -55,11 +53,7 @@ export default function DocItemLayout({ children }) {
             {docTOC.desktop && (
                 <div className="toc-display col col--3">
                     <div className="toc-sticky">
-                        {showFrameworkSelector && (
-                            <div className="toc-framework">
-                                <FrameworkSelector placement="toc" />
-                            </div>
-                        )}
+                        <div className="toc-title">On this page</div>
                         {docTOC.desktop}
                     </div>
                 </div>
