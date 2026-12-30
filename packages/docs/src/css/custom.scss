@@ -662,14 +662,14 @@ a > code {
 // because the announcement bar (and newsletter widget) sit above/below it inside
 // #__docusaurus, so the page grows past the viewport and shows a scrollbar.
 // Make #__docusaurus a viewport-height flex column and let the main content fill
-// the remaining space, with no page scroll. Toggled by a class on <html> that
-// the demo page adds while mounted.
-html.dv-demo-route,
-html.dv-demo-route body {
+// the remaining space, with no page scroll. Matched by the demo's own element,
+// as a class on <html> can be missing after following a link to the page.
+html:has(.demo-page, .touch-page),
+html:has(.demo-page, .touch-page) body {
     overflow: hidden;
 }
 
-html.dv-demo-route #__docusaurus {
+html:has(.demo-page, .touch-page) #__docusaurus {
     height: 100vh;
     // Leaves out the browser's own bars on a phone
     height: 100dvh;
@@ -678,7 +678,7 @@ html.dv-demo-route #__docusaurus {
     overflow: hidden;
 }
 
-html.dv-demo-route .main-wrapper {
+html:has(.demo-page, .touch-page) .main-wrapper {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;

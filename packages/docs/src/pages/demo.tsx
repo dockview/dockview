@@ -1,6 +1,5 @@
 import React from 'react';
 import BrowserOnly from '@docusaurus/BrowserOnly';
-import { HtmlClassNameProvider } from '@docusaurus/theme-common';
 import Layout from '@theme/Layout';
 import { usesTouch } from '../components/demo/state';
 
@@ -26,16 +25,14 @@ function DemoForDevice() {
 
 export default function DemoPage() {
     // The Navbar swizzle (src/theme/Navbar) leaves the site's header out here,
-    // and this class (custom.scss) makes the page fill the window.
+    // and custom.scss makes the page fill the window.
     return (
-        <HtmlClassNameProvider className="dv-demo-route">
-            <Layout
-                title="Demo"
-                description="Try Dockview's tabs, splits, floating groups, edge groups and layouts in four live examples."
-                noFooter={true}
-            >
-                <BrowserOnly>{() => <DemoForDevice />}</BrowserOnly>
-            </Layout>
-        </HtmlClassNameProvider>
+        <Layout
+            title="Demo"
+            description="Try Dockview's tabs, splits, floating groups, edge groups and layouts in four live examples."
+            noFooter={true}
+        >
+            <BrowserOnly>{() => <DemoForDevice />}</BrowserOnly>
+        </Layout>
     );
 }

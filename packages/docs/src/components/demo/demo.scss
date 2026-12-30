@@ -134,6 +134,7 @@
     flex: none;
     flex-direction: column;
     width: 288px;
+    overflow-y: auto;
     border-left: 4px solid var(--desk-gap);
     background: var(--desk-background);
 
@@ -239,7 +240,8 @@
         display: flex;
         flex: 1;
         flex-direction: column;
-        min-height: 0;
+        // Leaves room for a few lines; in a short window the column scrolls instead
+        min-height: 120px;
         border: 0;
 
         ol {
