@@ -73,8 +73,8 @@
     "dockview": "^8.11.1"
   },
   "peerDependencies": {
-    "@angular/common": ">=21.0.6",
-    "@angular/core": ">=21.0.6",
+    "@angular/common": "^21.0.6 || ^22.0.0",
+    "@angular/core": "^21.0.6 || ^22.0.0",
     "rxjs": ">=7.0.0"
   }
 }

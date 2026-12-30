@@ -44,7 +44,7 @@ Please see the website: https://dockview.dev
 
 ## Quick Start
 
-Dockview-angular has a peer dependency on `@angular/core >= 21.0.6`. Install from [npm](https://www.npmjs.com/package/dockview-angular):
+Dockview-angular has a peer dependency on `@angular/core`, versions 21.0.6 to 22. Install from [npm](https://www.npmjs.com/package/dockview-angular):
 
 ```
 npm install dockview-angular

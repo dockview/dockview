@@ -4,7 +4,7 @@ Angular bindings for dockview using standalone components and NgModule.
 
 ## Overview
 
-- Peer dependencies: `@angular/core >=21.0.6`, `@angular/common >=21.0.6`, `rxjs >=7.0.0`
+- Peer dependencies: `@angular/core` and `@angular/common` `^21.0.6 || ^22.0.0`, `rxjs >=7.0.0`
 - Runtime dependency: `dockview` (re-exports `dockview-core`)
 - Entry point: `src/public-api.ts` (ng-packagr entry)
 
