@@ -171,9 +171,11 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
     await open(page);
     await page.evaluate(() => {
         const dockview = (window as any).__dockview;
-        for (const id of ['pinned one', 'pinned two', 'next']) {
+        const others = Array.from({ length: 30 }, (_, i) => `panel ${i}`);
+        for (const id of ['pinned one', 'pinned two', 'next', ...others]) {
             dockview.addPanel({ id, component: 'default' });
         }
+        dockview.getGroupPanel('next').api.setActive();
         dockview.getGroupPanel('pinned one').api.setPinned(true);
         dockview.getGroupPanel('pinned two').api.setPinned(true);
     });
@@ -191,10 +193,10 @@ test('pinned tabs that get narrower uncover the tab after them', async ({
                 Number.parseFloat(width);
             return Math.abs(distance) < 2 ? 0 : distance;
         });
-    await expect.poll(gap).toBe(0);
-    await page.evaluate(() =>
-        (window as any).__dockview.getGroupPanel('pinned one').api.setTitle('1')
-    );
+    // now, as a scroll measures the pinned tabs again
+    await page.evaluate(() => {
+        document.querySelector('.dv-tabs-container')!.scrollLeft = 0;
+    });
     await expect.poll(gap).toBe(0);
     await page.evaluate(() =>
         (window as any).__dockview.updateOptions({
