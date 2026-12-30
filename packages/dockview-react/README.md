@@ -53,7 +53,7 @@ The trading example from the [live demo](https://dockview.dev/demo?example=tradi
 
 ## Quick Start
 
-Needs `react` and `react-dom`, versions 16.8 to 19.
+Needs `react` and `react-dom`, version 16.8 or later.
 
 ```sh
 npm install dockview-react

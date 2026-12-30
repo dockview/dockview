@@ -210,14 +210,16 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 
 ### Supported framework versions
 
-The `peerDependencies` of each binding are the supported versions. The table in
+The `peerDependencies` of each binding set the oldest supported version, as
+`>=`. Don't set a maximum: it would stop people from installing Dockview the day
+a new major of their framework comes out. The table in
 `packages/docs/docs/overview/installation.mdx`, the root README and the
 package's README and `AGENTS.md` repeat them, so change them together.
 
--   Raising a minimum or dropping a major is a breaking change: it needs a major
-    release and an entry in the migration guide.
+-   Raising a minimum is a breaking change: it needs a major release and an
+    entry in the migration guide.
 -   Don't use a framework API newer than the minimum without raising it.
--   Add a new major of a framework once the app check below passes on it.
+-   When a new major of a framework comes out, run the app check below on it.
 
 ### Making and Reviewing Changes
 
@@ -242,8 +244,8 @@ package's README and `AGENTS.md` repeat them, so change them together.
     it for production and use it in a browser. Cover each kind of component
     the change reaches (panel, tab, watermark, header actions, tab group chip,
     drag ghost), first render, updates, panels added later, floating, popout,
-    and save and restore. Run it on the oldest and newest supported version of
-    the framework, and for Angular with and without zone.js. Say in the PR
+    and save and restore. Run it on the minimum version and the newest release
+    of the framework, and for Angular with and without zone.js. Say in the PR
     what was run and on which versions.
 -   **When you move or reorder code** (a guard, an early return, a call, a
     listener), name what it enforced and check the new code still does on

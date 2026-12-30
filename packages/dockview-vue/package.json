@@ -88,6 +88,6 @@
     "dockview": "^8.11.1"
   },
   "peerDependencies": {
-    "vue": "^3.4.0"
+    "vue": ">=3.4.0"
   }
 }

@@ -53,7 +53,7 @@ The trading example from the [live demo](https://dockview.dev/demo?example=tradi
 
 ## Quick Start
 
-Needs `@angular/core` and `@angular/common` 21.0.6 to 22, and `rxjs` 7 or later.
+Needs `@angular/core` and `@angular/common` 21.0.6 or later, and `rxjs` 7 or later.
 
 ```sh
 npm install dockview-angular
