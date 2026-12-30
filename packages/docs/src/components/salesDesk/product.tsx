@@ -42,6 +42,7 @@ export function openProduct(
 }
 
 export function ProductPanel({
+    api,
     params: { product },
 }: IDockviewPanelProps<{ product: number }>) {
     const { report, measure } = useReport();
@@ -83,7 +84,7 @@ export function ProductPanel({
                 </span>
             </div>
             <div className="desk-canvas">
-                <Canvas draw={draw} />
+                <Canvas draw={draw} api={api} />
             </div>
         </div>
     );

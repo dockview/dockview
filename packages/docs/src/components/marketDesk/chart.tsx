@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IDockviewPanelProps } from 'dockview-react';
 import { Canvas, type Draw, line, roundStep } from '../desk/canvas';
 import { useDesk, useStore } from './store';
 import {
@@ -39,7 +40,7 @@ function timeLabel(candle: Candle, interval: Interval): string | undefined {
         : undefined;
 }
 
-export function ChartPanel() {
+export function ChartPanel({ api }: IDockviewPanelProps) {
     const store = useStore();
     const { markets, selected, orders, interval } = useDesk();
     const [cursor, setCursor] = React.useState<{ x: number; y: number }>();
@@ -237,7 +238,7 @@ export function ChartPanel() {
                 onPointerMove={onPointerMove}
                 onPointerLeave={onPointerLeave}
             >
-                <Canvas draw={draw} />
+                <Canvas draw={draw} api={api} />
                 {shown && (
                     <div className="desk-summary">
                         {selected}/USD · {INTERVAL_LABELS[interval]}
@@ -267,7 +268,7 @@ export function ChartPanel() {
     );
 }
 
-export function DepthPanel() {
+export function DepthPanel({ api }: IDockviewPanelProps) {
     const { markets, selected } = useDesk();
     const { bids, asks } = markets[selected];
     const { priceDigits } = MARKETS[selected];
@@ -344,7 +345,7 @@ export function DepthPanel() {
     return (
         <div className="desk-panel">
             <div className="desk-canvas">
-                <Canvas draw={draw} />
+                <Canvas draw={draw} api={api} />
             </div>
         </div>
     );

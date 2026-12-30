@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IDockviewPanelProps } from 'dockview-react';
 import { Canvas, type Draw, line, roundStep } from '../desk/canvas';
 import { dateOf, NEW_SHOP, type Sales, SHOPS } from './data';
 import {
@@ -55,7 +56,7 @@ export function drawLine(
     context.stroke();
 }
 
-export function OverTimePanel() {
+export function OverTimePanel({ api }: IDockviewPanelProps) {
     const { sales, report, measure, filters, setWeeks } = useReport();
     const [hovered, setHovered] = React.useState<number>();
     const [drag, setDrag] = React.useState<{ from: number; to: number }>();
@@ -175,7 +176,7 @@ export function OverTimePanel() {
                 onPointerCancel={() => setDrag(undefined)}
                 onPointerLeave={() => setHovered(undefined)}
             >
-                <Canvas draw={draw} />
+                <Canvas draw={draw} api={api} />
                 <div className="desk-summary sales-legend">
                     <span className="sales-key sales-key--now">
                         This year
@@ -206,7 +207,7 @@ export function OverTimePanel() {
 }
 
 /** The same chart for each shop, on one scale so they can be compared. */
-export function ByShopPanel() {
+export function ByShopPanel({ api }: IDockviewPanelProps) {
     const { report, measure, filters, toggle } = useReport();
     const { now, before } = report.shopWeeks;
     const max = Math.max(1, ...now, ...before);
@@ -251,7 +252,7 @@ export function ByShopPanel() {
                             </span>
                         </span>
                         <span className="sales-mini">
-                            <Canvas draw={draw} />
+                            <Canvas draw={draw} api={api} />
                         </span>
                     </button>
                 );

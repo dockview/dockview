@@ -1,5 +1,6 @@
 import React from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
+import type { DockviewPanelApi } from 'dockview-react';
 
 export type Draw = (
     context: CanvasRenderingContext2D,
@@ -8,8 +9,29 @@ export type Draw = (
     color: (name: string) => string
 ) => void;
 
+interface CanvasProps {
+    draw: Draw;
+    /** Of the panel that the canvas is in. */
+    api: DockviewPanelApi;
+}
+
+/** Closing a window blanks its canvases for good, so each window has its own. */
+export function Canvas({ draw, api }: CanvasProps) {
+    const [location, setLocation] = React.useState(api.location.type);
+
+    React.useEffect(() => {
+        setLocation(api.location.type);
+        const disposable = api.onDidLocationChange((event) =>
+            setLocation(event.location.type)
+        );
+        return () => disposable.dispose();
+    }, [api]);
+
+    return <Drawing key={location} draw={draw} />;
+}
+
 /** Redraws after every render, and when the panel changes size. */
-export function Canvas(props: { draw: Draw }) {
+function Drawing(props: { draw: Draw }) {
     const ref = React.useRef<HTMLCanvasElement>(null);
     const [size, setSize] = React.useState({ width: 0, height: 0 });
     // The colours come from CSS, so a change of theme needs a new drawing.
