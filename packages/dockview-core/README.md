@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-logo-white.png?raw=true" alt="Dockview: docking layouts for the web" width="600">
+<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
 
 <h1>dockview-core</h1>
 

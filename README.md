@@ -1,7 +1,7 @@
 <div align="center">
 
-<img src="static/img/dockview-logo-white.png#gh-light-mode-only" alt="Dockview: docking layouts for the web" width="600">
-<img src="static/img/dockview-logo-navy.png#gh-dark-mode-only" alt="Dockview: docking layouts for the web" width="600">
+<img src="static/img/dockview-lockup-light.svg#gh-light-mode-only" alt="Dockview" width="480">
+<img src="static/img/dockview-lockup-dark.svg#gh-dark-mode-only" alt="Dockview" width="480">
 
 <h1>docking engine for the web</h1>
 
