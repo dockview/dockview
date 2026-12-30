@@ -1,4 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * `closeEmptyGroups: false` keeps a group in the grid when its only panel is
@@ -46,9 +47,10 @@ const dragTabToBottomEdge = async (
     const tab = (await page
         .locator('.dv-tab', { hasText: new RegExp(`^${title}$`) })
         .boundingBox())!;
-    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    const grip = tabGrip(tab);
+    await page.mouse.move(grip.x, grip.y);
     await page.mouse.down();
-    await page.mouse.move(tab.x + tab.width / 2 + 8, tab.y + tab.height / 2, {
+    await page.mouse.move(grip.x + 8, grip.y, {
         steps: 3,
     });
     await page.mouse.move(

@@ -19,7 +19,7 @@ import { test, expect, Page } from '@playwright/test';
  * double action is not reachable.
  */
 const setup = async (page: Page) => {
-    await page.goto('/e2e/fixtures/index.html?smooth=1&dndEdges=120&compass=0');
+    await page.goto('/e2e/fixtures/index.html?dnd=pointer&smooth=1&dndEdges=120&compass=0');
     await page.waitForFunction(() => (window as any).__ready === true);
     await page.evaluate(() => {
         for (const id of ['a', 'b', 'c']) {

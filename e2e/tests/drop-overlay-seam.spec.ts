@@ -19,7 +19,7 @@ import { test, expect, Page } from '@playwright/test';
 test('the drop overlay survives the tab-strip → content seam', async ({
     page,
 }) => {
-    await page.goto('/e2e/fixtures/index.html?compass=0&theme=abyssSpaced');
+    await page.goto('/e2e/fixtures/index.html?dnd=pointer&compass=0&theme=abyssSpaced');
     await page.waitForFunction(() => (window as any).__ready === true);
     await page.evaluate(() => (window as any).__dv.setupTwoGroups()); // one | two
 

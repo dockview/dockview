@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * Drag-revealed, zero-footprint edges (`autoEdgeGroups`). Real-browser only:
@@ -25,13 +26,11 @@ test.describe('auto edge groups (drag reveal)', () => {
     const sideTab = (page) => page.locator('.dv-tab', { hasText: 'side' });
 
     const startDrag = async (page, tab) => {
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
         // nudge to start the drag
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
     };
 
     test('dragging a tab to the far edge reveals a collapsed edge group with the panel', async ({
