@@ -5,6 +5,7 @@ import {
 } from '../../dockview/rootDropTargetService';
 import { fireEvent } from '@testing-library/dom';
 import { DroptargetOverlayModel, Position } from '../../dnd/droptarget';
+import { LocalSelectionTransfer, PanelTransfer } from '../../dnd/dataTransfer';
 import { PointerDragController } from '../../dnd/pointer/pointerDragController';
 import { PointerDropTarget } from '../../dnd/pointer/pointerDropTarget';
 import { DockviewComponentOptions } from '../../dockview/options';
@@ -21,6 +22,7 @@ function createHost(
         element: document.createElement('div'),
         options: options as DockviewComponentOptions,
         isGridEmpty: () => true,
+        isInEdgeGroupBand: () => false,
         rootDropTargetOverrideTarget: () => undefined,
         dispatchUnhandledDragOver: () => false,
     });
@@ -226,7 +228,12 @@ describe('RootDropTargetService', () => {
         function dropOver(
             className: string,
             x: number,
-            options: Partial<DockviewComponentOptions> = {}
+            options: Partial<DockviewComponentOptions> = {},
+            {
+                data = true,
+                isInEdgeGroupBand = false,
+                cover = undefined as HTMLElement | undefined,
+            } = {}
         ): string[] {
             const host = createHost(options);
             const inner = document.createElement('div');
@@ -237,12 +244,22 @@ describe('RootDropTargetService', () => {
                 jest.spyOn(element, 'offsetWidth', 'get').mockReturnValue(1000);
                 jest.spyOn(element, 'offsetHeight', 'get').mockReturnValue(600);
             }
-            document.elementsFromPoint = () => [inner, host.element];
-            document.elementFromPoint = () => inner;
+            const under = [...(cover ? [cover] : []), inner, host.element];
+            document.elementsFromPoint = () => under;
+            document.elementFromPoint = () => under[0];
+            const transfer =
+                LocalSelectionTransfer.getInstance<PanelTransfer>();
+            if (data) {
+                transfer.setData(
+                    [new PanelTransfer(host.id, 'group', 'panel')],
+                    PanelTransfer.prototype
+                );
+            }
 
             const service = new RootDropTargetService({
                 ...host,
                 isGridEmpty: () => false,
+                isInEdgeGroupBand: () => isInEdgeGroupBand,
                 dispatchUnhandledDragOver: () => true,
             });
             const group = new PointerDropTarget(inner, {
@@ -264,6 +281,7 @@ describe('RootDropTargetService', () => {
             window.dispatchEvent(new PointerEvent('pointermove', at));
             window.dispatchEvent(new PointerEvent('pointerup', at));
 
+            transfer.clearData(PanelTransfer.prototype);
             service.dispose();
             group.dispose();
             host.element.remove();
@@ -291,6 +309,34 @@ describe('RootDropTargetService', () => {
             expect(
                 dropOver('dv-content-container', 996, { dndEdges: false })
             ).toEqual(toGroup);
+        });
+
+        test('goes to the target there from anything but a panel of this layout', () => {
+            expect(
+                dropOver('dv-content-container', 996, {}, { data: false })
+            ).toEqual(['group shows', 'group center']);
+        });
+
+        test('goes to the group where it docks to an edge group', () => {
+            expect(
+                dropOver(
+                    'dv-content-container',
+                    996,
+                    {},
+                    { isInEdgeGroupBand: true }
+                )
+            ).toEqual(['group shows', 'group center']);
+        });
+
+        test('goes to a tab bar with something else on top of it', () => {
+            expect(
+                dropOver(
+                    'dv-tabs-and-actions-container',
+                    996,
+                    {},
+                    { cover: document.createElement('div') }
+                )
+            ).toEqual(['group shows', 'group center']);
         });
 
         test('goes to the group with a `dropPositionResolver`, wherever it is', () => {

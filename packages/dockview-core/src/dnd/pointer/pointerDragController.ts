@@ -257,7 +257,7 @@ export class PointerDragController extends CompositeDisposable {
             element = element.parentElement;
         }
         for (const target of around) {
-            const show = target.capture?.(event);
+            const show = target.capture?.(event, innermost.element);
             if (show) {
                 return { target, show };
             }

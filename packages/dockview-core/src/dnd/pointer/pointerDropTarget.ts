@@ -44,7 +44,7 @@ export interface PointerDropTargetOptions {
     /** See `DroptargetOptions.isHitTestTransparent`. */
     isHitTestTransparent?: () => boolean;
     /** See `DroptargetOptions.canCapture`. */
-    canCapture?: (event: PointerEvent) => boolean;
+    canCapture?: (event: PointerEvent, innermost: HTMLElement) => boolean;
 }
 
 interface ResolvedPosition {
@@ -111,7 +111,9 @@ export class PointerDropTarget
             handleDragLeave: () => this._onDragLeave(),
             handleDrop: (e) => this._onDropEvent(e),
             isHitTestTransparent: options.isHitTestTransparent,
-            capture: options.canCapture && ((e) => this._capture(e)),
+            capture:
+                options.canCapture &&
+                ((e, innermost) => this._capture(e, innermost)),
         };
 
         this.addDisposables(
@@ -159,8 +161,11 @@ export class PointerDropTarget
         super.dispose();
     }
 
-    private _capture(event: PointerDragEvent): (() => void) | undefined {
-        if (!this.options.canCapture?.(event.pointerEvent)) {
+    private _capture(
+        event: PointerDragEvent,
+        innermost: HTMLElement
+    ): (() => void) | undefined {
+        if (!this.options.canCapture?.(event.pointerEvent, innermost)) {
             return undefined;
         }
         const over = this._resolveDragOver(event);

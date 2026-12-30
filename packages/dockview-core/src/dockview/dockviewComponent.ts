@@ -1675,6 +1675,21 @@ export class DockviewComponent
         return !!this._moduleRegistry.services.autoEdgeGroupService;
     }
 
+    isInEdgeGroupBand(event: DragEvent | PointerEvent): boolean {
+        const { left, top, width, height } =
+            this.element.getBoundingClientRect();
+        return !!this._moduleRegistry.services.autoEdgeGroupService?.resolveEdge(
+            {
+                x: event.clientX - left,
+                y: event.clientY - top,
+                width,
+                height,
+                zones: new Set<Position>(['left', 'right', 'top', 'bottom']),
+                event,
+            }
+        );
+    }
+
     isGridEmpty(): boolean {
         return this.gridview.length === 0;
     }

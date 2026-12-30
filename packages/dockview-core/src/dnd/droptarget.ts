@@ -231,10 +231,10 @@ export interface DroptargetOptions {
     isHitTestTransparent?: () => boolean;
     /**
      * Pointer backend only: whether this target takes the points it has a drop
-     * for ahead of the targets inside it. With HTML5 every target does, as its
+     * for ahead of `innermost`, the target inside it under the pointer. With HTML5 every target does, as its
      * events are captured from the outside in.
      */
-    canCapture?: (event: PointerEvent) => boolean;
+    canCapture?: (event: PointerEvent, innermost: HTMLElement) => boolean;
 }
 
 /**

@@ -119,3 +119,24 @@ test('with dndEdges off the group takes the drop', async ({
         await drop(page, 'a2', EDGES.right, { dndEdges: false })
     ).toBe('["a1",[["b1","a2"],"c1"]]');
 });
+
+test('with dockToEdgeGroups a drop 12px in makes an edge group, with its own overlay alone', async ({
+    page,
+    dnd,
+}) => {
+    test.skip(dnd !== 'pointer', 'the mouse draws both overlays');
+    await setup(page, { dockToEdgeGroups: true });
+    await page.evaluate(() => {
+        const w = window as any;
+        w.__drops = [];
+        w.__dockview.onWillDrop((event: any) => w.__drops.push(event.edgeGroup));
+    });
+    await drag(page, 'a2', { x: 12, y: 400 });
+    await expect(page.locator('.dv-auto-edge-band')).toBeVisible();
+    await expect(page.locator('.dv-drop-target-selection')).toHaveCount(0);
+    await page.mouse.up();
+    await expect
+        .poll(() => page.evaluate(() => (window as any).__drops))
+        .toEqual([true]);
+    expect(await grid(page)).toBe('["a1",["b1","c1"]]');
+});
