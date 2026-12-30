@@ -127,62 +127,32 @@ describe('overlayRenderContainer', () => {
             },
         });
 
-        (parentContainer as jest.Mocked<HTMLDivElement>).getBoundingClientRect =
-            jest
-                .fn<DOMRect, []>()
-                .mockReturnValueOnce(
-                    fromPartial<DOMRect>({
-                        left: 100,
-                        top: 200,
-                        width: 1000,
-                        height: 500,
-                    })
-                )
-                .mockReturnValueOnce(
-                    fromPartial<DOMRect>({
-                        left: 101,
-                        top: 201,
-                        width: 1000,
-                        height: 500,
-                    })
-                )
-                .mockReturnValueOnce(
-                    fromPartial<DOMRect>({
-                        left: 100,
-                        top: 200,
-                        width: 1000,
-                        height: 500,
-                    })
-                );
-
-        (
-            referenceContainer.element as jest.Mocked<HTMLDivElement>
-        ).getBoundingClientRect = jest
-            .fn<DOMRect, []>()
-            .mockReturnValueOnce(
+        const place = (offset: number) => {
+            jest.spyOn(
+                parentContainer,
+                'getBoundingClientRect'
+            ).mockReturnValue(
                 fromPartial<DOMRect>({
-                    left: 150,
-                    top: 300,
-                    width: 100,
-                    height: 200,
-                })
-            )
-            .mockReturnValueOnce(
-                fromPartial<DOMRect>({
-                    left: 150,
-                    top: 300,
-                    width: 101,
-                    height: 201,
-                })
-            )
-            .mockReturnValueOnce(
-                fromPartial<DOMRect>({
-                    left: 150,
-                    top: 300,
-                    width: 100,
-                    height: 200,
+                    left: 100 + offset,
+                    top: 200 + offset,
+                    width: 1000,
+                    height: 500,
                 })
             );
+            measure.mockReturnValue(
+                fromPartial<DOMRect>({
+                    left: 150,
+                    top: 300,
+                    width: 100 + offset,
+                    height: 200 + offset,
+                })
+            );
+        };
+        const measure = jest.spyOn(
+            referenceContainer.element,
+            'getBoundingClientRect'
+        );
+        place(0);
 
         const container = cut.attach({ panel, referenceContainer });
 
@@ -199,10 +169,9 @@ describe('overlayRenderContainer', () => {
         expect(container.style.top).toBe('100px');
         expect(container.style.width).toBe('100px');
         expect(container.style.height).toBe('200px');
-        expect(
-            referenceContainer.element.getBoundingClientRect
-        ).toHaveBeenCalledTimes(1);
+        expect(measure).toHaveBeenCalledTimes(2);
 
+        place(1);
         onDidDimensionsChange.fire({});
         await exhaustAnimationFrame();
         expect(container.style.visibility).toBe('');
@@ -212,18 +181,15 @@ describe('overlayRenderContainer', () => {
         expect(container.style.top).toBe('99px');
         expect(container.style.width).toBe('101px');
         expect(container.style.height).toBe('201px');
-        expect(
-            referenceContainer.element.getBoundingClientRect
-        ).toHaveBeenCalledTimes(2);
+        expect(measure).toHaveBeenCalledTimes(3);
 
         (panel as Writable<IDockviewPanel>).api.isVisible = false;
         onDidVisibilityChange.fire({});
         expect(container.style.visibility).toBe('hidden');
         expect(container.style.pointerEvents).toBe('none');
-        expect(
-            referenceContainer.element.getBoundingClientRect
-        ).toHaveBeenCalledTimes(2);
+        expect(measure).toHaveBeenCalledTimes(3);
 
+        place(0);
         (panel as Writable<IDockviewPanel>).api.isVisible = true;
         onDidVisibilityChange.fire({});
         expect(container.style.visibility).toBe('hidden');
@@ -235,9 +201,62 @@ describe('overlayRenderContainer', () => {
         expect(container.style.top).toBe('100px');
         expect(container.style.width).toBe('100px');
         expect(container.style.height).toBe('200px');
-        expect(
-            referenceContainer.element.getBoundingClientRect
-        ).toHaveBeenCalledTimes(3);
+        expect(measure).toHaveBeenCalledTimes(5);
+    });
+
+    test('a panel is in place before the next frame once it is shown', async () => {
+        const cut = new OverlayRenderContainer(
+            parentContainer,
+            fromPartial<DockviewComponent>({})
+        );
+        const onDidVisibilityChange = new Emitter<any>();
+        const panel = fromPartial<IDockviewPanel>({
+            api: {
+                id: 'test_panel_id',
+                onDidVisibilityChange: onDidVisibilityChange.event,
+                onDidDimensionsChange: new Emitter<any>().event,
+                onDidLocationChange: new Emitter<any>().event,
+                isVisible: false,
+                location: { type: 'grid' },
+            },
+            view: { content: { element: document.createElement('div') } },
+            group: { api: { location: { type: 'grid' } } },
+        });
+        const measure = jest
+            .spyOn(referenceContainer.element, 'getBoundingClientRect')
+            .mockReturnValue(
+                fromPartial<DOMRect>({ left: 0, top: 0, width: 0, height: 0 })
+            );
+
+        const container = cut.attach({ panel, referenceContainer });
+        await exhaustMicrotaskQueue();
+        expect(container.style.visibility).toBe('hidden');
+
+        // not laid out yet, which is left to the frame
+        (panel as Writable<IDockviewPanel>).api.isVisible = true;
+        onDidVisibilityChange.fire({});
+        await exhaustMicrotaskQueue();
+        expect(container.style.visibility).toBe('hidden');
+
+        measure.mockReturnValue(
+            fromPartial<DOMRect>({ left: 10, top: 20, width: 30, height: 40 })
+        );
+        onDidVisibilityChange.fire({});
+        await exhaustMicrotaskQueue();
+        expect(container.style.visibility).toBe('');
+        expect(container.style.left).toBe('10px');
+        expect(container.style.top).toBe('20px');
+        expect(container.style.width).toBe('30px');
+        expect(container.style.height).toBe('40px');
+
+        // hidden again in the same turn
+        onDidVisibilityChange.fire({});
+        (panel as Writable<IDockviewPanel>).api.isVisible = false;
+        onDidVisibilityChange.fire({});
+        await exhaustMicrotaskQueue();
+        expect(container.style.visibility).toBe('hidden');
+
+        cut.dispose();
     });
 
     test('related z-index from `data-dv-overlay-level` set on floating panels', async () => {
@@ -387,12 +406,11 @@ describe('overlayRenderContainer', () => {
         expect(container.style.width).toBe('150px');
         expect(container.style.height).toBe('250px');
 
-        // Verify that DOM measurements are cached within the same frame
-        // Should be called initially and possibly one more time for visibility change
+        // Measured when shown, in the frame after, and once for all the resizes
         expect(
             referenceContainer.element.getBoundingClientRect
-        ).toHaveBeenCalledTimes(2);
-        expect(parentContainer.getBoundingClientRect).toHaveBeenCalledTimes(2);
+        ).toHaveBeenCalledTimes(3);
+        expect(parentContainer.getBoundingClientRect).toHaveBeenCalledTimes(3);
     });
 
     test('overlay element is hidden until first position is applied', async () => {
