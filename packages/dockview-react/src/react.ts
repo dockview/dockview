@@ -8,8 +8,18 @@ import {
 } from 'dockview';
 
 export interface ReactPortalStore {
-    addPortal: (portal: React.ReactPortal) => DockviewIDisposable;
+    addPortal: AddPortal;
 }
+
+/**
+ * Adds a portal, removed by disposing the result. Pass `isRendered` for one
+ * whose container is already on show: if React has not rendered it by the end
+ * of the current task, it is rendered then, before the next paint.
+ */
+type AddPortal = (
+    portal: React.ReactPortal,
+    isRendered?: () => boolean
+) => DockviewIDisposable;
 
 interface IPanelWrapperProps {
     component: React.FunctionComponent<{ [key: string]: any }>;
@@ -90,7 +100,8 @@ export class ReactPart<P extends object, C extends object = {}>
         private readonly portalStore: ReactPortalStore,
         private readonly component: React.FunctionComponent<P>,
         private readonly parameters: P,
-        private readonly context?: C
+        private readonly context?: C,
+        private readonly renderBeforePaint = false
     ) {
         this.createPortal();
     }
@@ -157,7 +168,12 @@ export class ReactPart<P extends object, C extends object = {}>
 
         this.ref = {
             portal,
-            disposable: this.portalStore.addPortal(portal),
+            disposable: this.portalStore.addPortal(
+                portal,
+                this.renderBeforePaint
+                    ? () => !!this.componentInstance
+                    : undefined
+            ),
         };
     }
 
@@ -167,10 +183,7 @@ export class ReactPart<P extends object, C extends object = {}>
     }
 }
 
-type PortalLifecycleHook = () => [
-    React.ReactPortal[],
-    (portal: React.ReactPortal) => DockviewIDisposable,
-];
+type PortalLifecycleHook = () => [React.ReactPortal[], AddPortal];
 
 /**
  * A React Hook that returns an array of portals to be rendered by the user of this hook
@@ -182,17 +195,34 @@ export const usePortalsLifecycle: PortalLifecycleHook = () => {
 
     React.useDebugValue(`Portal count: ${portals.length}`);
 
-    const addPortal = React.useCallback((portal: React.ReactPortal) => {
-        setPortals((existingPortals) => [...existingPortals, portal]);
+    // Always set whole, so that a synchronous render, which skips the updates
+    // still queued at a lower priority, shows every portal added so far.
+    const latest = React.useRef<React.ReactPortal[]>([]);
+
+    const addPortal = React.useCallback<AddPortal>((portal, isRendered) => {
+        latest.current = [...latest.current, portal];
+        setPortals(latest.current);
         let disposed = false;
+
+        if (isRendered) {
+            const renderNow = () => {
+                if (!disposed && !isRendered()) {
+                    ReactDOM.flushSync(() => setPortals([...latest.current]));
+                }
+            };
+            // In a microtask, as React cannot flush while it is rendering, and
+            // in a second one so that content released by the same change, in
+            // the first, is removed in the same render.
+            queueMicrotask(() => queueMicrotask(renderNow));
+        }
+
         return DockviewDisposable.from(() => {
             if (disposed) {
                 throw new Error('invalid operation: resource already disposed');
             }
             disposed = true;
-            setPortals((existingPortals) =>
-                existingPortals.filter((p) => p !== portal)
-            );
+            latest.current = latest.current.filter((p) => p !== portal);
+            setPortals(latest.current);
         });
     }, []);
 
