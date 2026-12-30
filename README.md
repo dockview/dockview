@@ -32,6 +32,11 @@ Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases
 
 ## Features
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="static/img/demo-features-dark.webp">
+  <img src="static/img/demo-features-light.webp" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+</picture>
+
 - Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
 - Floating groups inside the layout, and popout groups in their own browser window
 - Edge groups: panels docked to the sides of the layout that collapse to a strip
