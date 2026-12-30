@@ -131,7 +131,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   Each Jest package has its own jest.config.ts extending root configuration
 -   Browser tests (`e2e/`) wait for the layout to settle before they scroll,
     measure or drag: poll for the expected state instead of sleeping for a
-    fixed time
+    fixed time. One that drags runs on both drag backends, and an action that
+    could blank a panel for a frame is checked in every painted frame (see
+    `e2e/README.md`)
 
 ### Code Quality
 

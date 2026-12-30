@@ -10,7 +10,7 @@ import { test, expect, Page } from '@playwright/test';
  */
 test.describe('smooth mode: a tab dropped on another group (pointer backend)', () => {
     const setup = async (page: Page, query = '') => {
-        await page.goto(`/e2e/fixtures/index.html?smooth=1${query}`);
+        await page.goto(`/e2e/fixtures/index.html?dnd=pointer&smooth=1${query}`);
         await page.waitForFunction(() => (window as any).__ready === true);
         const ids = await page.evaluate(() =>
             (window as any).__dv.setupTwoGroupsOfTwo()

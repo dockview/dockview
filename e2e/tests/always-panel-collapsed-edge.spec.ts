@@ -1,4 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * #1738: dragging a `renderer: 'always'` panel into a collapsed edge group
@@ -42,12 +43,10 @@ test.describe("'always' panel dropped into a collapsed edge group (#1738)", () =
             .locator('.dv-tab', { hasText: 'tab' })
             .boundingBox())!;
         const content = (await mainContent(page).boundingBox())!;
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
         // the outer band hugging the content area's left edge docks to the strip
         await page.mouse.move(content.x + 5, content.y + content.height / 2, {
             steps: 20,
