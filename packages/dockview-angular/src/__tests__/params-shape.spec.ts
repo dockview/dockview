@@ -1,10 +1,24 @@
-import { ApplicationRef, Component } from '@angular/core';
+import {
+    ApplicationRef,
+    Component,
+    input,
+    provideZoneChangeDetection,
+    provideZonelessChangeDetection,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type {
+    CommonApi,
+    GridviewApi,
+    PaneviewApi,
+    SplitviewApi,
+} from 'dockview';
+import { firstValueFrom } from 'rxjs';
+import { GridviewAngularComponent } from '../lib/gridview/gridview-angular.component';
 import { PaneviewAngularComponent } from '../lib/paneview/paneview-angular.component';
 import { SplitviewAngularComponent } from '../lib/splitview/splitview-angular.component';
 
 /**
- * User `params` must only ever arrive on the component's `params` input:
+ * By default, user `params` arrive only on the component's `params` input:
  * never spread as top-level fields (a param named `api` would clobber the
  * real one) and never double-wrapped as `{ params: { params } }`.
  */
@@ -88,5 +102,98 @@ describe('params are delivered on the params input only', () => {
         expect(probe()).toBe(expected);
 
         api.dispose();
+    });
+});
+
+@Component({
+    selector: 'named-params-probe',
+    template:
+        '<span class="probe">{{ api().id }}|{{ params().recordId }}|{{ record() }}|{{ title() }}</span>',
+})
+class NamedParamsProbe {
+    readonly api = input.required<{ id: string }>();
+    readonly params = input.required<{ recordId?: string }>();
+    readonly record = input('default', { alias: 'recordId' });
+    readonly title = input('', { alias: 'panelTitle' });
+}
+
+const layouts = [
+    { name: 'gridview', component: GridviewAngularComponent },
+    { name: 'splitview', component: SplitviewAngularComponent },
+    { name: 'paneview', component: PaneviewAngularComponent },
+];
+type Layout = InstanceType<(typeof layouts)[number]['component']>;
+
+function restore(api: CommonApi): void {
+    api.fromJSON(api.toJSON());
+}
+
+describe.each([
+    ['with zone.js', () => provideZoneChangeDetection()],
+    ['without zone.js', () => provideZonelessChangeDetection()],
+])('bindComponentParams %s', (_, provideChangeDetection) => {
+    describe.each(layouts)('$name', ({ component }) => {
+        test.each([false, true])('enabled: %s', async (enabled) => {
+            TestBed.configureTestingModule({
+                providers: [provideChangeDetection()],
+            });
+            const fixture = TestBed.createComponent<Layout>(component);
+            const host = fixture.componentInstance;
+            host.components = { probe: NamedParamsProbe };
+            const pane = host instanceof PaneviewAngularComponent;
+            if (pane) {
+                host.headerComponents = { header: NamedParamsProbe };
+            }
+            if (enabled) {
+                fixture.componentRef.setInput('bindComponentParams', true);
+            }
+            const ready = firstValueFrom<{
+                api: GridviewApi | PaneviewApi | SplitviewApi;
+            }>(host.ready);
+            fixture.autoDetectChanges();
+            const { api } = await ready;
+            api.layout(500, 500);
+            const options = {
+                id: 'p1',
+                component: 'probe',
+                title: 'Title',
+                headerComponent: 'header',
+                params: {
+                    recordId: 'one',
+                    record: 'private',
+                    api: 'custom',
+                    panelTitle: 'custom',
+                },
+            };
+            const panel = api.addPanel(options);
+
+            const check = async (value: string) => {
+                await fixture.whenStable();
+                const rendered = Array.from(
+                    (fixture.nativeElement as HTMLElement).querySelectorAll(
+                        '.probe'
+                    ),
+                    (el) => el.textContent
+                );
+                const text = `p1|${value}|${enabled ? value : 'default'}`;
+                const title = enabled ? 'custom' : '';
+                expect(rendered).toEqual(
+                    pane
+                        ? [`p1|${value}|default|Title`, `${text}|Title`]
+                        : [`${text}|${title}`]
+                );
+            };
+
+            await check('one');
+            panel.api.updateParameters({ recordId: 'two' });
+            await check('two');
+            api.layout(600, 600);
+            await check('two');
+            restore(api);
+            await check('two');
+            api.getPanel('p1')!.api.updateParameters({ recordId: undefined });
+            await check('');
+            fixture.destroy();
+        });
     });
 });

@@ -106,6 +106,30 @@ class NamedParamsPart {
     @Input() label = 'untouched';
 }
 
+@Component({
+    selector: 'named-params-tab',
+    template: `<i class="part">{{ tabLocation() }}|{{ record() }}|{{ params().recordId }}</i>`,
+})
+class NamedParamsTab {
+    readonly tabLocation = input.required<string>();
+    readonly params = input.required<{ recordId?: string }>();
+    readonly record = input('default', { alias: 'recordId' });
+}
+
+@Component({
+    selector: 'mutating-params-part',
+    template: `<i class="part">{{ previousLabel }}|{{ label }}</i>`,
+})
+class MutatingParamsPart {
+    @Input() label = 'default';
+    previousLabel = '';
+
+    @Input() set params(value: { label: string }) {
+        this.previousLabel = this.label;
+        value.label = 'mutated';
+    }
+}
+
 @Component({ selector: 'blank-panel', template: '' })
 class BlankPanel {}
 
@@ -177,7 +201,7 @@ class SignalChip {
     template: `
         <dv-dockview
             [components]="components"
-            [bindPanelParams]="bindPanelParams"
+            [bindComponentParams]="bindComponentParams"
             [tabComponents]="tabComponents"
             [defaultTabComponent]="defaultTabComponent"
             [watermarkComponent]="watermarkComponent"
@@ -190,7 +214,7 @@ class SignalChip {
 })
 class HostComponent {
     components: Record<string, Type<unknown>> = { blank: BlankPanel };
-    bindPanelParams = false;
+    bindComponentParams = false;
     tabComponents: Record<string, Type<unknown>> = {};
     defaultTabComponent?: Type<unknown>;
     watermarkComponent?: Type<unknown>;
@@ -253,8 +277,15 @@ describe.each([
             (element) => element.textContent
         );
 
-    test('only the whole params object is bound by default', async () => {
-        const api = await mount({ components: { part: NamedParamsPart } });
+    test('panels and tabs receive only the whole params object by default', async () => {
+        TestBed.overrideTemplate(
+            HostComponent,
+            `<dv-dockview [components]="components" [defaultTabComponent]="defaultTabComponent" (ready)="onReady($event)" />`
+        );
+        const api = await mount({
+            components: { part: NamedParamsPart },
+            defaultTabComponent: NamedParamsTab,
+        });
         api.addPanel({
             id: 'p1',
             component: 'part',
@@ -262,12 +293,15 @@ describe.each([
         });
         await settle();
 
-        expect(rendered()).toEqual(['p1|default|untouched|one||']);
+        expect(rendered().sort()).toEqual([
+            'header|default|one',
+            'p1|default|untouched|one||',
+        ]);
     });
 
-    test('bindPanelParams binds public input names and protects the panel API and its alias', async () => {
+    test('bindComponentParams binds public input names and protects the panel API and its alias', async () => {
         const api = await mount({
-            bindPanelParams: true,
+            bindComponentParams: true,
             components: { part: NamedParamsPart },
             whenReady: (api) =>
                 api.addPanel({
@@ -294,27 +328,101 @@ describe.each([
         expect(rendered()).toEqual(['p1||updated||custom|alias']);
     });
 
-    test('bindPanelParams only binds panel content, including after restore', async () => {
+    test('bindComponentParams reads named values before the params setter and assigns them afterwards', async () => {
         const api = await mount({
-            bindPanelParams: true,
+            bindComponentParams: true,
+            components: { part: MutatingParamsPart },
+        });
+        const panel = api.addPanel({
+            id: 'p1',
+            component: 'part',
+            params: { label: 'one' },
+        });
+        await settle();
+        expect(rendered()).toEqual(['default|one']);
+
+        panel.api.updateParameters({ label: 'two' });
+        await settle();
+        expect(rendered()).toEqual(['one|two']);
+    });
+
+    test('bindComponentParams does not track parameter getters in the calling effect', async () => {
+        const api = await mount({
+            bindComponentParams: true,
             components: { part: NamedParamsPart },
-            defaultTabComponent: NamedParamsPart,
+        });
+        const label = signal('one');
+        let runs = 0;
+        const ref = TestBed.runInInjectionContext(() =>
+            effect(() => {
+                api.addPanel({
+                    id: `p${++runs}`,
+                    component: 'part',
+                    params: {
+                        get label() {
+                            return label();
+                        },
+                    },
+                });
+            })
+        );
+        await settle();
+        expect(rendered()).toEqual(['p1|default|one|||']);
+
+        label.set('two');
+        await settle();
+        ref.destroy();
+        expect(runs).toBe(1);
+    });
+
+    test('bindComponentParams applies only to panel content after restore', async () => {
+        const api = await mount({
+            bindComponentParams: true,
+            components: { part: NamedParamsPart },
+            defaultTabComponent: NamedParamsTab,
         });
         api.addPanel({
             id: 'p1',
             component: 'part',
-            params: { recordId: 'one' },
+            params: { recordId: 'one', tabLocation: 'custom' },
         });
         await settle();
-        const expected = [
-            'p1|default|untouched|one||',
-            'p1|one|untouched|one||',
-        ];
+        const expected = ['header|default|one', 'p1|one|untouched|one||'];
         expect(rendered().sort()).toEqual(expected);
 
         api.fromJSON(api.toJSON());
         await settle();
         expect(rendered().sort()).toEqual(expected);
+
+        api.panels[0].api.updateParameters({ recordId: undefined });
+        await settle();
+        expect(rendered().sort()).toEqual([
+            'header|default|',
+            'p1||untouched|||',
+        ]);
+    });
+
+    test('named tabs receive only the full params object in the header and overflow menu', async () => {
+        const api = await mount({
+            bindComponentParams: true,
+            tabComponents: { tab: NamedParamsTab },
+        });
+        const panel = api.addPanel({
+            id: 'p1',
+            component: 'blank',
+            tabComponent: 'tab',
+            params: { recordId: 'one' },
+        });
+        const overflow = panel.view.createTabRenderer('headerOverflow');
+        try {
+            await settle();
+            expect(rendered()).toEqual(['header|default|one']);
+            expect(overflow.element.textContent).toBe(
+                'headerOverflow|default|one'
+            );
+        } finally {
+            overflow.dispose?.();
+        }
     });
 
     describe.each(PARTS)('%s inputs', (name, part) => {

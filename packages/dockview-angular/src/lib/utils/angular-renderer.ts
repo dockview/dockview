@@ -7,13 +7,12 @@ import {
     EmbeddedViewRef,
     EnvironmentInjector,
     Injector,
-    reflectComponentType,
     TemplateRef,
     Type,
     ViewChild,
     ViewContainerRef,
 } from '@angular/core';
-import { IContentRenderer, IFrameworkPart, Parameters } from 'dockview';
+import type { IContentRenderer, IFrameworkPart, Parameters } from 'dockview';
 import { setComponentInputs } from './component-inputs';
 
 export interface AngularRendererOptions<T = unknown> {
@@ -25,8 +24,8 @@ export interface AngularRendererOptions<T = unknown> {
      * {@link FORWARDED_INIT_KEYS} (e.g. `title` for paneview parts).
      */
     extraInputs?: readonly string[];
-    /** Bind individual params to declared panel content inputs. */
-    bindPanelParams?: boolean;
+    /** Bind individual parameters to declared Angular inputs. */
+    bindComponentParams?: boolean;
 }
 
 /**
@@ -81,29 +80,13 @@ export class AngularRenderer<T = unknown>
     private viewRef: EmbeddedViewRef<T> | null = null;
     private _element: HTMLElement | null = null;
     private readonly appRef: ApplicationRef;
-    private readonly forwardedInitKeys: readonly string[];
-    // Public input name and whether the previous params supplied a value.
-    private readonly panelParamInputs?: Map<string, boolean>;
+    private readonly initKeys: readonly string[];
+    private readonly boundParams?: Set<string>;
 
     constructor(private readonly options: AngularRendererOptions<T>) {
         this.appRef = options.injector.get(ApplicationRef);
-        this.forwardedInitKeys = options.extraInputs
-            ? FORWARDED_INIT_KEYS.concat(options.extraInputs)
-            : FORWARDED_INIT_KEYS;
-
-        const { component, bindPanelParams } = options;
-        if (bindPanelParams && !(component instanceof TemplateRef)) {
-            this.panelParamInputs = new Map();
-            const inputs = reflectComponentType(component)?.inputs ?? [];
-            for (const { propName, templateName } of inputs) {
-                if (
-                    !this.forwardedInitKeys.includes(propName) &&
-                    !this.forwardedInitKeys.includes(templateName)
-                ) {
-                    this.panelParamInputs.set(templateName, false);
-                }
-            }
-        }
+        this.initKeys = FORWARDED_INIT_KEYS.concat(options.extraInputs ?? []);
+        this.boundParams = options.bindComponentParams ? new Set() : undefined;
     }
 
     get element(): HTMLElement {
@@ -122,7 +105,7 @@ export class AngularRenderer<T = unknown>
 
     init(parameters: Parameters): void {
         const filtered: Record<string, unknown> = {};
-        for (const key of this.forwardedInitKeys) {
+        for (const key of this.initKeys) {
             if (key in parameters) {
                 filtered[key] = parameters[key];
             }
@@ -136,31 +119,10 @@ export class AngularRenderer<T = unknown>
     }
 
     update(params: Parameters): void {
-        // Only component can have parameters
-        if (this.componentRef) {
-            setComponentInputs(this.componentRef, this.withPanelParams(params));
+        const ref = this.componentRef;
+        if (ref) {
+            setComponentInputs(ref, params, this.boundParams, this.initKeys);
         }
-    }
-
-    private withPanelParams(inputs: Parameters): Parameters {
-        if (!this.panelParamInputs || !('params' in inputs)) {
-            return inputs;
-        }
-
-        const params = inputs.params ?? {};
-        const values = { ...inputs };
-        for (const [name, wasBound] of this.panelParamInputs) {
-            const present = Object.prototype.propertyIsEnumerable.call(
-                params,
-                name
-            );
-            // Clear removed keys without disturbing defaults on unbound inputs.
-            if (present || wasBound) {
-                values[name] = present ? params[name] : undefined;
-                this.panelParamInputs.set(name, present);
-            }
-        }
-        return values;
     }
 
     private render(parameters: Parameters): void {
@@ -172,6 +134,14 @@ export class AngularRenderer<T = unknown>
             }
         } catch (error) {
             console.error('dockview: error creating Angular component', error);
+            try {
+                this.dispose();
+            } catch (cleanupError) {
+                console.error(
+                    'dockview: error disposing Angular component',
+                    cleanupError
+                );
+            }
             throw error;
         }
     }
@@ -227,19 +197,20 @@ export class AngularRenderer<T = unknown>
     }
 
     dispose(): void {
-        if (this.componentRef) {
-            this.componentRef.destroy();
-            this.componentRef = null;
-        }
-        if (this.boundaryRef) {
-            // detach the boundary from the application's CD before destroying it
-            this.appRef.detachView(this.boundaryRef.hostView);
-            this.boundaryRef.destroy();
-            this.boundaryRef = null;
-        }
-        if (this.viewRef) {
-            this.viewRef.destroy();
-            this.viewRef = null;
+        const component = this.componentRef;
+        // Components attach through a boundary. Templates attach directly.
+        const rootView = this.boundaryRef?.hostView ?? this.viewRef;
+        this.componentRef = null;
+        this.boundaryRef = null;
+        this.viewRef = null;
+
+        try {
+            component?.destroy();
+        } finally {
+            if (rootView) {
+                this.appRef.detachView(rootView);
+                rootView.destroy();
+            }
         }
         // Intentionally retain `_element` after dispose. Dockview's overlay
         // teardown reads `panel.view.content.element` while removing the node

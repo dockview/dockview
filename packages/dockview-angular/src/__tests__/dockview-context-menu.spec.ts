@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, Input, Type } from '@angular/core';
 import {
     CreateContextMenuItemComponentOptions,
+    DockviewApi,
     DockviewGroupPanel,
     IDockviewPanel,
     IContextMenuItemComponentProps,
@@ -23,11 +24,12 @@ class TestContextMenuItemComponent {}
     template: '<div></div>',
 })
 class TestContextMenuItemWithInputsComponent {
-    @Input() panel!: IDockviewPanel;
+    @Input() panel?: IDockviewPanel;
     @Input() group!: DockviewGroupPanel;
-    @Input() api!: any;
+    @Input() api!: DockviewApi;
     @Input() close!: () => void;
     @Input() componentProps?: object;
+    @Input() caption = 'default';
 }
 
 @Component({
@@ -128,6 +130,7 @@ describe('DockviewAngularComponent – context menu', () => {
     });
 
     it('forwards panel, group, close, and componentProps to the Angular component @Inputs', () => {
+        component.bindComponentParams = true;
         component.ngOnInit();
 
         const frameworkOptions = (component as any).createFrameworkOptions();
@@ -143,7 +146,7 @@ describe('DockviewAngularComponent – context menu', () => {
         const panel = {} as IDockviewPanel;
         const group = {} as DockviewGroupPanel;
         const closeFn = jest.fn();
-        const extraProps = { foo: 'bar' };
+        const extraProps = { caption: 'menu' };
 
         const props: IContextMenuItemComponentProps = {
             panel,
@@ -160,6 +163,7 @@ describe('DockviewAngularComponent – context menu', () => {
         expect(instance.group).toBe(group);
         expect(instance.close).toBe(closeFn);
         expect(instance.componentProps).toBe(extraProps);
+        expect(instance.caption).toBe('default');
 
         renderer.dispose();
     });

@@ -20,6 +20,8 @@ A _splitview_ control where each panel contains a header and collapsible content
 </FrameworkSpecific>
 
 <FrameworkSpecific framework="Angular">
+Set `[bindComponentParams]="true"` on `<dv-paneview>` to [bind individual parameters](/docs/core/panels/register#binding-individual-parameters) to pane content inputs. Custom headers receive parameters through the full `params` object only. The pane's `title` takes precedence over a parameter with the same name.
+
     <DocRef declaration="PaneviewAngularOptions" />
 </FrameworkSpecific>
 
