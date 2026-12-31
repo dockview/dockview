@@ -882,8 +882,8 @@ export class DockviewComponent
     // Popout windows that are gone, to report once their panels are placed.
     // Not left to `_transaction`: that can stay open while another window
     // loads, and is not open for a window the user closes.
-    private readonly _removedPopouts: PopoutGroup[] = [];
-    // depth of `removingPopouts()` calls
+    private _removedPopouts: PopoutGroup[] = [];
+    // depth of `holdingRemovedPopouts()` calls
     private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
@@ -2063,9 +2063,6 @@ export class DockviewComponent
                         window: entry.getWindow(),
                     });
                     this._onDidChangePopouts.fire();
-                    if (this._popoutRemovalDepth === 0) {
-                        this.reportRemovedPopouts();
-                    }
                 })
             );
         }
@@ -2648,390 +2645,384 @@ export class DockviewComponent
         const openError = getPopoutUrlError(popoutUrl);
 
         return (openError ? Promise.resolve(null) : _window.open())
-            .then((popoutContainer) =>
-                this.removingPopouts(() => {
-                    this._openingPopoutWindows.delete(popoutWindowDisposable);
+            .then((popoutContainer) => {
+                this._openingPopoutWindows.delete(popoutWindowDisposable);
 
-                    if (this.isDisposed) {
-                        popoutWindowDisposable.dispose();
-                        return false;
+                if (this.isDisposed) {
+                    popoutWindowDisposable.dispose();
+                    return false;
+                }
+
+                if (_window.isDisposed) {
+                    // Gone while opening, so nothing has left the grid and there
+                    // is no group to return - but the caller is owed the reason,
+                    // unless this component is itself being disposed.
+                    const failure = _window.failure;
+                    if (failure && !this.isDisposed) {
+                        logFailedPopout(failure);
+                        this._onDidOpenPopoutWindowFail.fire(failure);
                     }
+                    // A window gone before it opened may never fire onDidClose.
+                    popoutWindowDisposable.dispose();
+                    return false;
+                }
 
-                    if (_window.isDisposed) {
-                        // Gone while opening, so nothing has left the grid and there
-                        // is no group to return - but the caller is owed the reason,
-                        // unless this component is itself being disposed.
-                        const failure = _window.failure;
-                        if (failure && !this.isDisposed) {
-                            logFailedPopout(failure);
-                            this._onDidOpenPopoutWindowFail.fire(failure);
-                        }
-                        // A window gone before it opened may never fire onDidClose.
-                        popoutWindowDisposable.dispose();
-                        return false;
+                const referenceGroup =
+                    options?.referenceGroup ??
+                    (itemToPopout instanceof DockviewPanel
+                        ? itemToPopout.group
+                        : itemToPopout);
+
+                const referenceLocation = itemToPopout.api.location.type;
+
+                /**
+                 * The group that is being added doesn't already exist within the DOM, the most likely occurrence
+                 * of this case is when being called from the `fromJSON(...)` method.
+                 * A restored window whose saved grid group is missing, unknown or
+                 * one of its own groups uses a group in the window's detached
+                 * gridview: that is not a group in the DOM to return to either.
+                 */
+                const isGroupAddedToDom =
+                    referenceGroup.element.parentElement !== null &&
+                    !options?.overridePopoutGridview?.element.contains(
+                        referenceGroup.element
+                    );
+
+                let group: DockviewGroupPanel;
+
+                if (options?.overridePopoutGridview) {
+                    // Restoring a multi-group window: the anchor group is
+                    // already built inside the supplied gridview.
+                    group = options.overridePopoutGroup ?? referenceGroup;
+                } else if (!isGroupAddedToDom) {
+                    group = referenceGroup;
+                } else if (options?.overridePopoutGroup) {
+                    group = options.overridePopoutGroup;
+                } else {
+                    group = this.createGroup({ id: groupId });
+
+                    if (popoutContainer) {
+                        this._onDidAddGroup.fire(group);
                     }
+                }
 
-                    const referenceGroup =
-                        options?.referenceGroup ??
-                        (itemToPopout instanceof DockviewPanel
-                            ? itemToPopout.group
-                            : itemToPopout);
+                if (popoutContainer === null) {
+                    this.handleBlockedPopout({
+                        group,
+                        referenceGroup,
+                        options,
+                        popoutWindowDisposable,
+                        failure: openError
+                            ? { reason: 'url-refused', error: openError }
+                            : (_window.failure ?? { reason: 'blocked' }),
+                    });
+                    return false;
+                }
 
-                    const referenceLocation = itemToPopout.api.location.type;
+                const gready = document.createElement('div');
+                gready.className = 'dv-overlay-render-container';
 
-                    /**
-                     * The group that is being added doesn't already exist within the DOM, the most likely occurrence
-                     * of this case is when being called from the `fromJSON(...)` method.
-                     * A restored window whose saved grid group is missing, unknown or
-                     * one of its own groups uses a group in the window's detached
-                     * gridview: that is not a group in the DOM to return to either.
-                     */
-                    const isGroupAddedToDom =
-                        referenceGroup.element.parentElement !== null &&
-                        !options?.overridePopoutGridview?.element.contains(
-                            referenceGroup.element
-                        );
+                const overlayRenderContainer = new OverlayRenderContainer(
+                    gready,
+                    this
+                );
 
-                    let group: DockviewGroupPanel;
+                group.model.renderContainer = overlayRenderContainer;
 
-                    if (options?.overridePopoutGridview) {
-                        // Restoring a multi-group window: the anchor group is
-                        // already built inside the supplied gridview.
-                        group = options.overridePopoutGroup ?? referenceGroup;
-                    } else if (!isGroupAddedToDom) {
-                        group = referenceGroup;
-                    } else if (options?.overridePopoutGroup) {
-                        group = options.overridePopoutGroup;
-                    } else {
-                        group = this.createGroup({ id: groupId });
+                // The popout window hosts its own gridview so it can grow into
+                // a nested splitview layout. The window starts with the single
+                // anchor group; further groups arrive via drag-and-drop. On
+                // restore a pre-populated gridview is supplied instead.
+                const popoutGridview =
+                    options?.overridePopoutGridview ??
+                    this.createNestedGridview();
+                if (options?.overridePopoutGridview) {
+                    // A restored gridview was built when fromJSON ran, before
+                    // the window opened; the lock may have changed in between.
+                    popoutGridview.locked = this.gridview.locked;
+                } else {
+                    popoutGridview.addView(group, Sizing.Distribute, [0]);
+                }
+                // Fill the popout window. Unlike the main grid (explicit px) and
+                // floating windows (CSS inside .dv-resize-container), the popout
+                // gridview has no sizing context, so without this it collapses
+                // to 0 height and nothing renders.
+                popoutGridview.element.style.width = '100%';
+                popoutGridview.element.style.height = '100%';
+                popoutGridview.layout(
+                    _window.window!.innerWidth,
+                    _window.window!.innerHeight
+                );
 
-                        if (popoutContainer) {
-                            this._onDidAddGroup.fire(group);
-                        }
+                // Guarded so the teardown's re-entrant paths (window close
+                // re-enters via the anchor's doRemoveGroup) never double-dispose.
+                let popoutGridviewDisposed = false;
+                const disposePopoutGridview = () => {
+                    if (!popoutGridviewDisposed) {
+                        popoutGridviewDisposed = true;
+                        popoutGridview.dispose();
                     }
+                };
 
-                    if (popoutContainer === null) {
-                        this.handleBlockedPopout({
-                            group,
-                            referenceGroup,
-                            options,
-                            popoutWindowDisposable,
-                            failure: openError
-                                ? { reason: 'url-refused', error: openError }
-                                : (_window.failure ?? { reason: 'blocked' }),
+                let floatingBox: AnchoredBox | undefined;
+
+                /**
+                 * Popping out rehomes panels into `group`, so like the floating
+                 * case it owes the caller an `onDidMovePanel` per panel. The
+                 * events are deferred until the window is wired up so listeners
+                 * observe the panels' final `popout` location.
+                 */
+                let movedPanels: MovedPanel[] = [];
+
+                if (
+                    !options?.overridePopoutGroup &&
+                    !options?.overridePopoutGridview &&
+                    isGroupAddedToDom
+                ) {
+                    if (itemToPopout instanceof DockviewPanel) {
+                        const sourceGroup = itemToPopout.group;
+
+                        this.movingLock(() => {
+                            const panel =
+                                referenceGroup.model.removePanel(itemToPopout);
+                            group.model.openPanel(panel);
                         });
-                        return false;
-                    }
 
-                    const gready = document.createElement('div');
-                    gready.className = 'dv-overlay-render-container';
-
-                    const overlayRenderContainer = new OverlayRenderContainer(
-                        gready,
-                        this
-                    );
-
-                    group.model.renderContainer = overlayRenderContainer;
-
-                    // The popout window hosts its own gridview so it can grow into
-                    // a nested splitview layout. The window starts with the single
-                    // anchor group; further groups arrive via drag-and-drop. On
-                    // restore a pre-populated gridview is supplied instead.
-                    const popoutGridview =
-                        options?.overridePopoutGridview ??
-                        this.createNestedGridview();
-                    if (options?.overridePopoutGridview) {
-                        // A restored gridview was built when fromJSON ran, before
-                        // the window opened; the lock may have changed in between.
-                        popoutGridview.locked = this.gridview.locked;
+                        movedPanels = [
+                            { panel: itemToPopout, from: sourceGroup },
+                        ];
                     } else {
-                        popoutGridview.addView(group, Sizing.Distribute, [0]);
-                    }
-                    // Fill the popout window. Unlike the main grid (explicit px) and
-                    // floating windows (CSS inside .dv-resize-container), the popout
-                    // gridview has no sizing context, so without this it collapses
-                    // to 0 height and nothing renders.
-                    popoutGridview.element.style.width = '100%';
-                    popoutGridview.element.style.height = '100%';
-                    popoutGridview.layout(
-                        _window.window!.innerWidth,
-                        _window.window!.innerHeight
-                    );
-
-                    // Guarded so the teardown's re-entrant paths (window close
-                    // re-enters via the anchor's doRemoveGroup) never double-dispose.
-                    let popoutGridviewDisposed = false;
-                    const disposePopoutGridview = () => {
-                        if (!popoutGridviewDisposed) {
-                            popoutGridviewDisposed = true;
-                            popoutGridview.dispose();
-                        }
-                    };
-
-                    let floatingBox: AnchoredBox | undefined;
-
-                    /**
-                     * Popping out rehomes panels into `group`, so like the floating
-                     * case it owes the caller an `onDidMovePanel` per panel. The
-                     * events are deferred until the window is wired up so listeners
-                     * observe the panels' final `popout` location.
-                     */
-                    let movedPanels: MovedPanel[] = [];
-
-                    if (
-                        !options?.overridePopoutGroup &&
-                        !options?.overridePopoutGridview &&
-                        isGroupAddedToDom
-                    ) {
-                        if (itemToPopout instanceof DockviewPanel) {
-                            const sourceGroup = itemToPopout.group;
-
-                            this.movingLock(() => {
-                                const panel =
-                                    referenceGroup.model.removePanel(
-                                        itemToPopout
-                                    );
-                                group.model.openPanel(panel);
-                            });
-
-                            movedPanels = [
-                                { panel: itemToPopout, from: sourceGroup },
-                            ];
-                        } else {
-                            this.movingLock(() =>
-                                moveGroupWithoutDestroying({
-                                    from: referenceGroup,
-                                    to: group,
-                                })
-                            );
-
-                            // a popped-out group is rebuilt as a new group in the
-                            // new window, so every panel really does change group
-                            movedPanels = group.panels.map((panel) => ({
-                                panel,
+                        this.movingLock(() =>
+                            moveGroupWithoutDestroying({
                                 from: referenceGroup,
-                            }));
-
-                            switch (referenceLocation) {
-                                case 'grid':
-                                    referenceGroup.api.setVisible(false);
-                                    break;
-                                case 'floating':
-                                case 'popout':
-                                    floatingBox =
-                                        this.getFloatingWindowForGroup(
-                                            itemToPopout
-                                        )?.overlay.toJSON();
-
-                                    this.removeGroup(referenceGroup);
-
-                                    break;
-                            }
-                        }
-                    }
-
-                    popoutContainer.classList.add('dv-dockview');
-                    popoutContainer.style.overflow = 'hidden';
-                    popoutContainer.appendChild(gready);
-
-                    popoutContainer.appendChild(popoutGridview.element);
-
-                    const anchor = document.createElement('div');
-                    const dropTargetContainer = new DropTargetAnchorContainer(
-                        anchor,
-                        { disabled: this.rootDropTargetContainer.disabled }
-                    );
-                    popoutContainer.appendChild(anchor);
-
-                    group.model.dropTargetContainer = dropTargetContainer;
-
-                    // Each popout window needs its own popover service so that
-                    // tab context menus, chip menus, and tab overflow menus
-                    // render in the popout window (not the main window) and
-                    // their pointerdown/keydown listeners fire on the right
-                    // window for outside-click and Escape dismissal. It is stored
-                    // on the entry below and resolved per-member via
-                    // `findByGroup`, so it is shared by every group in the window.
-                    const popoutPopupService = new PopupService(
-                        popoutContainer,
-                        _window.window!
-                    );
-                    popoutWindowDisposable.addDisposables(popoutPopupService);
-
-                    group.model.location = {
-                        type: 'popout',
-                        getWindow: () => _window.window!,
-                        popoutUrl: resolvedPopoutUrl,
-                    };
-
-                    const members = options?.overridePopoutGridview
-                        ? this.groups.filter((candidate) =>
-                              popoutGridview.element.contains(candidate.element)
-                          )
-                        : [group];
-
-                    if (options?.overridePopoutGridview) {
-                        // Restored multi-group window. Wire every member (including
-                        // the anchor) to this window's containers and popout
-                        // location now that the gridview is attached and laid out.
-                        // Re-setting renderContainer forces a re-render at the right
-                        // time so 'always'-rendered content positions in this
-                        // window rather than where it was first created.
-                        for (const member of members) {
-                            member.model.renderContainer =
-                                overlayRenderContainer;
-                            member.model.dropTargetContainer =
-                                dropTargetContainer;
-                            member.model.location = {
-                                type: 'popout',
-                                getWindow: () => _window.window!,
-                                popoutUrl: resolvedPopoutUrl,
-                            };
-                        }
-                    }
-
-                    if (
-                        isGroupAddedToDom &&
-                        itemToPopout.api.location.type === 'grid'
-                    ) {
-                        itemToPopout.api.setVisible(false);
-                    }
-
-                    for (const member of members) {
-                        // A member saved hidden in a restored window stays hidden.
-                        if (
-                            !options?.overridePopoutGridview ||
-                            popoutGridview.isViewVisible(
-                                getGridLocation(member.element)
-                            )
-                        ) {
-                            this.showRestoredGroup(member, popoutGridview);
-                        }
-                    }
-
-                    if (!options?.skipActiveGroup) {
-                        this.doSetGroupAndPanelActive(group);
-                    }
-
-                    const resizeObserverDisposable =
-                        service.observeGridviewSize(
-                            _window,
-                            popoutGridview,
-                            overlayRenderContainer
-                        );
-                    if (resizeObserverDisposable) {
-                        popoutWindowDisposable.addDisposables(
-                            resizeObserverDisposable
-                        );
-                    }
-
-                    // Focus routing follows the window's *current* anchor group.
-                    // Hold it in a mutable disposable so it can be rebound to a new
-                    // anchor when the original is dragged out of a multi-group
-                    // popout (see `setAnchorGroup` on the entry below).
-                    const focusRoutingDisposable = new MutableDisposable();
-                    popoutWindowDisposable.addDisposables(
-                        focusRoutingDisposable
-                    );
-                    const bindFocusRouting = (
-                        anchor: DockviewGroupPanel
-                    ): void => {
-                        focusRoutingDisposable.value = new CompositeDisposable(
-                            anchor.api.onDidActiveChange((event) => {
-                                if (event.isActive) {
-                                    _window.window?.focus();
-                                }
-                            }),
-                            anchor.api.onWillFocus(() => {
-                                _window.window?.focus();
+                                to: group,
                             })
                         );
-                    };
-                    bindFocusRouting(group);
 
-                    // Holder so the close teardown (extracted below) can publish
-                    // the group that was returned to the main grid back to the
-                    // entry's `dispose()` contract.
-                    const closeResult: { returnedGroup?: DockviewGroupPanel } =
-                        {};
+                        // a popped-out group is rebuilt as a new group in the
+                        // new window, so every panel really does change group
+                        movedPanels = group.panels.map((panel) => ({
+                            panel,
+                            from: referenceGroup,
+                        }));
 
-                    const isValidReferenceGroup =
-                        isGroupAddedToDom &&
-                        referenceGroup &&
-                        this.getPanel(referenceGroup.id);
+                        switch (referenceLocation) {
+                            case 'grid':
+                                referenceGroup.api.setVisible(false);
+                                break;
+                            case 'floating':
+                            case 'popout':
+                                floatingBox =
+                                    this.getFloatingWindowForGroup(
+                                        itemToPopout
+                                    )?.overlay.toJSON();
 
-                    const value: PopoutGroupEntry = {
-                        window: _window,
-                        popoutGroup: group,
-                        gridview: popoutGridview,
-                        overlayRenderContainer,
-                        dropTargetContainer,
-                        getWindow: () => _window.window!,
-                        popoutUrl: resolvedPopoutUrl,
-                        referenceGroup: isValidReferenceGroup
-                            ? referenceGroup.id
-                            : undefined,
-                        popupService: popoutPopupService,
-                        setAnchorGroup: (newAnchor: DockviewGroupPanel) => {
-                            value.popoutGroup = newAnchor;
-                            // Size/position events read `value.popoutGroup` live, so
-                            // only the focus subscription needs re-binding here.
-                            bindFocusRouting(newAnchor);
-                        },
-                        disposable: {
-                            dispose: () => {
-                                popoutWindowDisposable.dispose();
-                                return closeResult.returnedGroup;
-                            },
-                        },
-                    };
+                                // reported below, once its panels are in the new one
+                                this.holdingRemovedPopouts(() =>
+                                    this.removeGroup(referenceGroup)
+                                );
 
-                    const _onDidWindowPositionChange = onDidWindowMoveEnd(
-                        _window.window!
-                    );
+                                break;
+                        }
+                    }
+                }
 
-                    popoutWindowDisposable.addDisposables(
-                        _onDidWindowPositionChange,
-                        onDidWindowResizeEnd(_window.window!, () => {
-                            this._onDidPopoutGroupSizeChange.fire({
-                                width: _window.window!.innerWidth,
-                                height: _window.window!.innerHeight,
-                                // the window's current anchor, which may have been
-                                // reassigned after the original anchor left
-                                group: value.popoutGroup,
-                            });
-                        }),
-                        _onDidWindowPositionChange.event(() => {
-                            this._onDidPopoutGroupPositionChange.fire({
-                                screenX: _window.window!.screenX,
-                                screenY: _window.window!.screenY,
-                                group: value.popoutGroup,
-                            });
-                        }),
-                        addDisposableListener(_window.window!, 'resize', () => {
-                            popoutGridview.layout(
-                                _window.window!.innerWidth,
-                                _window.window!.innerHeight
-                            );
-                        }),
-                        overlayRenderContainer,
-                        Disposable.from(() =>
-                            this.removingPopouts(() =>
-                                this.disposePopoutWindow({
-                                    group,
-                                    referenceGroup,
-                                    popoutGridview,
-                                    isGroupAddedToDom,
-                                    floatingBox,
-                                    disposePopoutGridview,
-                                    closeResult,
-                                })
-                            )
+                popoutContainer.classList.add('dv-dockview');
+                popoutContainer.style.overflow = 'hidden';
+                popoutContainer.appendChild(gready);
+
+                popoutContainer.appendChild(popoutGridview.element);
+
+                const anchor = document.createElement('div');
+                const dropTargetContainer = new DropTargetAnchorContainer(
+                    anchor,
+                    { disabled: this.rootDropTargetContainer.disabled }
+                );
+                popoutContainer.appendChild(anchor);
+
+                group.model.dropTargetContainer = dropTargetContainer;
+
+                // Each popout window needs its own popover service so that
+                // tab context menus, chip menus, and tab overflow menus
+                // render in the popout window (not the main window) and
+                // their pointerdown/keydown listeners fire on the right
+                // window for outside-click and Escape dismissal. It is stored
+                // on the entry below and resolved per-member via
+                // `findByGroup`, so it is shared by every group in the window.
+                const popoutPopupService = new PopupService(
+                    popoutContainer,
+                    _window.window!
+                );
+                popoutWindowDisposable.addDisposables(popoutPopupService);
+
+                group.model.location = {
+                    type: 'popout',
+                    getWindow: () => _window.window!,
+                    popoutUrl: resolvedPopoutUrl,
+                };
+
+                const members = options?.overridePopoutGridview
+                    ? this.groups.filter((candidate) =>
+                          popoutGridview.element.contains(candidate.element)
+                      )
+                    : [group];
+
+                if (options?.overridePopoutGridview) {
+                    // Restored multi-group window. Wire every member (including
+                    // the anchor) to this window's containers and popout
+                    // location now that the gridview is attached and laid out.
+                    // Re-setting renderContainer forces a re-render at the right
+                    // time so 'always'-rendered content positions in this
+                    // window rather than where it was first created.
+                    for (const member of members) {
+                        member.model.renderContainer = overlayRenderContainer;
+                        member.model.dropTargetContainer = dropTargetContainer;
+                        member.model.location = {
+                            type: 'popout',
+                            getWindow: () => _window.window!,
+                            popoutUrl: resolvedPopoutUrl,
+                        };
+                    }
+                }
+
+                if (
+                    isGroupAddedToDom &&
+                    itemToPopout.api.location.type === 'grid'
+                ) {
+                    itemToPopout.api.setVisible(false);
+                }
+
+                for (const member of members) {
+                    // A member saved hidden in a restored window stays hidden.
+                    if (
+                        !options?.overridePopoutGridview ||
+                        popoutGridview.isViewVisible(
+                            getGridLocation(member.element)
                         )
+                    ) {
+                        this.showRestoredGroup(member, popoutGridview);
+                    }
+                }
+
+                if (!options?.skipActiveGroup) {
+                    this.doSetGroupAndPanelActive(group);
+                }
+
+                const resizeObserverDisposable = service.observeGridviewSize(
+                    _window,
+                    popoutGridview,
+                    overlayRenderContainer
+                );
+                if (resizeObserverDisposable) {
+                    popoutWindowDisposable.addDisposables(
+                        resizeObserverDisposable
                     );
+                }
 
-                    service.add(value);
+                // Focus routing follows the window's *current* anchor group.
+                // Hold it in a mutable disposable so it can be rebound to a new
+                // anchor when the original is dragged out of a multi-group
+                // popout (see `setAnchorGroup` on the entry below).
+                const focusRoutingDisposable = new MutableDisposable();
+                popoutWindowDisposable.addDisposables(focusRoutingDisposable);
+                const bindFocusRouting = (anchor: DockviewGroupPanel): void => {
+                    focusRoutingDisposable.value = new CompositeDisposable(
+                        anchor.api.onDidActiveChange((event) => {
+                            if (event.isActive) {
+                                _window.window?.focus();
+                            }
+                        }),
+                        anchor.api.onWillFocus(() => {
+                            _window.window?.focus();
+                        })
+                    );
+                };
+                bindFocusRouting(group);
 
+                // Holder so the close teardown (extracted below) can publish
+                // the group that was returned to the main grid back to the
+                // entry's `dispose()` contract.
+                const closeResult: { returnedGroup?: DockviewGroupPanel } = {};
+
+                const isValidReferenceGroup =
+                    isGroupAddedToDom &&
+                    referenceGroup &&
+                    this.getPanel(referenceGroup.id);
+
+                const value: PopoutGroupEntry = {
+                    window: _window,
+                    popoutGroup: group,
+                    gridview: popoutGridview,
+                    overlayRenderContainer,
+                    dropTargetContainer,
+                    getWindow: () => _window.window!,
+                    popoutUrl: resolvedPopoutUrl,
+                    referenceGroup: isValidReferenceGroup
+                        ? referenceGroup.id
+                        : undefined,
+                    popupService: popoutPopupService,
+                    setAnchorGroup: (newAnchor: DockviewGroupPanel) => {
+                        value.popoutGroup = newAnchor;
+                        // Size/position events read `value.popoutGroup` live, so
+                        // only the focus subscription needs re-binding here.
+                        bindFocusRouting(newAnchor);
+                    },
+                    disposable: {
+                        dispose: () => {
+                            popoutWindowDisposable.dispose();
+                            return closeResult.returnedGroup;
+                        },
+                    },
+                };
+
+                const _onDidWindowPositionChange = onDidWindowMoveEnd(
+                    _window.window!
+                );
+
+                popoutWindowDisposable.addDisposables(
+                    _onDidWindowPositionChange,
+                    onDidWindowResizeEnd(_window.window!, () => {
+                        this._onDidPopoutGroupSizeChange.fire({
+                            width: _window.window!.innerWidth,
+                            height: _window.window!.innerHeight,
+                            // the window's current anchor, which may have been
+                            // reassigned after the original anchor left
+                            group: value.popoutGroup,
+                        });
+                    }),
+                    _onDidWindowPositionChange.event(() => {
+                        this._onDidPopoutGroupPositionChange.fire({
+                            screenX: _window.window!.screenX,
+                            screenY: _window.window!.screenY,
+                            group: value.popoutGroup,
+                        });
+                    }),
+                    addDisposableListener(_window.window!, 'resize', () => {
+                        popoutGridview.layout(
+                            _window.window!.innerWidth,
+                            _window.window!.innerHeight
+                        );
+                    }),
+                    overlayRenderContainer,
+                    Disposable.from(() =>
+                        this.removingPopouts(() =>
+                            this.disposePopoutWindow({
+                                group,
+                                referenceGroup,
+                                popoutGridview,
+                                isGroupAddedToDom,
+                                floatingBox,
+                                disposePopoutGridview,
+                                closeResult,
+                            })
+                        )
+                    )
+                );
+
+                service.add(value);
+
+                // one that a listener closes is reported after it is added
+                this.removingPopouts(() => {
                     // the window it was in, if popped out again
                     this.reportRemovedPopouts();
                     this._onDidAddPopoutGroup.fire({
@@ -3039,14 +3030,14 @@ export class DockviewComponent
                         group: value.popoutGroup,
                         window: value.getWindow(),
                     });
+                });
 
-                    for (const { panel, from } of movedPanels) {
-                        this.fireDidMovePanel(panel, from);
-                    }
+                for (const { panel, from } of movedPanels) {
+                    this.fireDidMovePanel(panel, from);
+                }
 
-                    return true;
-                })
-            )
+                return true;
+            })
             .catch((err) => {
                 this._openingPopoutWindows.delete(popoutWindowDisposable);
                 // Its setup failed part way, so stop updating its theme.
@@ -3457,7 +3448,7 @@ export class DockviewComponent
                         position: floatingBox,
                     });
                     this.doSetGroupAndPanelActive(group);
-                    this.reportRemovedPopouts();
+                    this.reportRemovedPopouts(group);
                 });
             } else {
                 this.doRemoveGroup(group, {
@@ -7121,21 +7112,36 @@ export class DockviewComponent
      * it does so itself as soon as their panels are placed.
      */
     private removingPopouts<T>(func: () => T): T {
-        this._popoutRemovalDepth++;
         try {
-            return func();
+            return this.holdingRemovedPopouts(func);
         } finally {
-            this._popoutRemovalDepth--;
             if (this._popoutRemovalDepth === 0) {
                 this.reportRemovedPopouts();
             }
         }
     }
 
-    private reportRemovedPopouts(): void {
+    /** Leave the popout windows that `func` takes away to be reported later. */
+    private holdingRemovedPopouts<T>(func: () => T): T {
+        this._popoutRemovalDepth++;
+        try {
+            return func();
+        } finally {
+            this._popoutRemovalDepth--;
+        }
+    }
+
+    /** Report the window of `only`, or all of them. */
+    private reportRemovedPopouts(only?: DockviewGroupPanel): void {
         const errors: unknown[] = [];
+        const events = this._removedPopouts.filter(
+            ({ group }) => !only || group === only
+        );
         // those that a listener removes are reported on their own
-        for (const event of this._removedPopouts.splice(0)) {
+        this._removedPopouts = this._removedPopouts.filter(
+            (event) => !events.includes(event)
+        );
+        for (const event of events) {
             if (this.isDisposed) {
                 break;
             }

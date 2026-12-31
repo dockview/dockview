@@ -549,6 +549,40 @@ describe('changing the layout inside an event', () => {
                 expect(popped()).toBeDefined();
             });
 
+            test.each([
+                'it is docked',
+                'it is floated',
+                'its panel is moved out',
+            ])('when %s and that closes another window, both are settled', async (way) => {
+                add('other', { floating: { width: 300, height: 200 } });
+                await dockview.api.addPopoutGroup(
+                    dockview.api.getPanel('other')!.group
+                );
+                const other = dockview.api.getPanel('other')!.group;
+                const { window: otherWindow } = dockview.api
+                    .getPopouts()
+                    .find(({ group }) => group === other)!;
+                const listener = dockview.api.onWillClosePopoutWindow(() => {
+                    listener.dispose();
+                    otherWindow.close();
+                });
+                const seen: unknown[] = [];
+                dockview.api.onDidRemovePopoutGroup(({ group }) => {
+                    const id = group === other ? 'other' : 'popped';
+                    seen.push([
+                        id,
+                        dockview.api.getPanel(id)?.api.location.type,
+                    ]);
+                });
+
+                WAYS[way]();
+
+                expect(seen).toEqual([
+                    ['other', 'floating'],
+                    ['popped', way === 'it is floated' ? 'floating' : 'grid'],
+                ]);
+            });
+
             test('popped out again, its panel is in the new window', async () => {
                 const { group } = popped();
                 const seen: unknown[] = [];
