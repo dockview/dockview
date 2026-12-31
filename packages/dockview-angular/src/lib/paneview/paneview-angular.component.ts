@@ -25,13 +25,14 @@ import {
     PaneviewFrameworkOptions,
     PaneviewComponentOptions,
 } from 'dockview';
+import { AngularRenderer } from '../utils/angular-renderer';
 import { AngularFrameworkComponentFactory } from '../utils/component-factory';
 import { AngularLifecycleManager } from '../utils/lifecycle-utils';
 import { PaneviewAngularReadyEvent } from './types';
-import { AngularPanePart } from './angular-pane-part';
 
 export interface PaneviewAngularOptions extends PaneviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    bindComponentParams?: boolean;
     headerComponents?: Record<string, Type<any> | TemplateRef<any>>;
 }
 
@@ -61,6 +62,8 @@ export class PaneviewAngularComponent implements OnInit, OnDestroy, OnChanges {
 
     @Input() components!: Record<string, Type<any> | TemplateRef<any>>;
     @Input() headerComponents?: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to inputs on newly created pane content. */
+    @Input() bindComponentParams = false;
 
     // Core paneview options as inputs
     @Input() className?: string;
@@ -154,17 +157,19 @@ export class PaneviewAngularComponent implements OnInit, OnDestroy, OnChanges {
         );
 
         return {
-            createComponent: (options) => {
-                return componentFactory.createPaneviewComponent(options);
-            },
+            createComponent: (options) =>
+                componentFactory.createPaneviewComponent(
+                    options,
+                    this.bindComponentParams
+                ),
             createHeaderComponent: this.headerComponents
-                ? (options) => {
-                      return new AngularPanePart(
-                          this.headerComponents![options.name],
-                          this.injector,
-                          this.environmentInjector
-                      );
-                  }
+                ? (options) =>
+                      new AngularRenderer({
+                          component: this.headerComponents![options.name],
+                          injector: this.injector,
+                          environmentInjector: this.environmentInjector,
+                          extraInputs: ['title'],
+                      })
                 : undefined,
         };
     }

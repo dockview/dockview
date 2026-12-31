@@ -30,6 +30,8 @@ export interface IDockviewAngularHeaderActionsProps
 
 export interface DockviewAngularOptions extends DockviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to inputs on newly created panel content. */
+    bindComponentParams?: boolean;
     tabComponents?: Record<string, Type<any> | TemplateRef<any>>;
     watermarkComponent?: Type<any> | TemplateRef<any>;
     defaultTabComponent?: Type<any> | TemplateRef<any>;

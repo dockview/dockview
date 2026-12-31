@@ -4,9 +4,11 @@ import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
+    Directive,
     EnvironmentInjector,
     inject,
     Injector,
+    Input,
     TemplateRef,
     ViewChild,
 } from '@angular/core';
@@ -19,10 +21,44 @@ import { AngularRenderer } from '../lib/utils/angular-renderer';
         '<div class="test-component">{{ params?.title }} - {{ params?.value }}</div>',
 })
 class TestComponent {
+    @Input() label = 'default';
     params: { title?: string; value?: string } = {};
     api: any = undefined;
     containerApi: any = undefined;
 }
+
+@Component({ template: '' })
+class ValidatingPanel {
+    @Input() label = 'default';
+    @Input() category = 'untouched';
+
+    @Input() set params(value: { fail?: boolean }) {
+        if (value.fail) {
+            throw new Error('Invalid params');
+        }
+    }
+
+    @Input() set recordId(value: string) {
+        if (value === 'bad') {
+            throw new Error('Invalid record ID');
+        }
+    }
+}
+
+@Component({ template: '' })
+class ThrowingDestroyPanel extends ValidatingPanel {
+    ngOnDestroy(): void {
+        throw new Error('Destroy failed');
+    }
+}
+
+@Directive()
+class PanelBase {
+    @Input('api') service?: object;
+}
+
+@Component({ template: '', inputs: ['service: panelService'] })
+class AliasedPanel extends PanelBase {}
 
 @Component({
     standalone: false,
@@ -195,6 +231,29 @@ describe('AngularRenderer', () => {
         }).toThrow();
     });
 
+    it.each([
+        ValidatingPanel,
+        ThrowingDestroyPanel,
+    ])('releases the view and preserves the initial input error for %p', (component) => {
+        const renderer = new AngularRenderer({
+            component,
+            injector,
+            bindComponentParams: true,
+        });
+        const before = application.viewCount;
+        const log = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            expect(() =>
+                renderer.init({ params: { recordId: 'bad' } })
+            ).toThrow('Invalid record ID');
+            expect(application.viewCount).toBe(before);
+            expect(renderer.component).toBeNull();
+        } finally {
+            log.mockRestore();
+            renderer.dispose();
+        }
+    });
+
     it('should not throw when updating after dispose', () => {
         const renderer = new AngularRenderer<TestComponent>({
             component: TestComponent,
@@ -285,6 +344,73 @@ describe('AngularRenderer', () => {
         expect(instance.api).toEqual({ mockApi: true });
         expect(instance.containerApi).toEqual({ mockContainerApi: true });
         expect((instance as any).title).toBeUndefined();
+    });
+
+    it('preserves named inputs when params are omitted and clears them on explicit removal', () => {
+        const renderer = new AngularRenderer({
+            component: TestComponent,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { label: 'custom' } });
+        const instance = renderer.component!.instance;
+        expect(instance.label).toBe('custom');
+
+        renderer.update({ api: {} });
+        expect(instance.label).toBe('custom');
+
+        renderer.update({ params: undefined });
+        expect(instance.label).toBeUndefined();
+        renderer.dispose();
+    });
+
+    it('tracks only applied named inputs after a failed update', () => {
+        const renderer = new AngularRenderer({
+            component: ValidatingPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { label: 'old' } });
+        const panel = renderer.component!.instance;
+        expect(panel.label).toBe('old');
+
+        expect(() =>
+            renderer.update({ params: { fail: true, category: 'new' } })
+        ).toThrow('Invalid params');
+        renderer.update({ params: {} });
+        expect(panel.label).toBeUndefined();
+        expect(panel.category).toBe('untouched');
+        renderer.dispose();
+    });
+
+    it('clears an input applied before a later setter failed', () => {
+        const renderer = new AngularRenderer({
+            component: ValidatingPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: {} });
+        const panel = renderer.component!.instance;
+        expect(() =>
+            renderer.update({ params: { label: 'applied', recordId: 'bad' } })
+        ).toThrow('Invalid record ID');
+        expect(panel.label).toBe('applied');
+
+        renderer.update({ params: {} });
+        expect(panel.label).toBeUndefined();
+        renderer.dispose();
+    });
+
+    it('protects the panel API through an inherited input alias', () => {
+        const renderer = new AngularRenderer({
+            component: AliasedPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const api = { id: 'panel' };
+        renderer.init({ api, params: { panelService: 'custom' } });
+        expect(renderer.component!.instance.service).toBe(api);
+        renderer.dispose();
     });
 
     it('forwards tabLocation from tab init parameters', () => {

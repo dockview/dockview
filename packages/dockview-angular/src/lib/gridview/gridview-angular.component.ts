@@ -30,6 +30,7 @@ import { GridviewAngularReadyEvent } from './types';
 
 export interface GridviewAngularOptions extends GridviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    bindComponentParams?: boolean;
 }
 
 @Component({
@@ -57,6 +58,8 @@ export class GridviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     private readonly containerRef!: ElementRef<HTMLDivElement>;
 
     @Input() components!: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to declared inputs on newly created components. */
+    @Input() bindComponentParams = false;
 
     // Core gridview options as inputs
     @Input() className?: string;
@@ -147,9 +150,11 @@ export class GridviewAngularComponent implements OnInit, OnDestroy, OnChanges {
         );
 
         return {
-            createComponent: (options) => {
-                return componentFactory.createGridviewComponent(options);
-            },
+            createComponent: (options) =>
+                componentFactory.createGridviewComponent(
+                    options,
+                    this.bindComponentParams
+                ),
         };
     }
 }
