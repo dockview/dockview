@@ -30,6 +30,7 @@ import { SplitviewAngularReadyEvent } from './types';
 
 export interface SplitviewAngularOptions extends SplitviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    bindComponentParams?: boolean;
 }
 
 @Component({
@@ -57,6 +58,8 @@ export class SplitviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     private readonly containerRef!: ElementRef<HTMLDivElement>;
 
     @Input() components!: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to declared inputs on newly created components. */
+    @Input() bindComponentParams = false;
 
     // Core splitview options as inputs
     @Input() className?: string;
@@ -150,9 +153,11 @@ export class SplitviewAngularComponent implements OnInit, OnDestroy, OnChanges {
         );
 
         return {
-            createComponent: (options) => {
-                return componentFactory.createSplitviewComponent(options);
-            },
+            createComponent: (options) =>
+                componentFactory.createSplitviewComponent(
+                    options,
+                    this.bindComponentParams
+                ),
         };
     }
 }

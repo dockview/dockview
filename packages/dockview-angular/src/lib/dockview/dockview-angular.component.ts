@@ -50,7 +50,7 @@ import { AngularGroupDragGhostRenderer } from './angular-group-drag-ghost-render
 
 export interface DockviewAngularOptions extends DockviewOptions {
     components: Record<string, Type<any>>;
-    bindPanelParams?: boolean;
+    bindComponentParams?: boolean;
     tabComponents?: Record<string, Type<any>>;
     watermarkComponent?: Type<any>;
     defaultTabComponent?: Type<any>;
@@ -111,8 +111,8 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
     @Input() prefixHeaderActionsComponent?: Type<any> | TemplateRef<any>;
     @Input() tabGroupChipComponent?: Type<any>;
     @Input() groupDragGhostComponent?: Type<any>;
-    /** Bind individual params to declared inputs on newly created panels. */
-    @Input() bindPanelParams = false;
+    /** Bind individual params to inputs on newly created panel content. */
+    @Input() bindComponentParams = false;
 
     // Core dockview options as inputs
     @Input() className?: string;
@@ -429,11 +429,10 @@ export class DockviewAngularComponent implements OnInit, OnDestroy, OnChanges {
             createComponent: (options) =>
                 componentFactory.createDockviewComponent(
                     options,
-                    this.bindPanelParams
+                    this.bindComponentParams
                 ),
-            createTabComponent: (options) => {
-                return componentFactory.createTabComponent(options);
-            },
+            createTabComponent: (options) =>
+                componentFactory.createTabComponent(options),
             createContextMenuItemComponent: (options) => {
                 if (!options.component) {
                     return undefined;
