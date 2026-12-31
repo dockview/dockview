@@ -1417,9 +1417,13 @@ describe('tabs', () => {
             );
         });
 
-        test('no re-evaluation when the overflow control is disabled', async () => {
+        test('disabling the overflow control clears it, with no re-evaluation after', async () => {
             const { tabs, events } = createOverflowTabs();
             tabs.showTabsOverflowControl = false;
+            expect(events).toEqual([
+                expect.objectContaining({ tabs: [], reset: true }),
+            ]);
+            events.length = 0;
 
             tabs.openPanel(createMockPanel('p1'));
             await Promise.resolve();

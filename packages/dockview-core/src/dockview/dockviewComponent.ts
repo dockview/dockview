@@ -1608,17 +1608,21 @@ export class DockviewComponent
 
         if (data) {
             this.validateMoveSource(data);
-            this.moveGroupOrPanel({
-                from: {
-                    groupId: data.groupId,
-                    panelId: data.panelId ?? undefined,
-                    tabGroupId: data.tabGroupId,
-                },
-                to: {
-                    group: this.orthogonalize(position),
-                    position: 'center',
-                },
-            });
+            // the group made for the drop is part of the move, so of its undo
+            // step
+            this.mutation('move', () =>
+                this.moveGroupOrPanel({
+                    from: {
+                        groupId: data.groupId,
+                        panelId: data.panelId ?? undefined,
+                        tabGroupId: data.tabGroupId,
+                    },
+                    to: {
+                        group: this.orthogonalize(position),
+                        position: 'center',
+                    },
+                })
+            );
         } else {
             this._onDidDrop.fire(
                 new DockviewDidDropEvent({
@@ -1689,6 +1693,24 @@ export class DockviewComponent
      */
     get hasEdgeDragReveal(): boolean {
         return !!this._moduleRegistry.services.autoEdgeGroupService;
+    }
+
+    isPlacedByGroup(event: DragEvent | PointerEvent): boolean {
+        if (this._dndCompassService?.resolver) {
+            return true;
+        }
+        const { left, top, width, height } =
+            this.element.getBoundingClientRect();
+        return !!this._moduleRegistry.services.autoEdgeGroupService?.resolveEdge(
+            {
+                x: event.clientX - left,
+                y: event.clientY - top,
+                width,
+                height,
+                zones: new Set<Position>(['left', 'right', 'top', 'bottom']),
+                event,
+            }
+        );
     }
 
     isGridEmpty(): boolean {

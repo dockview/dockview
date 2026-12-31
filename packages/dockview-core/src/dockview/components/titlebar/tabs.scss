@@ -604,10 +604,9 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 // (the cumulative width of the pinned tabs before it), so the pinned block stays
 // frozen to the left edge as the strip scrolls horizontally while unpinned tabs
 // slide underneath. Inert unless the class is present (nothing sets it without
-// the module), so the default layout is unchanged. Tabs already carry an opaque
-// active/inactive background, so scrolling tabs don't show through. Scoped to
-// the horizontal, non-wrapping strip; sticky-left has no meaning in a vertical
-// header or a wrapped (no horizontal scroll) layout.
+// the module), so the default layout is unchanged. Scoped to the horizontal,
+// non-wrapping strip; sticky-left has no meaning in a vertical header or a
+// wrapped (no horizontal scroll) layout.
 .dv-tabs-container:not(.dv-tabs-container--wrap):not(
         .dv-tabs-container-vertical
     )
@@ -616,6 +615,18 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     left: var(--dv-pinned-sticky-left, 0);
     // Stack above the unpinned tabs scrolling beneath the frozen pinned block.
     z-index: 2;
+}
+
+// Cut off where it goes under the pinned block, as a theme's tabs and the gaps
+// between them can be see-through. A tab moved aside by a drag has left the
+// place it was measured at.
+.dv-tabs-container:not(.dv-tabs-container--wrap):not(
+        .dv-tabs-container-vertical
+    )
+    > .dv-pinned-sticky-clipped:not(.dv-tab--shifting):not(
+        .dv-tab-group-chip--shifting
+    ) {
+    clip-path: inset(-100vmax -100vmax -100vmax var(--dv-pinned-sticky-clip));
 }
 
 // Pinned tabs, second-row mode (`mode: 'separate-row'`). The pinned row is

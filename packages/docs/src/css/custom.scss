@@ -25,9 +25,9 @@
     --ifm-font-size-base: 16px;
     --ifm-line-height-base: 1.7;
     --ifm-heading-line-height: 1.2;
-    --ifm-h1-font-size: 2.5rem;
-    --ifm-h2-font-size: 1.75rem;
-    --ifm-h3-font-size: 1.3rem;
+    --ifm-h1-font-size: 2.25rem;
+    --ifm-h2-font-size: 1.6rem;
+    --ifm-h3-font-size: 1.25rem;
     --ifm-h4-font-size: 1.1rem;
     --ifm-paragraph-margin-bottom: 1.15rem;
     --ifm-leading: 1.15rem;
@@ -56,7 +56,7 @@
     --ifm-heading-color: #12131a;
     --ifm-font-color-base: #33384a;
     --ifm-color-content: #33384a;
-    --ifm-color-content-secondary: #6b7186;
+    --ifm-color-content-secondary: #656b80;
 
     // ── Accent: brand blue (#2E74F0) ──────────────────────────────
     --ifm-color-primary: #2e74f0;
@@ -70,6 +70,10 @@
     --dv-accent: var(--ifm-color-primary);
     --dv-accent-strong: #3b7ef1;
     --dv-accent-contrast: #ffffff;
+    // Accent for small text, including on the tints below, and for solid
+    // buttons with white text. Meets 4.5:1 in each case.
+    --dv-accent-text: #1a5fdb;
+    --dv-accent-solid: #1a5fdb;
     // Solid block tints (no transparency) so they read as flat colour fields.
     --dv-accent-soft: #e7effd;
     --dv-accent-soft-hover: #d5e3fb;
@@ -83,21 +87,16 @@
 
     --docusaurus-highlighted-code-line-bg: rgba(46, 116, 240, 0.08);
 
+    // Quiet fill for the search box, header buttons, inline code and hovers.
+    --dv-field: #f4f5f8;
     --dv-border: #e8e9f2;
     --dv-border-strong: #dcdeeb;
 
-    // Kept light so the mobile slide-out menu stays readable; the desktop
-    // bar is coloured via the scoped `.navbar` block below.
     --ifm-navbar-background-color: #ffffff;
     --ifm-navbar-link-color: #3d4356;
     --ifm-navbar-link-hover-color: var(--ifm-color-primary);
-    --ifm-navbar-height: 4rem;
-
-    // Coloured header (ink) tokens: brand navy (#0A1440)
-    --dv-header-bg: #0a1440;
-    --dv-header-border: #1c2a5e;
-    --dv-header-fg: #c8cbe4;
-    --dv-header-fg-hover: #ffffff;
+    --ifm-navbar-height: 3.5rem;
+    --ifm-navbar-shadow: none;
 
     --ifm-dropdown-background-color: #ffffff;
     --ifm-dropdown-border: 1px solid var(--dv-border);
@@ -136,6 +135,7 @@
     --dv-accent: var(--ifm-color-primary);
     --dv-accent-strong: #91b7f7;
     --dv-accent-contrast: #0b0b12;
+    --dv-accent-text: #75a4f5;
     // Solid block tints (no transparency) so they read as flat colour fields.
     --dv-accent-soft: #16233f;
     --dv-accent-soft-hover: #1d3054;
@@ -144,6 +144,7 @@
 
     --docusaurus-highlighted-code-line-bg: rgba(93, 148, 244, 0.12);
 
+    --dv-field: #181822;
     --dv-border: #262636;
     --dv-border-strong: #33334a;
 
@@ -151,7 +152,7 @@
     --dv-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.4);
     --dv-shadow-lg: 0 20px 44px -14px rgba(0, 0, 0, 0.7);
 
-    --ifm-navbar-background-color: rgba(11, 11, 18, 0.72);
+    --ifm-navbar-background-color: #0b0b12;
     --ifm-navbar-link-color: #d5d6e0;
     --ifm-navbar-link-hover-color: var(--ifm-color-primary);
 
@@ -168,68 +169,17 @@
     --dv-docs-markdown-text-color: #a7abbd;
 
     --ifm-hover-overlay: rgba(93, 148, 244, 0.1);
-
-    .navbar {
-        border-bottom: 1px solid var(--dv-border);
-        box-shadow: none;
-        backdrop-filter: saturate(180%) blur(12px);
-        -webkit-backdrop-filter: saturate(180%) blur(12px);
-    }
-
-    // A backdrop-filter makes the navbar the containing block for its
-    // position: fixed descendants, which clips the mobile slide-out menu
-    // (.navbar-sidebar) to the height of the bar. Drop the filter while the
-    // menu is open.
-    .navbar.navbar-sidebar--show {
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-    }
-
-    // The navbar background is translucent (it relies on the blur above), so
-    // give the slide-out menu a solid surface of its own.
-    .navbar-sidebar {
-        background-color: var(--ifm-background-color);
-    }
 }
 
-// Coloured "ink" header, light theme only, so dark mode keeps its own dark
-// navbar. Scoped to the desktop bar (.navbar__inner) so the mobile slide-out
-// menu, which shares --ifm-navbar-background-color, stays light and readable.
-:root:not([data-theme='dark']) {
-    .navbar {
-        background: var(--dv-header-bg);
-        border-bottom: 1px solid var(--dv-header-border);
-        box-shadow: none;
+// The navbar is two rows on desktop (see src/theme/Navbar/Content) and one on
+// small screens. The sidebar and contents column take their offsets from this.
+@media (min-width: 997px) {
+    :root {
+        --ifm-navbar-height: 6rem;
     }
 
-    .navbar__inner {
-        --ifm-navbar-link-color: var(--dv-header-fg);
-        --ifm-navbar-link-hover-color: var(--dv-header-fg-hover);
-    }
-
-    .navbar__inner .navbar__title {
-        color: #ffffff;
-    }
-
-    .navbar__inner .DocSearch-Button,
-    .navbar__inner .navbar__search-input {
-        background: #16224e;
-        border-color: #28376e;
-        color: var(--dv-header-fg);
-    }
-
-    // Colour-mode toggle: its icon path is filled with `currentColor`, which
-    // resolves to the near-black base font colour rather than the navbar link
-    // colour, so on the navy ink header it reads dark and mismatched. Set
-    // `color` (not `fill`) so currentColor picks up the header foreground and
-    // the icon matches the GitHub icon and links.
-    .navbar__inner button.clean-btn {
-        color: var(--dv-header-fg);
-    }
-
-    .navbar__inner button.clean-btn:hover {
-        color: var(--dv-header-fg-hover);
-        background: rgba(255, 255, 255, 0.08);
+    html:root {
+        --doc-sidebar-width: 284px;
     }
 }
 
@@ -250,37 +200,195 @@ h3,
     letter-spacing: -0.02em;
 }
 
+// ── Header ────────────────────────────────────────────────────────────────────
+
 .navbar {
-    transition: border-color 0.2s ease, background-color 0.2s ease;
+    padding: 0;
+    border-bottom: 1px solid var(--dv-border);
+}
+
+.dv-navbar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.dv-navbar__top {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    padding: 0 1rem;
+}
+
+.dv-navbar__brand {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.dv-navbar__tabs,
+.dv-navbar__actions {
+    display: none;
 }
 
 .navbar__brand {
-    flex-direction: row-reverse;
+    margin-right: 0;
 
     .navbar__logo {
-        margin-left: 0.55em;
-        margin-right: 0px;
-        height: 1.85rem;
+        margin-right: 0.55rem;
+        height: 1.5rem;
     }
 
     .navbar__title {
-        font-size: 1.45em;
+        font-size: 1.15rem;
         font-weight: 700;
         letter-spacing: -0.02em;
         color: var(--ifm-heading-color);
     }
 }
 
-.navbar__link {
-    font-weight: 500;
-    font-size: 0.95rem;
+@media (min-width: 997px) {
+    .dv-navbar__top {
+        display: grid;
+        grid-template-columns: 1fr minmax(0, 420px) 1fr;
+        gap: 1rem;
+        padding: 0 1.5rem;
+    }
+
+    // Two classes, to beat the theme's own padding in the production build.
+    .dv-navbar .dv-navbar__search {
+        padding: 0;
+    }
+
+    .dv-navbar__actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+
+    .dv-navbar__tabs {
+        display: flex;
+        gap: 1.5rem;
+        height: 2.5rem;
+        padding: 0 1.5rem;
+
+        .navbar__link {
+            position: relative;
+            display: flex;
+            align-items: center;
+            padding: 0;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--ifm-color-content-secondary);
+
+            &:hover,
+            &.navbar__link--active {
+                color: var(--ifm-heading-color);
+            }
+
+            &.navbar__link--active::after {
+                content: '';
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                height: 2px;
+                border-radius: 2px 2px 0 0;
+                background: var(--ifm-color-primary);
+            }
+        }
+    }
+
+    .dv-navbar__actions .header-github-link,
+    .dv-navbar__actions .header-licence-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 9px;
+        font-size: 0.875rem;
+        font-weight: 500;
+        white-space: nowrap;
+        color: var(--ifm-heading-color);
+        background: var(--dv-field);
+
+        &:hover {
+            background: var(--dv-border);
+        }
+
+        svg {
+            display: none;
+        }
+    }
+
+    .dv-navbar__actions .header-licence-link {
+        color: #ffffff;
+        background: var(--dv-accent-solid);
+
+        &:hover {
+            color: #ffffff;
+            background: #164fb8;
+        }
+    }
+
+    .dv-navbar .navbar__link:focus-visible {
+        outline: 2px solid var(--ifm-color-primary);
+        outline-offset: 2px;
+    }
+
+    .dv-navbar .DocSearch-Button {
+        width: 100%;
+        box-sizing: border-box;
+    }
 }
 
-.navbar .DocSearch-Button,
-.navbar .navbar__search-input {
-    border-radius: 8px;
-    border: 1px solid var(--dv-border);
-    background: var(--ifm-background-surface-color);
+.dv-navbar .DocSearch-Button {
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: var(--dv-field);
+    color: var(--ifm-color-content-secondary);
+    box-shadow: none;
+
+    &:hover {
+        border-color: var(--dv-border-strong);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ifm-color-primary);
+        outline-offset: 2px;
+    }
+
+    svg {
+        width: 16px;
+        height: 16px;
+        color: inherit;
+    }
+
+    .DocSearch-Button-Placeholder {
+        font-size: 0.875rem;
+    }
+
+    .DocSearch-Button-Keys {
+        min-width: 0;
+        gap: 4px;
+    }
+
+    .DocSearch-Button-Key {
+        width: auto;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        font-family: inherit;
+        font-size: 0.75rem;
+        color: inherit;
+    }
 }
 
 // ── Announcement bar ──────────────────────────────────────────────────────────
@@ -302,23 +410,16 @@ div[class^='announcementBar_'] {
 
 .header-github-link::before {
     content: '';
-    width: 24px;
-    height: 24px;
-    display: flex;
-    background-color: var(--ifm-navbar-link-color);
+    width: 16px;
+    height: 16px;
+    display: inline-block;
+    background-color: currentColor;
     mask-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12'/%3E%3C/svg%3E");
-    transition: background-color var(--ifm-transition-fast)
-        var(--ifm-transition-timing-default);
 }
 
-.header-github-link:hover::before {
-    background-color: var(--ifm-navbar-link-hover-color);
-}
-
-.header-github-link:focus-visible {
-    outline: 2px solid var(--ifm-color-primary);
-    outline-offset: 4px;
-    border-radius: 4px;
+.navbar-sidebar .header-github-link::before {
+    margin-right: 7px;
+    vertical-align: -2px;
 }
 
 // ─── Buttons ──────────────────────────────────────────────────────────────────
@@ -356,12 +457,12 @@ div[class^='announcementBar_'] {
 }
 
 .button.button--primary {
-    background: var(--ifm-color-primary);
-    border: none;
+    background: var(--dv-accent-solid);
+    border-color: transparent;
     color: #ffffff;
 
     &:hover {
-        background: var(--ifm-color-primary-dark);
+        background: #164fb8;
         color: #ffffff;
         box-shadow: var(--dv-shadow-md);
     }
@@ -401,21 +502,54 @@ div[class^='announcementBar_'] {
     display: none;
 }
 
+.doc-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.doc-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+// Compact reading size for the docs; the blog keeps the site base size.
+.theme-doc-markdown {
+    --ifm-paragraph-margin-bottom: 0.9rem;
+    --ifm-leading: 0.9rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.doc-section-label {
+    margin-bottom: 2px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--dv-accent-text);
+}
+
 .markdown {
-    h1:first-child {
-        --ifm-h1-font-size: 2.35rem;
-        margin-bottom: 1.25rem;
+    h1:first-child,
+    > header h1 {
+        --ifm-h1-font-size: 1.9rem;
+        margin-bottom: 0.5rem;
     }
 
     h2 {
-        --ifm-h2-font-size: 1.6rem;
-        margin-top: 2.75rem;
-        padding-bottom: 0.4rem;
-        border-bottom: 1px solid var(--dv-border);
+        --ifm-h2-font-size: 1.3rem;
+        margin-top: 2rem;
+        margin-bottom: 0.65rem;
     }
 
     h3 {
-        margin-top: 2rem;
+        --ifm-h3-font-size: 1.05rem;
+        margin-top: 1.4rem;
+        margin-bottom: 0.5rem;
     }
 
     p {
@@ -423,8 +557,8 @@ div[class^='announcementBar_'] {
     }
 
     > p:first-of-type {
-        font-size: 1.2em;
-        line-height: 1.6;
+        font-size: 1.0667em;
+        line-height: 1.55;
         color: var(--ifm-color-content-secondary);
         font-weight: 400;
     }
@@ -433,9 +567,24 @@ div[class^='announcementBar_'] {
         border-collapse: collapse;
         display: table;
         table-layout: fixed;
+        overflow-wrap: break-word;
         width: 100%;
         overflow: hidden;
-        font-size: 0.925rem;
+        font-size: 0.875rem;
+
+        // Size columns to their content where there is room. Feature
+        // comparisons keep equal columns, so the ticks line up from one
+        // table to the next.
+        @media (min-width: 997px) {
+            &:not(:has(.feature-check)) {
+                table-layout: auto;
+            }
+
+            // Long signatures wrap; short values elsewhere stay whole.
+            td:last-child code {
+                overflow-wrap: anywhere;
+            }
+        }
 
         thead {
             background-color: inherit;
@@ -448,7 +597,7 @@ div[class^='announcementBar_'] {
                 text-align: left;
                 font-weight: 600;
                 color: var(--ifm-heading-color);
-                border-bottom: 2px solid var(--ifm-table-border-color);
+                border-bottom: 1px solid var(--ifm-table-border-color);
             }
         }
 
@@ -456,7 +605,7 @@ div[class^='announcementBar_'] {
         td {
             border: none;
             text-align: left;
-            padding: 10px 14px;
+            padding: 8px 12px;
         }
 
         tbody tr {
@@ -485,9 +634,16 @@ div[class^='announcementBar_'] {
 
 // Inline code chips
 :not(pre) > code {
-    border: 1px solid var(--dv-border);
-    padding: 0.15rem 0.4rem;
+    border: 0;
+    padding: 0.15em 0.4em;
+    background: var(--dv-field);
+    font-size: 0.875em;
     font-weight: 500;
+}
+
+// Linked code sits on a tint, where the plain link colour is too faint.
+a > code {
+    color: var(--dv-accent-text);
 }
 
 :root[data-theme='dark'] .markdown code .token {
@@ -506,21 +662,23 @@ div[class^='announcementBar_'] {
 // because the announcement bar (and newsletter widget) sit above/below it inside
 // #__docusaurus, so the page grows past the viewport and shows a scrollbar.
 // Make #__docusaurus a viewport-height flex column and let the main content fill
-// the remaining space, with no page scroll. Toggled by a class on <html> that
-// the demo page adds while mounted.
-html.dv-demo-route,
-html.dv-demo-route body {
+// the remaining space, with no page scroll. Matched by the demo's own element,
+// as a class on <html> can be missing after following a link to the page.
+html:has(.demo-page, .touch-page),
+html:has(.demo-page, .touch-page) body {
     overflow: hidden;
 }
 
-html.dv-demo-route #__docusaurus {
+html:has(.demo-page, .touch-page) #__docusaurus {
     height: 100vh;
+    // Leaves out the browser's own bars on a phone
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
-html.dv-demo-route .main-wrapper {
+html:has(.demo-page, .touch-page) .main-wrapper {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
@@ -529,76 +687,153 @@ html.dv-demo-route .main-wrapper {
 
 // ── Docs sidebar ──────────────────────────────────────────────────────────────
 
-.menu {
-    font-size: 0.9rem;
-    padding: 0.75rem !important;
+.sidebar-framework {
+    box-sizing: content-box;
+    flex: none;
+    // Reserved, because the selector only renders in the browser.
+    height: 36px;
+    padding: 14px 12px 8px;
 }
 
-.sidebar-section-header {
-    > .menu__list-item-collapsible {
-        padding-top: 12px;
-        padding-bottom: 8px;
-        margin-top: 12px;
-        border-top: 1px solid var(--ifm-toc-border-color);
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
-        font-size: 0.72rem;
-        font-weight: 600;
-        color: var(--ifm-color-content-secondary);
-
-        &:hover {
-            background-color: inherit;
-        }
-    }
+.menu.menu {
+    // The scrollbar gutter makes up the rest of the right-hand padding.
+    padding: 8px 2px 40px 12px;
+    font-size: 0.845rem;
 }
 
-.sidebar-section2 {
-    > .menu__list-item-collapsible {
-        padding-top: 10px;
-        padding-bottom: 10px;
-
-        &:hover {
-            background-color: inherit;
-        }
-    }
-}
-
-.menu__list {
-    .menu__list .menu__link:not(.menu__link--sublist) {
-        border-left: 1px solid var(--ifm-toc-border-color);
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
-    }
-
+.theme-doc-sidebar-menu {
     .menu__list {
-        margin-top: 0px;
+        margin: 0;
+        padding: 0;
     }
 
     .menu__list-item:not(:first-child) {
-        margin-top: 2px;
+        margin-top: 0;
     }
 
-    .menu__list .menu__link--active:not(.menu__link--sublist) {
-        border-left: 1.5px solid var(--ifm-color-primary);
-    }
-
-    .menu__list-item-collapsible .menu__link:hover,
-    .menu__list-item-collapsible .menu__link--active {
-        border-left: none !important;
-    }
-
-    .menu__link,
     .menu__list-item-collapsible {
-        border-radius: var(--dv-radius-sm);
-        font-weight: 500;
+        border-radius: 8px;
+
+        &:hover {
+            background: none;
+        }
+    }
+
+    .menu__link {
+        align-items: center;
+        min-height: 30px;
+        padding: 4px 10px;
+        font-weight: 450;
+        border-radius: 8px;
+        line-height: 1.4;
         color: var(--ifm-color-content-secondary);
         transition: color 0.12s ease, background-color 0.12s ease;
+
+        &:hover {
+            background: var(--dv-field);
+            color: var(--ifm-heading-color);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--ifm-color-primary);
+            outline-offset: -2px;
+        }
     }
 
+    // The current page.
     .menu__link--active {
+        background: var(--dv-accent-soft);
         font-weight: 600;
-        color: var(--ifm-color-primary);
+        color: var(--dv-accent-text);
     }
+
+    // A category that holds the current page: emphasised, but no pill.
+    .menu__list-item-collapsible > .menu__link--active {
+        background: none;
+        color: var(--ifm-heading-color);
+    }
+
+    // Small chevron: points right when closed, down when open.
+    .menu__link--sublist-caret::after {
+        width: 12px;
+        min-width: 12px;
+        height: 12px;
+        background: var(--ifm-color-emphasis-500);
+        filter: none;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center / 12px no-repeat;
+        transform: rotate(90deg);
+    }
+
+    .menu__list-item--collapsed .menu__link--sublist-caret::after {
+        transform: none;
+    }
+
+    .theme-doc-sidebar-item-category-level-2 > .menu__list {
+        margin: 2px 0 4px 10px;
+        padding-left: 8px;
+        border-left: 1px solid var(--dv-border);
+    }
+
+    // Sections: an icon and a bold label, separated by a rule.
+    > .theme-doc-sidebar-item-category-level-1 {
+        &:not(:last-child) {
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--dv-border);
+        }
+
+        > .menu__list-item-collapsible > .menu__link {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--ifm-heading-color);
+
+            &:not([href]):hover {
+                background: none;
+            }
+
+            &::before {
+                content: '';
+                flex: none;
+                width: 14px;
+                height: 14px;
+                margin-right: 8px;
+                background: var(--ifm-color-content-secondary);
+                mask: var(--dv-section-icon) center / contain no-repeat;
+            }
+        }
+    }
+}
+
+.sidebar-icon-overview {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m15.5 8.5-2 5-5 2 2-5z'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-core {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M3 9h18M12 9v12'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-layers {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 3 8l9 5 9-5zM3 13l9 5 9-5'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-keyboard {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='20' height='12' rx='2'/%3E%3Cpath d='M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-releases {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12 12 20 4 12V4h8z'/%3E%3Cpath d='M8 8h.01'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-grid {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-split {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M12 3v18'/%3E%3C/svg%3E");
+}
+
+.sidebar-icon-pane {
+    --dv-section-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M3 9h18M3 15h18'/%3E%3C/svg%3E");
 }
 
 .hash-link {
@@ -626,37 +861,213 @@ html.dv-demo-route .main-wrapper {
         display: block;
     }
 
-    /* The selector moves to the top of the "On this page" column. */
-    .doc-has-toc .framework-selector-wrapper--title {
+}
+
+/* The docs sidebar, which holds the selector, is visible from here up. */
+@media (min-width: 997px) {
+    .doc-title-row .framework-selector-wrapper--title {
         display: none;
+    }
+
+    /* A bounded page column, with the contents beside it. */
+    [class*='docMainContainer'] > .container {
+        max-width: 1080px;
+        padding: 28px 32px 48px !important;
+    }
+
+    .doc-has-toc {
+        flex-wrap: nowrap;
     }
 }
 
-/* Selector and contents list stick together as one block. */
+@media (min-width: 1200px) {
+    .doc-has-toc {
+        justify-content: space-between;
+
+        > .col:first-child {
+            max-width: 768px !important;
+        }
+
+        > .toc-display {
+            flex: 0 0 232px;
+            max-width: 232px;
+            padding-left: 0;
+        }
+    }
+}
+
+/* The heading and contents list stick together as one block. */
 .toc-sticky {
     position: sticky;
-    top: calc(var(--ifm-navbar-height) + 1rem);
+    top: calc(var(--ifm-navbar-height) + 28px);
 
     .theme-doc-toc-desktop {
         position: static;
-        top: auto;
-        max-height: calc(100vh - var(--ifm-navbar-height) - 8rem);
+        max-height: calc(100vh - var(--ifm-navbar-height) - 6rem);
+    }
+
+    .table-of-contents {
+        margin: 0;
+        padding: 0;
+        border-left: 1px solid var(--dv-border);
+        font-size: 0.8125rem;
+
+        ul {
+            margin: 0;
+            padding: 0;
+        }
+
+        li {
+            margin: 0;
+        }
+
+        ul .table-of-contents__link {
+            padding-left: 28px;
+        }
+
+        ul ul .table-of-contents__link {
+            padding-left: 42px;
+        }
+    }
+
+    .table-of-contents__link {
+        display: block;
+        padding: 4px 8px 4px 14px;
+        border-left: 2px solid transparent;
+        line-height: 1.45;
+        color: var(--ifm-color-content-secondary);
+
+        &:hover {
+            color: var(--ifm-heading-color);
+        }
+    }
+
+    .table-of-contents__link--active {
+        border-left-color: var(--ifm-color-primary);
+        font-weight: 600;
+        color: var(--dv-accent-text);
     }
 }
 
-.toc-framework {
-    padding: 0 0 12px var(--ifm-toc-padding-horizontal, 0.5rem);
-    margin-bottom: 12px;
-    border-bottom: 1px solid var(--ifm-toc-border-color);
+.toc-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ifm-heading-color);
+
+    &::before {
+        content: '';
+        width: 14px;
+        height: 14px;
+        background: currentColor;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h10M4 18h13'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
 }
 
 .theme-admonition {
-    display: flex;
+    // Per type: icon colour, fill and border. Text stays neutral.
+    --dv-callout: #5b6175;
+    --dv-callout-bg: #f7f8fa;
+    --dv-callout-border: #e4e6ed;
     padding: 12px 16px;
-    border: 1px solid var(--dv-border);
-    border-left: 4px solid var(--ifm-alert-border-color);
-    border-radius: var(--dv-radius-sm);
-    box-shadow: var(--dv-shadow-sm);
+    border: 1px solid var(--dv-callout-border);
+    border-radius: 10px;
+    background: var(--dv-callout-bg);
+    box-shadow: none;
+    font-size: 0.9em;
+    line-height: 1.6;
+    color: var(--ifm-font-color-base);
+
+    > :first-child {
+        color: var(--dv-callout);
+    }
+
+    p,
+    li {
+        color: inherit;
+    }
+
+    p {
+        margin-bottom: 0.6rem;
+    }
+
+    // Infima points --ifm-link-color at the text colour inside alerts, so
+    // name the accent directly.
+    a {
+        color: var(--dv-accent-text);
+        text-decoration: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+        text-underline-offset: 2px;
+
+        &:hover {
+            text-decoration-color: currentColor;
+        }
+    }
+
+    :not(pre) > code {
+        background: color-mix(in srgb, var(--dv-callout) 10%, transparent);
+    }
+}
+
+.theme-admonition-info {
+    --dv-callout: #2e74f0;
+    --dv-callout-bg: #f5f8fe;
+    --dv-callout-border: #d3e1fc;
+}
+
+.theme-admonition-tip {
+    --dv-callout: #15803d;
+    --dv-callout-bg: #f2fbf5;
+    --dv-callout-border: #c8ebd4;
+}
+
+.theme-admonition-warning,
+.theme-admonition-caution {
+    --dv-callout: #a16207;
+    --dv-callout-bg: #fefaec;
+    --dv-callout-border: #f5e4b0;
+}
+
+.theme-admonition-danger {
+    --dv-callout: #dc2626;
+    --dv-callout-bg: #fef5f5;
+    --dv-callout-border: #f9d2d2;
+}
+
+[data-theme='dark'] {
+    .theme-admonition {
+        --dv-callout: #a0a4b8;
+        --dv-callout-bg: #14141d;
+        --dv-callout-border: #282838;
+    }
+
+    .theme-admonition-info {
+        --dv-callout: #75a4f5;
+        --dv-callout-bg: #101a2e;
+        --dv-callout-border: #1f3357;
+    }
+
+    .theme-admonition-tip {
+        --dv-callout: #4ade80;
+        --dv-callout-bg: #0e1d17;
+        --dv-callout-border: #1b3a2a;
+    }
+
+    .theme-admonition-warning,
+    .theme-admonition-caution {
+        --dv-callout: #e9bd52;
+        --dv-callout-bg: #1e190e;
+        --dv-callout-border: #40351a;
+    }
+
+    .theme-admonition-danger {
+        --dv-callout: #f87171;
+        --dv-callout-bg: #221215;
+        --dv-callout-border: #47232a;
+    }
 }
 
 .blog-list-page .hero {
@@ -747,10 +1158,6 @@ html.dv-demo-route .main-wrapper {
             box-shadow: none;
         }
     }
-
-    .header-github-link::before {
-        transition: none;
-    }
 }
 
 // GitHub-style ```diff code blocks. Prism's multiline diff match can bleed an
@@ -784,34 +1191,29 @@ html.dv-demo-route .main-wrapper {
 
 /* ---- Enterprise (dockview-enterprise) indicator ---- */
 .enterprise-badge {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: middle;
-    padding: 0.15em 0.55em;
-    border-radius: 999px;
-    font-size: 0.7rem;
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 0.6875rem;
     font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: 0.02em;
-    text-transform: uppercase;
+    line-height: 18px;
+    letter-spacing: 0;
     white-space: nowrap;
-    color: #8a6410; /* amber accent, tuned for contrast on the tint */
-    background-color: rgba(200, 150, 30, 0.14);
-    border: 1px solid rgba(200, 150, 30, 0.4);
+    color: #855c06; /* amber accent, tuned for contrast on the tint */
+    background-color: #fdf1d3;
 }
 
 [data-theme='dark'] .enterprise-badge {
-    color: #e2b23c;
-    background-color: rgba(226, 178, 60, 0.16);
-    border-color: rgba(226, 178, 60, 0.42);
+    color: #e9bd52;
+    background-color: #33290f;
 }
 
 /* next to a page title */
 .enterprise-badge--title {
-    margin-left: 0.55em;
-    font-size: 0.6rem;
-    position: relative;
-    top: -0.15em;
+    padding: 0 8px;
+    font-size: 0.75rem;
+    line-height: 22px;
+    vertical-align: middle;
 }
 
 /* inside page content: after a heading or at the start of a list item */
@@ -825,12 +1227,13 @@ li > p > .enterprise-badge--inline:first-child {
     margin-left: 0;
 }
 
-/* on a sidebar item: push to the right edge of the link */
+/* on a sidebar item: directly after the label */
 .menu__link .enterprise-badge--sidebar {
-    margin-left: auto;
-    font-size: 0.58rem;
-    padding: 0.1em 0.45em;
-    flex: 0 0 auto;
+    flex: none;
+    margin-left: 7px;
+    padding: 0 5px;
+    font-size: 0.65rem;
+    line-height: 16px;
 }
 
 /* Footer: use the page background for each theme rather than a distinct colour */
@@ -840,7 +1243,85 @@ li > p > .enterprise-badge--inline:first-child {
     --ifm-footer-link-color: var(--ifm-color-content-secondary);
     --ifm-footer-link-hover-color: var(--ifm-color-primary);
     --ifm-footer-title-color: var(--ifm-heading-color);
-    border-top: 1px solid var(--ifm-color-emphasis-200);
+    --ifm-footer-link-horizontal-spacing: 0;
+    --ifm-footer-padding-vertical: 2rem;
+    --ifm-footer-padding-horizontal: 0;
+    border-top: 1px solid var(--dv-border);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+
+    > .container {
+        padding: 0 2rem;
+    }
+
+    .footer__links {
+        margin-bottom: 1.5rem;
+    }
+
+    .footer__title {
+        margin-bottom: 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    .footer__items {
+        margin-bottom: 0;
+    }
+
+    .footer__item {
+        margin-top: 0;
+    }
+
+    .footer__link-item {
+        display: inline-block;
+        padding: 3px 0;
+        line-height: 1.5;
+    }
+
+    button.footer__link-item {
+        border: 0;
+        font: inherit;
+        color: var(--ifm-footer-link-color);
+        background: none;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--ifm-footer-link-hover-color);
+        }
+    }
+
+    .footer__link-item svg {
+        width: 11px;
+        height: 11px;
+    }
+
+    .footer__copyright {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--dv-border);
+        font-size: 0.75rem;
+        text-align: left;
+        color: var(--ifm-color-content-secondary);
+    }
+
+    @media (max-width: 996px) {
+        > .container {
+            padding: 0 1rem;
+        }
+
+        .footer__links {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 1.25rem 0;
+        }
+
+        .footer__col {
+            margin-bottom: 0;
+        }
+    }
 }
 
 /* Pricing page: the two editions presented side by side above the feature

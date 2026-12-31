@@ -1,5 +1,7 @@
 import {
+    borderSize,
     disableIframePointEvents,
+    px,
     quasiDefaultPrevented,
     toggleClass,
 } from '../dom';
@@ -71,18 +73,6 @@ const overlayLevelTracker = new OverlayLevelTracker();
  */
 function hasLayout(rect: DOMRect): boolean {
     return rect.width > 0 && rect.height > 0;
-}
-
-const px = (value: string) => Number.parseFloat(value) || 0;
-
-function borderSize(style: CSSStyleDeclaration): {
-    width: number;
-    height: number;
-} {
-    return {
-        width: px(style.borderLeftWidth) + px(style.borderRightWidth),
-        height: px(style.borderTopWidth) + px(style.borderBottomWidth),
-    };
 }
 
 export class Overlay extends CompositeDisposable {

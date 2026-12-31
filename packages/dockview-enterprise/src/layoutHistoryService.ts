@@ -15,7 +15,7 @@ import {
     LayoutHistoryKind,
     type DockviewModule,
 } from 'dockview';
-import { withLiveSettings } from './layoutSettings';
+import { withLiveSettings, isSameJson } from './layoutSettings';
 
 const EDGES: readonly EdgeGroupPosition[] = ['left', 'right', 'top', 'bottom'];
 
@@ -245,6 +245,11 @@ export class LayoutHistoryService
             return;
         }
         const after = this._snapshot();
+        this._baseline = after;
+        // A move back to where it was isn't an undo step.
+        if (isSameJson(before, after)) {
+            return;
+        }
         this._push({
             kind: e.kind,
             origin: e.origin,
@@ -252,7 +257,6 @@ export class LayoutHistoryService
             after,
             timestamp: Date.now(),
         });
-        this._baseline = after;
     }
 
     /** Push an entry, invalidate redo, trim to depth, and notify. */
@@ -339,7 +343,7 @@ export class LayoutHistoryService
         }
         this._baseline = pending.after;
         // A drag that nets no change (e.g. settled back) isn't an undo step.
-        if (JSON.stringify(pending.before) === JSON.stringify(pending.after)) {
+        if (isSameJson(pending.before, pending.after)) {
             return;
         }
         this._push({

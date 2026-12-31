@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * DnD compass — the aim-at-a-cell drop overlay. Real-browser only:
  * it reads the live drop-target geometry the drag loop works in, which jsdom
- * (no layout) can't produce. The harness uses the pointer DnD backend so a
- * panel drag is drivable.
+ * (no layout) can't produce.
  */
 test.describe('DnD compass', () => {
     const setup = async (page) => {
@@ -32,13 +32,11 @@ test.describe('DnD compass', () => {
         const cx = content.x + content.width / 2;
         const cy = content.y + content.height / 2;
 
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
         // nudge to start the drag, then move onto the right group's centre
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
         await page.mouse.move(cx, cy, { steps: 20 });
 
         // the compass cross is painted over the hovered group (5 inner + 4 outer)
@@ -67,12 +65,10 @@ test.describe('DnD compass', () => {
         const cx = content.x + content.width / 2;
         const cy = content.y + content.height / 2;
 
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
 
         const centre = rightContent(page).locator('.dv-dnd-compass-cell-center');
 
@@ -109,12 +105,10 @@ test.describe('DnD compass', () => {
         const cy = content.y + content.height / 2;
         const band = page.locator('.dv-dnd-compass-edge-preview');
 
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
 
         await page.mouse.move(cx + 84, cy, { steps: 10 }); // outer-right cell
         await expect(band).toBeVisible();
@@ -144,12 +138,10 @@ test.describe('DnD compass', () => {
         // the outer ring sits ~2 cells (CELL 38 + GAP 4 = 42 → 84px) out
         const outerRightX = cx + 84;
 
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
         await page.mouse.move(cx, cy, { steps: 15 });
         await expect(page.locator('.dv-dnd-compass')).toBeVisible();
         // aim at the outer-right cell → it lights up + the layout-edge region

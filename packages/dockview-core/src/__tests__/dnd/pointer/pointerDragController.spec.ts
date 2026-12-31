@@ -292,6 +292,49 @@ describe('PointerDragController', () => {
         dispose.dispose();
     });
 
+    test('a drag that ends in an onDragStart listener does not listen for the pointer', () => {
+        const controller = PointerDragController.getInstance();
+        const sub = controller.onDragStart(() => controller.cancel());
+        const add = jest.spyOn(window, 'addEventListener');
+
+        controller.beginDrag({
+            pointerEvent: makePointerEvent('pointermove'),
+            source: document.createElement('div'),
+            getData: () => ({ dispose: jest.fn() }),
+        });
+
+        expect(controller.active).toBeUndefined();
+        expect(add).not.toHaveBeenCalled();
+        add.mockRestore();
+        sub.dispose();
+    });
+
+    test('a source that goes away as its drag is cancelled by the browser ends it once', () => {
+        const controller = PointerDragController.getInstance();
+        const source = document.createElement('div');
+        const targetEl = document.createElement('div');
+        const { target, handleDragLeave } = makeTarget(targetEl);
+        handleDragLeave.mockImplementation(() => controller.cancelFrom(source));
+        const reg = controller.registerTarget(target);
+        const over = jest
+            .spyOn(document, 'elementsFromPoint')
+            .mockReturnValue([targetEl]);
+        const onDragEnd = jest.fn();
+
+        controller.beginDrag({
+            pointerEvent: makePointerEvent('pointermove'),
+            source,
+            getData: () => ({ dispose: jest.fn() }),
+            onDragEnd,
+        });
+        window.dispatchEvent(makePointerEvent('pointermove'));
+        window.dispatchEvent(makePointerEvent('pointercancel'));
+
+        expect(onDragEnd).toHaveBeenCalledTimes(1);
+        over.mockRestore();
+        reg.dispose();
+    });
+
     test('events with a different pointerId are ignored mid-drag', () => {
         const controller = PointerDragController.getInstance();
 
@@ -368,6 +411,160 @@ describe('PointerDragController', () => {
         r2.dispose();
         spy.mockRestore();
         document.body.removeChild(root);
+    });
+
+    describe('Escape', () => {
+        const press = (target: Node, key: string) =>
+            fireEvent.keyDown(target, { key });
+
+        function begin(source = document.createElement('div')) {
+            const controller = PointerDragController.getInstance();
+            const onDragEnd = jest.fn();
+            const dispose = jest.fn();
+            controller.beginDrag({
+                pointerEvent: makePointerEvent('pointermove'),
+                source,
+                getData: () => ({ dispose }),
+                onDragEnd,
+            });
+            return { controller, onDragEnd, dispose };
+        }
+
+        test('cancels the drag, and only that', () => {
+            const { controller, onDragEnd, dispose } = begin();
+            const page = jest.fn();
+            document.addEventListener('keydown', page);
+
+            // false: the default was prevented
+            expect(press(document.body, 'Escape')).toBe(false);
+            expect(controller.active).toBeUndefined();
+            expect(dispose).toHaveBeenCalledTimes(1);
+            expect(onDragEnd).toHaveBeenCalledTimes(1);
+            expect(onDragEnd.mock.calls[0][1]).toBe(false);
+            expect(page).not.toHaveBeenCalled();
+
+            // with no drag left the key is the page's
+            expect(press(document.body, 'Escape')).toBe(true);
+            expect(page).toHaveBeenCalledTimes(1);
+            document.removeEventListener('keydown', page);
+        });
+
+        test('leaves other keys alone', () => {
+            const { controller, onDragEnd } = begin();
+            expect(press(document.body, 'a')).toBe(true);
+            expect(controller.active).toBeDefined();
+            expect(onDragEnd).not.toHaveBeenCalled();
+        });
+
+        test('is no longer listened for after a drop', () => {
+            begin();
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(press(document.body, 'Escape')).toBe(true);
+        });
+
+        test("is heard in the source's own window", () => {
+            const iframe = document.createElement('iframe');
+            document.body.appendChild(iframe);
+            const popout = iframe.contentDocument!;
+            const source = popout.createElement('div');
+            popout.body.appendChild(source);
+
+            const { controller } = begin(source);
+            press(popout.body, 'Escape');
+            expect(controller.active).toBeUndefined();
+            iframe.remove();
+        });
+    });
+
+    describe('a target that captures', () => {
+        const controller = PointerDragController.getInstance();
+        let disposables: { dispose(): void }[];
+        let outer: ReturnType<typeof makeTarget>;
+        let inner: ReturnType<typeof makeTarget>;
+        let show: jest.Mock | undefined;
+
+        beforeEach(() => {
+            const outerEl = document.createElement('div');
+            const innerEl = document.createElement('div');
+            outerEl.append(innerEl);
+            document.body.append(outerEl);
+            outer = makeTarget(outerEl);
+            inner = makeTarget(innerEl);
+            outer.target.capture = () => show;
+            jest.spyOn(document, 'elementsFromPoint').mockReturnValue([
+                innerEl,
+                outerEl,
+            ]);
+            disposables = [
+                controller.registerTarget(outer.target),
+                controller.registerTarget(inner.target),
+            ];
+            controller.beginDrag({
+                pointerEvent: makePointerEvent('pointermove'),
+                source: document.createElement('div'),
+                getData: () => ({ dispose: jest.fn() }),
+            });
+        });
+
+        afterEach(() => {
+            controller.cancel();
+            disposables.forEach((disposable) => disposable.dispose());
+            document.body.replaceChildren();
+            jest.restoreAllMocks();
+        });
+
+        const move = () =>
+            window.dispatchEvent(
+                makePointerEvent('pointermove', { clientX: 5 })
+            );
+
+        test('takes the point, and the drop, from one inside it', () => {
+            show = undefined;
+            move();
+            expect(inner.handleDragOver).toHaveBeenCalledTimes(1);
+
+            // the overlay of the target left goes before the new one is drawn
+            show = jest.fn(() =>
+                expect(inner.handleDragLeave).toHaveBeenCalledTimes(1)
+            );
+            move();
+            expect(show).toHaveBeenCalledTimes(1);
+            expect(inner.handleDragOver).toHaveBeenCalledTimes(1);
+
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(outer.handleDrop).toHaveBeenCalledTimes(1);
+            expect(inner.handleDrop).not.toHaveBeenCalled();
+        });
+
+        test('leaves the last target when a listener throws as it takes the point', () => {
+            show = undefined;
+            move();
+            outer.target.capture = () => {
+                throw new Error('from a listener');
+            };
+            const onError = jest.fn((event: Event) => event.preventDefault());
+            window.addEventListener('error', onError);
+            move();
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            window.removeEventListener('error', onError);
+
+            expect(onError).toHaveBeenCalledTimes(1);
+            expect(inner.handleDragLeave).toHaveBeenCalledTimes(1);
+            expect(inner.handleDrop).not.toHaveBeenCalled();
+            expect(outer.handleDrop).not.toHaveBeenCalled();
+        });
+
+        test('is left when it no longer takes the point', () => {
+            show = jest.fn();
+            move();
+            show = undefined;
+            move();
+            expect(outer.handleDragLeave).toHaveBeenCalledTimes(1);
+
+            window.dispatchEvent(makePointerEvent('pointerup'));
+            expect(inner.handleDrop).toHaveBeenCalledTimes(1);
+            expect(outer.handleDrop).not.toHaveBeenCalled();
+        });
     });
 
     describe('iframe shielding', () => {

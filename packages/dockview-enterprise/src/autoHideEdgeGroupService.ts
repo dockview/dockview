@@ -208,9 +208,8 @@ class EdgeGroupController extends CompositeDisposable {
                     this._updateDockedTabPosition();
                 }
             }),
-            // Chrome backgrounds are resolved colours set inline, so a theme
-            // switch must re-resolve them. `edgeGroupPeek.pinnedTabPosition`
-            // may have changed too.
+            // A theme switch can change what the chrome has to match.
+            // `edgeGroupPeek.pinnedTabPosition` may have changed too.
             this.host.onDidOptionsChange(() => {
                 this._refreshChrome();
                 this._updateDockedTabPosition();
@@ -257,30 +256,42 @@ class EdgeGroupController extends CompositeDisposable {
         return location.type === 'edge' ? location.position : undefined;
     }
 
-    /** The opaque backdrop for the tool-window title bars (peek + docked).
-     *  Resolved from the group's tab strip so the bar adopts the theme's tab-bar
-     *  colour rather than the group-view *frame* colour — the latter is the
-     *  near-black inter-group gap colour in dark (and spaced) themes, which made
-     *  the header read as a plain black band. Falls back to the group element
-     *  when the strip has no opaque background of its own. */
-    private _titleBarBackground(): string {
-        const strip = this.group.element.querySelector<HTMLElement>(
-            '.dv-tabs-and-actions-container'
-        );
-        return resolveOpaqueBackground(strip ?? this.group.element);
-    }
-
+    /**
+     * Keep the chrome opaque and matching what it stands in for: the title
+     * bars the tab strip, the peek's backdrop the group.
+     */
     private _refreshChrome(): void {
+        const strip =
+            this.group.element.querySelector<HTMLElement>(
+                '.dv-tabs-and-actions-container'
+            ) ?? this.group.element;
         if (this._docked) {
-            this._docked.bar.style.backgroundColor = this._titleBarBackground();
+            this._matchBackground(this._docked.bar, strip);
         }
         if (this._peek) {
-            this._peek.overlay.style.backgroundColor = resolveOpaqueBackground(
-                this.group.element
-            );
-            this._peek.header.style.backgroundColor =
-                this._titleBarBackground();
+            this._matchBackground(this._peek.overlay, this.group.element);
+            this._matchBackground(this._peek.header, strip);
         }
+    }
+
+    /**
+     * Give `element` the background seen on `source`. The stylesheet does this
+     * from the theme's variables, so the colour follows when they change. It is
+     * set inline only where that differs: a `source` the app styles itself, or
+     * one that is see-through.
+     */
+    private _matchBackground(element: HTMLElement, source: HTMLElement): void {
+        const { style } = element;
+        // A transition would have the old colour read back.
+        style.setProperty('transition', 'none', 'important');
+        style.backgroundColor = '';
+        const background = resolveOpaqueBackground(source);
+        if (getComputedStyle(element).backgroundColor !== background) {
+            style.backgroundColor = background;
+        }
+        // Settles the colour before transitions are back.
+        element.getBoundingClientRect();
+        style.removeProperty('transition');
     }
 
     /** Map a pointer/keyboard target to the panel of the strip tab under it, or
@@ -316,17 +327,12 @@ class EdgeGroupController extends CompositeDisposable {
         title: string;
         pinLabel: string;
         onPin: () => void;
-        background: string;
     }): { element: HTMLElement; title: HTMLElement } {
         const doc = this.group.element.ownerDocument;
         const bar = doc.createElement('div');
         bar.className = 'dv-edge-peek-header';
         // Layout/cosmetics are owned by `.dv-edge-peek-header` / -title in the
-        // stylesheet (overlay.scss). Only the resolved opaque background is
-        // dynamic, because the floating peek must never be see-through.
-        if (opts.background) {
-            bar.style.backgroundColor = opts.background;
-        }
+        // stylesheet (overlay.scss).
 
         const titleEl = doc.createElement('span');
         titleEl.className = 'dv-edge-peek-title';
@@ -415,7 +421,6 @@ class EdgeGroupController extends CompositeDisposable {
             // updates on switch, so the button names never go stale.
             pinLabel: 'Auto-hide',
             onPin: () => this.host.setEdgeGroupCollapsed(this.group, true),
-            background: this._titleBarBackground(),
         });
         // When the tabs move, the move lays the panel out, so the bar skips
         // its layout and the panel is sized once, at the docked size. The
@@ -431,6 +436,7 @@ class EdgeGroupController extends CompositeDisposable {
         );
         this._moveDockedTabs(tabPosition);
         this._docked = { bar: element, title: titleEl, tabPosition };
+        this._refreshChrome();
     }
 
     private _teardownDocked(): void {
@@ -494,11 +500,6 @@ class EdgeGroupController extends CompositeDisposable {
         }
 
         const doc = this.group.element.ownerDocument;
-        // Backdrop = the group *frame* colour (it only shows at the sliding
-        // edges); the title bar uses the tab-bar colour so it doesn't read as a
-        // black band in dark/spaced themes.
-        const background = resolveOpaqueBackground(this.group.element);
-        const titleBarBackground = this._titleBarBackground();
 
         // --- peek backdrop (slides inside the clip frame) ---
         const overlay = doc.createElement('div');
@@ -512,9 +513,6 @@ class EdgeGroupController extends CompositeDisposable {
         overlay.style.top = '0';
         overlay.style.width = '100%';
         overlay.style.height = '100%';
-        if (background) {
-            overlay.style.backgroundColor = background;
-        }
 
         // --- title bar (separate sibling so it layers above an `always` render
         //     overlay; it sits in the top band above the content) ---
@@ -522,7 +520,6 @@ class EdgeGroupController extends CompositeDisposable {
             title,
             pinLabel: 'Pin',
             onPin: () => this.pin(),
-            background: titleBarBackground,
         });
         header.style.position = 'absolute';
         header.style.zIndex = '1001';
@@ -553,6 +550,7 @@ class EdgeGroupController extends CompositeDisposable {
             parent,
             panel,
         };
+        this._refreshChrome();
         this._positionOverlay();
         this._armCloseListeners();
         this.host.setEdgeGroupPeeking(this.group, true);

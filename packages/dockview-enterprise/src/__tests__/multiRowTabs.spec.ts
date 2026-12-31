@@ -76,9 +76,9 @@ const VERTICAL_TAB_HEIGHT_VAR = '--dv-wrap-vertical-tab-height';
  * shrink) is e2e-only (jsdom has no layout), so these tests cover the
  * deterministic wiring: class application, gating, and cleanup.
  */
-/** The width given a vertical header for `px` of wrapped tab columns. */
-const tabColumns = (px: number) =>
-    `calc(${px}px + var(--dv-pinned-row-width, 0px))`;
+/** The width given a vertical header for its wrapped tab columns. */
+const tabColumns = (columns: number) =>
+    `calc(${columns} * var(--dv-tabs-and-actions-container-height) + var(--dv-pinned-row-width, 0px))`;
 
 describe('multi-row tabs (wrap mode)', () => {
     let container: HTMLElement;
@@ -510,8 +510,8 @@ describe('multi-row tabs (wrap mode)', () => {
         // Re-apply to trigger a measure with the stamped geometry in place.
         dockview.updateOptions({ overflow: { mode: 'wrap' } });
 
-        // 3 columns x 35px = 105px.
-        expect(header.style.width).toBe(tabColumns(105));
+        // In terms of the theme's variable, so a theme switch resizes it.
+        expect(header.style.width).toBe(tabColumns(3));
 
         dockview.dispose();
     });
@@ -534,8 +534,8 @@ describe('multi-row tabs (wrap mode)', () => {
 
         dockview.updateOptions({ overflow: { mode: 'wrap', maxRows: 2 } });
 
-        // Capped at 2 columns x 35px = 70px (matches the CSS max-width cap).
-        expect(header.style.width).toBe(tabColumns(70));
+        // Capped at 2 columns (matches the CSS max-width cap).
+        expect(header.style.width).toBe(tabColumns(2));
 
         dockview.dispose();
     });
@@ -573,8 +573,8 @@ describe('multi-row tabs (wrap mode)', () => {
         // The space cap (2) is applied without an explicit maxRows ...
         expect(list.classList.contains(CAPPED_CLASS)).toBe(true);
         expect(list.style.getPropertyValue(MAX_ROWS_VAR)).toBe('2');
-        // ... the header is pinned to 2 columns x 35px, not the natural 3 ...
-        expect(header.style.width).toBe(tabColumns(70));
+        // ... the header is pinned to 2 columns, not the natural 3 ...
+        expect(header.style.width).toBe(tabColumns(2));
         // ... and the left-most (surplus) column spills to the dropdown.
         const forced = spy.mock.calls.at(-1)![1];
         expect(forced('p4')).toBe(true);
@@ -599,7 +599,7 @@ describe('multi-row tabs (wrap mode)', () => {
         );
         stampCols(list, [44, 44, 0, 0]);
         dockview.updateOptions({ overflow: { mode: 'wrap' } });
-        expect(header.style.width).toBe(tabColumns(70));
+        expect(header.style.width).toBe(tabColumns(2));
 
         // Flip to a horizontal header; its height stays CSS-driven, so the
         // explicit width must be released.
@@ -607,6 +607,35 @@ describe('multi-row tabs (wrap mode)', () => {
         expect(header.style.width).toBe('');
 
         dockview.dispose();
+    });
+
+    describe.each([1, 2])('moving a header with tabs on %i line(s)', (from) => {
+        test.each([1, 2])('to %i line(s) sizes it for its new side', (to) => {
+            const dockview = makeVertical(undefined);
+            const first = dockview.addPanel({ id: 'p0', component: 'default' });
+            dockview.addPanel({ id: 'p1', component: 'default' });
+            const list = first.group.model.tabsListElement;
+            const header = headerOf(list);
+            header.style.setProperty(
+                '--dv-tabs-and-actions-container-height',
+                '35px'
+            );
+            stampCols(list, from === 1 ? [0, 0] : [44, 0]);
+            stampRows(list, to === 1 ? [0, 0] : [0, 44]);
+            dockview.updateOptions({ overflow: { mode: 'wrap' } });
+            const onTheSide = header.style.width;
+            expect(onTheSide).not.toBe('');
+
+            const relayout = jest.spyOn(dockview, 'relayoutGroup');
+            first.group.api.setHeaderPosition('bottom');
+            expect(header.style.width).toBe('');
+            expect(relayout).toHaveBeenCalledWith(first.group);
+
+            first.group.api.setHeaderPosition('left');
+            expect(header.style.width).toBe(onTheSide);
+
+            dockview.dispose();
+        });
     });
 
     test('turning wrap off clears the pinned vertical header width', () => {
@@ -623,7 +652,7 @@ describe('multi-row tabs (wrap mode)', () => {
         );
         stampCols(list, [44, 44, 0, 0]);
         dockview.updateOptions({ overflow: { mode: 'wrap' } });
-        expect(header.style.width).toBe(tabColumns(70));
+        expect(header.style.width).toBe(tabColumns(2));
 
         // Tear wrap down; the pinned width must be removed with the wrap classes.
         dockview.updateOptions({ overflow: { mode: 'dropdown' } });

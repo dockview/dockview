@@ -1,0 +1,404 @@
+// The example layouts at sizes made for fingers.
+.touch-desk {
+    font-size: 14px;
+
+    &.desk-theme {
+        --dv-tabs-and-actions-container-height: 44px;
+        --dv-floating-box-shadow: 0 8px 28px #0004;
+    }
+
+    .desk-tab {
+        block-size: 44px;
+        margin-inline: 8px;
+        font-size: 14px;
+        line-height: 44px;
+    }
+
+    .desk-actions button {
+        width: 44px;
+        height: 44px;
+    }
+
+    .desk-actions svg {
+        width: 17px;
+        height: 16px;
+    }
+
+    .desk-bar {
+        gap: 10px;
+        height: 44px;
+        font-size: 13px;
+
+        strong {
+            font-size: 15px;
+        }
+
+        .desk-last {
+            font-size: 15px;
+        }
+    }
+
+    // At the bottom, within reach of a thumb.
+    .desk-layouts {
+        height: 52px;
+        padding: 0 8px;
+        // For when there is a saved layout to pick too
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        > span,
+        p {
+            display: none;
+        }
+
+        button {
+            flex: none;
+            height: 40px;
+            padding: 0 13px;
+        }
+
+        .desk-actions {
+            position: sticky;
+            right: 0;
+            flex: none;
+            margin-left: auto;
+            background: var(--desk-background);
+
+            button {
+                width: 44px;
+                height: 44px;
+            }
+        }
+    }
+}
+
+.desk.touch-dock {
+    --dv-tabs-and-actions-container-height: 44px;
+}
+
+// A phone held sideways
+@media (max-height: 500px) {
+    .touch-desk {
+        &.desk-theme {
+            --dv-tabs-and-actions-container-height: 38px;
+        }
+
+        .desk.touch-dock {
+            --dv-tabs-and-actions-container-height: 38px;
+        }
+
+        .desk-tab {
+            block-size: 38px;
+            line-height: 38px;
+        }
+
+        .desk-actions button {
+            height: 38px;
+        }
+
+        .desk-bar {
+            display: none;
+        }
+
+        .desk-layouts {
+            height: 42px;
+        }
+    }
+
+    .touch-page header.demo-header {
+        height: 38px;
+    }
+}
+
+.site-desk {
+    ul,
+    fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        list-style: none;
+    }
+
+    .site-plan,
+    .site-detail {
+        height: 100%;
+        padding: 8px;
+
+        > svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        text {
+            fill: var(--desk-muted);
+            font-size: 7px;
+            text-anchor: middle;
+        }
+
+        .site-left {
+            text-anchor: start;
+        }
+
+        .site-wall {
+            stroke: var(--desk-text);
+            stroke-linecap: square;
+            stroke-width: 4;
+        }
+
+        .site-thin {
+            fill: none;
+            stroke: var(--desk-muted);
+            stroke-width: 0.8;
+        }
+
+        .site-hatch {
+            fill: var(--desk-field);
+            stroke: none;
+        }
+    }
+
+    .site-plan {
+        .site-window {
+            stroke: var(--desk-background);
+            stroke-linecap: butt;
+            stroke-width: 2;
+        }
+
+        .site-grid {
+            line {
+                stroke: var(--desk-border);
+                stroke-dasharray: 6 3 1 3;
+            }
+
+            circle {
+                fill: var(--desk-background);
+                stroke: var(--desk-muted);
+                stroke-width: 0.6;
+            }
+        }
+
+        .site-room {
+            fill: var(--desk-text);
+            font-size: 9px;
+            font-weight: 500;
+        }
+
+        .site-pin {
+            cursor: pointer;
+            outline: none;
+
+            text {
+                fill: #fff;
+                font-size: 10px;
+                font-weight: 600;
+            }
+
+            &.site-selected .site-dot,
+            &:focus-visible .site-dot {
+                stroke: var(--desk-text);
+                stroke-width: 2;
+            }
+        }
+
+        .site-dot {
+            fill: #c2410c;
+            stroke: var(--desk-background);
+            stroke-width: 1.5;
+        }
+
+        .site-fixed .site-dot {
+            fill: var(--desk-up-solid);
+        }
+    }
+
+    .site-list {
+        height: 100%;
+        overflow: auto;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+            padding-right: 12px;
+            border-bottom: 1px solid var(--desk-border);
+
+            &.site-selected {
+                background: var(--desk-field);
+            }
+        }
+    }
+
+    .site-row {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        min-height: 58px;
+        padding: 8px 0 8px 12px;
+        color: var(--desk-muted);
+        font-size: 13px;
+        text-align: left;
+
+        b {
+            display: block;
+            color: var(--desk-text);
+            font-size: 14px;
+        }
+
+        i {
+            display: grid;
+            flex: none;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #c2410c;
+            color: #fff;
+            font-size: 12px;
+            font-style: normal;
+            font-weight: 600;
+
+            &.site-fixed {
+                background: var(--desk-up-solid);
+            }
+        }
+    }
+
+    .site-status {
+        min-width: 60px;
+        height: 36px;
+        border: 1px solid var(--desk-border);
+        border-radius: 6px;
+        background: var(--desk-background);
+        font-size: 13px;
+        font-weight: 500;
+
+        &[aria-pressed='true'] {
+            color: var(--desk-up);
+        }
+    }
+
+    .site-checks {
+        height: 100%;
+        padding: 4px 12px 12px;
+        overflow: auto;
+
+        legend {
+            margin: 0;
+            padding: 12px 0 2px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-height: 44px;
+            border-bottom: 1px solid var(--desk-border);
+        }
+
+        input {
+            width: 20px;
+            height: 20px;
+            margin: 0;
+            accent-color: var(--ifm-color-primary);
+        }
+    }
+
+    .site-notes {
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
+        padding: 12px;
+        border: 0;
+        outline: none;
+        background: none;
+        color: inherit;
+        // Smaller text makes phones zoom in on the field.
+        font: inherit;
+        font-size: 16px;
+        line-height: 1.5;
+        resize: none;
+    }
+}
+
+.touch-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+
+    .demo-header {
+        gap: 12px;
+        height: 44px;
+        padding: 0 4px 0 12px;
+
+        .demo-home span {
+            display: none;
+        }
+
+        [role='tablist'] {
+            gap: 2px;
+            min-width: 0;
+            margin-left: 0;
+            overflow-x: auto;
+            scrollbar-width: none;
+
+            button {
+                flex: none;
+                padding: 0 8px;
+                font-size: 14px;
+            }
+        }
+
+        .demo-links {
+            gap: 0;
+
+            button {
+                height: 44px;
+                padding: 0 8px;
+            }
+
+            .demo-mode {
+                width: 40px;
+            }
+        }
+    }
+
+    > div:last-child {
+        display: grid;
+        flex: 1;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+        min-height: 0;
+    }
+}
+
+// Small phones
+@media (max-width: 389px) {
+    .touch-page .demo-header {
+        gap: 4px;
+        padding: 0 0 0 8px;
+
+        [role='tablist'] button,
+        .demo-links button {
+            padding: 0 5px;
+            font-size: 13px;
+        }
+
+        .demo-links .demo-mode {
+            width: 34px;
+        }
+    }
+
+    .touch-desk .desk-layouts {
+        padding: 0 4px;
+
+        button {
+            padding: 0 9px;
+        }
+    }
+}

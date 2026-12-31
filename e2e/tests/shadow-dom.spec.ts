@@ -58,7 +58,7 @@ test.describe('dockview inside a shadow root', () => {
     test('a pointer drag reorders a tab', async ({ page }) => {
         // `document.elementsFromPoint` stops at the shadow host, so the pointer
         // backend found no drop target and a drag did nothing.
-        await setup(page);
+        await setup(page, '&dnd=pointer');
         await page.evaluate(() => {
             for (const id of ['one', 'two', 'three']) {
                 (window as any).__dv.addPanel(id);

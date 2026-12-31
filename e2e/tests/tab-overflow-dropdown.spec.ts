@@ -42,6 +42,167 @@ test.describe('tab overflow dropdown', () => {
         await expect(overflow).toHaveCount(0);
     });
 
+    test('disableTabsOverflowList removes the dropdown while running, and brings it back', async ({
+        page,
+    }) => {
+        await setup(page);
+        const handle = page.locator('.dv-tabs-overflow-dropdown-default');
+        await expect(handle).toBeVisible();
+        const disable = (disableTabsOverflowList: boolean) =>
+            page.evaluate(
+                (options) =>
+                    (window as any).__dockview.updateOptions(options),
+                { disableTabsOverflowList }
+            );
+
+        await disable(true);
+        await expect(handle).toHaveCount(0);
+        await page.setViewportSize({ width: 280, height: 500 });
+        await expect(handle).toHaveCount(0);
+
+        await disable(false);
+        await expect(handle).toBeVisible();
+    });
+
+    /**
+     * The count matches the tabs that are cut off, after anything that moves
+     * tabs along the strip and not only a resize of the strip itself. Each
+     * change runs at several sizes, as a stale count can be right by luck.
+     */
+    const createTabGroup = (api: any) => {
+        const { model } = api.groups[0];
+        const tabGroup = model.createTabGroup({ label: 'A group' });
+        model.addPanelToTabGroup(tabGroup.id, 'p2');
+        model.addPanelToTabGroup(tabGroup.id, 'p3');
+        return tabGroup;
+    };
+    const CHANGES: {
+        name: string;
+        arrange?: string;
+        change: string;
+    }[] = [
+        {
+            name: 'a tab gets a longer title',
+            change: `api.getPanel('p4').api.setTitle('A title much longer than it was')`,
+        },
+        {
+            name: 'a tab gets a shorter title',
+            change: `api.getPanel('p4').api.setTitle('4')`,
+        },
+        {
+            name: 'a tab in a vertical header gets a longer title',
+            arrange: `api.groups[0].api.setHeaderPosition('left')`,
+            change: `api.getPanel('p4').api.setTitle('A title much longer than it was')`,
+        },
+        {
+            name: 'a tab component changes size by itself',
+            change: `document.querySelectorAll('.dv-default-tab-content')[3]
+                .style.paddingRight = '80px'`,
+        },
+        { name: 'a tab closes', change: `api.getPanel('p4').api.close()` },
+        { name: 'a tab group is created', change: `createTabGroup(api)` },
+        {
+            name: 'a tab group is renamed',
+            arrange: `createTabGroup(api)`,
+            change: `api.groups[0].model.getTabGroups()[0]
+                .setLabel('A long name for a tab group')`,
+        },
+        {
+            name: 'a tab group is expanded',
+            arrange: `createTabGroup(api).collapse()`,
+            change: `api.groups[0].model.getTabGroups()[0].expand()`,
+        },
+        {
+            name: 'pinned tabs become compact',
+            arrange: `api.updateOptions({ pinnedTabs: { enabled: true } });
+                api.getPanel('p1').api.setPinned(true);
+                api.getPanel('p2').api.setPinned(true)`,
+            change: `api.updateOptions({
+                pinnedTabs: { enabled: true, compact: true } })`,
+        },
+        {
+            name: 'pinned tabs stop being compact',
+            arrange: `api.updateOptions({
+                    pinnedTabs: { enabled: true, compact: true } });
+                api.getPanel('p1').api.setPinned(true);
+                api.getPanel('p2').api.setPinned(true)`,
+            change: `api.updateOptions({ pinnedTabs: { enabled: true } })`,
+        },
+        {
+            name: 'the theme changes',
+            change: `api.updateOptions({ theme: dockview.themeGraphite })`,
+        },
+    ];
+
+    for (const { name, arrange, change } of CHANGES) {
+        test(`the count is right after ${name}`, async ({ page }) => {
+            const run = async (step: string) => {
+                await page.evaluate(
+                    ([helper, body]) =>
+                        new Function(
+                            'api',
+                            `const createTabGroup = ${helper}; ${body}`
+                        )((window as any).__dockview.api),
+                    [createTabGroup.toString(), step]
+                );
+                // past the tab transitions
+                await page.waitForTimeout(350);
+            };
+            const counts = () =>
+                page.evaluate(() => {
+                    const list = document.querySelector('.dv-tabs-container')!;
+                    const box = list.getBoundingClientRect();
+                    const cutOff = [...list.querySelectorAll('.dv-tab')].filter(
+                        (tab) => {
+                            const rect = tab.getBoundingClientRect();
+                            return (
+                                !tab.classList.contains('dv-tab--pinned') &&
+                                (rect.left < box.left ||
+                                    rect.right > box.right ||
+                                    rect.top < box.top ||
+                                    rect.bottom > box.bottom)
+                            );
+                        }
+                    );
+                    const badge = document.querySelector(
+                        '.dv-tabs-overflow-dropdown-default'
+                    );
+                    return {
+                        shown: Number(badge?.textContent ?? 0),
+                        cutOff: cutOff.length,
+                    };
+                });
+
+            const changed: boolean[] = [];
+            for (const [width, height] of [
+                [640, 480],
+                [720, 540],
+                [800, 600],
+            ]) {
+                await page.setViewportSize({ width, height });
+                await page.goto('/e2e/fixtures/index.html');
+                await page.waitForFunction(
+                    () => (window as any).__ready === true
+                );
+                await run(
+                    `for (let i = 1; i <= 9; i++) api.addPanel({
+                        id: 'p' + i, component: 'default', title: 'Panel title ' + i });
+                    api.getPanel('p1').api.setActive()`
+                );
+                if (arrange) {
+                    await run(arrange);
+                }
+                const before = await counts();
+                await run(change);
+                const after = await counts();
+                expect(after.shown, `at ${width}px`).toBe(after.cutOff);
+                changed.push(after.cutOff !== before.cutOff);
+            }
+            // the change did move tabs in or out of the strip
+            expect(changed).toContain(true);
+        });
+    }
+
     /**
      * Regression: selecting a hidden tab must not scroll the *page*. The
      * activation used to call a bare `scrollIntoView()` (which defaults to

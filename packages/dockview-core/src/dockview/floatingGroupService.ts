@@ -4,7 +4,7 @@ import {
     MutableDisposable,
 } from '../lifecycle';
 import { remove } from '../array';
-import { watchElementResize } from '../dom';
+import { contentSize, watchElementResize } from '../dom';
 import {
     GridNode,
     Gridview,
@@ -109,11 +109,8 @@ export class FloatingGroupService implements IFloatingGroupService {
         // The observer comes too late for a layout saved in the meantime, so
         // the changes made here are laid out at once.
         const layoutWindow = (): void => {
-            const { clientWidth, clientHeight } = gridview.element;
-            gridview.layout(
-                clientWidth || gridview.width,
-                clientHeight || gridview.height
-            );
+            const { width, height } = contentSize(gridview.element);
+            gridview.layout(width || gridview.width, height || gridview.height);
         };
 
         // Floating windows are non-modal dialogs (role set in Overlay). Give

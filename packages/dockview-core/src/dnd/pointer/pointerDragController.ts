@@ -45,6 +45,8 @@ export class PointerDragController extends CompositeDisposable {
         IPointerDropTargetHandle
     >();
     private _active: ActiveDrag | undefined;
+    /** The drop or leave that ends the drag is running. */
+    private _ending = false;
     /** The most recent pointer event of the active drag, used to build the
      * drag-end event when a drag is cancelled (which carries no event). */
     private _lastPointerEvent: PointerEvent | undefined;
@@ -54,6 +56,7 @@ export class PointerDragController extends CompositeDisposable {
     private _moveListener: IDisposable | undefined;
     private _upListener: IDisposable | undefined;
     private _cancelListener: IDisposable | undefined;
+    private _keyListener: IDisposable | undefined;
     private _iframeShield: { release: () => void } | undefined;
     private _selectionShield: { release: () => void } | undefined;
     private _onDragMoveCallback?: (e: PointerDragEvent) => void;
@@ -119,12 +122,13 @@ export class PointerDragController extends CompositeDisposable {
         // listeners installed, blocking every subsequent drag.
         const dataDisposable = args.getData();
 
-        this._active = {
+        const active: ActiveDrag = {
             pointerId: pointerEvent.pointerId,
             startX: pointerEvent.clientX,
             startY: pointerEvent.clientY,
             source,
         };
+        this._active = active;
         this._lastPointerEvent = pointerEvent;
         this._onDragMoveCallback = args.onDragMove;
         this._onDragEndCallback = args.onDragEnd;
@@ -149,11 +153,31 @@ export class PointerDragController extends CompositeDisposable {
             pointerEvent,
         };
         this._onDragStart.fire(startEvent);
+        if (this._active !== active) {
+            // a listener ended the drag
+            return;
+        }
 
         // Source's owning window; popout drags fire on their own window,
         // not the main one.
         const targetWindow: Window =
             source.ownerDocument?.defaultView ?? globalThis.window;
+
+        // The browser cancels an HTML5 drag on Escape. Captured, so that the
+        // same key press doesn't also close something underneath.
+        this._keyListener = addDisposableListener(
+            targetWindow,
+            'keydown',
+            (e) => {
+                if (e.key !== 'Escape') {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                this.cancel();
+            },
+            true
+        );
 
         this._moveListener = addDisposableListener(
             targetWindow,
@@ -187,6 +211,16 @@ export class PointerDragController extends CompositeDisposable {
                 this._handleEnd(e, false);
             }
         );
+    }
+
+    /**
+     * Cancels the drag that `source` started, for a source that is going away.
+     * Does nothing to a drag that is ending: a drop may remove its own source.
+     */
+    cancelFrom(source: HTMLElement): void {
+        if (this._active?.source === source && !this._ending) {
+            this.cancel();
+        }
     }
 
     cancel(): void {
@@ -242,6 +276,29 @@ export class PointerDragController extends CompositeDisposable {
         return undefined;
     }
 
+    /** The outermost target around `innermost` that takes the point first. */
+    private _captureFromOutside(
+        innermost: IPointerDropTargetHandle,
+        event: PointerDragEvent
+    ): { target: IPointerDropTargetHandle; show: () => void } | undefined {
+        const around: IPointerDropTargetHandle[] = [];
+        let element = innermost.element.parentElement;
+        while (element) {
+            const target = this._targetByElement.get(element);
+            if (target?.capture) {
+                around.unshift(target);
+            }
+            element = element.parentElement;
+        }
+        for (const target of around) {
+            const show = target.capture?.(event, innermost.element);
+            if (show) {
+                return { target, show };
+            }
+        }
+        return undefined;
+    }
+
     private _handleMove(e: PointerEvent): void {
         this._lastPointerEvent = e;
         this._ghost?.update(e.clientX, e.clientY);
@@ -252,15 +309,29 @@ export class PointerDragController extends CompositeDisposable {
             pointerEvent: e,
         };
 
-        const newTarget = this._findTargetUnder(e.clientX, e.clientY);
+        const innermost = this._findTargetUnder(e.clientX, e.clientY);
+        let captured: ReturnType<typeof this._captureFromOutside>;
+        try {
+            captured =
+                innermost && this._captureFromOutside(innermost, dragEvent);
+        } catch (error) {
+            // An app's listener threw: nothing is under the pointer, so that
+            // the last target doesn't take the drop.
+            this._currentTarget?.handleDragLeave();
+            this._currentTarget = undefined;
+            throw error;
+        }
+        const newTarget = captured?.target ?? innermost;
 
         if (newTarget !== this._currentTarget) {
             this._currentTarget?.handleDragLeave();
             this._currentTarget = newTarget;
         }
 
-        if (newTarget) {
-            newTarget.handleDragOver(dragEvent);
+        if (captured) {
+            captured.show();
+        } else {
+            newTarget?.handleDragOver(dragEvent);
         }
 
         this._onDragMoveCallback?.(dragEvent);
@@ -277,6 +348,7 @@ export class PointerDragController extends CompositeDisposable {
         // A throwing drop handler must not leave the drag active: teardown and
         // drag-end always run, and the error surfaces from the listener as it
         // would from an HTML5 `drop` listener.
+        this._ending = true;
         try {
             if (dropped && this._currentTarget) {
                 this._currentTarget.handleDrop(dragEvent);
@@ -284,6 +356,7 @@ export class PointerDragController extends CompositeDisposable {
                 this._currentTarget?.handleDragLeave();
             }
         } finally {
+            this._ending = false;
             const onEnd = this._onDragEndCallback;
             const dataDisposable = this._dataDisposable;
 
@@ -313,8 +386,10 @@ export class PointerDragController extends CompositeDisposable {
         this._moveListener?.dispose();
         this._upListener?.dispose();
         this._cancelListener?.dispose();
+        this._keyListener?.dispose();
         this._moveListener = undefined;
         this._upListener = undefined;
         this._cancelListener = undefined;
+        this._keyListener = undefined;
     }
 }

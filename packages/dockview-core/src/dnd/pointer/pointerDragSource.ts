@@ -266,6 +266,10 @@ export class PointerDragSource extends CompositeDisposable {
         if (startEvent.defaultPrevented && !wasPrevented) {
             return;
         }
+        if (this.isDisposed) {
+            // the hook closed what was about to be dragged
+            return;
+        }
 
         const ghost = this.options.createGhost?.(startEvent);
 
@@ -282,5 +286,6 @@ export class PointerDragSource extends CompositeDisposable {
     dispose(): void {
         this._cancelPending();
         super.dispose();
+        PointerDragController.getInstance().cancelFrom(this.element);
     }
 }

@@ -131,7 +131,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   Each Jest package has its own jest.config.ts extending root configuration
 -   Browser tests (`e2e/`) wait for the layout to settle before they scroll,
     measure or drag: poll for the expected state instead of sleeping for a
-    fixed time
+    fixed time. One that drags runs on both drag backends, and an action that
+    could blank a panel for a frame is checked in every painted frame (see
+    `e2e/README.md`)
 
 ### Code Quality
 
@@ -206,6 +208,19 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     type, not one written inline in the signature. Reuse a type that already
     has the shape before adding one.
 
+### Supported framework versions
+
+The `peerDependencies` of each binding set the oldest supported version, as
+`>=`. Don't set a maximum: it would stop people from installing Dockview the day
+a new major of their framework comes out. The table in
+`packages/docs/docs/overview/installation.mdx`, the root README and the
+package's README and `AGENTS.md` repeat them, so change them together.
+
+-   Raising a minimum is a breaking change: it needs a major release and an
+    entry in the migration guide.
+-   Don't use a framework API newer than the minimum without raising it.
+-   When a new major of a framework comes out, run the app check below on it.
+
 ### Making and Reviewing Changes
 
 -   **Revert-check every fix.** With the new test in place, revert the fix and
@@ -221,6 +236,17 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   **Run every package's tests.** `dockview-vue` runs on Vitest
     (`npx vitest run` in `packages/dockview-vue`), so
     `npx jest --selectProjects ...` doesn't run its specs.
+-   **Check framework behaviour in a running app.** A change to
+    `dockview-react`, `dockview-vue` or `dockview-angular`, or to when core
+    creates, updates or disposes what they render, is checked in a real app as
+    well as in unit tests: build and `npm pack` the changed packages, install
+    them in an app made with the framework's own tool (`ng new`, Vite), build
+    it for production and use it in a browser. Cover each kind of component
+    the change reaches (panel, tab, watermark, header actions, tab group chip,
+    drag ghost), first render, updates, panels added later, floating, popout,
+    and save and restore. Run it on the minimum version and the newest release
+    of the framework, and for Angular with and without zone.js. Say in the PR
+    what was run and on which versions.
 -   **When you move or reorder code** (a guard, an early return, a call, a
     listener), name what it enforced and check the new code still does on
     every path. Watch for calls that move below an early return or past a call

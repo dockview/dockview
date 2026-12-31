@@ -138,6 +138,17 @@ describe('Resizable', () => {
             expect(r.layoutCalls).toEqual([{ width: 800, height: 600 }]);
         });
 
+        test('leaves out the padding of the element', () => {
+            const el = createElement();
+            setSize(el, 800, 600);
+            el.style.padding = '4px 10px 6px';
+
+            const r = new TestResizable(el);
+            r.seedFromElement();
+
+            expect(r.layoutCalls).toEqual([{ width: 780, height: 590 }]);
+        });
+
         test('rounds fractional dimensions, as the observer does', () => {
             const el = createElement();
             setSize(el, 800.4, 600.6);

@@ -44,8 +44,55 @@ export function forceReflow(element: HTMLElement): void {
     element.getBoundingClientRect();
 }
 
+/** A computed length in pixels, or zero if it isn't one. */
+export const px = (value: string): number => Number.parseFloat(value) || 0;
+
+/** How much an element's borders add across and down. */
+export function borderSize(style: CSSStyleDeclaration): {
+    width: number;
+    height: number;
+} {
+    return {
+        width: px(style.borderLeftWidth) + px(style.borderRightWidth),
+        height: px(style.borderTopWidth) + px(style.borderBottomWidth),
+    };
+}
+
+/**
+ * How much of an element's own size its borders take up: none unless
+ * `box-sizing` counts them in it.
+ */
+export function borderInsideSize(element: HTMLElement): {
+    width: number;
+    height: number;
+} {
+    const style = getComputedStyle(element);
+    return style.boxSizing === 'border-box'
+        ? borderSize(style)
+        : { width: 0, height: 0 };
+}
+
+/**
+ * The size of an element's content box in whole pixels, as
+ * {@link watchElementResize} reports it. Zero without layout.
+ */
+export function contentSize(element: HTMLElement): {
+    width: number;
+    height: number;
+} {
+    const style = getComputedStyle(element);
+    const width =
+        element.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+    const height =
+        element.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
+    return {
+        width: Math.max(0, Math.round(width)),
+        height: Math.max(0, Math.round(height)),
+    };
+}
+
 export function watchElementResize(
-    element: HTMLElement,
+    element: HTMLElement | HTMLElement[],
     cb: (entry: ResizeObserverEntry) => void
 ): IDisposable {
     const pendingFrames = new Set<number>();
@@ -72,11 +119,16 @@ export function watchElementResize(
         }
     });
 
-    observer.observe(element);
+    const elements = Array.isArray(element) ? element : [element];
+    for (const each of elements) {
+        observer.observe(each);
+    }
 
     return {
         dispose: () => {
-            observer.unobserve(element);
+            for (const each of elements) {
+                observer.unobserve(each);
+            }
             observer.disconnect();
             for (const frame of pendingFrames) {
                 cancelAnimationFrame(frame);

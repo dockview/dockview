@@ -55,6 +55,20 @@ const EDGE_SETTINGS: Settings<SerializedEdgeGroup> = {
     headerPosition: true,
 };
 
+/** Whether two parts of a saved layout are the same. Panel params that JSON
+ *  can't hold (a BigInt, or a store that refers to itself) are when they are
+ *  the same object. */
+export function isSameJson(a: unknown, b: unknown): boolean {
+    if (a === b) {
+        return true;
+    }
+    try {
+        return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+        return false;
+    }
+}
+
 /**
  * A copy of `target`, the layout at one end of an undo step whose other end is
  * `source`, with the settings that the step did not change as they are in
@@ -145,8 +159,7 @@ function merge<T extends object>(
             continue;
         }
         const isChangedByStep =
-            source &&
-            JSON.stringify(source[setting]) !== JSON.stringify(target[setting]);
+            source && !isSameJson(source[setting], target[setting]);
         if (!isChangedByStep) {
             result[setting] = live[setting];
         }
