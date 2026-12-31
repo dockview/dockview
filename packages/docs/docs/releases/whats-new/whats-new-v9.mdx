@@ -1,7 +1,7 @@
 ---
 title: What's new in v9
 sidebar_position: 1
-description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, sizing options, new themes and popout window control."
+description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, sizing options, new themes, popout window control and Angular signal inputs."
 ---
 
 Dockview 9.0 adds ways to control when panel content exists, how tabs close
@@ -85,6 +85,24 @@ to one. See
 Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide
 group's tabs on its own edge instead of moving them to the bottom. See
 [Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position).
+
+### Angular inputs
+
+Custom components in `dockview-angular` have their input values from the first
+render, so `ngOnInit` and templates can read `api` and `params`. Signal inputs
+work too: `input()`, `input.required()`, aliases and transforms. This covers
+panels, tabs, watermarks, header actions, tab group chips and drag ghosts.
+
+In apps without zone.js, the default for new Angular 21 apps, components now
+show their values and follow later updates. See
+[Registering panels](/docs/core/panels/register).
+
+### Minimum framework versions
+
+`dockview-react` needs React 16.8, `dockview-vue` needs Vue 3.4 and
+`dockview-angular` needs Angular 21.0.6. These are minimums only, so Dockview
+no longer blocks installing with a newer major version of React or Vue. See
+[Installation](/docs/overview/installation).
 
 ## Breaking changes
 
