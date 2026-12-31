@@ -127,6 +127,7 @@ class MutatingParamsPart {
     @Input() set params(value: { label: string }) {
         this.previousLabel = this.label;
         value.label = 'mutated';
+        this.label = 'changed by params';
     }
 }
 
@@ -325,7 +326,7 @@ describe.each([
 
         panel.api.updateParameters({ recordId: undefined });
         await settle();
-        expect(rendered()).toEqual(['p1||updated||custom|alias']);
+        expect(rendered()).toEqual(['p1|default|updated||custom|alias']);
     });
 
     test('bindComponentParams reads named values before the params setter and assigns them afterwards', async () => {
@@ -344,6 +345,11 @@ describe.each([
         panel.api.updateParameters({ label: 'two' });
         await settle();
         expect(rendered()).toEqual(['one|two']);
+
+        // the default is the value from before the setter changed it
+        panel.api.updateParameters({ label: undefined });
+        await settle();
+        expect(rendered()).toEqual(['two|default']);
     });
 
     test('bindComponentParams does not track parameter getters in the calling effect', async () => {
@@ -398,8 +404,30 @@ describe.each([
         await settle();
         expect(rendered().sort()).toEqual([
             'header|default|',
-            'p1||untouched|||',
+            'p1|default|untouched|||',
         ]);
+    });
+
+    test('a removed param shows the same value whether its panel is reused or recreated', async () => {
+        const api = await mount({
+            bindComponentParams: true,
+            components: { part: NamedParamsPart },
+        });
+        api.addPanel({ id: 'p1', component: 'part' });
+        await settle();
+        const layout = api.toJSON();
+        const expected = ['p1|default|untouched|||'];
+        expect(rendered()).toEqual(expected);
+
+        for (const reuseExistingPanels of [true, false]) {
+            api.panels[0].api.updateParameters({ recordId: 'x', label: 'y' });
+            await settle();
+            expect(rendered()).toEqual(['p1|x|y|x||']);
+
+            api.fromJSON(layout, { reuseExistingPanels });
+            await settle();
+            expect(rendered()).toEqual(expected);
+        }
     });
 
     test('named tabs receive only the full params object in the header and overflow menu', async () => {

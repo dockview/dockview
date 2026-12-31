@@ -165,9 +165,9 @@ Declare inputs with `@Input()` or `input()`. Panels and tabs receive the full `p
 
 Set `[bindComponentParams]="true"` on `<dv-dockview>`, `<dv-gridview>`, `<dv-splitview>` or `<dv-paneview>` to pass individual values from `params` to matching inputs on newly created panel content components. The option defaults to `false`. Tabs and pane headers still receive the full `params` object, and context menu items receive `componentProps`.
 
-Use the public input name for aliased inputs. Dockview reserves its own inputs, such as `api` and `containerApi`, and their aliases.
+Use the public input name for aliased inputs. A parameter can't replace an input that Dockview provides: `params`, `api` and `containerApi`, plus `title` in a paneview.
 
-In the example below, `params: { recordId: '123' }` sets both `recordId` and `params.recordId`. Calling `panel.api.updateParameters({ recordId: '456' })` updates both. Passing `{ recordId: undefined }` removes the key and clears the input to `undefined`. Inputs that have never received a matching key keep their defaults.
+In the example below, `params: { recordId: '123' }` sets both `recordId` and `params.recordId`. Calling `panel.api.updateParameters({ recordId: '456' })` updates both. Passing `{ recordId: undefined }` removes the key, and the input goes back to the value it had before the parameter was set. For most inputs that is their default. A required signal input has no default, so it becomes `undefined`. If the input has a transform, the restored value passes through it.
 
 ```ts
 import { Component, Input } from '@angular/core';

@@ -9,6 +9,9 @@ import {
     inject,
     Injector,
     Input,
+    input,
+    numberAttribute,
+    signal,
     TemplateRef,
     ViewChild,
 } from '@angular/core';
@@ -50,6 +53,37 @@ class ThrowingDestroyPanel extends ValidatingPanel {
     ngOnDestroy(): void {
         throw new Error('Destroy failed');
     }
+}
+
+@Component({ template: '' })
+class DefaultsPanel {
+    @Input() plain = 'plain default';
+    @Input({ transform: numberAttribute }) size = 5;
+    @Input() empty?: string;
+    @Input() holder = signal('held');
+    readonly fromSignal = input('signal default');
+    readonly count = input(7, { transform: numberAttribute });
+    readonly needed = input.required<string>();
+}
+
+@Component({ template: '' })
+class StrictPanel {
+    @Input() label = 'default';
+    readonly upper = input(undefined, {
+        transform: (value: string) => value.toUpperCase(),
+    });
+}
+
+@Component({ template: '' })
+class FrameworkNamesPanel {
+    @Input() params?: object;
+    @Input() api?: object;
+    @Input() group = 'default';
+    @Input() panel = 'default';
+    @Input() close = 'default';
+    @Input() tabGroup = 'default';
+    @Input() tabLocation = 'default';
+    @Input() componentProps = 'default';
 }
 
 @Directive()
@@ -346,7 +380,7 @@ describe('AngularRenderer', () => {
         expect((instance as any).title).toBeUndefined();
     });
 
-    it('preserves named inputs when params are omitted and clears them on explicit removal', () => {
+    it('keeps named inputs when params are omitted and restores their defaults on removal', () => {
         const renderer = new AngularRenderer({
             component: TestComponent,
             injector,
@@ -360,7 +394,7 @@ describe('AngularRenderer', () => {
         expect(instance.label).toBe('custom');
 
         renderer.update({ params: undefined });
-        expect(instance.label).toBeUndefined();
+        expect(instance.label).toBe('default');
         renderer.dispose();
     });
 
@@ -378,12 +412,12 @@ describe('AngularRenderer', () => {
             renderer.update({ params: { fail: true, category: 'new' } })
         ).toThrow('Invalid params');
         renderer.update({ params: {} });
-        expect(panel.label).toBeUndefined();
+        expect(panel.label).toBe('default');
         expect(panel.category).toBe('untouched');
         renderer.dispose();
     });
 
-    it('clears an input applied before a later setter failed', () => {
+    it('restores an input applied before a later setter failed', () => {
         const renderer = new AngularRenderer({
             component: ValidatingPanel,
             injector,
@@ -397,7 +431,110 @@ describe('AngularRenderer', () => {
         expect(panel.label).toBe('applied');
 
         renderer.update({ params: {} });
-        expect(panel.label).toBeUndefined();
+        expect(panel.label).toBe('default');
+        renderer.dispose();
+    });
+
+    it('restores the default of each kind of input when its param is removed', () => {
+        const renderer = new AngularRenderer({
+            component: DefaultsPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const values = () => {
+            const panel = renderer.component!.instance;
+            return [
+                panel.plain,
+                panel.size,
+                panel.empty,
+                panel.fromSignal(),
+                panel.count(),
+                panel.needed(),
+            ];
+        };
+        const params = {
+            plain: 'a',
+            size: '1',
+            empty: 'b',
+            fromSignal: 'c',
+            count: '2',
+            needed: 'd',
+        };
+        // Twice: a param set again after its removal is removed again.
+        renderer.init({ params });
+        for (let i = 0; i < 2; i++) {
+            expect(values()).toEqual(['a', 1, 'b', 'c', 2, 'd']);
+            renderer.update({ params: {} });
+            expect(values()).toEqual([
+                'plain default',
+                5,
+                undefined,
+                'signal default',
+                7,
+                undefined,
+            ]);
+            renderer.update({ params });
+        }
+        renderer.dispose();
+    });
+
+    it('restores the same signal when it is the default of a decorator input', () => {
+        const renderer = new AngularRenderer({
+            component: DefaultsPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { needed: 'a' } });
+        const panel = renderer.component!.instance;
+        const original = panel.holder;
+        renderer.update({ params: { needed: 'a', holder: signal('other') } });
+        expect(panel.holder()).toBe('other');
+        renderer.update({ params: { needed: 'a' } });
+        expect(panel.holder).toBe(original);
+        renderer.dispose();
+    });
+
+    it('does not retry a removal that the input rejects', () => {
+        const renderer = new AngularRenderer({
+            component: StrictPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { upper: 'a' } });
+        const panel = renderer.component!.instance;
+        expect(() => renderer.update({ params: {} })).toThrow(TypeError);
+
+        renderer.update({ params: { label: 'next' } });
+        expect(panel.label).toBe('next');
+        renderer.update({ params: { upper: 'b' } });
+        expect(panel.upper()).toBe('B');
+        renderer.dispose();
+    });
+
+    it('reserves only the inputs that dockview provides to the component', () => {
+        const names = {
+            group: 'a',
+            panel: 'b',
+            close: 'c',
+            tabGroup: 'd',
+            tabLocation: 'e',
+            componentProps: 'f',
+        };
+        const renderer = new AngularRenderer({
+            component: FrameworkNamesPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const api = { id: 'panel' };
+        renderer.init({ api, params: { ...names, api: 'custom' } });
+        expect(renderer.component!.instance).toMatchObject({ ...names, api });
+
+        renderer.update({ params: { group: 'g', api: 'custom' } });
+        expect(renderer.component!.instance).toMatchObject({
+            group: 'g',
+            panel: 'default',
+            api,
+        });
         renderer.dispose();
     });
 

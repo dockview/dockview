@@ -81,12 +81,14 @@ export class AngularRenderer<T = unknown>
     private _element: HTMLElement | null = null;
     private readonly appRef: ApplicationRef;
     private readonly initKeys: readonly string[];
-    private readonly boundParams?: Set<string>;
+    private readonly boundParams?: Map<string, unknown>;
+    /** Inputs dockview provides, which params can't replace. */
+    private reservedInputs: readonly string[] = [];
 
     constructor(private readonly options: AngularRendererOptions<T>) {
         this.appRef = options.injector.get(ApplicationRef);
         this.initKeys = FORWARDED_INIT_KEYS.concat(options.extraInputs ?? []);
-        this.boundParams = options.bindComponentParams ? new Set() : undefined;
+        this.boundParams = options.bindComponentParams ? new Map() : undefined;
     }
 
     get element(): HTMLElement {
@@ -111,6 +113,8 @@ export class AngularRenderer<T = unknown>
             }
         }
 
+        this.reservedInputs = Object.keys(filtered);
+
         if (this._element) {
             this.update(filtered);
         } else {
@@ -121,7 +125,12 @@ export class AngularRenderer<T = unknown>
     update(params: Parameters): void {
         const ref = this.componentRef;
         if (ref) {
-            setComponentInputs(ref, params, this.boundParams, this.initKeys);
+            setComponentInputs(
+                ref,
+                params,
+                this.boundParams,
+                this.reservedInputs
+            );
         }
     }
 

@@ -108,12 +108,13 @@ describe('params are delivered on the params input only', () => {
 @Component({
     selector: 'named-params-probe',
     template:
-        '<span class="probe">{{ api().id }}|{{ params().recordId }}|{{ record() }}|{{ title() }}</span>',
+        '<span class="probe">{{ api().id }}|{{ params().recordId }}|{{ record() }}|{{ group() }}|{{ title() }}</span>',
 })
 class NamedParamsProbe {
     readonly api = input.required<{ id: string }>();
     readonly params = input.required<{ recordId?: string }>();
     readonly record = input('default', { alias: 'recordId' });
+    readonly group = input('none');
     readonly title = input('', { alias: 'panelTitle' });
 }
 
@@ -163,6 +164,7 @@ describe.each([
                     record: 'private',
                     api: 'custom',
                     panelTitle: 'custom',
+                    group: 'mine',
                 },
             };
             const panel = api.addPanel(options);
@@ -175,11 +177,11 @@ describe.each([
                     ),
                     (el) => el.textContent
                 );
-                const text = `p1|${value}|${enabled ? value : 'default'}`;
+                const text = `p1|${value}|${(enabled && value) || 'default'}|${enabled ? 'mine' : 'none'}`;
                 const title = enabled ? 'custom' : '';
                 expect(rendered).toEqual(
                     pane
-                        ? [`p1|${value}|default|Title`, `${text}|Title`]
+                        ? [`p1|${value}|default|none|Title`, `${text}|Title`]
                         : [`${text}|${title}`]
                 );
             };
