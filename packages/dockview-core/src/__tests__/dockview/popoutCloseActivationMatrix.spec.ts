@@ -51,6 +51,12 @@ describe('closing a popout window', () => {
             add('popped', { position: { referencePanel: 'sibling' } });
             await popout('panel');
         },
+        'an edge panel, beside another': async () => {
+            api.addEdgeGroup('left', { id: 'edge' });
+            add('sibling', { position: { referenceGroup: 'edge' } });
+            add('popped', { position: { referenceGroup: 'edge' } });
+            await popout('panel');
+        },
         'an edge panel': async () => {
             api.addEdgeGroup('left', { id: 'edge' });
             add('popped', { position: { referenceGroup: 'edge' } });
@@ -103,6 +109,10 @@ describe('closing a popout window', () => {
             ['with another group', 'popped'],
             ['with another group', 'member'],
             ['with another group', 'other'],
+            // the tab `popped` was beside
+            ...(origin.endsWith('beside another')
+                ? Object.keys(CONTENTS).map((content) => [content, 'sibling'])
+                : []),
         ].map(([content, active]) => [origin, content, active] as const)
     );
 
@@ -128,5 +138,23 @@ describe('closing a popout window', () => {
             kept.group,
         ]);
         expect(reported).toEqual([]);
+    });
+
+    test('into the active group, which is empty, reports its panel active', async () => {
+        dockview.updateOptions({ closeEmptyGroups: false });
+        await ORIGINS['a grid panel, beside another']();
+        const { group } = api.getPanel('sibling')!;
+        api.getPanel('sibling')!.api.close();
+        group.api.setActive();
+        expect(api.activePanel).toBeUndefined();
+        let reported: string | undefined;
+        api.onDidActivePanelChange(({ panel }) => {
+            reported = panel?.id;
+        });
+
+        api.getPopouts()[0].window.close();
+
+        expect(api.activePanel?.id).toBe('popped');
+        expect(reported).toBe('popped');
     });
 });
