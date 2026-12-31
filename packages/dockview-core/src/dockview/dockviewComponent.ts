@@ -3295,10 +3295,10 @@ export class DockviewComponent
      * window closes (by user, by `removeGroup` / `moveGroup`, or by component
      * disposal). On a genuine close it relocates every member group back to
      * the main grid (or to a floating window when the anchor came from one),
-     * then disposes the nested gridview. On an explicit removal it only hands
-     * the anchor back and disposes the nested gridview: the remover places the
-     * group itself. `closeResult.returnedGroup` is read by the entry's
-     * `dispose()` contract.
+     * then disposes the nested gridview; whatever was active stays active. On an
+     * explicit removal it only hands the anchor back and disposes the nested
+     * gridview: the remover places the group itself.
+     * `closeResult.returnedGroup` is read by the entry's `dispose()` contract.
      */
     private disposePopoutWindow(params: {
         group: DockviewGroupPanel;
@@ -3408,6 +3408,11 @@ export class DockviewComponent
                 movedPanels.push({ panel, from: group });
             }
 
+            if (this.activeGroup === group) {
+                // removing the active group would activate the first group
+                this.doSetGroupAndPanelActive(referenceGroup);
+            }
+
             if (this.getPanel(group.id)) {
                 this.doRemoveGroup(group, {
                     skipPopoutAssociated: true,
@@ -3428,6 +3433,7 @@ export class DockviewComponent
                     height: floatingBox.height,
                     width: floatingBox.width,
                     position: floatingBox,
+                    skipActiveGroup: true,
                 });
             } else {
                 this.doRemoveGroup(group, {
@@ -3448,7 +3454,6 @@ export class DockviewComponent
                     movedPanels.push({ panel, from: group });
                 }
             }
-            this.doSetGroupAndPanelActive(group);
         }
 
         // All members have been relocated out; tear down the window's nested
@@ -3574,6 +3579,7 @@ export class DockviewComponent
                 } else {
                     this.doRemoveGroup(item, {
                         skipDispose: true,
+                        skipActive: options?.skipActiveGroup,
                         skipPopoutReturn: true,
                         skipPopoutAssociated: false,
                     });
