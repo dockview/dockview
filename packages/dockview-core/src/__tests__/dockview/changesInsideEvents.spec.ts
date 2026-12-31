@@ -1,5 +1,7 @@
+import { fromPartial } from '@total-typescript/shoehorn';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { IDockviewPanel } from '../../dockview/dockviewPanel';
+import { setupMockWindow } from '../__mocks__/mockWindow';
 
 /** Apps change the layout from inside the events that report a change. */
 describe('changing the layout inside an event', () => {
@@ -354,6 +356,127 @@ describe('changing the layout inside an event', () => {
             expect(dockview.groups).toContain(b!.group);
             expect(container.contains(b!.group.element)).toBe(true);
             expect(dockview.api.getPanel('other')).toBeDefined();
+        });
+    });
+
+    describe('as a popout window goes away', () => {
+        const popped = () => dockview.api.getPanel('popped')!;
+
+        const ORIGINS: Record<string, () => Promise<unknown>> = {
+            'a grid group': () => {
+                add('popped', { position: { direction: 'right' } });
+                return dockview.api.addPopoutGroup(popped().group);
+            },
+            'a grid group that has since closed': async () => {
+                add('popped', { position: { direction: 'right' } });
+                await dockview.api.addPopoutGroup(popped().group);
+                dockview.api.removeGroup(
+                    dockview.api.groups.find((group) => group.size === 0)!
+                );
+            },
+            'a floating group': () => {
+                add('popped', { floating: { width: 300, height: 200 } });
+                return dockview.api.addPopoutGroup(popped().group);
+            },
+            'a floating panel, beside another': () => {
+                add('sibling', { floating: { width: 300, height: 200 } });
+                add('popped', { position: { referencePanel: 'sibling' } });
+                return dockview.api.addPopoutGroup(popped());
+            },
+        };
+
+        const WAYS: Record<string, () => void> = {
+            'its window closes': () =>
+                dockview.api.getPopouts()[0].window.close(),
+            'it is docked': () =>
+                popped().group.api.moveTo({ position: 'left' }),
+            'it is floated': () =>
+                dockview.api.addFloatingGroup(popped().group),
+            'its panel is moved out': () =>
+                popped().api.moveTo({
+                    group: dockview.api.getPanel('main')!.group,
+                    position: 'bottom',
+                }),
+        };
+
+        const CHANGES: Record<string, () => void> = {
+            'closing its panel': () => popped().api.close(),
+            'closing its group': () => popped().group.api.close(),
+            'moving its panel': () =>
+                popped().api.moveTo({
+                    group: dockview.api.getPanel('main')!.group,
+                }),
+            'moving its group': () =>
+                popped().group.api.moveTo({
+                    group: dockview.api.getPanel('main')!.group,
+                    position: 'right',
+                }),
+            'floating its panel': () => dockview.api.addFloatingGroup(popped()),
+            'clearing the layout': () => dockview.api.clear(),
+        };
+
+        const CASES = Object.keys(ORIGINS).flatMap((origin) =>
+            Object.keys(WAYS).flatMap((way) =>
+                ['alone', 'with another group'].map(
+                    (content) => [origin, content, way] as const
+                )
+            )
+        );
+
+        describe.each(CASES)('from %s, %s, when %s', (origin, content, way) => {
+            beforeEach(async () => {
+                window.open = () =>
+                    fromPartial<Window>({
+                        ...setupMockWindow(),
+                        focus: () => {},
+                    });
+                add('main');
+                await ORIGINS[origin]();
+                if (content !== 'alone') {
+                    add('member', {
+                        position: {
+                            referencePanel: 'popped',
+                            direction: 'right',
+                        },
+                    });
+                }
+            });
+
+            const leave = () => {
+                WAYS[way]();
+                // the rest of the window's groups
+                dockview.api.getPopouts()[0]?.window.close();
+            };
+
+            test('the layout is settled, and reported once', () => {
+                const seen: unknown[] = [];
+                dockview.api.onDidRemovePopoutGroup(() => {
+                    expect(dockview.api.getPopouts()).toHaveLength(0);
+                    seen.push(JSON.stringify(dockview.api.toJSON()));
+                });
+
+                leave();
+
+                expect(seen).toEqual([JSON.stringify(dockview.api.toJSON())]);
+            });
+
+            test.each(Object.keys(CHANGES))('%s', (change) => {
+                dockview.api.onDidRemovePopoutGroup(() => CHANGES[change]());
+
+                leave();
+
+                // a group that left a window others stay in leaves its hidden
+                // placeholder behind
+                const shown = dockview.groups.filter((g) => g.api.isVisible);
+                expect(shown.map((group) => group.size)).not.toContain(0);
+                for (const group of dockview.groups) {
+                    expect(group.api.location.type).not.toBe('popout');
+                    expect(container.contains(group.element)).toBe(true);
+                }
+                if (change.startsWith('closing')) {
+                    expect(popped()).toBeUndefined();
+                }
+            });
         });
     });
 });

@@ -879,6 +879,9 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             },
         });
+    // a popout window putting its groups back as it closes, which the browser
+    // can start outside a mutation
+    private readonly _popoutClose = new Transaction();
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
     // restored groups that stay, though emptied, until the restore is done
@@ -2044,16 +2047,24 @@ export class DockviewComponent
         // Surface popout removal symmetrically with `onDidAddPopoutGroup`. The
         // service is the single point every removal path funnels through, both
         // a genuine window close and an explicit removal, and it suppresses
-        // the event during component teardown.
+        // the event during component teardown. A removal happens part way
+        // through, before the window's groups are back in the layout, so the
+        // event waits for the end.
         const popoutWindowService = this._popoutWindowService;
         if (popoutWindowService) {
             this.addDisposables(
                 popoutWindowService.onDidRemove((entry) => {
-                    this._onDidRemovePopoutGroup.fire({
+                    const event: PopoutGroup = {
                         id: entry.popoutGroup.id,
                         group: entry.popoutGroup,
                         window: entry.getWindow(),
-                    });
+                    };
+                    this._onDidChangePopouts.fire();
+                    this._popoutClose.beforeCommit(entry, () =>
+                        this._transaction.beforeCommit(entry, () =>
+                            this._onDidRemovePopoutGroup.fire(event)
+                        )
+                    );
                 })
             );
         }
@@ -2131,6 +2142,7 @@ export class DockviewComponent
             this._strictEvents,
             // drops what still waits for a transaction to commit
             this._transaction,
+            this._popoutClose,
             this.rootDropTargetContainer,
             this.floatingDropTargetContainer,
             // Safety net for a stale anchored drop overlay after an HTML5 drag.
@@ -2202,9 +2214,6 @@ export class DockviewComponent
             // Coalesce popout add/remove into a single "the popout set changed"
             // signal for per-window accessibility state.
             this._onDidAddPopoutGroup.event(() =>
-                this._onDidChangePopouts.fire()
-            ),
-            this._onDidRemovePopoutGroup.event(() =>
                 this._onDidChangePopouts.fire()
             ),
             this._onDidOpenPopoutWindowFail,
@@ -2995,17 +3004,22 @@ export class DockviewComponent
                         );
                     }),
                     overlayRenderContainer,
-                    Disposable.from(() =>
-                        this.disposePopoutWindow({
-                            group,
-                            referenceGroup,
-                            popoutGridview,
-                            isGroupAddedToDom,
-                            floatingBox,
-                            disposePopoutGridview,
-                            closeResult,
-                        })
-                    )
+                    Disposable.from(() => {
+                        const commit = this._popoutClose.begin();
+                        try {
+                            this.disposePopoutWindow({
+                                group,
+                                referenceGroup,
+                                popoutGridview,
+                                isGroupAddedToDom,
+                                floatingBox,
+                                disposePopoutGridview,
+                                closeResult,
+                            });
+                        } finally {
+                            commit();
+                        }
+                    })
                 );
 
                 service.add(value);
