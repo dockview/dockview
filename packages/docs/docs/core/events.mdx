@@ -202,6 +202,7 @@ api.onDidAddPopoutGroup((event: PopoutGroup) => {
 // Fires when a popout group is removed: the user closed its window or it was
 // docked back programmatically. Not fired during component disposal.
 // Fires once its panels are back in the layout, so you can change the layout here.
+// The window has closed by then: use onWillClosePopoutWindow to read from it first.
 api.onDidRemovePopoutGroup((event: PopoutGroup) => {
     // event.id, event.group
 });

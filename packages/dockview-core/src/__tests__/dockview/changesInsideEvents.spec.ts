@@ -1,7 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn';
 import { DockviewComponent } from '../../dockview/dockviewComponent';
 import { IDockviewPanel } from '../../dockview/dockviewPanel';
-import { setupMockWindow } from '../__mocks__/mockWindow';
+import {
+    setupDeferredMockWindow,
+    setupMockWindow,
+} from '../__mocks__/mockWindow';
 
 /** Apps change the layout from inside the events that report a change. */
 describe('changing the layout inside an event', () => {
@@ -476,6 +479,66 @@ describe('changing the layout inside an event', () => {
                 if (change.startsWith('closing')) {
                     expect(popped()).toBeUndefined();
                 }
+            });
+        });
+
+        describe('while something else goes on', () => {
+            const open = () =>
+                fromPartial<Window>({ ...setupMockWindow(), focus: () => {} });
+            const events: string[] = [];
+
+            beforeEach(async () => {
+                events.length = 0;
+                window.open = open;
+                add('main');
+                await ORIGINS['a grid group']();
+                dockview.api.onDidAddPopoutGroup((e) =>
+                    events.push(`add ${e.id}`)
+                );
+                dockview.api.onDidRemovePopoutGroup((e) =>
+                    events.push(`remove ${e.id}`)
+                );
+            });
+
+            test.each(
+                Object.keys(WAYS)
+            )('when %s, it is reported though another window is still opening', (way) => {
+                const { id } = popped().group;
+                add('other', { position: { direction: 'below' } });
+                window.open = () => setupDeferredMockWindow().window;
+                void dockview.api.addPopoutGroup(
+                    dockview.api.getPanel('other')!
+                );
+
+                WAYS[way]();
+
+                expect(events).toEqual([`remove ${id}`]);
+            });
+
+            test('a restored layout reports the old window before the new one', async () => {
+                const { id } = popped().group;
+
+                dockview.api.fromJSON(dockview.api.toJSON());
+                await dockview.popoutRestorationPromise;
+
+                expect(events).toEqual([`remove ${id}`, `add ${id}`]);
+            });
+
+            test('popped out again, its panel is in the new window', async () => {
+                const { group } = popped();
+                const seen: unknown[] = [];
+                dockview.api.onDidRemovePopoutGroup((event) =>
+                    seen.push([
+                        event.id,
+                        popped().group.id,
+                        popped().api.location.type,
+                    ])
+                );
+
+                await dockview.api.addPopoutGroup(group);
+
+                expect(popped().group.id).not.toBe(group.id);
+                expect(seen).toEqual([[group.id, popped().group.id, 'popout']]);
             });
         });
     });
