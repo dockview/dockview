@@ -83,10 +83,11 @@ describe('closing a popout window', () => {
         window.open = () =>
             fromPartial<Window>({ ...setupMockWindow(), focus: () => {} });
         dockview = new DockviewComponent(container, {
-            createComponent: () => ({
-                element: document.createElement('div'),
-                init: () => {},
-            }),
+            createComponent: () => {
+                const element = document.createElement('div');
+                element.tabIndex = 0;
+                return { element, init: () => {} };
+            },
         });
         dockview.layout(1000, 600);
         api = dockview.api;
@@ -138,6 +139,42 @@ describe('closing a popout window', () => {
             kept.group,
         ]);
         expect(reported).toEqual([]);
+    });
+
+    describe.each([
+        'a floating panel, beside another',
+        'an edge panel, beside another',
+    ])('opened from %s', (origin) => {
+        test.each([
+            'popped',
+            'sibling',
+        ])('a maximised group stays maximised while %s has focus', async (active) => {
+            await ORIGINS[origin]();
+            api.getPanel('other')!.api.maximize();
+            // unlike `setActive`, focus keeps the maximise
+            api.getPanel(active)!.view.content.element.focus();
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            expect(api.activePanel?.id).toBe(active);
+            expect(api.hasMaximizedGroup()).toBe(true);
+
+            api.getPopouts()[0].window.close();
+
+            expect(api.activePanel?.id).toBe(active);
+            expect(api.hasMaximizedGroup()).toBe(true);
+        });
+    });
+
+    test('a panel that goes back behind a maximised group is shown', async () => {
+        await ORIGINS['a grid group']();
+        api.getPanel('other')!.api.maximize();
+        api.getPanel('popped')!.view.content.element.focus();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+
+        api.getPopouts()[0].window.close();
+
+        expect(api.activePanel?.id).toBe('popped');
+        expect(api.hasMaximizedGroup()).toBe(false);
+        expect(api.getPanel('popped')!.api.isVisible).toBe(true);
     });
 
     test('into the active group, which is empty, reports its panel active', async () => {

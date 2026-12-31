@@ -3428,7 +3428,7 @@ export class DockviewComponent
             ) {
                 // before the group is removed: removing the active group
                 // activates the first group
-                this.doSetGroupAndPanelActive(referenceGroup);
+                this.doSetGroupActive(referenceGroup);
             }
 
             if (this.getPanel(group.id)) {
