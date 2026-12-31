@@ -524,6 +524,31 @@ describe('changing the layout inside an event', () => {
                 expect(events).toEqual([`remove ${id}`, `add ${id}`]);
             });
 
+            test.each([
+                { reuseExistingPanels: false, saved: 'docked' },
+                { reuseExistingPanels: false, saved: 'popped out' },
+                { reuseExistingPanels: true, saved: 'docked' },
+                { reuseExistingPanels: true, saved: 'popped out' },
+            ])('a listener that closes the old panels leaves a restored layout alone, %j', async ({
+                reuseExistingPanels,
+                saved,
+            }) => {
+                const poppedOut = dockview.api.toJSON();
+                popped().group.api.moveTo({ position: 'right' });
+                const docked = dockview.api.toJSON();
+                await dockview.api.addPopoutGroup(popped().group);
+                dockview.api.onDidRemovePopoutGroup(() =>
+                    popped()?.api.close()
+                );
+
+                dockview.api.fromJSON(saved === 'docked' ? docked : poppedOut, {
+                    reuseExistingPanels,
+                });
+                await dockview.popoutRestorationPromise;
+
+                expect(popped()).toBeDefined();
+            });
+
             test('popped out again, its panel is in the new window', async () => {
                 const { group } = popped();
                 const seen: unknown[] = [];
@@ -539,6 +564,45 @@ describe('changing the layout inside an event', () => {
 
                 expect(popped().group.id).not.toBe(group.id);
                 expect(seen).toEqual([[group.id, popped().group.id, 'popout']]);
+                expect(events).toEqual([
+                    `remove ${group.id}`,
+                    `add ${popped().group.id}`,
+                ]);
+            });
+
+            test('popped out again and closed by a listener, the new window is added, then removed', async () => {
+                const { group } = popped();
+                const listener = dockview.api.onDidRemovePopoutGroup(() => {
+                    listener.dispose();
+                    popped().api.close();
+                });
+
+                await dockview.api.addPopoutGroup(group);
+
+                expect(popped()).toBeUndefined();
+                expect(dockview.api.getPopouts()).toHaveLength(0);
+                expect(events.map((event) => event.split(' ')[0])).toEqual([
+                    'remove',
+                    'add',
+                    'remove',
+                ]);
+            });
+
+            test('a listener that throws does not stop the next window being reported', async () => {
+                add('other', { position: { direction: 'below' } });
+                await dockview.api.addPopoutGroup(
+                    dockview.api.getPanel('other')!
+                );
+                events.length = 0;
+                const listener = dockview.api.onDidRemovePopoutGroup(() => {
+                    listener.dispose();
+                    throw new Error('boom');
+                });
+
+                expect(() => dockview.api.clear()).toThrow('boom');
+
+                expect(events).toHaveLength(2);
+                expect(dockview.panels).toHaveLength(0);
             });
         });
     });

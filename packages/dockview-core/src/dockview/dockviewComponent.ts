@@ -879,10 +879,12 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             },
         });
-    // Synchronous work that can take a popout window away. `_transaction` can
-    // stay open while another window loads, and is not open for a window the
-    // user closes.
-    private readonly _popoutRemoval = new Transaction();
+    // Popout windows that are gone, to report once their panels are placed.
+    // Not left to `_transaction`: that can stay open while another window
+    // loads, and is not open for a window the user closes.
+    private readonly _removedPopouts: PopoutGroup[] = [];
+    // depth of `removingPopouts()` calls
+    private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
     // restored groups that stay, though emptied, until the restore is done
@@ -2055,15 +2057,15 @@ export class DockviewComponent
         if (popoutWindowService) {
             this.addDisposables(
                 popoutWindowService.onDidRemove((entry) => {
-                    const event: PopoutGroup = {
+                    this._removedPopouts.push({
                         id: entry.popoutGroup.id,
                         group: entry.popoutGroup,
                         window: entry.getWindow(),
-                    };
+                    });
                     this._onDidChangePopouts.fire();
-                    this._popoutRemoval.beforeCommit(entry, () =>
-                        this._onDidRemovePopoutGroup.fire(event)
-                    );
+                    if (this._popoutRemovalDepth === 0) {
+                        this.reportRemovedPopouts();
+                    }
                 })
             );
         }
@@ -2141,7 +2143,6 @@ export class DockviewComponent
             this._strictEvents,
             // drops what still waits for a transaction to commit
             this._transaction,
-            this._popoutRemoval,
             this.rootDropTargetContainer,
             this.floatingDropTargetContainer,
             // Safety net for a stale anchored drop overlay after an HTML5 drag.
@@ -3031,6 +3032,8 @@ export class DockviewComponent
 
                     service.add(value);
 
+                    // the window it was in, if popped out again
+                    this.reportRemovedPopouts();
                     this._onDidAddPopoutGroup.fire({
                         id: value.popoutGroup.id,
                         group: value.popoutGroup,
@@ -3445,11 +3448,16 @@ export class DockviewComponent
             // while the rest dock to the grid), so dock the anchor to the grid
             // alongside the other members once they're no longer alone.
             if (floatingBox && anchorIsSoleMember) {
-                // the re-float path reports the moves itself
-                this.addFloatingGroup(group, {
-                    height: floatingBox.height,
-                    width: floatingBox.width,
-                    position: floatingBox,
+                // one change to the layout, with what a listener does
+                this.mutation('float', () => {
+                    // the re-float path reports the moves itself
+                    this.addFloatingGroup(group, {
+                        height: floatingBox.height,
+                        width: floatingBox.width,
+                        position: floatingBox,
+                    });
+                    this.doSetGroupAndPanelActive(group);
+                    this.reportRemovedPopouts();
                 });
             } else {
                 this.doRemoveGroup(group, {
@@ -3469,8 +3477,8 @@ export class DockviewComponent
                 for (const panel of group.panels) {
                     movedPanels.push({ panel, from: group });
                 }
+                this.doSetGroupAndPanelActive(group);
             }
-            this.doSetGroupAndPanelActive(group);
         }
 
         // All members have been relocated out; tear down the window's nested
@@ -5055,6 +5063,7 @@ export class DockviewComponent
                     disposables: temporaryGroupDisposables,
                 });
                 this.clear();
+                this.reportRemovedPopouts();
             } catch (err) {
                 this.removeStagedPanels(new Set(temporaryGroups.values()));
                 disposeTemporaryGroups();
@@ -5062,6 +5071,8 @@ export class DockviewComponent
             }
         } else {
             this.clear();
+            // before the new layout, which can have the same ids
+            this.reportRemovedPopouts();
         }
 
         const { grid, panels, activeGroup } = data;
@@ -7105,13 +7116,38 @@ export class DockviewComponent
         }
     }
 
-    /** Report popout windows that `func` takes away once it is done. */
+    /**
+     * Report the popout windows that `func` takes away once it is done, unless
+     * it does so itself as soon as their panels are placed.
+     */
     private removingPopouts<T>(func: () => T): T {
-        const commit = this._popoutRemoval.begin();
+        this._popoutRemovalDepth++;
         try {
             return func();
         } finally {
-            commit();
+            this._popoutRemovalDepth--;
+            if (this._popoutRemovalDepth === 0) {
+                this.reportRemovedPopouts();
+            }
+        }
+    }
+
+    private reportRemovedPopouts(): void {
+        const errors: unknown[] = [];
+        // those that a listener removes are reported on their own
+        for (const event of this._removedPopouts.splice(0)) {
+            if (this.isDisposed) {
+                break;
+            }
+            try {
+                this._onDidRemovePopoutGroup.fire(event);
+            } catch (error) {
+                // must not stop the others from being reported
+                errors.push(error);
+            }
+        }
+        if (errors.length > 0) {
+            throw errors[0];
         }
     }
 
