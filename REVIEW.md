@@ -105,6 +105,8 @@ checked:
   dispose, and failure part way (a renderer or `init` that throws). Panel
   location events are deferred until an enclosing operation ends, which for a
   popout is when its window has loaded.
+- **How a drag ends:** a drop, Escape, the browser cancelling the pointer, or
+  what is being dragged going away. Both drag backends end it the same way.
 - **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
   `reuseExistingPanels`, which undo and redo use and which stages reused
   panels in temporary groups.
