@@ -220,10 +220,19 @@ describe('tabs: sticky pinned tabs', () => {
 
         tabs.setPinnedSticky(false);
         expect(clips()).toEqual(['', '', '', '']);
+
+        // it follows the scrolling again once turned back on
+        tabs.setPinnedSticky(true);
+        strip.scrollLeft = 0;
+        fireEvent.scroll(strip);
+        expect(clips()).toEqual(['', '', '', '']);
+        strip.scrollLeft = 150;
+        fireEvent.scroll(strip);
+        expect(clips()).toEqual(['', '143px', '51px', '']);
         tabs.element.remove();
     });
 
-    test('a tab that changes size has the strip measured again', () => {
+    test('a tab that changes size has the strip measured again', async () => {
         const resized = new Map<Element, () => void>();
         jest.spyOn(window, 'ResizeObserver').mockImplementation((callback) =>
             fromPartial<ResizeObserver>({
@@ -244,6 +253,8 @@ describe('tabs: sticky pinned tabs', () => {
         for (const id of ['a', 'b', 'c']) {
             tabs.openPanel(createMockPanel(id));
         }
+        // the sizes are watched once the tabs are all added
+        await Promise.resolve();
         pinTabs(tabs, (id) => id !== 'c');
         giveOffset(tabs, 'a', 0);
         giveOffset(tabs, 'b', 108);
