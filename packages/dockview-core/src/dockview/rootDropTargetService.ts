@@ -147,6 +147,9 @@ export interface IRootDropTargetHost {
      * re-applies the options once every service exists.
      */
     readonly hasEdgeDragReveal: boolean;
+    /** Whether the group under the pointer works out where a drop goes: with
+     *  the DnD compass, or where it docks to an edge group. */
+    isPlacedByGroup(event: DragEvent | PointerEvent): boolean;
     isGridEmpty(): boolean;
     rootDropTargetOverrideTarget(): DropTargetTargetModel | undefined;
     /**
@@ -247,6 +250,17 @@ export class RootDropTargetService implements IRootDropTargetService {
             overlayModel,
             getOverrideTarget: () => host.rootDropTargetOverrideTarget(),
             getPositionResolver,
+            // The layout's edges win over the groups there for a panel or
+            // group of this layout, but not over:
+            // - tab bars: a finger is less exact than a mouse, and would dock
+            //   a tab it means to reorder
+            // - a `dropPositionResolver`, whose positions reach past the edges
+            // - the DnD compass, or the band that docks to an edge group
+            canCapture: (event, innermost) =>
+                getPanelData()?.viewId === host.id &&
+                !host.options.dropPositionResolver &&
+                !innermost.closest(GROUP_HEADER_SELECTOR) &&
+                !host.isPlacedByGroup(event),
         });
 
         this.onWillShowOverlay = Event.any(

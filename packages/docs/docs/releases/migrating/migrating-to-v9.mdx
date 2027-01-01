@@ -1,118 +1,89 @@
 ---
 title: Migrating to v9
 sidebar_position: 1
-description: "The breaking changes in Dockview v9: removed methods and options, new defaults for closing tabs and double-clicking a sash, and how to update your code."
+description: "The breaking changes in Dockview v9: new defaults for closing tabs and double-clicking a sash, removed methods and theme variables, and how to update your code."
 ---
 
-This page lists the breaking changes in v9: API that is removed, and defaults
-that differ from v8. The two new defaults,
-[closing tabs](#closing-tabs-with-keys-and-middle-click) and
-[double-clicking a sash](#double-clicking-a-sash), affect every app. For the
-rest, search your code for the names in each section. Layouts saved by v8 load
-in v9 without changes.
+Two defaults change in v9 and affect every app. The rest only matters if your
+code uses the names below. Layouts saved by v8 load without changes.
 
 For new features, see
 [What's new in v9](/docs/releases/whats-new/whats-new-v9).
 
-## Closing tabs with keys and middle-click
+## Changed defaults
 
-[`tabCloseGestures`](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click)
-decides which gestures close a tab, and its defaults differ from v8:
+### Closing tabs
 
-- Plain Backspace no longer closes the focused tab. Delete and Cmd+Backspace
-  do.
-- Every tab closes on middle-click, including custom tab components. In v8 only
-  React's `DockviewDefaultTab` did.
-- A locked layout or group stops keyboard and middle-click close.
+Middle-click now closes any tab, plain Backspace no longer does, and neither
+keys nor middle-click close a tab in a locked layout or group. To keep the v8
+keys and turn middle-click off, set
+[`tabCloseGestures`](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click):
 
 ```ts
-// v8 behaviour: Backspace closes, middle-click does not
 tabCloseGestures: {
     keys: ['delete', 'meta+backspace', 'backspace'],
     middleClick: false,
 },
 ```
 
-In React, `hideClose` on `DockviewDefaultTab` now only hides the close button,
-and `closeActionOverride` no longer runs on middle-click. To keep a tab open on
-middle-click, set `tabCloseGestures.middleClick` or call `preventDefault()` on
-the `auxclick` event.
+In React, `hideClose` and `closeActionOverride` on `DockviewDefaultTab` no
+longer affect middle-click. Use `tabCloseGestures` instead.
 
-## Double-clicking a sash
+### Double-clicking a sash
 
-Double-clicking a sash now evens out the two views beside it, and
-Shift+double-click evens out the whole row or column. It is on by default in
-dockview, gridview, splitview and paneview. Set `disableSashDoubleClick: true`
-to keep the v8 behaviour. See
-[Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash).
+Double-clicking a sash now evens out the views beside it. Set
+[`disableSashDoubleClick: true`](/docs/core/sizing#double-clicking-a-sash) to
+turn this off.
 
-## `ITabGroup.addPanel` and `removePanel` are removed
+## Removed and changed API
 
-Both were deprecated in v8. Change membership through the API instead, which
-keeps the tab strip in order and fires the tab group events:
+### Tab groups
+
+`addPanel` and `removePanel` on a tab group are removed. Use the API instead:
 
 ```diff
 - tabGroup.addPanel('panel-1', 0);
-+ api.addPanelToTabGroup({ groupId, tabGroupId: tabGroup.id, panelId: 'panel-1', index: 0 });
++ api.addPanelToTabGroup({
++     groupId,
++     tabGroupId: tabGroup.id,
++     panelId: 'panel-1',
++     index: 0,
++ });
 
 - tabGroup.removePanel('panel-1');
 + api.removePanelFromTabGroup({ groupId, panelId: 'panel-1' });
 ```
 
-To move a tab into a tab group in one step, use
-`panel.api.moveTo({ group, at: { tabGroup, index } })`.
+`api.getTabGroups()` now returns tab groups in the order of their tabs, not the
+order they were created. Remove the `order` option if you pass it.
 
-## `getTabGroups` lists tab groups in tab order
+### Panel constraints
 
-`api.getTabGroups({ groupId })` returns a group's tab groups in the order they
-appear in its tab strip, with empty tab groups last. In v8 it returned them in
-the order they were created, unless you passed `order: 'tab'`. The `order`
-option is removed.
-
-```diff
-- const tabGroups = api.getTabGroups({ groupId, order: 'tab' });
-+ const tabGroups = api.getTabGroups({ groupId });
-```
-
-If you relied on creation order, for example to match a list you keep
-yourself, sort the result by your own record of it. Saved layouts are
-unchanged.
-
-## `panel.api.setConstraints` throws
-
-Constraints apply to groups only. In v8 `setConstraints` was also on a panel's
-API, where it did nothing. In v9 it is gone from the `DockviewPanelApi` type
-and throws if it is called. Set the constraints of the panel's group instead:
+`panel.api.setConstraints` did nothing in v8 and now throws. Set constraints on
+the group:
 
 ```diff
 - panel.api.setConstraints({ minimumWidth: 200 });
 + panel.group.api.setConstraints({ minimumWidth: 200 });
 ```
 
-## Theme variables
+### Theme variables
 
-`--dv-tab-margin-block`, used by the spaced themes, is removed. Use
-`--dv-tab-margin-outer` and `--dv-tab-margin-inner`:
+`--dv-tab-margin-block` is removed. Use `--dv-tab-margin-outer` and
+`--dv-tab-margin-inner`.
 
-```diff
-- --dv-tab-margin-block: 0.5rem;
-+ --dv-tab-margin-outer: 0.5rem;
-+ --dv-tab-margin-inner: 0.5rem;
-```
-
-Every built-in theme now has its own value for `--dv-tab-divider-color` and
-`--dv-scrollbar-background-color`, so a value set on `:root` or on an element
-around the dock no longer reaches a theme that left them unset in v8. Set them
-on the theme's class instead, in a stylesheet loaded after dockview's:
+Every built-in theme now sets `--dv-tab-divider-color` and
+`--dv-scrollbar-background-color`. If you set either on `:root`, set it on the
+theme's class instead:
 
 ```diff
 - :root {
-+ .dockview-theme-abyss-spaced {
++ .dockview-theme-nord {
       --dv-tab-divider-color: #444;
   }
 ```
 
-## Styles in popout windows
+### Styles in popout windows
 
 In v8 a popout window got a copy of the page's stylesheets when it opened, and
 nothing after that. In v9 the copies follow the page while the popout is open.
@@ -128,28 +99,13 @@ nothing after that. In v9 the copies follow the page while the popout is open.
 
 See [Styles in popout windows](/docs/core/groups/popoutGroups#styles-in-popout-windows).
 
-## `Splitview.marginShare` is removed
+### Less common changes
 
-With a theme that has a `gap`, a view's size is now its rendered size, so there
-is no gap share to work out.
-
-## The auto-hide title bar has no Close button <EnterpriseBadge variant="inline" /> {#the-auto-hide-title-bar-has-no-close-button}
-
-The title bar of an auto-hide edge group, on the peek and on a pinned group,
-no longer has a Close button, and the `.dv-edge-peek-close` element is gone.
-Close a panel from its tab or with `panel.api.close()`. CSS that hid
-`.dv-edge-peek-close` can be deleted.
-
-## Custom pinned tab services <EnterpriseBadge variant="inline" /> {#custom-pinned-tab-services}
-
-This only matters if you supply your own implementation of
-`IPinnedTabsService` or read `IPinnedTabsHost`:
-
-- `IPinnedTabsService.resolveDropIndex` is removed. Implement `resolveDrop`,
-  which returns `{ index, pinned? }` and changes nothing itself.
-- `IPinnedTabsService.enforceOrder` and `isExcludedFromOverflow` are removed.
-  The tab strip keeps pinned tabs first and out of overflow itself.
-- `IPinnedTabsHost.onDidRemovePanel` and `onDidMovePanel` are removed. Use the
-  component's `onDidRemovePanel` and `onDidMovePanel`.
-- The tab header's `setOverflowExclude` hook is removed. Pinned tabs are the
-  only tabs kept out of the overflow dropdown; pin a tab to keep it there.
+- `panel.isPinned` is `false` while pinned tabs are turned off, the same as
+  `panel.api.isPinned`.
+- `Splitview.marginShare` is removed.
+- The title bar of an auto-hide edge group no longer has a Close button, so
+  CSS for `.dv-edge-peek-close` can be deleted.
+- A custom `IPinnedTabsService` needs `resolveDrop` in place of
+  `resolveDropIndex`. `enforceOrder` and `isExcludedFromOverflow` are removed,
+  as are `onDidRemovePanel` and `onDidMovePanel` on `IPinnedTabsHost`.

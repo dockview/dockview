@@ -83,6 +83,7 @@ function createTabs(
             canDisplayOverlay: jest.fn().mockReturnValue(true),
             confirmTabGroupDrop: jest.fn().mockReturnValue(true),
             dropTargetContainer: undefined,
+            getTabGroups: () => [],
         }),
     });
 

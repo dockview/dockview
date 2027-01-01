@@ -48,7 +48,7 @@ model. When writing or editing docs:
 
 ### Sandboxes (legacy)
 
-- `sandboxes/` - **All per-feature example sandboxes were migrated to `templates/` and deleted.** The ONLY remaining sandboxes are `sandboxes/react/dockview/demo-dockview` and `demo-dockview-mobile`, both used exclusively by the `/demo` page (`src/pages/demo.tsx`) via `src/components/ui/exampleFrame.tsx` (a dynamic `import()`). Every docs `<CodeRunner>` embed now points at a `templates/` example.
+- `sandboxes/` - **All per-feature example sandboxes were migrated to `templates/` and deleted.** The ONLY remaining sandboxes are `sandboxes/react/dockview/demo-dockview` and `demo-dockview-mobile`. They were the `/demo` page before it was rebuilt; the site no longer uses them, but public CodeSandbox links open them from GitHub. `/demo` (`src/pages/demo.tsx`) shows the landing page's examples (`src/components/{featureDesk,marketDesk,salesDesk,codeDesk}`) with controls from `src/components/demo`, or `src/components/touchDesk` on phones and tablets. Every docs `<CodeRunner>` embed points at a `templates/` example.
 - **All `templates/dockview/*` examples cover all four frameworks** (react/vue/angular/typescript), except `demo-dockview` (react+angular, deliberately exempt). Non-react variants are a single `src/index.ts`; the enterprise `LicenseManager` boilerplate belongs ONLY in templates whose feature is actually enterprise (grep the react variant — if it has no `LicenseManager`, the feature is free/core and the other variants must not add it either).
 - Do NOT add new sandboxes — add a `templates/` example (all four frameworks). Some `package.json` deps that only served the deleted sandboxes may now be prunable — check before removing.
 

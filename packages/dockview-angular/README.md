@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-dark.svg?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
-</picture>
+<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
 
 <h1>dockview-angular</h1>
 
@@ -20,58 +17,73 @@
 
 ---
 
-![A Dockview layout showing docked, tabbed and split panels in a trading workbench](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-dark.webp?raw=true">
+  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/demo-features-light.webp?raw=true" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+</picture>
 
-Please see the website: https://dockview.dev
+**[Live demo](https://dockview.dev/demo)** ·
+**[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
+**[Documentation](https://dockview.dev/docs/overview/introduction)** ·
+**[Theme builder](https://dockview.dev/theme-builder)** ·
+**[What's new in v9](https://dockview.dev/docs/releases/whats-new/whats-new-v9)**
+
+Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases/migrating/migrating-to-v9).
 
 ## Features
 
--   Serialization / deserialization with full layout management
--   Support for split-views, grid-views and 'dockable' views
--   Themeable and customizable
--   Tab and Group docking / Drag n' Drop
--   Touch & mobile support
--   Popout Windows
--   Floating Groups
--   Edge Groups
--   Tab Groups
--   Extensive API
--   Supports Shadow DOMs
--   High test coverage
--   Documentation website with live examples
--   Transparent builds and Code Analysis
--   Security in mind - verified publishing and builds through GitHub Actions
+- Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
+- Floating groups inside the layout, and popout groups in their own browser window
+- Edge groups: panels docked to the sides of the layout that collapse to a strip
+- Tab groups: named, coloured sets of tabs that collapse
+- Save the whole layout to JSON and load it back
+- Light and dark themes, all customisable with CSS variables
+- ARIA roles, screen reader announcements and keyboard focus
+- Context menus for tabs, custom tab components and header actions
+- Works in shadow DOM and under a strict Content Security Policy
+- No runtime dependencies outside the Dockview packages
+
+[Dockview Enterprise](https://dockview.dev/docs/overview/licence) is a separate,
+commercially licensed package. It adds lazy rendering, undo and redo, pinned tabs,
+multi-row tabs, auto-hide edge groups, smart guides and keyboard docking.
+
+The trading example from the [live demo](https://dockview.dev/demo?example=trading):
+
+![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](https://github.com/dockview/dockview/blob/HEAD/static/img/demo-hero.webp?raw=true)
 
 ## Quick Start
 
-Dockview-angular has a peer dependency on `@angular/core >= 21.0.6`. Install from [npm](https://www.npmjs.com/package/dockview-angular):
+Needs `@angular/core` and `@angular/common` 21.0.6 or later, and `rxjs` 7 or later.
 
-```
+```sh
 npm install dockview-angular
 ```
 
-Import the stylesheet in your `styles.css` or `angular.json`:
+Import the stylesheet in your `styles.css`:
 
 ```css
-@import 'dockview-angular/dist/dockview.css';
+@import 'dockview-angular/dist/styles/dockview.css';
 ```
 
-Use the component in your Angular template:
-
-```typescript
+```ts
 import { Component } from '@angular/core';
 import {
     DockviewAngularModule,
-    DockviewReadyEvent,
     themeDark,
+    type DockviewReadyEvent,
 } from 'dockview-angular';
 
 @Component({
+    selector: 'app-panel',
+    template: `<div>Hello from Dockview</div>`,
+})
+export class PanelComponent {}
+
+@Component({
     selector: 'app-root',
-    standalone: true,
     imports: [DockviewAngularModule],
     template: `
-        <div style="height: 400px">
+        <div style="height: 100dvh">
             <dv-dockview
                 [theme]="theme"
                 [components]="components"
@@ -82,20 +94,23 @@ import {
 })
 export class AppComponent {
     theme = themeDark;
+    components = { default: PanelComponent };
 
-    components = {
-        myComponent: /* your panel component */,
-    };
-
-    onReady(event: DockviewReadyEvent) {
-        event.api.addPanel({
-            id: 'panel_1',
-            component: 'myComponent',
+    onReady({ api }: DockviewReadyEvent) {
+        api.addPanel({ id: 'panel_1', component: 'default', title: 'Panel 1' });
+        api.addPanel({
+            id: 'panel_2',
+            component: 'default',
+            title: 'Panel 2',
+            position: { referencePanel: 'panel_1', direction: 'right' },
         });
     }
 }
 ```
 
-See the [documentation](https://dockview.dev) for full examples.
+The element around Dockview needs a height of its own. If its height is auto, the
+layout collapses to zero and nothing shows.
+
+See the [documentation](https://dockview.dev/docs/overview/introduction) for more examples.
 
 Want to verify our builds? Go [here](https://www.npmjs.com/package/dockview-angular#Provenance).

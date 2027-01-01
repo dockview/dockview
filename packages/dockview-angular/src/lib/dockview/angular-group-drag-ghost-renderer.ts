@@ -12,6 +12,7 @@ import {
     IDockviewGroupPanel,
     DockviewApi,
 } from 'dockview';
+import { setComponentInputs } from '../utils/component-inputs';
 
 export interface IDockviewAngularGroupDragGhostProps {
     group: IDockviewGroupPanel;
@@ -46,16 +47,19 @@ export class AngularGroupDragGhostRenderer implements IGroupDragGhostRenderer {
             elementInjector: this.injector,
         });
 
-        const instance = this.componentRef.instance as Record<string, unknown>;
-        instance['group'] = params.group;
-        instance['api'] = params.api;
+        setComponentInputs(this.componentRef, {
+            group: params.group,
+            api: params.api,
+        });
 
         const hostView = this.componentRef.hostView as EmbeddedViewRef<any>;
         const rootNode = hostView.rootNodes[0] as HTMLElement;
         this._element.appendChild(rootNode);
 
         this.appRef.attachView(hostView);
-        this.componentRef.changeDetectorRef.markForCheck();
+        // The browser copies the ghost as soon as `dragstart` has been handled,
+        // which is before Angular's next check.
+        this.componentRef.changeDetectorRef.detectChanges();
     }
 
     dispose(): void {

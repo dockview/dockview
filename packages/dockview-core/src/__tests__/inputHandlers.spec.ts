@@ -1,6 +1,7 @@
 import { fireEvent } from '@testing-library/dom';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { join } from 'path';
+import { PointerDragController } from '../dnd/pointer/pointerDragController';
 import { DockviewComponent } from '../dockview/dockviewComponent';
 import type { DockviewFloatingGroupPanel } from '../dockview/dockviewFloatingGroupPanel';
 import type { DockviewGroupPanel } from '../dockview/dockviewGroupPanel';
@@ -1822,6 +1823,50 @@ const ROWS: Row[] = [
         locked: NOT_CLOSE,
         options: NOT_CLOSE_OPTION,
     },
+    {
+        id: 'tab pointer drag Escape cancels',
+        event: 'keydown',
+        setup(): Scene {
+            const { dockview, group } = twoTabs({ dndStrategy: 'pointer' });
+            const controller = PointerDragController.getInstance();
+            let ends: boolean[] = [];
+            const listener = controller.onDragEnd((event) =>
+                ends.push(event.dropped)
+            );
+            cleanups.push(() => listener.dispose());
+            return {
+                dockview,
+                group,
+                fire: () => {
+                    ends = [];
+                    fireEvent.pointerDown(tab(dockview, 'p2'), {
+                        pointerId: 1,
+                        pointerType: 'mouse',
+                        button: 0,
+                        clientX: 0,
+                        clientY: 0,
+                    });
+                    fireEvent.pointerMove(window, {
+                        pointerId: 1,
+                        pointerType: 'mouse',
+                        clientX: 50,
+                        clientY: 50,
+                    });
+                    fireEvent.keyDown(document, { key: 'Escape' });
+                    endPointer();
+                },
+                acted: () => ends.length === 1 && !ends[0],
+            };
+        },
+        veto: {
+            open: 'Escape cancels the drag even when prevented, as it does a sash drag',
+        },
+        editable: {
+            na: 'listens only during a drag, which the pointer holds',
+        },
+        locked: NOT_CLOSE,
+        options: NOT_CLOSE_OPTION,
+    },
     ...FLOATING_WINDOW_ROWS,
 ];
 
@@ -2070,6 +2115,7 @@ const INVENTORY: Inventory = {
         pointermove: [IN_GESTURE],
         pointerup: [IN_GESTURE],
         pointercancel: [IN_GESTURE],
+        keydown: ['tab pointer drag Escape cancels'],
         'new PointerDragController(': [IN_GESTURE],
         'disableTextSelection(': [IN_GESTURE],
     },

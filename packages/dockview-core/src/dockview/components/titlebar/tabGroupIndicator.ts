@@ -43,6 +43,8 @@ export interface TabGroupIndicatorContext {
     getDirection(): DockviewHeaderDirection;
     getHeaderPosition(): DockviewHeaderPosition;
     getColorPalette(): TabGroupColorPalette | undefined;
+    /** The underlines were laid out, as after any change to the groups. */
+    onDidPosition?(): void;
 }
 
 export interface ITabGroupIndicator {
@@ -85,6 +87,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
     private readonly _positionUpdate = new RunOnceScheduler(() => {
         this._lineThickness = readLineThickness(this._ctx.tabsList);
         this._positionUnderlinesSync();
+        this._ctx.onDidPosition?.();
     }, 'frame');
 
     get underlines(): ReadonlyMap<string, HTMLElement> {
@@ -114,6 +117,7 @@ abstract class BaseTabGroupIndicator implements ITabGroupIndicator {
 
         const tick = () => {
             this._positionUnderlinesSync();
+            this._ctx.onDidPosition?.();
             if (performance.now() - start < duration) {
                 this._rafId = requestAnimationFrame(tick);
             } else {

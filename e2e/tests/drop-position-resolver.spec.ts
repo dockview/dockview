@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * Custom `dropPositionResolver` — overrides how a pointer location maps to a
@@ -32,12 +33,10 @@ test.describe('drop position resolver (override)', () => {
 
         // Drag the 'left' tab onto the dead-centre of the right group — a centre
         // drop merges by default, but the resolver forces 'right'.
-        await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+        const grip = tabGrip(tab);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(
-            tab.x + tab.width / 2 + 6,
-            tab.y + tab.height / 2
-        );
+        await page.mouse.move(grip.x + 6, grip.y);
         await page.mouse.move(cx, cy, { steps: 20 });
         await page.mouse.up();
 

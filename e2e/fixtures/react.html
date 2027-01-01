@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- dockview-react, for what only a real render schedule shows. React ships no
+     browser global, so `e2e/globalSetup.ts` bundles `react.tsx`. -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>dockview e2e: React</title>
+        <link
+            rel="stylesheet"
+            href="/packages/dockview-core/dist/styles/dockview.css"
+        />
+        <style>
+            html,
+            body,
+            #app {
+                height: 100%;
+                margin: 0;
+            }
+            .dv-test-panel {
+                height: 100%;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="app"></div>
+        <script src="/e2e/fixtures/.build/react.js"></script>
+    </body>
+</html>

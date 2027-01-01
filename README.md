@@ -1,9 +1,7 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="static/img/dockview-lockup-dark.svg">
-  <img src="static/img/dockview-lockup-light.svg" alt="Dockview" width="480">
-</picture>
+<img src="static/img/dockview-lockup-light.svg#gh-light-mode-only" alt="Dockview" width="480">
+<img src="static/img/dockview-lockup-dark.svg#gh-dark-mode-only" alt="Dockview" width="480">
 
 <h1>docking engine for the web</h1>
 
@@ -20,32 +18,44 @@
 
 ---
 
-![A Dockview layout showing docked, tabbed and split panels in a trading workbench](static/img/demo-hero.webp)
+<img src="static/img/demo-features-light.webp#gh-light-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
+<img src="static/img/demo-features-dark.webp#gh-dark-mode-only" alt="The Dockview features demo: groups docked in a grid and at the edges, tab groups, a pinned tab, and a floating window that holds two groups">
 
-Please see the website: https://dockview.dev
+**[Live demo](https://dockview.dev/demo)** ·
+**[Quickstart](https://dockview.dev/docs/overview/quickstart)** ·
+**[Documentation](https://dockview.dev/docs/overview/introduction)** ·
+**[Theme builder](https://dockview.dev/theme-builder)** ·
+**[What's new in v9](https://dockview.dev/docs/releases/whats-new/whats-new-v9)**
+
+Upgrading from v8? Read the [migration guide](https://dockview.dev/docs/releases/migrating/migrating-to-v9).
 
 ## Features
 
-- Serialization / deserialization with full layout management
-- Support for split-views, grid-views and 'dockable' views
-- Themeable and customizable
-- Tab and Group docking / Drag n' Drop
-- Touch & mobile support
-- Popout Windows
-- Floating Groups
-- Extensive API
-- Supports Shadow DOMs
-- High test coverage
-- Documentation website with live examples
-- Transparent builds and Code Analysis
-- Security in mind - verified publishing and builds through GitHub Actions
+- Tabs, groups and splits that users rearrange by dragging, with mouse, touch or pen
+- Floating groups inside the layout, and popout groups in their own browser window
+- Edge groups: panels docked to the sides of the layout that collapse to a strip
+- Tab groups: named, coloured sets of tabs that collapse
+- Save the whole layout to JSON and load it back
+- Light and dark themes, all customisable with CSS variables
+- ARIA roles, screen reader announcements and keyboard focus
+- Context menus for tabs, custom tab components and header actions
+- Works in shadow DOM and under a strict Content Security Policy
+- No runtime dependencies outside the Dockview packages
+
+[Dockview Enterprise](https://dockview.dev/docs/overview/licence) is a separate,
+commercially licensed package. It adds lazy rendering, undo and redo, pinned tabs,
+multi-row tabs, auto-hide edge groups, smart guides and keyboard docking.
+
+The trading example from the [live demo](https://dockview.dev/demo?example=trading):
+
+![The Dockview trading demo: a price chart, order book and market list in docked groups, with a floating order form](static/img/demo-hero.webp)
 
 ## Packages
 
 | Package                                                                    | Description                                                              | Version                                                                                                               |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| [`dockview`](https://www.npmjs.com/package/dockview)                       | JavaScript, zero dependencies, full feature set out of the box           | [![npm version](https://img.shields.io/npm/v/dockview)](https://www.npmjs.com/package/dockview)                       |
-| [`dockview-react`](https://www.npmjs.com/package/dockview-react)           | React bindings (peer: `react` 16.8–19)                                   | [![npm version](https://img.shields.io/npm/v/dockview-react)](https://www.npmjs.com/package/dockview-react)           |
+| [`dockview`](https://www.npmjs.com/package/dockview)                       | JavaScript, no framework needed                                          | [![npm version](https://img.shields.io/npm/v/dockview)](https://www.npmjs.com/package/dockview)                       |
+| [`dockview-react`](https://www.npmjs.com/package/dockview-react)           | React bindings (peer: `react` ≥16.8)                                    | [![npm version](https://img.shields.io/npm/v/dockview-react)](https://www.npmjs.com/package/dockview-react)           |
 | [`dockview-vue`](https://www.npmjs.com/package/dockview-vue)               | Vue 3 bindings (peer: `vue` ≥3.4)                                        | [![npm version](https://img.shields.io/npm/v/dockview-vue)](https://www.npmjs.com/package/dockview-vue)               |
 | [`dockview-angular`](https://www.npmjs.com/package/dockview-angular)       | Angular bindings (peer: `@angular/core` ≥21.0.6)                         | [![npm version](https://img.shields.io/npm/v/dockview-angular)](https://www.npmjs.com/package/dockview-angular)       |
 | [`dockview-enterprise`](https://www.npmjs.com/package/dockview-enterprise) | Enterprise features, drop-in superset of `dockview` (commercial licence) | [![npm version](https://img.shields.io/npm/v/dockview-enterprise)](https://www.npmjs.com/package/dockview-enterprise) |
@@ -62,36 +72,45 @@ npm install dockview-angular  # Angular
 ## Quick Start (React)
 
 ```tsx
-import { DockviewReact, themeDark } from 'dockview-react';
+import {
+    DockviewReact,
+    themeDark,
+    type DockviewReadyEvent,
+    type IDockviewPanelProps,
+} from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 
 const components = {
-  default: (props) => <div>Hello {props.params.title}</div>,
+    default: ({ api }: IDockviewPanelProps) => <div>Hello from {api.title}</div>,
 };
 
-function App() {
-  const onReady = (event) => {
-    event.api.addPanel({
-      id: 'panel_1',
-      component: 'default',
-      params: { title: 'World' },
+function onReady({ api }: DockviewReadyEvent) {
+    api.addPanel({ id: 'panel_1', component: 'default', title: 'Panel 1' });
+    api.addPanel({
+        id: 'panel_2',
+        component: 'default',
+        title: 'Panel 2',
+        position: { referencePanel: 'panel_1', direction: 'right' },
     });
-  };
+}
 
-  return (
-    // Dockview fills its container, so the container needs a height of its own.
-    <div style={{ height: '100dvh' }}>
-      <DockviewReact
-        theme={themeDark}
-        onReady={onReady}
-        components={components}
-      />
-    </div>
-  );
+export default function App() {
+    return (
+        <div style={{ height: '100dvh' }}>
+            <DockviewReact
+                theme={themeDark}
+                components={components}
+                onReady={onReady}
+            />
+        </div>
+    );
 }
 ```
 
-For Vue and Angular examples see the [documentation](https://dockview.dev).
+The element around Dockview needs a height of its own. If its height is auto, the
+layout collapses to zero and nothing shows.
+
+For JavaScript, Vue and Angular see the [quickstart](https://dockview.dev/docs/overview/quickstart).
 
 ## Development
 

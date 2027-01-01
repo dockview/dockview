@@ -1,35 +1,43 @@
 .admonition {
-  margin-bottom: 1em;
-}
-
-.admonitionHeading {
-  font: var(--ifm-heading-font-weight) var(--ifm-h5-font-size) /
-    var(--ifm-heading-line-height) var(--ifm-heading-font-family);
-  text-transform: uppercase;
-}
-
-/* Heading alone without content (does not handle fragment content) */
-.admonitionHeading:not(:last-child) {
-  margin-bottom: 0.3rem;
-}
-
-.admonitionHeading code {
-  text-transform: none;
+  display: flex;
+  gap: 10px;
+  margin-bottom: 1rem;
 }
 
 .admonitionIcon {
-  display: inline-block;
-  vertical-align: middle;
-  margin-right: 0.4em;
+  display: flex;
+  flex: none;
+  align-items: center;
+  /* One line of text high, so the icon centres on the first line. */
+  height: 1.6em;
 }
 
 .admonitionIcon svg {
-  display: inline-block;
-  height: 1.6em;
-  width: 1.6em;
-  fill: var(--ifm-alert-foreground-color);
+  width: 17px;
+  height: 17px;
+}
+
+.admonitionBody {
+  flex: 1;
+  /* Lets long code scroll instead of widening the box. */
+  min-width: 0;
+}
+
+.admonitionTitle {
+  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--ifm-heading-color);
 }
 
 .admonitionContent > :last-child {
   margin-bottom: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

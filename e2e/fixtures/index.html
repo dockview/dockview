@@ -178,7 +178,9 @@
                     popoutUrl: '/e2e/fixtures/popout.html',
                     // DnD compass + pointer DnD so a panel drag is
                     // drivable in the harness. Inert unless a drag occurs.
-                    // `?dnd=html5` swaps in the native HTML5 backend (needed to
+                    // `?dnd=html5|pointer` picks the backend, else the test
+                    // project's (`window.__dnd`), else the library default,
+                    // which is HTML5 for a mouse (needed to
                     // exercise the pinned row's pin-by-drag-in path, which reads
                     // the drag payload the main strip's HTML5 source populates).
                     // `?compass=0` turns the compass off so the plain
@@ -203,8 +205,7 @@
                               },
                           }
                         : {}),
-                    dndStrategy:
-                        params.get('dnd') === 'html5' ? 'html5' : 'pointer',
+                    dndStrategy: params.get('dnd') || window.__dnd || undefined,
                     // `?headerPosition=left|right|bottom` places every group's
                     // header on that side. Inert when absent (top).
                     ...(params.get('headerPosition')
@@ -1080,6 +1081,15 @@
                             )
                         ).map((el) => el.textContent),
                     floatingCount: () => dockview.floatingGroups.length,
+                    panelSize: (id) => {
+                        const { api, group } = dockview.api.getPanel(id);
+                        return {
+                            panel: { width: api.width, height: api.height },
+                            group: group.element,
+                        };
+                    },
+                    positionFloating: (bounds) =>
+                        dockview.floatingGroups[0].position(bounds),
                     // Reload-safe maximize queries: read the live component, not
                     // the `panels` map (which is empty after a restore into a
                     // freshly-loaded fixture).

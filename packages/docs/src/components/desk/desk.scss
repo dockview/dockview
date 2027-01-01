@@ -1,0 +1,540 @@
+// The look shared by the example layouts on the landing page.
+.desk {
+    --desk-gap: #dfe2e7;
+    --desk-background: #fff;
+    --desk-text: #16181d;
+    --desk-muted: #6b707b;
+    --desk-border: #e6e8ec;
+    --desk-grid: #f0f1f4;
+    --desk-field: #f3f4f6;
+    --desk-hover: #f6f7f8;
+    --desk-crosshair: #4a4f5a;
+    --desk-peek: #c4c9d2;
+    --desk-up: #087659;
+    --desk-down: #c4283e;
+    --desk-up-bar: #0876591f;
+    --desk-down-bar: #c4283e1a;
+    // Under white text.
+    --desk-up-solid: #087659;
+    --desk-down-solid: #c4283e;
+
+    color-scheme: light;
+    background: var(--desk-gap);
+    color: var(--desk-text);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    text-align: left;
+
+    [data-theme='dark'] & {
+        color-scheme: dark;
+        --desk-gap: #000;
+        --desk-background: #101215;
+        --desk-text: #e4e6ea;
+        --desk-muted: #8b909a;
+        --desk-border: #23262c;
+        --desk-grid: #1a1d21;
+        --desk-field: #1b1e23;
+        --desk-hover: #171a1e;
+        --desk-crosshair: #3b404a;
+        --desk-peek: #3b404a;
+        --desk-up: #22a884;
+        --desk-down: #ee5b69;
+        --desk-up-bar: #22a88426;
+        --desk-down-bar: #ee5b6926;
+        --desk-up-solid: #12805f;
+        --desk-down-solid: #cf3b4c;
+    }
+
+    :where(button, input, select) {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-variant-numeric: inherit;
+    }
+
+    button {
+        cursor: pointer;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--ifm-color-primary);
+        outline-offset: 1px;
+    }
+
+    b {
+        font-weight: 500;
+    }
+
+    .up {
+        color: var(--desk-up);
+    }
+
+    .down {
+        color: var(--desk-down);
+    }
+
+    .muted {
+        color: var(--desk-muted);
+    }
+
+    // ── Layout bar ───────────────────────────────────────────────────────────
+
+    .desk-layouts {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 2px;
+        height: 40px;
+        padding: 0 14px;
+        overflow: hidden;
+        background: var(--desk-background);
+        white-space: nowrap;
+
+        > span {
+            margin-right: 8px;
+            color: var(--desk-muted);
+        }
+
+        button {
+            height: 26px;
+            padding: 0 10px;
+            border-radius: 4px;
+            color: var(--desk-muted);
+            font-weight: 500;
+
+            &:hover {
+                color: var(--desk-text);
+            }
+
+            &[aria-pressed='true'] {
+                background: var(--desk-field);
+                color: var(--desk-text);
+            }
+        }
+
+        .desk-save {
+            margin-left: 8px;
+            border: 1px solid var(--desk-border);
+            color: var(--desk-text);
+
+            &:hover {
+                background: var(--desk-hover);
+            }
+        }
+
+        .desk-actions {
+            margin-left: 6px;
+
+            button {
+                width: 28px;
+                height: 26px;
+                padding: 0;
+            }
+
+            :disabled {
+                cursor: default;
+                opacity: 0.4;
+            }
+        }
+
+        p {
+            margin: 0 0 0 auto;
+            color: var(--desk-muted);
+        }
+    }
+
+    svg:not(.dv-svg) path {
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.2;
+    }
+
+    // ── Bar across the top ───────────────────────────────────────────────────
+
+    .desk-bar {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 24px;
+        height: 50px;
+        padding: 0 14px;
+        overflow: hidden;
+        background: var(--desk-background);
+        color: var(--desk-muted);
+        font-size: 11px;
+        white-space: nowrap;
+
+        strong {
+            color: var(--desk-text);
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        div b {
+            display: block;
+            margin-top: 1px;
+            font-size: 12px;
+
+            &:not(.up, .down) {
+                color: var(--desk-text);
+            }
+        }
+    }
+
+    .desk-choice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--desk-muted);
+
+        select {
+            color: var(--desk-text);
+            cursor: pointer;
+        }
+
+        option {
+            background: var(--desk-background);
+        }
+
+        input {
+            margin: 0;
+            accent-color: var(--ifm-color-primary);
+        }
+    }
+
+    .desk-note {
+        margin-left: auto;
+    }
+
+    .desk-reset {
+        padding: 5px 10px;
+        border: 1px solid var(--desk-border);
+        border-radius: 4px;
+        color: var(--desk-text);
+
+        &:hover {
+            background: var(--desk-hover);
+        }
+    }
+
+    // ── Dockview ─────────────────────────────────────────────────────────────
+
+    .desk-dock {
+        flex: 1;
+        min-height: 0;
+    }
+
+    &.desk-theme {
+        // Dockview's base theme asks for dark checkboxes and scrollbars.
+        color-scheme: inherit;
+        --dv-background-color: var(--desk-gap);
+        --dv-foreground-color: var(--desk-text);
+        --dv-accent-color: var(--ifm-color-primary);
+        --dv-border-radius: 0px;
+        --dv-group-view-background-color: var(--desk-background);
+        --dv-tabs-and-actions-container-background-color: var(--desk-background);
+        --dv-tabs-and-actions-container-height: 34px;
+        --dv-separator-border: transparent;
+        --dv-tab-divider-color: transparent;
+        --dv-context-menu-background-color: var(--desk-background);
+        --dv-context-menu-border-color: var(--desk-border);
+        --dv-icon-hover-background-color: var(--desk-hover);
+        --dv-dropdown-border-radius: 4px;
+        --dv-edge-peek-border: 1px solid var(--desk-peek);
+        --dv-edge-peek-box-shadow: 0 6px 20px #0003;
+        // Tabs don't use it here, but the label for a dragged group does.
+        --dv-activegroup-visiblepanel-tab-background-color: var(--desk-border);
+        --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+        --dv-inactivegroup-visiblepanel-tab-background-color: transparent;
+        --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+
+        // Shows through as the gutters.
+        .dv-grid-view:not(.code-app *) {
+            background: var(--desk-gap);
+        }
+
+        .dv-groupview:not(.code-app *) {
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .dv-tabs-and-actions-container:not(.code-app *) {
+            padding: 0 6px;
+            border: 0;
+            background: var(--desk-background);
+            box-shadow: inset 0 -1px var(--desk-border);
+        }
+
+        .dv-tabs-and-actions-container .dv-tab:not(.code-app *) {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            box-shadow: none;
+            outline-offset: -3px;
+
+            &::before,
+            &::after {
+                display: none;
+            }
+        }
+    }
+
+    .desk-actions {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        padding-right: 2px;
+
+        button {
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            color: var(--desk-muted);
+
+            &:hover {
+                background: var(--desk-hover);
+                color: var(--desk-text);
+            }
+        }
+
+        svg {
+            width: 14px;
+            height: 13px;
+        }
+    }
+
+    :is(.dv-groupview-header-left, .dv-groupview-header-right) .desk-actions {
+        flex-direction: column;
+        height: auto;
+        padding: 2px 0;
+    }
+
+    // The title bar of a panel at the edge, pinned open or peeking.
+    .dv-edge-peek-header:not(.code-app *) {
+        padding: 0 6px 0 14px;
+        font-weight: 500;
+    }
+
+    .dv-edge-tool-window > .dv-edge-peek-header:not(.code-app *) {
+        border: 0;
+    }
+
+    // ── Panels ───────────────────────────────────────────────────────────────
+
+    .desk-panel {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--desk-background);
+    }
+
+    .desk-scroll {
+        height: 100%;
+        overflow: auto;
+        background: var(--desk-background);
+        scrollbar-width: thin;
+        scrollbar-color: var(--desk-border) transparent;
+
+        > p {
+            margin: 0;
+            padding: 8px 14px;
+            color: var(--desk-muted);
+        }
+    }
+
+    .desk-panel > .desk-scroll {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .desk-tools {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 14px;
+        height: 30px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--desk-border);
+
+        button {
+            color: var(--desk-muted);
+
+            &:hover {
+                color: var(--desk-text);
+            }
+
+            &[aria-pressed='true'] {
+                color: var(--desk-text);
+                font-weight: 600;
+            }
+        }
+    }
+
+    .desk-canvas {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        container-type: inline-size;
+        cursor: crosshair;
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    .desk-summary {
+        position: absolute;
+        top: 8px;
+        left: 14px;
+        color: var(--desk-muted);
+        line-height: 1.6;
+        pointer-events: none;
+
+        b {
+            margin: 0 7px 0 3px;
+            font-weight: 400;
+        }
+    }
+
+    // ── Tables ───────────────────────────────────────────────────────────────
+
+    table {
+        display: table;
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    thead,
+    tr,
+    tr:nth-child(2n) {
+        border: 0;
+        background: none;
+    }
+
+    th,
+    td {
+        height: 25px;
+        padding: 0 6px;
+        border: 0;
+        text-align: right;
+        white-space: nowrap;
+
+        &:first-child {
+            padding-left: 14px;
+            text-align: left;
+        }
+
+        &:last-child {
+            padding-right: 14px;
+        }
+    }
+
+    th {
+        position: sticky;
+        top: 0;
+        height: 28px;
+        background: var(--desk-background);
+        color: var(--desk-muted);
+        font-size: 11px;
+        font-weight: 400;
+    }
+
+    .desk-wide :is(th, td):nth-child(-n + 4) {
+        text-align: left;
+    }
+
+    tbody tr:hover,
+    tbody tr[aria-selected='true'] {
+        background: var(--desk-hover);
+    }
+
+    .desk-pick {
+        cursor: pointer;
+    }
+}
+
+// Sized by block and inline, as tabs down the side run vertically.
+// Not inside `.desk`, as a tab that is dragged is copied out of the layout.
+.desk-tab {
+    box-sizing: border-box;
+    block-size: 34px;
+    margin-inline: 8px;
+    padding-inline: 1px;
+    border-block-end: 2px solid transparent;
+    background: none;
+    color: var(--desk-muted);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 34px;
+    white-space: nowrap;
+
+    &:hover {
+        color: var(--desk-text);
+    }
+
+    button {
+        width: 16px;
+        height: 16px;
+        margin: 0 -4px 0 4px;
+        border-radius: 3px;
+        vertical-align: middle;
+
+        &:hover {
+            background: var(--desk-border);
+        }
+    }
+
+    svg {
+        display: block;
+        width: 10px;
+        height: 10px;
+        margin: 3px;
+    }
+}
+
+.dv-active-tab .desk-tab {
+    color: var(--desk-text);
+    border-color: var(--desk-text);
+}
+
+// The copy that follows the pointer. It has the tab's own styles inline, but
+// lacks what was around it.
+.dv-tab-ghost-drag:has(.desk-tab) {
+    background: none !important;
+    opacity: 1 !important;
+
+    .desk-tab {
+        display: flex;
+        align-items: center;
+        // The tab can be taller, on a phone.
+        block-size: 100%;
+        margin: 0;
+        padding-inline: 9px;
+        border: 1px solid var(--desk-peek);
+        background: var(--desk-background);
+        color: var(--desk-text);
+    }
+}
+
+.desk-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: 100%;
+}

@@ -11,7 +11,7 @@ bridge, hooks. All documentation, READMEs, and examples point at this package fo
 ## Overview
 
 - Re-exports everything from `dockview` (which re-exports `dockview-core`) plus React-specific components
-- Peer dependency: `react ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0`
+- Peer dependency: `react >=16.8.0`
 - Runtime dependency: `dockview` (not `dockview-core` directly)
 
 ## Source Structure

@@ -5,7 +5,7 @@ Vue 3 bindings for dockview.
 ## Overview
 
 - Uses Vue SFCs (`.vue` files) and composition API
-- Peer dependency: `vue ^3.4.0`
+- Peer dependency: `vue >=3.4.0`
 - Runtime dependency: `dockview` (re-exports `dockview-core`)
 
 ## Build

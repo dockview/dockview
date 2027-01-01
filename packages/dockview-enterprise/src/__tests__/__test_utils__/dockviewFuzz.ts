@@ -4,6 +4,8 @@
 // survive a reload and undoing and redoing every step.
 import {
     DockviewComponent,
+    LocalSelectionTransfer,
+    PanelTransfer,
     SerializedDockview,
     themeLight,
     type DockviewComponentOptions,
@@ -81,6 +83,31 @@ class Context {
 }
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+/** Drops what is dragged at an edge of the whole layout. */
+export function dropAtLayoutEdge(
+    dockview: DockviewComponent,
+    edge: (typeof EDGES)[number],
+    dragged: { groupId: string; panelId?: string; tabGroupId?: string }
+): void {
+    const transfer = LocalSelectionTransfer.getInstance<PanelTransfer>();
+    transfer.setData(
+        [
+            new PanelTransfer(
+                dockview.id,
+                dragged.groupId,
+                dragged.panelId ?? null,
+                dragged.tabGroupId
+            ),
+        ],
+        PanelTransfer.prototype
+    );
+    try {
+        dockview.dockToLayoutEdge(new MouseEvent('drop') as DragEvent, edge);
+    } finally {
+        transfer.clearData(PanelTransfer.prototype);
+    }
+}
 
 /**
  * Every way to change a layout. `dockviewFuzzCoverage.spec.ts` checks that they
@@ -190,6 +217,30 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
             c.group(0)?.api.moveTo({
                 group,
                 position: pick(POSITIONS, c.random[2]),
+            });
+        }
+    },
+    dropPanelAtLayoutEdge: (c) => {
+        const panel = c.panel(1);
+        if (panel) {
+            dropAtLayoutEdge(c.dockview, c.edge(), {
+                groupId: panel.group.id,
+                panelId: panel.id,
+            });
+        }
+    },
+    dropGroupAtLayoutEdge: (c) => {
+        const group = c.group(1);
+        if (group) {
+            dropAtLayoutEdge(c.dockview, c.edge(), { groupId: group.id });
+        }
+    },
+    dropTabGroupAtLayoutEdge: (c) => {
+        const found = c.tabGroup(1);
+        if (found) {
+            dropAtLayoutEdge(c.dockview, c.edge(), {
+                groupId: found.groupId,
+                tabGroupId: found.tabGroup.id,
             });
         }
     },
@@ -361,7 +412,7 @@ function layout(dockview: DockviewComponent, width: number, height: number) {
  * jsdom has no layout: a floating window is where its styles put it, and what
  * is in it is as large as it.
  */
-function mockFloatingSizes(): jest.SpyInstance[] {
+export function mockFloatingSizes(): jest.SpyInstance[] {
     const px = (value: string) => Number.parseFloat(value);
     const rect = jest
         .spyOn(Element.prototype, 'getBoundingClientRect')
@@ -399,15 +450,15 @@ function mockFloatingSizes(): jest.SpyInstance[] {
     return [rect, ...content];
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
+export const settle = () => new Promise((resolve) => setTimeout(resolve, 1));
 
 /** Undo, redo and loading reopen popouts, each behind a timer. */
-async function restored(dockview: DockviewComponent): Promise<void> {
+export async function restored(dockview: DockviewComponent): Promise<void> {
     await dockview.popoutRestorationPromise;
     await settle();
 }
 
-function create(options: Partial<DockviewComponentOptions> = {}) {
+export function create(options: Partial<DockviewComponentOptions> = {}) {
     const container = document.createElement('div');
     document.body.append(container);
     const dockview = new DockviewComponent(container, {
@@ -457,7 +508,7 @@ function difference(a: unknown, b: unknown, path = ''): string | undefined {
 }
 
 /** Follows the events, to compare what they reported with what there is. */
-class Listener {
+export class Listener {
     readonly panels = new Set<string>();
     readonly groups = new Set<string>();
     readonly problems: string[] = [];
@@ -558,7 +609,7 @@ function findWindowSizeProblems(
 }
 
 /** Everything that does not agree about the layout. */
-function findProblems(
+export function findProblems(
     dockview: DockviewComponent,
     listener: Listener,
     windowsBefore?: WindowSizes

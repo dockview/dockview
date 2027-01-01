@@ -1,5 +1,6 @@
 ---
-title: 'Overview'
+title: Drag and Drop Overview
+sidebar_label: Overview
 sidebar_position: 0
 description: "Overview of built-in drag and drop capabilities in Dockview: tab reordering, group merging, and edge drop positions."
 ---
@@ -61,6 +62,8 @@ Dockview supports a range of built-in drag and drop behaviours.
 ## Touch and pen input
 
 Mouse drags use the browser's HTML5 drag-and-drop. Touch and pen drags are driven by a pointer-events backend with a long-press-to-drag gesture, so taps and native scroll still work on mobile. The backend is selected automatically and can be overridden. See [Dnd Strategy](./strategy) for the `dndStrategy` option and the full gesture table.
+
+Press Escape while dragging to cancel the drag, with either backend.
 
 ## Advanced drag-and-drop hooks
 

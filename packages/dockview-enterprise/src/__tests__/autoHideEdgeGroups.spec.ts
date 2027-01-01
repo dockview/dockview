@@ -630,8 +630,8 @@ describe('auto-hide edge groups', () => {
             ) as HTMLElement;
             expect(bar.style.backgroundColor).toBe('rgb(22, 18, 31)');
 
-            // The colour is resolved once and set inline, so a runtime theme
-            // change (which repaints the strip) must re-resolve it.
+            // The app styles the strip itself, so its colour is set inline and
+            // a theme change must re-resolve it.
             stripBar.style.backgroundColor = 'rgb(237, 237, 238)';
             d.updateOptions({ theme: themeSlate });
             expect(bar.style.backgroundColor).toBe('rgb(237, 237, 238)');
@@ -659,6 +659,92 @@ describe('auto-hide edge groups', () => {
             expect(header.style.backgroundColor).toBe('rgb(40, 40, 40)');
             expect(peek()!.style.backgroundColor).toBe('rgb(28, 28, 28)');
 
+            d.dispose();
+        });
+
+        test('chrome that matches already is left to the stylesheet', () => {
+            const sheet = document.createElement('style');
+            sheet.textContent = `
+                .dv-tabs-and-actions-container, .dv-edge-peek-header {
+                    background-color: rgb(1, 2, 3);
+                }
+                .dv-groupview, .dv-edge-peek {
+                    background-color: rgb(4, 5, 6);
+                }`;
+            document.head.append(sheet);
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.peekEdgeGroup('left', true);
+            const header = container.querySelector<HTMLElement>(
+                '.dv-edge-peek-header'
+            )!;
+            expect(getComputedStyle(header).backgroundColor).toBe(
+                'rgb(1, 2, 3)'
+            );
+            expect(header.style.backgroundColor).toBe('');
+            expect(peek()!.style.backgroundColor).toBe('');
+
+            d.api.pinEdgeGroup('left');
+            expect(
+                strip(d).querySelector<HTMLElement>('.dv-edge-peek-header')!
+                    .style.backgroundColor
+            ).toBe('');
+
+            d.dispose();
+            sheet.remove();
+        });
+
+        test('a see-through title bar is made opaque, whatever is behind it', () => {
+            const sheet = document.createElement('style');
+            // The layout is the group's colour, as in the spaced themes.
+            sheet.textContent = `
+                .dv-tabs-and-actions-container, .dv-edge-peek-header {
+                    background-color: transparent;
+                }
+                .dv-groupview, body {
+                    background-color: rgb(4, 5, 6);
+                }`;
+            document.head.append(sheet);
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            d.api.peekEdgeGroup('left', true);
+            expect(
+                container.querySelector<HTMLElement>('.dv-edge-peek-header')!
+                    .style.backgroundColor
+            ).toBe('rgb(4, 5, 6)');
+
+            d.dispose();
+            sheet.remove();
+        });
+
+        test('its colour is worked out without a transition, which is put back', () => {
+            const d = make(true);
+            collapsedEdgeWithPanel(d);
+            const stripBar = strip(d).querySelector<HTMLElement>(
+                '.dv-tabs-and-actions-container'
+            )!;
+            stripBar.style.backgroundColor = 'rgb(1, 2, 3)';
+            d.api.pinEdgeGroup('left');
+            const bar = strip(d).querySelector<HTMLElement>(
+                '.dv-edge-peek-header'
+            )!;
+
+            const transitions: string[] = [];
+            const { getComputedStyle } = window;
+            jest.spyOn(window, 'getComputedStyle').mockImplementation(
+                (element, pseudo) => {
+                    if (element === bar) {
+                        transitions.push(bar.style.transition);
+                    }
+                    return getComputedStyle(element, pseudo);
+                }
+            );
+            d.updateOptions({ theme: themeSlateDark });
+            jest.restoreAllMocks();
+
+            expect(new Set(transitions)).toEqual(new Set(['none']));
+            expect(bar.style.transition).toBe('');
+            expect(bar.style.backgroundColor).toBe('rgb(1, 2, 3)');
             d.dispose();
         });
 

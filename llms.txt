@@ -39,6 +39,7 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 
 ## Optional
 
+- [Guide for AI agents](https://dockview.dev/agents.md): Which package to use, common mistakes and where to find each topic
 - [Full documentation for LLMs](https://dockview.dev/llms-full.txt): Extended reference with code examples for every framework
 
 ## Links

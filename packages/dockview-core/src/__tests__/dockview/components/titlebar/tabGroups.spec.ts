@@ -1101,6 +1101,30 @@ describe('TabGroupManager', () => {
             ).toBeTruthy();
         });
 
+        test('shows a chip partly under the pinned tabs whole in the drag image', () => {
+            const tabs = [createTab('p1'), createTab('p2')];
+            const tg = makeGroup('g1', ['p1', 'p2']);
+            const { manager } = createManager({ tabs, tabGroups: [tg] });
+            manager.update();
+            const chipEl = manager.chipRenderers.get('g1')!.chip.element;
+            chipEl.classList.add('dv-pinned-sticky-clipped');
+
+            const setDragImage = jest.fn();
+            manager.setGroupDragImage(
+                {
+                    dataTransfer: { setDragImage },
+                    clientX: 5,
+                    clientY: 7,
+                } as any,
+                tg,
+                chipEl
+            );
+
+            const image: HTMLElement = setDragImage.mock.calls[0][0];
+            expect(image.querySelector('.dv-tab-group-chip')).toBeTruthy();
+            expect(image.querySelector('.dv-pinned-sticky-clipped')).toBeNull();
+        });
+
         test('falls back to the cursor offset when the clone has no chip', () => {
             const tabs = [createTab('p1')];
             const tg = makeGroup('g1', ['p1']);

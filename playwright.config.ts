@@ -1,5 +1,21 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** Specs that drag, run on both drag backends (see `e2e/tests/dragModes.ts`). */
+const DRAG_SPECS = [
+    'always-panel-collapsed-edge',
+    'auto-edge-groups',
+    'close-empty-groups',
+    'dnd-compass',
+    'dnd-docking',
+    'dnd-layout-edge',
+    'drag-source-removed',
+    'drop-lands-where-shown',
+    'drop-position-resolver',
+    'layout-history-drags',
+    'multi-row-tabs',
+    'painted-frames',
+];
+
 /**
  * Cross-window end-to-end harness. jsdom cannot model a second `document`
  * (the unit-test `setupMockWindow` mock reuses the main one), so popout /
@@ -8,11 +24,12 @@ import { defineConfig, devices } from '@playwright/test';
  * static fixture page (built UMD bundles) in headless Chromium.
  *
  * Prerequisite: the UMD bundles must exist —
- *   yarn nx run-many -t build:bundle -p dockview-core dockview-enterprise
- * then `yarn test:e2e`.
+ *   yarn nx run-many -t build:bundle -p dockview-core dockview dockview-enterprise dockview-react
+ * then `yarn test:e2e`. See e2e/README.md for the Vue one.
  */
-export default defineConfig({
+export default defineConfig<{ dnd: 'pointer' | undefined }>({
     testDir: './e2e/tests',
+    globalSetup: './e2e/globalSetup.ts',
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
@@ -30,6 +47,11 @@ export default defineConfig({
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+        {
+            name: 'chromium-pointer',
+            testMatch: DRAG_SPECS.map((name) => `**/${name}.spec.ts`),
+            use: { ...devices['Desktop Chrome'], dnd: 'pointer' },
+        },
         // WebKit is opt-in (`PLAYWRIGHT_WEBKIT=1`, after
         // `yarn playwright install webkit`): a few behaviours are engine
         // specific — WebKit starts a text selection from a mousedown on a

@@ -86,8 +86,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _scrollbar = new MutableDisposable<Scrollbar>();
 
     private _tabs: IValueDisposable<Tab>[] = [];
-    /** Re-evaluates overflow after the tab list changed, the way the
-     *  `OverflowObserver` does, which only fires when the strip itself
+    /** Re-evaluates overflow after the tabs or tab groups changed, the way
+     *  the `OverflowObserver` does, which only fires when the strip itself
      *  resizes. */
     private readonly _overflowRefresh = new RunOnceScheduler(
         () => this._measureOverflow(),
@@ -118,6 +118,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      *  {@link _applyPinnedSticky} bail early when there is nothing to do (the
      *  common case for components that never enable the feature). */
     private _hasPinnedStickyStyling = false;
+    /** How far the pinned block reaches into the strip. */
+    private _pinnedWidth = 0;
+    private readonly _stickyScroll = new MutableDisposable<IDisposable>();
+    /** The tabs and tab group chips whose sizes are watched. */
+    private _watchedItems: HTMLElement[] = [];
+    private readonly _itemResize = new MutableDisposable<IDisposable>();
     private _direction: DockviewHeaderDirection = 'horizontal';
     private _voidContainerListeners: IDisposable | null = null;
 
@@ -224,9 +230,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     /**
      * Freeze the pinned (overflow-excluded) tabs to the left edge: give each the
      * `dv-tab--pinned-sticky` class and a `--dv-pinned-sticky-left` offset so the
-     * CSS `position: sticky` rule holds it in place as the strip scrolls. Clears
-     * the styling from any tab that is no longer pinned, and from all tabs when
-     * the feature is off.
+     * CSS `position: sticky` rule holds it in place as the strip scrolls,
+     * and cut off the tabs that scroll under it. Clears the styling from any
+     * tab that is no longer pinned, and from all tabs when the feature is off.
      */
     private _applyPinnedSticky(): void {
         const pinned = this._pinnedSticky
@@ -259,6 +265,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
         if (pinned.length === 0) {
             this._hasPinnedStickyStyling = false;
+            this._pinnedWidth = 0;
+            this._clipUnderPinned();
+            this._stickyScroll.value = Disposable.NONE;
             return;
         }
 
@@ -269,15 +278,72 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         // frozen block keeps the theme's tab spacing; a bare width sum would
         // collapse the gaps in spaced themes.
         const lefts = pinned.map((tab) => tab.value.element.offsetLeft);
+        const last = pinned[pinned.length - 1].value.element;
+        this._pinnedWidth = lefts[lefts.length - 1] + last.offsetWidth;
+        // A sticky `left` counts from inside the strip's padding.
+        const padding =
+            Number.parseFloat(getComputedStyle(this._tabsList).paddingLeft) ||
+            0;
         pinned.forEach((tab, index) => {
             const el = tab.value.element;
             el.classList.add('dv-tab--pinned-sticky');
             el.style.setProperty(
                 '--dv-pinned-sticky-left',
-                `${lefts[index]}px`
+                `${lefts[index] - padding}px`
             );
         });
         this._hasPinnedStickyStyling = true;
+        this._clipUnderPinned();
+        this._stickyScroll.value ??= addDisposableListener(
+            this._tabsList,
+            'scroll',
+            () => this._clipUnderPinned()
+        );
+    }
+
+    /** Cut off whatever is scrolled under the pinned block at its right edge,
+     *  and just past it, as the offsets are rounded. */
+    private _clipUnderPinned(): void {
+        const { scrollLeft } = this._tabsList;
+        const edge = scrollLeft + this._pinnedWidth;
+        const children = Array.from(this._tabsList.children) as HTMLElement[];
+        const hidden = children.map((child) =>
+            scrollLeft > 0 && !child.classList.contains('dv-tab--pinned-sticky')
+                ? edge - child.offsetLeft + 1
+                : 0
+        );
+        children.forEach((child, index) => {
+            const isClipped = this._pinnedWidth > 0 && hidden[index] > 0;
+            toggleClass(child, 'dv-pinned-sticky-clipped', isClipped);
+            if (isClipped) {
+                child.style.setProperty(
+                    '--dv-pinned-sticky-clip',
+                    `${hidden[index]}px`
+                );
+            } else {
+                child.style.removeProperty('--dv-pinned-sticky-clip');
+            }
+        });
+    }
+
+    /** Keep the overflow and the pinned tabs' offsets in step with tabs and
+     *  chips that change size, as with their titles. */
+    private _watchItemSizes(): void {
+        const items = this._tabs.map((tab) => tab.value.element);
+        for (const { chip } of this._tabGroupManager.chipRenderers.values()) {
+            items.push(chip.element);
+        }
+        const watched = this._watchedItems;
+        if (
+            items.length === watched.length &&
+            items.every((item, index) => item === watched[index])
+        ) {
+            return;
+        }
+        this._watchedItems = items;
+        this._itemResize.value = watchElementResize(items, () =>
+            this._measureOverflow()
+        );
     }
 
     get showTabsOverflowControl(): boolean {
@@ -320,6 +386,12 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             // scroll listener, otherwise they keep firing toggleDropdown (which
             // bypasses the refreshOverflow flag guard) and leak until disposal.
             this._observerDisposable.value = Disposable.NONE;
+            this._onOverflowTabsChange.fire({
+                tabs: [],
+                tabGroups: [],
+                pinnedTabs: [],
+                reset: true,
+            });
         }
     }
 
@@ -483,6 +555,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
                 onChipDrop: (tabGroup, event) => {
                     this._handleChipDrop(tabGroup, event);
                 },
+                onDidPosition: () => {
+                    if (this._hasPinnedStickyStyling) {
+                        this._clipUnderPinned();
+                    }
+                },
             }
         );
 
@@ -522,6 +599,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._observerDisposable,
             this._pointerActivation,
             this._activeTabResize,
+            this._stickyScroll,
+            this._itemResize,
             watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,
@@ -1387,6 +1466,9 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private _measureOverflow(): void {
+        this._watchItemSizes();
+        // an added tab may be pinned
+        this._applyPinnedSticky();
         if (!this._showTabsOverflowControl) {
             return;
         }
@@ -1395,8 +1477,6 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             el.scrollWidth > el.clientWidth ||
             el.scrollHeight > el.clientHeight;
         this.toggleDropdown({ reset: !hasOverflow });
-        // an added tab may be pinned
-        this._applyPinnedSticky();
     }
 
     private toggleDropdown(options: { reset: boolean }): void {
@@ -1514,6 +1594,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      */
     updateTabGroups(): void {
         this._tabGroupManager.update();
+        this._overflowRefresh.schedule();
     }
 
     /** Puts the tab list in the custom scrollbar's element, or takes it out
@@ -1548,7 +1629,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     recreateTabGroupChips(): void {
         this._tabGroupManager.disposeAll();
-        this._tabGroupManager.update();
+        this.updateTabGroups();
     }
 
     refreshTabGroupAccent(): void {

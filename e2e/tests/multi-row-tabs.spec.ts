@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test, tabGrip } from './dragModes';
 
 /**
  * Multi-row (wrapping) tabs — Phase 2 wrap render mode. Real-browser only: it
@@ -358,10 +359,11 @@ test.describe('multi-row tabs (wrap mode)', () => {
             .locator('.dv-tab', { hasText: 'wrap-tab-long-title-0' })
             .boundingBox())!;
 
-        await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+        const grip = tabGrip(s);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
         // nudge to start the drag
-        await page.mouse.move(s.x + s.width / 2 + 6, s.y + s.height / 2);
+        await page.mouse.move(grip.x + 6, grip.y);
         // move onto the left half of the first tab (insert before it)
         await page.mouse.move(t.x + 3, t.y + t.height / 2, { steps: 20 });
         await page.mouse.up();
@@ -386,7 +388,8 @@ test.describe('multi-row tabs (wrap mode)', () => {
     });
 
     // Drag the last (ungrouped) tab onto tab `target` of a tab group spanning
-    // tabs 0-9, at `offset` px from its left edge (default: its left half).
+    // tabs 0-9, at `offset` px from its left edge (default: its left half,
+    // clear of the 10px band along the layout's edge, where a drop docks).
     // Returns the tab titles' numbers in strip order and whether the dragged
     // tab joined the tab group.
     const dropIntoTabGroup = async (
@@ -415,11 +418,12 @@ test.describe('multi-row tabs (wrap mode)', () => {
                 hasText: new RegExp(`wrap-tab-long-title-${target}$`),
             })
             .boundingBox())!;
-        await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+        const grip = tabGrip(s);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
-        await page.mouse.move(s.x + s.width / 2 + 6, s.y + s.height / 2);
+        await page.mouse.move(grip.x + 6, grip.y);
         await page.mouse.move(
-            t.x + (offset ? offset(t.width) : 3),
+            t.x + (offset ? offset(t.width) : 14),
             t.y + t.height / 2,
             { steps: 20 }
         );
@@ -597,7 +601,8 @@ test.describe('multi-row tabs (wrap mode)', () => {
             .locator('.dv-tab', { hasText: 'wrap-tab-long-title-0' })
             .boundingBox())!;
 
-        await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+        const grip = tabGrip(s);
+        await page.mouse.move(grip.x, grip.y);
         await page.mouse.down();
         await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2 + 6);
         // move onto the top half of the first tab (insert before it)
@@ -609,6 +614,47 @@ test.describe('multi-row tabs (wrap mode)', () => {
         expect([...after].sort()).toEqual([...before].sort());
         expect(after).not.toEqual(before);
     });
+
+    for (const count of [1, 3]) {
+        test(`docking an auto-hidden edge group shows its ${count} wrapped tab(s)`, async ({
+            page,
+        }) => {
+            await page.goto('/e2e/fixtures/index.html?overflow=wrap');
+            await page.waitForFunction(() => (window as any).__ready === true);
+            await page.evaluate((count) => {
+                const dockview = (window as any).__dockview;
+                dockview.addPanel({ id: 'main', component: 'default' });
+                dockview.addEdgeGroup('left', {
+                    id: 'edge',
+                    initialSize: 200,
+                });
+                for (let i = 0; i < count; i++) {
+                    dockview.addPanel({
+                        id: `Tool ${i}`,
+                        component: 'default',
+                        position: { referenceGroup: 'edge' },
+                    });
+                }
+                dockview.autoHideEdgeGroup('left');
+            }, count);
+            const edge = page.locator('.dv-groupview-edge');
+            const header = edge.locator('.dv-tabs-and-actions-container');
+            const width = async () =>
+                Math.round((await header.boundingBox())!.width);
+            await expect.poll(width).toBeLessThan(60);
+
+            await edge.locator('.dv-tab').first().click();
+            await page.locator('.dv-edge-peek-pin').click();
+
+            await expect.poll(width).toBeGreaterThan(190);
+            await expect(edge.locator('.dv-tab')).toHaveCount(count);
+            await expect(
+                edge.locator('.dv-tabs-overflow-dropdown-root')
+            ).toHaveCount(0);
+            // hits the tab only if it isn't clipped
+            await edge.locator('.dv-tab').last().click();
+        });
+    }
 
     test('vertical header: no wrap class without the opt-in', async ({
         page,

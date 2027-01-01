@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-dark.svg?raw=true">
-  <img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
-</picture>
+<img src="https://github.com/dockview/dockview/blob/HEAD/static/img/dockview-lockup-light.svg?raw=true" alt="Dockview" width="480">
 
 <h1>dockview-enterprise</h1>
 
@@ -19,47 +16,51 @@
 
 ---
 
-`dockview-enterprise` is a drop-in **superset** of the free `dockview` package:
-it re-exports the entire `dockview` API and adds the enterprise features plus
-licensing. Importing the package enables all of them.
+`dockview-enterprise` is a drop-in **superset** of the free `dockview` package.
+It exports everything `dockview` does and adds the Enterprise features. Importing
+it turns them on for every Dockview instance in your app.
 
-See [licensing](https://dockview.dev/docs/overview/licence) for what's included.
+**[Live demo](https://dockview.dev/demo)** ·
+**[Setup guide](https://dockview.dev/docs/overview/enterprise-setup)** ·
+**[Compare editions](https://dockview.dev/docs/overview/licence)** ·
+**[Start a free 30-day trial](https://dockview.dev/trial)**
+
+## What it adds
+
+- [Lazy rendering](https://dockview.dev/docs/core/panels/rendering#lazy-rendering): create a panel's content when it is first shown
+- [Layout history](https://dockview.dev/docs/core/state/history): undo and redo for layout changes
+- [Pinned tabs](https://dockview.dev/docs/core/panels/pinnedTabs), [multi-row tabs](https://dockview.dev/docs/core/panels/multiRowTabs) and a [searchable tab overflow menu](https://dockview.dev/docs/core/panels/advancedOverflow)
+- [Auto-hide edge groups](https://dockview.dev/docs/core/groups/autoHideEdgeGroups) and [docking to the edges](https://dockview.dev/docs/core/groups/autoEdgeGroups)
+- [Smart guides](https://dockview.dev/docs/core/dnd/smartGuides) for floating groups, and a [drop compass](https://dockview.dev/docs/core/dnd/dndCompass)
+- [Keyboard docking and navigation](https://dockview.dev/docs/advanced/keyboard)
 
 ## Install
+
+With JavaScript, install it **instead of** `dockview` and import from it wherever
+you would import from `dockview`:
 
 ```sh
 npm install dockview-enterprise
 ```
 
-It depends on `dockview`; use it **instead of** `dockview` (not alongside). Everything
-`dockview` exports is re-exported here.
+With React, Vue or Angular, install it next to `dockview-react`, `dockview-vue` or
+`dockview-angular`, and keep importing your components from there.
 
 ## Usage
 
-```ts
-import { DockviewComponent, LicenseManager } from 'dockview-enterprise';
-
-// Set your license key.
-LicenseManager.setLicenseKey('your-license-key');
-```
-
-Merely importing `dockview-enterprise` enables the enterprise features and the
-license check, so their options become available on every `DockviewComponent`.
-No further setup is needed.
-
-Using a framework binding (`dockview-react` / `dockview-vue` /
-`dockview-angular`)? Keep importing your components from the binding and add a
-one-line side-effect import to activate the enterprise features:
+Set your licence key once, where your app starts:
 
 ```ts
-import 'dockview-enterprise';
+import { LicenseManager } from 'dockview-enterprise';
+
+LicenseManager.setLicenseKey('your-licence-key');
 ```
 
-## License
+You can try the Enterprise features locally without a key. Dockview then shows a
+watermark. You need a licence to deploy to production.
 
-Enterprise features are governed by a license key set via
-`LicenseManager.setLicenseKey(...)`. See
-[licensing](https://dockview.dev/docs/overview/licence).
+## Licence
 
 `dockview-enterprise` is proprietary software governed by a commercial licence
-agreement. See [LICENCE.md](./LICENCE.md).
+agreement. See [LICENCE.md](./LICENCE.md), or
+[purchase a licence](https://dockview.dev/enterprise).

@@ -195,6 +195,20 @@ describe('LayoutHistory undo/redo', () => {
         d.dispose();
     });
 
+    test('records changes to a panel whose params JSON cannot hold', () => {
+        const d = make({ enabled: true });
+        const store: Record<string, unknown> = { size: BigInt(1) };
+        store.self = store;
+        d.addPanel({ id: 'p1', component: 'default', params: { store } });
+        d.addPanel({ id: 'p2', component: 'default' });
+        expect(ids(d)).toEqual(['p1', 'p2']);
+
+        d.undo();
+        expect(ids(d)).toEqual(['p1']);
+
+        d.dispose();
+    });
+
     test('undo-close restores the panel title and params', () => {
         const d = make({ enabled: true });
         d.addPanel({

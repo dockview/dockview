@@ -76,7 +76,7 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        renderer.init(options);
+        // Core calls `init` with the panel's values next, which renders it.
         return renderer;
     }
 
@@ -151,7 +151,6 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        renderer.init(options);
         return renderer;
     }
 
@@ -166,7 +165,6 @@ export class AngularFrameworkComponentFactory {
             environmentInjector: this.environmentInjector,
         });
 
-        renderer.init({});
         return renderer;
     }
 

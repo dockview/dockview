@@ -1,0 +1,8 @@
+import 'dockview-react/dist/styles/dockview.css';
+import { createRoot } from 'react-dom/client';
+import { themeLight } from 'dockview-react';
+import { App } from './App';
+
+createRoot(document.getElementById('root')!).render(
+    <App theme={themeLight} />
+);

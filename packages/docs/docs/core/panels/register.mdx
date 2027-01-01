@@ -159,9 +159,10 @@ change.
 </FrameworkSpecific>
 
 <FrameworkSpecific framework='Angular'>
-Declare an `@Input()` for each field you want to receive. The `params` input
-receives the entire object passed to `api.addPanel({ params: ... })`, and is
-updated in place when you call `panel.api.updateParameters(...)`. `api`,
+Declare an input for each field you want to receive, with `@Input()` or
+`input()`. Inputs have their values by the time `ngOnInit` runs. The `params`
+input receives the entire object passed to `api.addPanel({ params: ... })`, and
+is updated when you call `panel.api.updateParameters(...)`. `api`,
 `group`, and `containerApi` are always provided.
 
 ```tsx

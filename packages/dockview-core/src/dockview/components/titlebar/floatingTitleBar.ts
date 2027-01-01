@@ -3,6 +3,7 @@ import { addDisposableListener, Emitter } from '../../../events';
 import { CompositeDisposable } from '../../../lifecycle';
 import { DockviewGroupPanel } from '../../dockviewGroupPanel';
 import { quasiPreventDefault } from '../../../dom';
+import { PointerDragController } from '../../../dnd/pointer/pointerDragController';
 import { GroupDragSource } from './groupDragSource';
 
 /**
@@ -40,6 +41,10 @@ export class FloatingTitleBar extends CompositeDisposable {
      * shown), so the bar keeps activating/redocking a group that lives here.
      */
     setGroup(group: DockviewGroupPanel): void {
+        if (this._group !== group) {
+            // a drag that is under way is of the group the bar had
+            PointerDragController.getInstance().cancelFrom(this._element);
+        }
         this._group = group;
     }
 
