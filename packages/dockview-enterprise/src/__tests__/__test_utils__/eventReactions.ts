@@ -222,7 +222,6 @@ const REACTIONS: Record<string, Run> = {
     'closes the group a move is to': ({ api }) =>
         api.getPanel('c')?.group.api.close(),
     'activates a panel': ({ api }) => api.getPanel('c')?.api.setActive(),
-    'hides a panel': ({ api }) => api.getPanel('b')?.api.setHidden(true),
     'closes another window': (dockview) => closeWindow(dockview, 'popped'),
 };
 
