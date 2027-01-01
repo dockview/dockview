@@ -40,7 +40,8 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 ### Testing
 
 -   `yarn test` - Run tests across all packages via NX (Jest, except `dockview-vue` which uses Vitest)
--   `yarn test:cov` - Run tests with coverage (root-level Jest invocation for SonarCloud unified coverage)
+-   `yarn test:cov` - Run tests with coverage
+-   CI runs the matrix tests (`*Matrix*.spec.ts`) and the fuzz tests (`*fuzz*.spec.ts`) in shards, apart from all the others. When a shard takes over about 3 minutes, split its slowest spec (like `eventReactionMatrix.1.spec.ts`), or add a shard to the job's list in `.github/workflows/main.yml`
 
 ### Linting & Formatting
 

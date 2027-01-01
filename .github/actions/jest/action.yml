@@ -1,0 +1,33 @@
+name: Run Jest tests with coverage
+description: >
+    Installs dependencies, runs the Jest specs `args` select and uploads their
+    coverage and test reports. The `sonar` job reads every `coverage-*` artifact.
+
+inputs:
+    name:
+        description: Name of the reports, unique in the workflow run.
+        required: true
+    args:
+        description: Jest arguments that select the specs, split on spaces.
+        required: true
+
+runs:
+    using: composite
+    steps:
+        - uses: ./.github/actions/setup
+
+        - shell: bash
+          env:
+              ARGS: ${{ inputs.args }}
+          run: |
+              set -f # the arguments hold patterns for Jest, not for the shell
+              npx jest --coverage $ARGS
+
+        - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+          with:
+              name: coverage-${{ inputs.name }}
+              path: |
+                  coverage/lcov.info
+                  test-report.xml
+              if-no-files-found: error
+              retention-days: 1

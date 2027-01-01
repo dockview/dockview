@@ -137,7 +137,56 @@ jobs:
                       exit 1
                   fi
 
-    test:
+    # The matrix and fuzz tests take most of the time, so they run on their
+    # own, in shards. A spec belongs to them by its file name; `test-unit` runs
+    # all the others. To add a shard, add its number to the job's list.
+    test-unit:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/jest
+              with:
+                  name: unit
+                  args: --testPathIgnorePatterns /node_modules/ [Mm]atrix [Ff]uzz
+
+    test-matrix:
+        runs-on: ubuntu-latest
+
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2]
+
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/jest
+              with:
+                  name: matrix-${{ matrix.shard }}
+                  args: --testPathPatterns [Mm]atrix --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+    test-fuzz:
+        runs-on: ubuntu-latest
+
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2]
+
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/jest
+              with:
+                  name: fuzz-${{ matrix.shard }}
+                  args: --testPathPatterns [Ff]uzz --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+    test-vue:
         runs-on: ubuntu-latest
 
         steps:
@@ -152,16 +201,30 @@ jobs:
                   npm run build:cjs --workspace=dockview-core
                   npm run build:cjs --workspace=dockview
 
-            - run: npm run test:cov
+            - run: npm run test:cov --workspace=dockview-vue
 
             - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: coverage-output
-                  path: |
-                      coverage/
-                      packages/dockview-vue/coverage/
-                      test-report.xml
+                  name: coverage-vue
+                  path: packages/dockview-vue/coverage/lcov.info
+                  if-no-files-found: error
                   retention-days: 1
+
+    # One check for all the tests, whatever they are split into.
+    test:
+        runs-on: ubuntu-latest
+        needs: [test-unit, test-matrix, test-fuzz, test-vue]
+        if: always()
+
+        steps:
+            - name: Check every test job passed
+              env:
+                  RESULTS: ${{ join(needs.*.result, ' ') }}
+              run: |
+                  echo "$RESULTS"
+                  for result in $RESULTS; do
+                    [ "$result" = "success" ]
+                  done
 
     sonar:
         runs-on: ubuntu-latest
@@ -175,11 +238,25 @@ jobs:
 
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
-                  name: coverage-output
+                  pattern: coverage-*
+                  path: reports
+
+            - name: List the reports of the test jobs
+              id: reports
+              run: |
+                  list() { find reports -name "$1" | sort | paste -sd, | grep .; }
+                  coverage=$(list lcov.info)
+                  tests=$(list test-report.xml)
+                  echo "coverage=$coverage" >> "$GITHUB_OUTPUT"
+                  echo "tests=$tests" >> "$GITHUB_OUTPUT"
 
             - name: SonarCloud Scan
               if: env.SONAR_TOKEN != ''
               uses: sonarsource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
+              with:
+                  args: >
+                      -Dsonar.javascript.lcov.reportPaths=${{ steps.reports.outputs.coverage }}
+                      -Dsonar.testExecutionReportPaths=${{ steps.reports.outputs.tests }}
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
