@@ -897,6 +897,8 @@ export class DockviewApi implements CommonApi<SerializedDockview> {
      * Fires when a popout group is removed, whether the user closed its window
      * or it was docked back programmatically. Symmetric with
      * {@link onDidAddPopoutGroup}; not fired during component disposal.
+     * Any panels that stay are back in the layout by then, and the window has
+     * closed. Loading a layout fires it before the new layout is built.
      */
     get onDidRemovePopoutGroup(): Event<PopoutGroup> {
         return this.component.onDidRemovePopoutGroup;

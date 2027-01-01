@@ -1,4 +1,6 @@
+import { fromPartial } from '@total-typescript/shoehorn';
 import { DockviewComponent, SerializedDockview } from 'dockview-core';
+import { setupMockWindow } from '../../../dockview-core/src/__tests__/__mocks__/mockWindow';
 
 /** Undo replaces the whole layout, so it can't run while that is changing. */
 describe('undo and redo from inside the events of a change', () => {
@@ -139,5 +141,42 @@ describe('undo and redo from inside the events of a change', () => {
             'will load',
             'did load abc',
         ]);
+    });
+
+    describe('as a popout window goes away', () => {
+        beforeEach(() => {
+            window.open = () =>
+                fromPartial<Window>({ ...setupMockWindow(), focus: () => {} });
+        });
+
+        const location = () => dockview.api.getPanel('d')?.api.location.type;
+
+        test('undoing a popout keeps its panel, though a listener closes those of a removed window', async () => {
+            add('d', { position: { direction: 'right' } });
+            await dockview.api.addPopoutGroup(dockview.api.getPanel('d')!);
+            once(dockview.api.onDidRemovePopoutGroup, () =>
+                dockview.api.getPanel('d')?.api.close()
+            );
+
+            dockview.api.undo();
+
+            expect(location()).toBe('grid');
+        });
+
+        test("a listener's change is undone with the window it returned to floating from", async () => {
+            add('d', { floating: { width: 300, height: 200 } });
+            await dockview.api.addPopoutGroup(dockview.api.getPanel('d')!);
+            once(dockview.api.onDidRemovePopoutGroup, () => add('extra'));
+
+            dockview.api.getPopouts()[0].window.close();
+            expect(ids()).toContain('extra');
+            expect(location()).toBe('floating');
+
+            dockview.api.undo();
+            await dockview.popoutRestorationPromise;
+
+            expect(ids()).toEqual(['a', 'b', 'c', 'd']);
+            expect(location()).toBe('popout');
+        });
     });
 });

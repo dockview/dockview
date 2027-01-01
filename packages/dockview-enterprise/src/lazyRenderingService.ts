@@ -146,7 +146,7 @@ export class LazyRenderingService implements IContentLifecycleService {
                 this.create(entry);
             }
         } else if (entry.panel.api.isVisible) {
-            // shown without content the app's deferContent held back
+            // tries again if creating the content threw before
             this.create(entry);
         } else {
             this.hidden(entry);
@@ -205,7 +205,7 @@ export class LazyRenderingService implements IContentLifecycleService {
      */
     private create(entry: Entry): void {
         try {
-            entry.panel.api.createContent();
+            this.host.createContent(entry.panel);
         } catch (err) {
             console.error(
                 `dockview: could not create the content of panel '${entry.panel.id}'`,
@@ -217,7 +217,7 @@ export class LazyRenderingService implements IContentLifecycleService {
 
     private release(entry: Entry): void {
         this.clearTimer(entry);
-        entry.panel.api.releaseContent();
+        this.host.releaseContent(entry.panel);
         entry.pending = true;
     }
 

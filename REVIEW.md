@@ -105,6 +105,8 @@ checked:
   dispose, and failure part way (a renderer or `init` that throws). Panel
   location events are deferred until an enclosing operation ends, which for a
   popout is when its window has loaded.
+- **How a drag ends:** a drop, Escape, the browser cancelling the pointer, or
+  what is being dragged going away. Both drag backends end it the same way.
 - **Save and restore:** `toJSON` and `fromJSON`, and `fromJSON` with
   `reuseExistingPanels`, which undo and redo use and which stages reused
   panels in temporary groups.
@@ -130,11 +132,20 @@ would have caught it:
 - `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and
   `layoutRoundTripMatrix.spec.ts`: each layout change fires the event, is
   restored, and is undone alone.
+- `eventReactionMatrix.<n>.spec.ts` (enterprise): a listener that changes the
+  layout inside each event of each operation. A new operation or event goes in
+  `eventReactions.ts`.
+- `popoutCloseActivationMatrix.spec.ts`: what is active after a popout window
+  closes.
 - `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
 - `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
+- `dragSourceRemoved.spec.ts`: what is being dragged is closed, moved or
+  replaced before the drop.
 - `visibilityMatrix.spec.ts`, `lazyRenderingMatrix.spec.ts` and
   `edgeAutoHideMatrix.spec.ts`: what is shown, rendered and peeked.
 - `header-layout.spec.ts` (e2e): each header arrangement, position and theme.
+- `tab-overflow-dropdown.spec.ts` (e2e): the hidden tab count after each change
+  that moves tabs along the strip.
 
 Mark a case that fails for a known bug with `test.failing`, so that the fix has
 to take the mark off. jsdom has no layout and no `ResizeObserver`: a rule about

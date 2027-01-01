@@ -36,7 +36,6 @@ const OPTIONS: Required<DockviewOptions> = {
     popoutWindowFeatures: { marker: 1 },
     nonce: 'nonce',
     defaultRenderer: 'always',
-    deferContent: () => true,
     lazyRendering: { maxCached: 1 },
     defaultHeaderPosition: 'left',
     debug: true,
@@ -88,7 +87,6 @@ const OPTIONS: Required<DockviewOptions> = {
 const READ_LATER: (keyof DockviewOptions)[] = [
     'disableFloatingGroups',
     'defaultRenderer',
-    'deferContent',
     'defaultHeaderPosition',
     'groupIdGenerator',
     'closeEmptyGroups',

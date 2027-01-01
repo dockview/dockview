@@ -7,7 +7,7 @@ import { GroupviewPanelState, IGroupPanelInitParameters } from './types';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { CompositeDisposable, IDisposable } from '../lifecycle';
 import { IPanel, PanelUpdateEvent, Parameters } from '../panel/types';
-import { IDockviewPanelModel } from './dockviewPanelModel';
+import { DockviewPanelModel, IDockviewPanelModel } from './dockviewPanelModel';
 import { DockviewComponent } from './dockviewComponent';
 import { DockviewPanelRenderer } from '../overlay/overlayRenderContainer';
 import { WillFocusEvent } from '../api/panelApi';
@@ -38,10 +38,6 @@ export interface IDockviewPanel extends IDisposable, IPanel {
     update(event: PanelUpdateEvent): void;
     runEvents(): void;
     updateVisibility(): void;
-    /** See {@link DockviewPanelApi.createContent}. */
-    createContent(): void;
-    /** See {@link DockviewPanelApi.releaseContent}. */
-    releaseContent(): void;
 }
 
 export class DockviewPanel
@@ -158,7 +154,7 @@ export class DockviewPanel
      */
     public init(params: IGroupPanelInitParameters): void {
         this._params = params.params;
-        // set before the deferContent decision, which may read the title
+        // set before the decision to defer the content, which may read the title
         this.setTitle(params.title);
 
         try {
@@ -176,14 +172,23 @@ export class DockviewPanel
         }
     }
 
+    /**
+     * Create the content if it doesn't exist, mounted the way the panel's
+     * renderer mounts content.
+     */
     createContent(): void {
         if (this.api.isDisposed || this.view.isContentCreated) {
             return;
         }
-        this.view.createContent();
+        (this.view as DockviewPanelModel).createContent();
         this.contentChanged();
     }
 
+    /**
+     * Dispose the content (its state is lost) and leave the panel without any
+     * until `createContent()` is called. The panel, its tab and its place in
+     * the layout are unchanged.
+     */
     releaseContent(): void {
         if (
             this._releasing ||
@@ -208,7 +213,7 @@ export class DockviewPanel
         ) {
             this.view.content.onHide?.();
         }
-        this.view.releaseContent();
+        (this.view as DockviewPanelModel).releaseContent();
         this.contentChanged();
     }
 

@@ -1,7 +1,27 @@
 import React from 'react';
 import { act, render } from '@testing-library/react';
-import { DockviewApi, DockviewReadyEvent, IDockviewPanelProps } from 'dockview';
+import {
+    DockviewApi,
+    DockviewReadyEvent,
+    IDockviewPanelProps,
+    registerModules,
+    type DockviewModule,
+    type ILazyRenderingHost,
+} from 'dockview';
 import { DockviewReact } from '../../dockview/dockview';
+
+let host: ILazyRenderingHost;
+
+/** Defers every panel and hands the tests the host that creates its content. */
+const DeferTestModule: DockviewModule<ILazyRenderingHost> = {
+    moduleName: 'DeferTest',
+    services: {
+        contentLifecycleService: (h) => {
+            host = h;
+            return { deferContent: () => true, dispose() {} };
+        },
+    },
+};
 
 /**
  * The React binding under the content lifecycle hook: a deferred panel mounts
@@ -10,6 +30,8 @@ import { DockviewReact } from '../../dockview/dockview';
  */
 describe('dockview-react content lifecycle', () => {
     let log: string[];
+
+    beforeAll(() => registerModules([DeferTestModule]));
 
     const Panel = (props: IDockviewPanelProps) => {
         const [n] = React.useState(() => Math.random());
@@ -26,7 +48,7 @@ describe('dockview-react content lifecycle', () => {
         return <div data-testid={props.api.id} data-n={n} />;
     };
 
-    function setup(defer: boolean): {
+    function setup(): {
         getApi: () => DockviewApi;
         container: HTMLElement;
     } {
@@ -36,7 +58,6 @@ describe('dockview-react content lifecycle', () => {
             <DockviewReact
                 components={{ default: Panel }}
                 defaultRenderer="always"
-                deferContent={() => defer}
                 onReady={(e: DockviewReadyEvent) => (api = e.api)}
             />
         );
@@ -44,7 +65,7 @@ describe('dockview-react content lifecycle', () => {
     }
 
     test('deferred panel mounts on createContent and remounts after release', () => {
-        const { getApi, container } = setup(true);
+        const { getApi, container } = setup();
         act(() => {
             getApi().layout(1000, 800);
             getApi().addPanel({ id: 'a', component: 'default' });
@@ -53,17 +74,17 @@ describe('dockview-react content lifecycle', () => {
         expect(container.querySelector('[data-testid="a"]')).toBeNull();
 
         const panel = getApi().getPanel('a')!;
-        act(() => panel.api.createContent());
+        act(() => host.createContent(panel));
         expect(log).toEqual(['mount:a']);
         const first = container.querySelector('[data-testid="a"]')!;
         expect(first).not.toBeNull();
         const n1 = first.getAttribute('data-n');
 
-        act(() => panel.api.releaseContent());
+        act(() => host.releaseContent(panel));
         expect(log).toEqual(['mount:a', 'save:a', 'unmount:a']);
         expect(container.querySelector('[data-testid="a"]')).toBeNull();
 
-        act(() => panel.api.createContent());
+        act(() => host.createContent(panel));
         expect(log).toEqual(['mount:a', 'save:a', 'unmount:a', 'mount:a']);
         const second = container.querySelector('[data-testid="a"]')!;
         expect(second).not.toBeNull();

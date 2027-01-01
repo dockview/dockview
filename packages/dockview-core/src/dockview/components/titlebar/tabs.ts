@@ -86,8 +86,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private readonly _scrollbar = new MutableDisposable<Scrollbar>();
 
     private _tabs: IValueDisposable<Tab>[] = [];
-    /** Re-evaluates overflow after the tab list changed, the way the
-     *  `OverflowObserver` does, which only fires when the strip itself
+    /** Re-evaluates overflow after the tabs or tab groups changed, the way
+     *  the `OverflowObserver` does, which only fires when the strip itself
      *  resizes. */
     private readonly _overflowRefresh = new RunOnceScheduler(
         () => this._measureOverflow(),
@@ -120,8 +120,10 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     private _hasPinnedStickyStyling = false;
     /** How far the pinned block reaches into the strip. */
     private _pinnedWidth = 0;
-    private _stickyTabs: HTMLElement[] = [];
-    private readonly _stickyListeners = new MutableDisposable<IDisposable>();
+    private readonly _stickyScroll = new MutableDisposable<IDisposable>();
+    /** The tabs and tab group chips whose sizes are watched. */
+    private _watchedItems: HTMLElement[] = [];
+    private readonly _itemResize = new MutableDisposable<IDisposable>();
     private _direction: DockviewHeaderDirection = 'horizontal';
     private _voidContainerListeners: IDisposable | null = null;
 
@@ -265,8 +267,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._hasPinnedStickyStyling = false;
             this._pinnedWidth = 0;
             this._clipUnderPinned();
-            this._stickyTabs = [];
-            this._stickyListeners.value = Disposable.NONE;
+            this._stickyScroll.value = Disposable.NONE;
             return;
         }
 
@@ -293,7 +294,11 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         });
         this._hasPinnedStickyStyling = true;
         this._clipUnderPinned();
-        this._watchStickyTabs();
+        this._stickyScroll.value ??= addDisposableListener(
+            this._tabsList,
+            'scroll',
+            () => this._clipUnderPinned()
+        );
     }
 
     /** Cut off whatever is scrolled under the pinned block at its right edge,
@@ -321,23 +326,23 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
         });
     }
 
-    /** Keep up with the strip's scrolling, and with tabs that change size, as
-     *  with their titles. */
-    private _watchStickyTabs(): void {
-        const elements = this._tabs.map((tab) => tab.value.element);
-        const watched = this._stickyTabs;
+    /** Keep the overflow and the pinned tabs' offsets in step with tabs and
+     *  chips that change size, as with their titles. */
+    private _watchItemSizes(): void {
+        const items = this._tabs.map((tab) => tab.value.element);
+        for (const { chip } of this._tabGroupManager.chipRenderers.values()) {
+            items.push(chip.element);
+        }
+        const watched = this._watchedItems;
         if (
-            elements.length === watched.length &&
-            elements.every((element, index) => element === watched[index])
+            items.length === watched.length &&
+            items.every((item, index) => item === watched[index])
         ) {
             return;
         }
-        this._stickyTabs = elements;
-        this._stickyListeners.value = new CompositeDisposable(
-            watchElementResize(elements, () => this._applyPinnedSticky()),
-            addDisposableListener(this._tabsList, 'scroll', () =>
-                this._clipUnderPinned()
-            )
+        this._watchedItems = items;
+        this._itemResize.value = watchElementResize(items, () =>
+            this._measureOverflow()
         );
     }
 
@@ -594,7 +599,8 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
             this._observerDisposable,
             this._pointerActivation,
             this._activeTabResize,
-            this._stickyListeners,
+            this._stickyScroll,
+            this._itemResize,
             watchElementResize(this._tabsList, () => this._revealActiveTab()),
             this._onWillShowOverlay,
             this._onDrop,
@@ -1460,6 +1466,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
     }
 
     private _measureOverflow(): void {
+        this._watchItemSizes();
         // an added tab may be pinned
         this._applyPinnedSticky();
         if (!this._showTabsOverflowControl) {
@@ -1587,6 +1594,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
      */
     updateTabGroups(): void {
         this._tabGroupManager.update();
+        this._overflowRefresh.schedule();
     }
 
     /** Puts the tab list in the custom scrollbar's element, or takes it out
@@ -1621,7 +1629,7 @@ export class Tabs extends CompositeDisposable implements ITabReorderHost {
 
     recreateTabGroupChips(): void {
         this._tabGroupManager.disposeAll();
-        this._tabGroupManager.update();
+        this.updateTabGroups();
     }
 
     refreshTabGroupAccent(): void {
