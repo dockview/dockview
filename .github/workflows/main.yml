@@ -137,7 +137,34 @@ jobs:
                       exit 1
                   fi
 
-    test:
+    test-jest:
+        runs-on: ubuntu-latest
+
+        strategy:
+            # Let every shard finish, so one run shows all the failures.
+            fail-fast: false
+            matrix:
+                # sonar-project.properties lists each shard's reports.
+                shard: [1, 2, 3]
+
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+
+            - run: npx jest --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+            - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: coverage-jest-${{ matrix.shard }}
+                  path: |
+                      coverage/lcov.info
+                      test-report.xml
+                  if-no-files-found: error
+                  retention-days: 1
+
+    test-vue:
         runs-on: ubuntu-latest
 
         steps:
@@ -152,16 +179,26 @@ jobs:
                   npm run build:cjs --workspace=dockview-core
                   npm run build:cjs --workspace=dockview
 
-            - run: npm run test:cov
+            - run: npm run test:cov --workspace=dockview-vue
 
             - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: coverage-output
-                  path: |
-                      coverage/
-                      packages/dockview-vue/coverage/
-                      test-report.xml
+                  name: coverage-vue
+                  path: packages/dockview-vue/coverage/lcov.info
+                  if-no-files-found: error
                   retention-days: 1
+
+    # One check for all the tests, whatever they are split into.
+    test:
+        runs-on: ubuntu-latest
+        needs: [test-jest, test-vue]
+        if: always()
+
+        steps:
+            - name: Check every test job passed
+              env:
+                  PASSED: ${{ needs.test-jest.result == 'success' && needs.test-vue.result == 'success' }}
+              run: '[ "$PASSED" = "true" ]'
 
     sonar:
         runs-on: ubuntu-latest
@@ -175,7 +212,8 @@ jobs:
 
             - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
-                  name: coverage-output
+                  pattern: coverage-*
+                  path: reports
 
             - name: SonarCloud Scan
               if: env.SONAR_TOKEN != ''
