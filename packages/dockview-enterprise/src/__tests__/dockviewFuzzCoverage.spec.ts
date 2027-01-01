@@ -54,7 +54,6 @@ const API: Record<string, string> = {
 
 const PANEL_API: Record<string, string> = {
     addDisposables: INTERNAL,
-    createContent: 'the content, not the layout',
     dispose: INTERNAL,
     fireLocationChange: INTERNAL,
     getParameters: READS,
@@ -62,7 +61,6 @@ const PANEL_API: Record<string, string> = {
     group: INTERNAL,
     initialize: INTERNAL,
     isMaximized: READS,
-    releaseContent: 'the content, not the layout',
     removeDisposable: INTERNAL,
     setWindowVisible: INTERNAL,
     setupGroupEventListeners: INTERNAL,
