@@ -189,6 +189,11 @@ const OPERATIONS: Record<string, { before?: Run; run: Run }> = {
         run: ({ api }) => api.exitMaximizedGroup(),
     },
     'hide a group': { run: (d) => group(d, 'a').api.setVisible(false) },
+    'hide a panel': { run: (d) => panel(d, 'a').api.setHidden(true) },
+    'show a panel': {
+        before: (d) => panel(d, 'a').api.setHidden(true),
+        run: (d) => panel(d, 'a').api.setHidden(false),
+    },
     'activate a panel': { run: (d) => panel(d, 'c').api.setActive() },
 };
 
@@ -234,6 +239,7 @@ const EVENTS = [
     'onDidRemovePopoutGroup',
     'onDidMutateLayout',
     'onDidLayoutChange',
+    'onDidPanelHiddenChange',
 ] as const;
 
 type Event = (typeof EVENTS)[number];

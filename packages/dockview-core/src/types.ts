@@ -39,6 +39,7 @@ export type LayoutChangeReason =
     | 'panelParameters'
     | 'panelRenderer'
     | 'panelPinned'
+    | 'panelHidden'
     | 'groupSettings'
     | 'edgeGroupSettings';
 

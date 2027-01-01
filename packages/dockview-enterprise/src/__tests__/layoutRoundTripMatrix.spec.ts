@@ -18,6 +18,7 @@ const NOT_STEPS = [
     'hiding the header',
     'changing auto-hide',
     'pinning a tab',
+    'hiding a panel',
     'hiding an edge',
     'collapsing a group',
 ];

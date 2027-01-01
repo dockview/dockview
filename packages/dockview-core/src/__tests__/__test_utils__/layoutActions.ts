@@ -128,6 +128,7 @@ export function layoutActions(dockview: DockviewComponent) {
         },
         'changing auto-hide': () => group('a').api.setAutoHide(true),
         'pinning a tab': () => api.getPanel('a2')!.api.setPinned(true),
+        'hiding a panel': () => api.getPanel('a2')!.api.setHidden(true),
         'maximising a group': () => group('a').api.maximize(),
         'hiding an edge': () => api.setEdgeGroupVisible('left', false),
         'collapsing a group': () => group('a').api.collapse(),

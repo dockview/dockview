@@ -179,6 +179,7 @@ export {
 export {
     type TitleEvent,
     type PinnedChangeEvent,
+    type HiddenChangeEvent,
     type RendererChangedEvent,
     type ContentChangeEvent,
     type WillReleaseContentEvent,

@@ -21,6 +21,7 @@ const PANEL_SETTINGS: Settings<GroupviewPanelState> = {
     params: true,
     renderer: true,
     pinned: true,
+    hidden: true,
     minimumWidth: true,
     minimumHeight: true,
     maximumWidth: true,

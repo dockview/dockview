@@ -74,6 +74,31 @@ describe('onDidLayoutChange reasons', () => {
         expect(pings).toEqual([[reason]]);
     });
 
+    test('hiding the only panel pings with panelHidden and the active panel it clears, once', async () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        await flush();
+        pings.length = 0;
+
+        p1.api.setHidden(true);
+        await flush();
+        p1.api.setHidden(true);
+        await flush();
+        expect(pings).toEqual([['activePanel', 'panelHidden']]);
+    });
+
+    test('hiding an inactive panel pings with exactly panelHidden, once', async () => {
+        const p1 = dockview.addPanel({ id: 'p1', component: 'default' });
+        dockview.addPanel({ id: 'p2', component: 'default' });
+        await flush();
+        pings.length = 0;
+
+        p1.api.setHidden(true);
+        await flush();
+        p1.api.setHidden(true);
+        await flush();
+        expect(pings).toEqual([['panelHidden']]);
+    });
+
     test.each([
         'left',
         'right',

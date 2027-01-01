@@ -27,6 +27,7 @@ const NOT_STEPS: Record<string, Act> = {
         panelOf(d, 'a').group.api.setConstraints({ maximumWidth: 200 }),
     'switching to a tab with other limits': (d) =>
         panelOf(d, 'wide').api.setActive(),
+    'panel.api.setHidden': (d) => panelOf(d, 'wide').api.setHidden(true),
 };
 
 const STEPS: Record<string, Act> = {

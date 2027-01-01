@@ -314,6 +314,7 @@ export const ACTIONS: Record<string, (c: Context) => unknown> = {
     setPinnedTabPosition: (c) =>
         c.group()?.api.setPinnedTabPosition(pick(PINNED_TABS, c.random[1])),
     setPinned: (c) => c.panel()?.api.setPinned(c.random[1] > 0.4),
+    setHidden: (c) => c.panel()?.api.setHidden(c.random[1] > 0.6),
     setRenderer: (c) =>
         c.panel()?.api.setRenderer(pick(RENDERERS, c.random[1])),
     setHeaderPosition: (c) =>
@@ -713,16 +714,23 @@ function findGroupProblems(api: DockviewComponent['api']): string[] {
         const of = `of ${group.api.location.type} group ${group.id}`;
         const tabGroups = api.getTabGroups({ groupId: group.id });
         const ids = group.panels.map(({ id }) => id);
+        // a hidden panel has no tab and is never active
+        const shown = group.panels
+            .filter((panel) => !panel.api.isHidden)
+            .map(({ id }) => id);
         const active = group.activePanel;
         if (!group.element.isConnected) {
             problems.push(`the element ${of} is not in a document`);
         }
         if (
-            ids.length &&
+            shown.length &&
             !active &&
             !tabGroups.some(({ collapsed }) => collapsed)
         ) {
             problems.push(`no panel ${of} is active`);
+        }
+        if (active?.api.isHidden) {
+            problems.push(`the active panel ${of} is hidden`);
         }
         const tabs = [
             ...group.element.querySelectorAll<HTMLElement>('.dv-tab'),
@@ -730,7 +738,7 @@ function findGroupProblems(api: DockviewComponent['api']): string[] {
         same(
             `tabs ${of}`,
             tabs.map((tab) => tab.dataset.tabPanelId),
-            ids
+            shown
         );
         same(
             `active tab ${of}`,

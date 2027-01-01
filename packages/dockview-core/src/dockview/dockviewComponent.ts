@@ -560,6 +560,15 @@ export interface DockviewPanelPinnedChangeEvent {
     readonly isPinned: boolean;
 }
 
+/**
+ * Fired by `onDidPanelHiddenChange` when a panel is hidden or shown via
+ * `panel.api.setHidden`. `isHidden` is the new state.
+ */
+export interface DockviewPanelHiddenChangeEvent {
+    readonly panel: IDockviewPanel;
+    readonly isHidden: boolean;
+}
+
 export interface PopoutGroupChangeSizeEvent {
     width: number;
     height: number;
@@ -642,6 +651,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     readonly onDidLayoutFromJSON: Event<void>;
     readonly onDidActivePanelChange: Event<DockviewActivePanelChangeEvent>;
     readonly onDidPanelPinnedChange: Event<DockviewPanelPinnedChangeEvent>;
+    readonly onDidPanelHiddenChange: Event<DockviewPanelHiddenChangeEvent>;
     readonly onWillDragPanel: Event<TabDragEvent>;
     readonly onWillDragGroup: Event<GroupDragEvent>;
     readonly onDidRemoveGroup: Event<DockviewGroupPanel>;
@@ -670,6 +680,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
     moveGroupOrPanel(options: MoveGroupOrPanelOptions): void;
     moveGroup(options: MoveGroupOptions): void;
     setPanelPinned(panel: DockviewPanel, pinned: boolean): void;
+    setPanelHidden(panel: DockviewPanel, hidden: boolean): void;
     /** Whether pinning is on: `pinnedTabs.enabled` with the PinnedTabs
      *  module registered. A panel's pin flag counts only while it is. */
     readonly isPinningActive: boolean;
@@ -1004,6 +1015,11 @@ export class DockviewComponent
         new Emitter<DockviewPanelPinnedChangeEvent>();
     readonly onDidPanelPinnedChange: Event<DockviewPanelPinnedChangeEvent> =
         this._onDidPanelPinnedChange.event;
+
+    private readonly _onDidPanelHiddenChange =
+        new Emitter<DockviewPanelHiddenChangeEvent>();
+    readonly onDidPanelHiddenChange: Event<DockviewPanelHiddenChangeEvent> =
+        this._onDidPanelHiddenChange.event;
 
     private readonly _onDidMovePanel = new Emitter<MovePanelEvent>();
     readonly onDidMovePanel = this._onDidMovePanel.event;
@@ -1979,6 +1995,25 @@ export class DockviewComponent
         this._onDidPanelPinnedChange.fire({ panel, isPinned: pinned });
     }
 
+    /**
+     * Hide or show a panel in place. The flag is set on the panel first (so
+     * the group's tab/active-panel bookkeeping reads the new state), then the
+     * group drops or restores the tab and re-picks its active panel. Fires the
+     * panel-level `onDidHiddenChange` and the component-level
+     * `onDidPanelHiddenChange`, which in turn fires `onDidLayoutChange` with
+     * the `'panelHidden'` reason since the serialized state moved.
+     */
+    setPanelHidden(panel: DockviewPanel, hidden: boolean): void {
+        if (panel.isHidden === hidden) {
+            return;
+        }
+
+        panel.setHidden(hidden);
+        panel.group.model.updatePanelHidden(panel);
+
+        this._onDidPanelHiddenChange.fire({ panel, isHidden: hidden });
+    }
+
     get mountElement(): HTMLElement {
         return this.gridview.element;
     }
@@ -2187,6 +2222,7 @@ export class DockviewComponent
             this._onWillShowOverlay,
             this._onDidActivePanelChange,
             this._onDidPanelPinnedChange,
+            this._onDidPanelHiddenChange,
             this.gridview.onDidChange((event) => {
                 if (event?.isLimitChange) {
                     this.settleEdgeGroups();
@@ -2196,6 +2232,9 @@ export class DockviewComponent
             }),
             this.onDidPanelPinnedChange(() =>
                 this.fireLayoutChange('panelPinned')
+            ),
+            this.onDidPanelHiddenChange(() =>
+                this.fireLayoutChange('panelHidden')
             ),
             this._onDidAddPanel,
             this._onDidRemovePanel,
@@ -4911,6 +4950,11 @@ export class DockviewComponent
     }
 
     setActivePanel(panel: IDockviewPanel): void {
+        if (panel.isHidden) {
+            // Mirrors `panel.api.setActive()`: a hidden panel can't be shown
+            // until it is unhidden.
+            return;
+        }
         panel.group.model.openPanel(panel);
         this.doSetGroupAndPanelActive(panel.group);
     }
@@ -4924,10 +4968,8 @@ export class DockviewComponent
         }
 
         if (options.includePanel && options.group) {
-            if (
-                options.group.activePanel !==
-                options.group.panels[options.group.panels.length - 1]
-            ) {
+            const panels = options.group.model.visiblePanels;
+            if (options.group.activePanel !== panels[panels.length - 1]) {
                 options.group.model.moveToNext({ suppressRoll: true });
                 return;
             }
@@ -4948,7 +4990,8 @@ export class DockviewComponent
         }
 
         if (options.includePanel && options.group) {
-            if (options.group.activePanel !== options.group.panels[0]) {
+            const panels = options.group.model.visiblePanels;
+            if (options.group.activePanel !== panels[0]) {
                 options.group.model.moveToPrevious({ suppressRoll: true });
                 return;
             }
@@ -5890,14 +5933,19 @@ export class DockviewComponent
     }
 
     /** Open the last tab of a restored group that has no active one. Tabs in a
-     *  collapsed tab group are hidden, so none of those. */
+     *  collapsed tab group are hidden, so none of those, and a hidden panel
+     *  has no tab at all. */
     private openFallbackPanel(group: DockviewGroupPanel): void {
         if (group.activePanel) {
             return;
         }
         const panel = [...group.panels]
             .reverse()
-            .find(({ id }) => !group.model.getTabGroupForPanel(id)?.collapsed);
+            .find(
+                (candidate) =>
+                    !candidate.isHidden &&
+                    !group.model.getTabGroupForPanel(candidate.id)?.collapsed
+            );
         if (panel) {
             group.model.openPanel(panel, { skipSetGroupActive: true });
         }
@@ -6290,6 +6338,10 @@ export class DockviewComponent
                 } else {
                     panel.setPinned(true);
                 }
+            }
+
+            if (state.hidden) {
+                this.setPanelHidden(panel, true);
             }
 
             return panel;

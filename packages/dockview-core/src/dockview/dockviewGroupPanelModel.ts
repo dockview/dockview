@@ -295,6 +295,12 @@ export interface IDockviewGroupPanelModel extends IPanel {
     closeAllPanels(): void;
     containsPanel(panel: IDockviewPanel): boolean;
     removePanel: (panelOrId: IDockviewPanel | string) => IDockviewPanel;
+    /** Apply a panel's current `isHidden` flag to the tab strip and active
+     *  panel. Called by `DockviewComponent.setPanelHidden` after the flag has
+     *  been set on the panel. */
+    updatePanelHidden(panel: IDockviewPanel): void;
+    /** The panels that are not hidden, in tab order. */
+    readonly visiblePanels: IDockviewPanel[];
     moveToNext(options?: {
         panel?: IDockviewPanel;
         suppressRoll?: boolean;
@@ -537,6 +543,10 @@ export class DockviewGroupPanelModel
         return this._panels;
     }
 
+    get visiblePanels(): IDockviewPanel[] {
+        return this._panels.filter((panel) => !panel.isHidden);
+    }
+
     get size(): number {
         return this._panels.length;
     }
@@ -763,19 +773,25 @@ export class DockviewGroupPanelModel
                           event.index
                       )
                     : { index: event.index };
+                // The strip reports a position among tabs; hidden panels have
+                // none, so translate it to a strip index.
+                const index = this._stripIndexForTabIndex(
+                    drop.index,
+                    draggedPanelId
+                );
 
                 this.handleDropEvent(
                     'header',
                     event.event,
                     'center',
-                    drop.index,
+                    index,
                     undefined,
                     undefined,
                     {
                         target: this._pinnedSafeTarget(
                             draggedPanelId,
-                            drop,
-                            this._tabDropTarget(event, drop.index)
+                            { ...drop, index },
+                            this._tabDropTarget(event, index)
                         ),
                         pinned: drop.pinned,
                     }
@@ -1310,7 +1326,9 @@ export class DockviewGroupPanelModel
             return;
         }
         const panel = this._panels.find(
-            ({ id }) => !this._isInCollapsedTabGroup(id)
+            (candidate) =>
+                !candidate.isHidden &&
+                !this._isInCollapsedTabGroup(candidate.id)
         );
         if (panel) {
             this.doSetActivePanel(panel);
@@ -1334,7 +1352,7 @@ export class DockviewGroupPanelModel
         for (let i = activePanelIndex + 1; i < this._panels.length; i++) {
             const candidate = this._panels[i];
             const candidateGroup = this._findTabGroupForPanel(candidate.id);
-            if (!candidateGroup?.collapsed) {
+            if (!candidate.isHidden && !candidateGroup?.collapsed) {
                 this.doSetActivePanel(candidate);
                 this.updateContainer();
                 return;
@@ -1344,7 +1362,7 @@ export class DockviewGroupPanelModel
         for (let i = activePanelIndex - 1; i >= 0; i--) {
             const candidate = this._panels[i];
             const candidateGroup = this._findTabGroupForPanel(candidate.id);
-            if (!candidateGroup?.collapsed) {
+            if (!candidate.isHidden && !candidateGroup?.collapsed) {
                 this.doSetActivePanel(candidate);
                 this.updateContainer();
                 return;
@@ -1517,6 +1535,8 @@ export class DockviewGroupPanelModel
 
     public toJSON(): GroupPanelViewState {
         const result: GroupPanelViewState = {
+            // From the panel list, not the tab strip: a hidden panel has no
+            // tab but still belongs to the group and must round-trip.
             views: this._panels.map((panel) => panel.id),
             activeView: this._activePanel?.id,
             id: this.id,
@@ -1548,11 +1568,18 @@ export class DockviewGroupPanelModel
         options ??= {};
         options.panel ??= this.activePanel;
 
-        const index = options.panel ? this.panels.indexOf(options.panel) : -1;
+        // Hidden panels have no tab, so navigation steps over them.
+        const panels = this.visiblePanels;
+
+        if (panels.length === 0) {
+            return;
+        }
+
+        const index = options.panel ? panels.indexOf(options.panel) : -1;
 
         let normalizedIndex: number;
 
-        if (index < this.panels.length - 1) {
+        if (index < panels.length - 1) {
             normalizedIndex = index + 1;
         } else if (options.suppressRoll) {
             return;
@@ -1560,7 +1587,7 @@ export class DockviewGroupPanelModel
             normalizedIndex = 0;
         }
 
-        this.openPanel(this.panels[normalizedIndex]);
+        this.openPanel(panels[normalizedIndex]);
     }
 
     public moveToPrevious(options?: {
@@ -1574,7 +1601,14 @@ export class DockviewGroupPanelModel
             return;
         }
 
-        const index = this.panels.indexOf(options.panel);
+        // Hidden panels have no tab, so navigation steps over them.
+        const panels = this.visiblePanels;
+
+        if (panels.length === 0) {
+            return;
+        }
+
+        const index = panels.indexOf(options.panel);
 
         let normalizedIndex: number;
 
@@ -1583,10 +1617,10 @@ export class DockviewGroupPanelModel
         } else if (options.suppressRoll) {
             return;
         } else {
-            normalizedIndex = this.panels.length - 1;
+            normalizedIndex = panels.length - 1;
         }
 
-        this.openPanel(this.panels[normalizedIndex]);
+        this.openPanel(panels[normalizedIndex]);
     }
 
     public containsPanel(panel: IDockviewPanel): boolean {
@@ -1635,8 +1669,10 @@ export class DockviewGroupPanelModel
         }
 
         // A panel joining a collapsed tab group is hidden, so it is not
-        // made active.
-        const skipSetActive = !!options.skipSetActive || !!tabGroup?.collapsed;
+        // made active. Nor is a hidden panel: it joins (or stays in) the
+        // group without a tab, and `setPanelHidden` is the only way back.
+        const skipSetActive =
+            !!options.skipSetActive || !!tabGroup?.collapsed || panel.isHidden;
 
         // ensure the group is updated before we fire any events
         panel.updateParentGroup(this.groupPanel);
@@ -1985,9 +2021,7 @@ export class DockviewGroupPanelModel
         this.invalidateHeaderSize();
 
         if (isActivePanel && this.panels.length > 0) {
-            const nextPanel = this.mostRecentlyUsed.find(
-                ({ id }) => !this._isInCollapsedTabGroup(id)
-            );
+            const nextPanel = this.mostRecentlyUsedVisiblePanel();
             if (nextPanel) {
                 this.openPanel(nextPanel, {
                     skipSetActive: options?.skipSetActive,
@@ -1997,6 +2031,7 @@ export class DockviewGroupPanelModel
                         this.accessor.isBehindMaximizedGroup(this.groupPanel),
                 });
             } else if (!options?.skipSetActive) {
+                // every remaining panel is hidden or collapsed away
                 this.doSetActivePanel(undefined);
             }
         }
@@ -2069,15 +2104,16 @@ export class DockviewGroupPanelModel
 
         if (!hasExistingPanel) {
             this._strip.add(panel, options?.target ?? { index }, index);
-            index = this._strip.toArray().indexOf(panel);
         }
 
         this.tabsContainer.show();
         this.contentContainer.show();
 
-        this.tabsContainer.openPanel(panel, index);
+        this.openTab(panel);
 
-        if (!options?.skipSetActive) {
+        if (panel.isHidden) {
+            // no tab and no content: the panel is parked until shown again
+        } else if (!options?.skipSetActive) {
             this.contentContainer.openPanel(panel);
         } else if (panel.api.renderer !== 'onlyWhenVisible') {
             this.contentContainer.renderPanel(panel, { asActive: false });
@@ -2114,6 +2150,72 @@ export class DockviewGroupPanelModel
         );
 
         this._onDidAddPanel.fire({ panel });
+    }
+
+    /**
+     * Open a panel's tab where its strip position puts it. Hidden panels have
+     * no tab, so the tab index is the count of visible panels ahead of it in
+     * the strip rather than its flat strip index. A hidden panel gets no tab
+     * at all; every path that creates a tab goes through here so a hidden tab
+     * can't be resurrected. The panel must already be in the strip.
+     */
+    private openTab(panel: IDockviewPanel): void {
+        if (panel.isHidden) {
+            return;
+        }
+
+        let tabIndex = 0;
+        for (const other of this._strip.toArray()) {
+            if (other === panel) {
+                break;
+            }
+            if (!other.isHidden) {
+                tabIndex++;
+            }
+        }
+
+        this.tabsContainer.openPanel(panel, tabIndex);
+    }
+
+    /** The most recently used panel that can be shown: not hidden, and not
+     *  in a collapsed tab group. */
+    private mostRecentlyUsedVisiblePanel(): IDockviewPanel | undefined {
+        return this.mostRecentlyUsed.find(
+            (panel) => !panel.isHidden && !this._isInCollapsedTabGroup(panel.id)
+        );
+    }
+
+    updatePanelHidden(panel: IDockviewPanel): void {
+        if (!this._strip.has(panel.id)) {
+            // Not (yet) a member: `doAddPanel` reads the flag when it joins.
+            return;
+        }
+
+        if (panel.isHidden) {
+            // the tab goes first: a listener of the active panel change may
+            // add a panel, whose tab index counts the panels that have one
+            this.tabsContainer.delete(panel.id);
+            if (this._activePanel === panel) {
+                this.contentContainer.closePanel();
+                // through `doSetActivePanel`, so the group announces the size
+                // limits it has without this panel
+                this.doSetActivePanel(this.mostRecentlyUsedVisiblePanel());
+            }
+        } else {
+            this.openTab(panel);
+            if (panel.api.renderer === 'always') {
+                this.contentContainer.renderPanel(panel, { asActive: false });
+            }
+            if (!this._activePanel) {
+                // The watermark was showing; this is the only thing to show.
+                this.doSetActivePanel(panel);
+            }
+        }
+
+        // the strip gained or lost a tab (e.g. a wrap row)
+        this.invalidateHeaderSize();
+        this.updateContainer();
+        this.updateAccessibleLabel();
     }
 
     private doSetActivePanel(panel: IDockviewPanel | undefined): void {
@@ -2281,6 +2383,35 @@ export class DockviewGroupPanelModel
         return this._tabGroupMap.get(
             typeof tabGroup === 'string' ? tabGroup : tabGroup.id
         );
+    }
+
+    /**
+     * A header drop reports where it landed as a position among the tabs.
+     * Hidden panels have no tab, so map that to the flat strip index the move
+     * primitives take: the strip index of the visible panel at `tabIndex`, or
+     * the end. Both sides count without the dragged panel when it is in this
+     * group, matching the strip's own convention. Identity when nothing is
+     * hidden.
+     */
+    private _stripIndexForTabIndex(
+        tabIndex: number,
+        draggedPanelId: string | null
+    ): number {
+        let visible = 0;
+        let stripIndex = 0;
+        for (const panel of this._strip.toArray()) {
+            if (panel.id === draggedPanelId) {
+                continue;
+            }
+            if (!panel.isHidden) {
+                if (visible === tabIndex) {
+                    return stripIndex;
+                }
+                visible++;
+            }
+            stripIndex++;
+        }
+        return stripIndex;
     }
 
     /**
