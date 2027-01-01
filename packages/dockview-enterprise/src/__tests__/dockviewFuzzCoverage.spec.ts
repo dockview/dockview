@@ -45,6 +45,7 @@ const API: Record<string, string> = {
     getTabGroups: READS,
     hasMaximizedGroup: READS,
     isEdgeGroupVisible: READS,
+    refreshPopoutStyles: 'copies styles, not the layout',
     serializeGroup: READS,
     setSmartGuidesEnabled: 'runtimeOptionsMatrix.spec.ts has it',
     toJSON: READS,

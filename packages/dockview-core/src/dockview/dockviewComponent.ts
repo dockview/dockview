@@ -160,6 +160,7 @@ import {
     DockviewPanelRenderer,
     OverlayRenderContainer,
 } from '../overlay/overlayRenderContainer';
+import { PopoutStyleMirror } from '../popoutStyleMirror';
 import {
     getPopoutUrlError,
     PopoutWindow,
@@ -716,6 +717,7 @@ export interface IDockviewComponent extends IBaseGrid<DockviewGroupPanel> {
         item: IDockviewPanel | DockviewGroupPanel,
         options?: DockviewPopoutGroupOptions
     ): Promise<boolean>;
+    refreshPopoutStyles(): void;
     fromJSON(data: any, options?: DockviewFromJSONOptions): void;
     addEdgeGroup(
         position: EdgeGroupPosition,
@@ -907,6 +909,8 @@ export class DockviewComponent
     // every popout window not yet closed, opening or open; updateTheme
     // keeps their themes in step with the main window's
     private readonly _livePopoutWindows = new Set<PopoutWindow>();
+    // copies the page's styles into open popouts and keeps them in step
+    private _popoutStyleMirror: PopoutStyleMirror | undefined;
     // Current operation origin. Defaults to `'user'`; the DockviewApi boundary
     // flips it to `'api'` for the duration of a programmatic call via
     // `withOrigin`. Nested operations inherit the outermost origin (tracked by
@@ -2150,6 +2154,7 @@ export class DockviewComponent
             this._strictEvents,
             // drops what still waits for a transaction to commit
             this._transaction,
+            Disposable.from(() => this._popoutStyleMirror?.dispose()),
             this.rootDropTargetContainer,
             this.floatingDropTargetContainer,
             // Safety net for a stale anchored drop overlay after an HTML5 drag.
@@ -2619,8 +2624,9 @@ export class DockviewComponent
                     options?.onWillClose?.(event);
                     this._onWillClosePopoutWindow.fire(event);
                 },
-                nonce: this.options?.nonce,
-                styleRoot: () => this.element.getRootNode(),
+                styleMirror: this.options?.disablePopoutStyleSync
+                    ? undefined
+                    : this.popoutStyleMirror,
                 extraFeatures:
                     this.options?.popoutWindowFeatures ||
                     options?.extraWindowFeatures
@@ -8960,6 +8966,23 @@ export class DockviewComponent
         return location.length % 2 == 1
             ? rootOrientation
             : orthogonal(rootOrientation);
+    }
+
+    /** See {@link DockviewApi.refreshPopoutStyles}. */
+    refreshPopoutStyles(): void {
+        this._popoutStyleMirror?.refresh();
+    }
+
+    private get popoutStyleMirror(): PopoutStyleMirror {
+        this._popoutStyleMirror ??= new PopoutStyleMirror({
+            styleRoot: () => this.element.getRootNode(),
+            // read per popout, so a changed nonce option applies to the next one
+            nonce: (doc) => {
+                const nonce = this.options?.nonce;
+                return typeof nonce === 'function' ? nonce(doc) : nonce;
+            },
+        });
+        return this._popoutStyleMirror;
     }
 
     /** The custom properties the theme object sets inline on the shell. */

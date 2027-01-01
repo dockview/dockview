@@ -34,6 +34,7 @@ const OPTIONS: Required<DockviewOptions> = {
     popoutUrl: '/other.html',
     popoutWindowFactory: () => openWindow(),
     popoutWindowFeatures: { marker: 1 },
+    disablePopoutStyleSync: true,
     nonce: 'nonce',
     defaultRenderer: 'always',
     deferContent: () => true,
@@ -83,8 +84,8 @@ const OPTIONS: Required<DockviewOptions> = {
     pinnedTabs: { enabled: true, mode: 'separate-row' },
 };
 
-/** Read when a panel or group is added, or a group empties, so what is open
- *  stays as it is. */
+/** Read when a panel or group is added, a popout opens or a group empties, so
+ *  what is open stays as it is. */
 const READ_LATER: (keyof DockviewOptions)[] = [
     'disableFloatingGroups',
     'defaultRenderer',
@@ -92,6 +93,7 @@ const READ_LATER: (keyof DockviewOptions)[] = [
     'defaultHeaderPosition',
     'groupIdGenerator',
     'closeEmptyGroups',
+    'disablePopoutStyleSync',
 ];
 
 /** Tab strips are measured and drawn on the frames after a change. */
