@@ -14,8 +14,8 @@ export interface IDockviewPanelModel extends IDisposable {
     readonly tabComponent?: string;
     /**
      * The content renderer. While the content is deferred this is an empty
-     * placeholder owned by dockview, swapped for the real renderer by
-     * `createContent()`.
+     * placeholder owned by dockview, swapped for the real renderer when the
+     * content is created.
      */
     readonly content: IContentRenderer;
     /** Whether `createComponent` has run for the current content. */
@@ -27,13 +27,6 @@ export interface IDockviewPanelModel extends IDisposable {
         params: GroupPanelPartInitParameters,
         options?: { deferContent?: boolean }
     ): void;
-    /**
-     * Create and initialise the content with the latest params and size.
-     * No-op when already created or before `init`.
-     */
-    createContent(): void;
-    /** Dispose the content and return to the placeholder. */
-    releaseContent(): void;
     createTabRenderer(tabLocation: TabLocation): ITabRenderer;
     setTitle(title: string): void;
 }
@@ -110,6 +103,10 @@ export class DockviewPanelModel implements IDockviewPanelModel {
         this.tab.init({ ...params, tabLocation: 'header' });
     }
 
+    /**
+     * Create and initialise the content with the latest params and size.
+     * No-op when already created or before `init`.
+     */
     createContent(): void {
         if (this._content || !this._params) {
             return;
@@ -130,6 +127,7 @@ export class DockviewPanelModel implements IDockviewPanelModel {
         this._content = content;
     }
 
+    /** Dispose the content and return to the placeholder. */
     releaseContent(): void {
         const content = this._content;
         if (!content) {

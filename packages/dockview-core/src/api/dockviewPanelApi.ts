@@ -112,8 +112,8 @@ export interface DockviewPanelApi
     readonly onDidWindowVisibilityChange: Event<WindowVisibilityEvent>;
     /**
      * Whether the panel's content (`createComponent` and the framework
-     * component) exists. `false` while its creation is deferred, or after
-     * `releaseContent()`.
+     * component) exists. With `renderer: 'lazy'` it is `false` until the panel
+     * is first shown, and after its content is released.
      */
     readonly isContentCreated: boolean;
     /** Fires after the content is created or released. */
@@ -123,17 +123,6 @@ export interface DockviewPanelApi
      * can save its state.
      */
     readonly onWillReleaseContent: Event<WillReleaseContentEvent>;
-    /**
-     * Create the panel's content now if it doesn't exist. It is mounted the way
-     * the panel's renderer mounts content. No-op when it exists.
-     */
-    createContent(): void;
-    /**
-     * Dispose the panel's content (its state is lost) and leave the panel
-     * without content until `createContent()` is called. The panel, its tab
-     * and its place in the layout are unchanged. No-op when it doesn't exist.
-     */
-    releaseContent(): void;
     close(): void;
     setTitle(title: string): void;
     /**
@@ -235,14 +224,6 @@ export class DockviewPanelApiImpl
 
     get isContentCreated(): boolean {
         return this.panel.view.isContentCreated;
-    }
-
-    createContent(): void {
-        this.panel.createContent();
-    }
-
-    releaseContent(): void {
-        this.panel.releaseContent();
     }
 
     set group(value: DockviewGroupPanel) {

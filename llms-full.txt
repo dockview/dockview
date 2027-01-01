@@ -14,7 +14,7 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 - Edge groups (panels pinned to layout edges)
 - Tab groups (visual tab organization with colored chips and custom chip renderers)
 - Configurable header/tab positions, tab overflow menu, and headerless groups
-- Size constraints, borderless mode, multiple render modes, and deferred panel content (`deferContent`)
+- Size constraints, borderless mode, and multiple render modes, including lazy rendering of panel content (enterprise)
 - Configurable gestures for closing tabs (`tabCloseGestures`), and double-click on a sash to even out the views beside it (`disableSashDoubleClick` turns it off)
 - Full serialization and deserialization for state persistence
 - Built-in themes plus CSS custom property theming
