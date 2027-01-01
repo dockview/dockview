@@ -887,9 +887,9 @@ export class DockviewComponent
     // Not left to `_transaction`: that can stay open while another window
     // loads, and is not open for a window the user closes.
     private _removedPopouts: PopoutGroup[] = [];
-    // the group of each of those that is being popped out again, which waits
-    // until its new window is open
-    private readonly _reopeningPopouts = new Set<DockviewGroupPanel>();
+    // the groups of those not to report yet: one being popped out again waits
+    // for its new window, and a new one is not reported before it is added
+    private readonly _heldPopouts = new Set<DockviewGroupPanel>();
     // depth of `removingPopouts()` calls
     private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
@@ -2824,7 +2824,7 @@ export class DockviewComponent
                                         itemToPopout
                                     )?.overlay.toJSON();
 
-                                this._reopeningPopouts.add(referenceGroup);
+                                this._heldPopouts.add(referenceGroup);
                                 this.removeGroup(referenceGroup);
 
                                 break;
@@ -3025,7 +3025,11 @@ export class DockviewComponent
                     previous: referenceGroup,
                     activate: options?.skipActiveGroup ? undefined : group,
                     // not before, as the new window has focus already
-                    onDidActivate: () => bindFocusRouting(value.popoutGroup),
+                    onDidActivate: () => {
+                        if (!popoutWindowDisposable.isDisposed) {
+                            bindFocusRouting(value.popoutGroup);
+                        }
+                    },
                 });
 
                 for (const { panel, from } of movedPanels) {
@@ -3064,27 +3068,34 @@ export class DockviewComponent
             group: entry.popoutGroup,
             window: entry.getWindow(),
         };
-        // one that a listener closes is reported after it is added
+        this._heldPopouts.add(event.group);
         this.removingPopouts(() => {
-            this._reopeningPopouts.delete(previous);
             // whatever a listener throws, the window is open
             try {
-                this.reportRemovedPopouts(previous);
                 // not before the window is registered, as listeners can change
-                // the layout; one may have closed it
-                if (activate && this.hasGroup(activate)) {
+                // the layout
+                if (activate) {
                     this.doSetGroupAndPanelActive(activate);
                 }
             } finally {
                 onDidActivate();
-                this._onDidAddPopoutGroup.fire(event);
+                this._heldPopouts.delete(previous);
+                try {
+                    this.reportRemovedPopouts(previous);
+                } finally {
+                    try {
+                        this._onDidAddPopoutGroup.fire(event);
+                    } finally {
+                        this._heldPopouts.delete(event.group);
+                    }
+                }
             }
         });
     }
 
     /** The window that `group` was in is gone, though no new one opened. */
     private reportFailedReopen(group: DockviewGroupPanel): void {
-        this._reopeningPopouts.delete(group);
+        this._heldPopouts.delete(group);
         try {
             this.reportRemovedPopouts(group);
         } catch (err) {
@@ -7190,11 +7201,12 @@ export class DockviewComponent
         }
     }
 
-    /** Report the window of `only`, or all but those being popped out again. */
+    /** Report the window of `only`, or all of them, but for those held. */
     private reportRemovedPopouts(only?: DockviewGroupPanel): void {
         const errors: unknown[] = [];
-        const events = this._removedPopouts.filter(({ group }) =>
-            only ? group === only : !this._reopeningPopouts.has(group)
+        const events = this._removedPopouts.filter(
+            ({ group }) =>
+                (!only || group === only) && !this._heldPopouts.has(group)
         );
         // those that a listener removes are reported on their own
         this._removedPopouts = this._removedPopouts.filter(

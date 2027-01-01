@@ -483,6 +483,7 @@ describe('changing the layout inside an event', () => {
         });
 
         describe('while something else goes on', () => {
+            let saved: ReturnType<DockviewComponent['toJSON']>;
             const open = () =>
                 fromPartial<Window>({ ...setupMockWindow(), focus: () => {} });
             const events: string[] = [];
@@ -688,6 +689,82 @@ describe('changing the layout inside an event', () => {
                     expect(isDone).toBe(true);
                     expect(seen).toHaveLength(1);
                 });
+            });
+
+            describe('popped out again, a remove listener', () => {
+                const again = async (act: () => void) => {
+                    jest.spyOn(console, 'error').mockImplementation(() => {});
+                    const { group } = popped();
+                    const active: unknown[] = [];
+                    dockview.api.onDidRemovePopoutGroup(() => {
+                        active.push(dockview.api.activePanel?.id);
+                        act();
+                    });
+                    await dockview.api.addPopoutGroup(group);
+                    return [...active, dockview.api.activePanel?.id];
+                };
+
+                afterEach(() => jest.restoreAllMocks());
+
+                test.each([
+                    ['does nothing', 'popped', () => {}],
+                    [
+                        'activates another panel',
+                        'main',
+                        () => dockview.api.getPanel('main')!.api.setActive(),
+                    ],
+                    ['adds a panel', 'extra', () => add('extra')],
+                    [
+                        'throws',
+                        'popped',
+                        () => {
+                            throw new Error('boom');
+                        },
+                    ],
+                ])('%s and leaves %s active', async (_, active, act) => {
+                    expect(await again(act)).toEqual(['popped', active]);
+                });
+            });
+
+            test.each([
+                [
+                    'closes it',
+                    () => dockview.api.getPopouts().at(-1)!.window.close(),
+                ],
+                [
+                    'loads a layout',
+                    () =>
+                        dockview.api.fromJSON(
+                            JSON.parse(JSON.stringify(saved))
+                        ),
+                ],
+            ])('a new window is reported added first when a listener %s', async (_, act) => {
+                saved = dockview.toJSON();
+                add('float', { floating: { width: 300, height: 200 } });
+                dockview.api.getPanel('main')!.api.setActive();
+                const seen: string[] = [];
+                dockview.api.onDidAddPopoutGroup(({ group }) =>
+                    seen.push(`add ${group.id}`)
+                );
+                dockview.api.onDidRemovePopoutGroup(({ group }) =>
+                    seen.push(`remove ${group.id}`)
+                );
+                let id: string | undefined;
+                dockview.api.onDidActiveGroupChange((group) => {
+                    if (!id && group?.api.location.type === 'popout') {
+                        id = group.id;
+                        act();
+                    }
+                });
+
+                await dockview.api.addPopoutGroup(
+                    dockview.api.getPanel('float')!.group
+                );
+
+                expect(id).toBeDefined();
+                expect(
+                    seen.filter((event) => event.endsWith(` ${id}`))
+                ).toEqual([`add ${id}`, `remove ${id}`]);
             });
 
             test('a listener that throws does not stop the next window being reported', async () => {
