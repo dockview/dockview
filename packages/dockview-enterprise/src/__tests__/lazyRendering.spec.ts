@@ -902,14 +902,8 @@ describe('LazyRendering: leaving lazy', () => {
         dockview.dispose();
     });
 
-    test("a lazy panel is not passed to the app's deferContent", () => {
-        const deferContent = jest.fn(() => true);
-        const dockview = new DockviewComponent(document.createElement('div'), {
-            createComponent: (o) => new Part(o.id),
-            defaultRenderer: 'lazy',
-            deferContent,
-        });
-        dockview.layout(1000, 800);
+    test('only lazy panels are deferred', () => {
+        const dockview = create();
         tabs(dockview, ['a', 'b']);
         dockview.addPanel({
             id: 'c',
@@ -918,47 +912,7 @@ describe('LazyRendering: leaving lazy', () => {
             inactive: true,
         });
 
-        expect(deferContent.mock.calls.map(([panel]) => panel.id)).toEqual([
-            'c',
-        ]);
-        expect(mounted()).toEqual(['a']);
-        dockview.dispose();
-    });
-
-    test("a shown panel the app's deferContent held back is created on turning lazy", () => {
-        const dockview = new DockviewComponent(document.createElement('div'), {
-            createComponent: (o) => new Part(o.id),
-            defaultRenderer: 'always',
-            deferContent: () => true,
-        });
-        dockview.layout(1000, 800);
-        tabs(dockview, ['a', 'b']);
-        expect(mounted()).toEqual([]);
-
-        dockview.updateOptions({ defaultRenderer: 'lazy' });
-
-        expect(mounted()).toEqual(['a']);
-        dockview.dispose();
-    });
-
-    test("leaving lazy does not create content the app's deferContent kept back", () => {
-        const dockview = new DockviewComponent(document.createElement('div'), {
-            createComponent: (o) => new Part(o.id),
-            defaultRenderer: 'always',
-            deferContent: () => true,
-        });
-        dockview.layout(1000, 800);
-        tabs(dockview, ['a', 'b']);
-        const b = dockview.getGroupPanel('b');
-
-        b?.api.setRenderer('lazy');
-        b?.api.setRenderer('onlyWhenVisible');
-        expect(mounted()).toEqual([]);
-
-        // a is shown, so it is created on turning lazy; b stays held back
-        dockview.updateOptions({ defaultRenderer: 'lazy' });
-        dockview.updateOptions({ defaultRenderer: 'always' });
-        expect(mounted()).toEqual(['a']);
+        expect(mounted()).toEqual(['a', 'c']);
         dockview.dispose();
     });
 });
@@ -1051,12 +1005,12 @@ describe('LazyRendering: bookkeeping', () => {
     });
 });
 
-describe('LazyRendering: app calls', () => {
-    test('content the app creates is kept and counted by the limits', async () => {
+describe('LazyRendering: content changed outside the service', () => {
+    test('content created early is kept and counted by the limits', async () => {
         const dockview = create({ lazyRendering: { maxCached: 0 } });
         tabs(dockview, ['a', 'b']);
 
-        dockview.getGroupPanel('b')?.api.createContent();
+        dockview.createContent(dockview.getGroupPanel('b')!);
         expect(mounted()).toEqual(['a', 'b']);
 
         show(dockview, 'b');
@@ -1067,13 +1021,13 @@ describe('LazyRendering: app calls', () => {
         dockview.dispose();
     });
 
-    test('content the app releases is created again on the next show', () => {
+    test('content released early is created again on the next show', () => {
         const dockview = create();
         tabs(dockview, ['a', 'b']);
         show(dockview, 'b');
         show(dockview, 'a');
 
-        dockview.getGroupPanel('b')?.api.releaseContent();
+        dockview.releaseContent(dockview.getGroupPanel('b')!);
         expect(mounted()).toEqual(['a']);
         show(dockview, 'b');
 

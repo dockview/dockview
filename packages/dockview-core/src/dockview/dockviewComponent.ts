@@ -1161,17 +1161,25 @@ export class DockviewComponent
     }
 
     /**
-     * Whether a panel being added or restored starts without content: the
-     * content lifecycle service decides first, then `options.deferContent`.
+     * Whether a panel being added or restored starts without content, which
+     * the content lifecycle service decides.
      */
     shouldDeferContent(panel: IDockviewPanel): boolean {
         return (
             this._moduleRegistry.services.contentLifecycleService?.deferContent(
                 panel
-            ) ??
-            this.options.deferContent?.(panel) ??
-            false
+            ) ?? false
         );
+    }
+
+    /** See {@link ILazyRenderingHost.createContent}. */
+    createContent(panel: IDockviewPanel): void {
+        (panel as DockviewPanel).createContent();
+    }
+
+    /** See {@link ILazyRenderingHost.releaseContent}. */
+    releaseContent(panel: IDockviewPanel): void {
+        (panel as DockviewPanel).releaseContent();
     }
 
     /**

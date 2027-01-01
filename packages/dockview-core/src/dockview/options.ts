@@ -482,12 +482,6 @@ export interface DockviewOptions {
     nonce?: CspNonceProvider;
     defaultRenderer?: DockviewPanelRenderer;
     /**
-     * Called for each panel as it is added or restored, before its content is
-     * created. Return `true` to leave the content uncreated until
-     * `panel.api.createContent()` is called. Read each time a panel is added.
-     */
-    deferContent?: (panel: IDockviewPanel) => boolean;
-    /**
      * When hidden `renderer: 'lazy'` panels release their content.
      * A released panel's content is created again the next time it is shown.
      * Needs dockview-enterprise.
@@ -959,7 +953,6 @@ export const PROPERTY_KEYS_DOCKVIEW: (keyof DockviewOptions)[] = (() => {
         popoutWindowFeatures: undefined,
         nonce: undefined,
         defaultRenderer: undefined,
-        deferContent: undefined,
         lazyRendering: undefined,
         defaultHeaderPosition: undefined,
         debug: undefined,

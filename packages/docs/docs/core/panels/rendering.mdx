@@ -1,7 +1,7 @@
 ---
 title: Rendering panels
 sidebar_position: 5
-description: "How Dockview renders panels: render modes, panel and window visibility, deferring and releasing content, lazy rendering and iframes."
+description: "How Dockview renders panels: render modes, panel and window visibility, lazy rendering and iframes."
 ---
 
 A group shows one panel at a time, and its other panels are hidden. Under `'onlyWhenVisible'` and `'always'`, hiding a panel does not dispose of its component: the component lives until the panel is removed, so code tied to it keeps running while it is hidden. The panel's render mode decides what happens to its DOM element while it is hidden.
@@ -351,255 +351,6 @@ class PricesPanel implements IContentRenderer {
 
 Window visibility does not change `isVisible` or the render mode, so switching browser tabs never releases a panel's content.
 
-## Deferring and releasing content
-
-By default a panel's component is created as soon as the panel is added. The `deferContent` option lets you choose, panel by panel, to leave it uncreated until you call `panel.api.createContent()`. Dockview calls it once for each panel as the panel is added or restored, before its component would be created.
-
-Until the content is created, `panel.view.content` is an empty placeholder element (`dv-content-pending`) that the panel's renderer mounts in place of your component. `createContent()` creates the component with the panel's current title and parameters and mounts it the same way the renderer would have.
-
-`releaseContent()` does the reverse: it disposes the component and puts the placeholder back, while the panel, its tab and its place in the layout stay as they are. A later `createContent()` creates a new component. The panel api reports what is happening:
-
-- `isContentCreated`: whether the component currently exists.
-- `onWillReleaseContent`: fires before the component is released, while it still exists, so you can save its state.
-- `onDidContentChange`: fires after the component is created or released.
-
-For example, to build report panels only once their data has loaded, so the component needs no loading state of its own. `onDidAddPanel` fires for restored panels too, and `createContent()` does nothing if the panel has been closed in the meantime:
-
-<FrameworkSpecific framework='React'>
-```tsx
-import { DockviewReact, type DockviewReadyEvent } from 'dockview-react';
-
-function onReady(event: DockviewReadyEvent) {
-    event.api.onDidAddPanel(async (panel) => {
-        if (panel.api.isContentCreated) {
-            return;
-        }
-        await loadReport(panel.api.getParameters().reportId);
-        panel.api.createContent();
-    });
-}
-
-<DockviewReact
-    deferContent={(panel) => panel.view.contentComponent === 'report'}
-    components={components}
-    onReady={onReady}
-/>;
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='Vue'>
-```vue
-<script setup lang="ts">
-import {
-    DockviewVue,
-    type DockviewReadyEvent,
-    type IDockviewPanel,
-} from 'dockview-vue';
-import ReportPanel from './ReportPanel.vue';
-
-const deferContent = (panel: IDockviewPanel) =>
-    panel.view.contentComponent === 'report';
-
-function onReady(event: DockviewReadyEvent) {
-    event.api.onDidAddPanel(async (panel) => {
-        if (panel.api.isContentCreated) {
-            return;
-        }
-        await loadReport(panel.api.getParameters().reportId);
-        panel.api.createContent();
-    });
-}
-</script>
-
-<template>
-    <DockviewVue
-        :deferContent="deferContent"
-        :components="{ report: ReportPanel }"
-        @ready="onReady"
-    />
-</template>
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='Angular'>
-```ts
-import { Component } from '@angular/core';
-import type { DockviewReadyEvent, IDockviewPanel } from 'dockview-angular';
-
-@Component({
-    selector: 'app-root',
-    template: `
-        <dv-dockview
-            [deferContent]="deferContent"
-            [components]="components"
-            (ready)="onReady($event)">
-        </dv-dockview>
-    `,
-})
-export class AppComponent {
-    components = { report: ReportPanel };
-
-    deferContent = (panel: IDockviewPanel) =>
-        panel.view.contentComponent === 'report';
-
-    onReady(event: DockviewReadyEvent) {
-        event.api.onDidAddPanel(async (panel) => {
-            if (panel.api.isContentCreated) {
-                return;
-            }
-            await loadReport(panel.api.getParameters().reportId);
-            panel.api.createContent();
-        });
-    }
-}
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='JavaScript'>
-```ts
-const api = createDockview(element, {
-    deferContent: (panel) => panel.view.contentComponent === 'report',
-    createComponent: (options) => new ReportPanel(),
-});
-
-api.onDidAddPanel(async (panel) => {
-    if (panel.api.isContentCreated) {
-        return;
-    }
-    await loadReport(panel.api.getParameters().reportId);
-    panel.api.createContent();
-});
-```
-</FrameworkSpecific>
-
-A panel showing a 3D scene can give up its GPU memory while the window holding it is minimised or in a background tab, and build the scene again when the window is shown. The panel and its tab stay in the layout the whole time:
-
-<FrameworkSpecific framework='React'>
-```tsx
-import {
-    DockviewReact,
-    type DockviewReadyEvent,
-    type IDockviewPanel,
-} from 'dockview-react';
-
-function releaseWhileWindowHidden(panel: IDockviewPanel) {
-    panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {
-        if (isWindowVisible && !panel.api.isContentCreated) {
-            panel.api.createContent();
-        } else if (!isWindowVisible && panel.api.isContentCreated) {
-            panel.api.releaseContent();
-        }
-    });
-}
-
-function onReady(event: DockviewReadyEvent) {
-    event.api.onDidAddPanel((panel) => {
-        if (panel.view.contentComponent === 'scene') {
-            releaseWhileWindowHidden(panel);
-        }
-    });
-}
-
-<DockviewReact components={components} onReady={onReady} />;
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='Vue'>
-```vue
-<script setup lang="ts">
-import {
-    DockviewVue,
-    type DockviewReadyEvent,
-    type IDockviewPanel,
-} from 'dockview-vue';
-import ScenePanel from './ScenePanel.vue';
-
-function releaseWhileWindowHidden(panel: IDockviewPanel) {
-    panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {
-        if (isWindowVisible && !panel.api.isContentCreated) {
-            panel.api.createContent();
-        } else if (!isWindowVisible && panel.api.isContentCreated) {
-            panel.api.releaseContent();
-        }
-    });
-}
-
-function onReady(event: DockviewReadyEvent) {
-    event.api.onDidAddPanel((panel) => {
-        if (panel.view.contentComponent === 'scene') {
-            releaseWhileWindowHidden(panel);
-        }
-    });
-}
-</script>
-
-<template>
-    <DockviewVue :components="{ scene: ScenePanel }" @ready="onReady" />
-</template>
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='Angular'>
-```ts
-import { Component } from '@angular/core';
-import type { DockviewReadyEvent, IDockviewPanel } from 'dockview-angular';
-
-@Component({
-    selector: 'app-root',
-    template: `
-        <dv-dockview [components]="components" (ready)="onReady($event)">
-        </dv-dockview>
-    `,
-})
-export class AppComponent {
-    components = { scene: ScenePanel };
-
-    onReady(event: DockviewReadyEvent) {
-        event.api.onDidAddPanel((panel) => {
-            if (panel.view.contentComponent === 'scene') {
-                this.releaseWhileWindowHidden(panel);
-            }
-        });
-    }
-
-    private releaseWhileWindowHidden(panel: IDockviewPanel) {
-        panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {
-            if (isWindowVisible && !panel.api.isContentCreated) {
-                panel.api.createContent();
-            } else if (!isWindowVisible && panel.api.isContentCreated) {
-                panel.api.releaseContent();
-            }
-        });
-    }
-}
-```
-</FrameworkSpecific>
-
-<FrameworkSpecific framework='JavaScript'>
-```ts
-const api = createDockview(element, {
-    createComponent: (options) => new ScenePanel(),
-});
-
-api.onDidAddPanel((panel) => {
-    if (panel.view.contentComponent !== 'scene') {
-        return;
-    }
-    panel.api.onDidWindowVisibilityChange(({ isWindowVisible }) => {
-        if (isWindowVisible && !panel.api.isContentCreated) {
-            panel.api.createContent();
-        } else if (!isWindowVisible && panel.api.isContentCreated) {
-            panel.api.releaseContent();
-        }
-    });
-});
-```
-</FrameworkSpecific>
-
-To keep state such as the camera position across a release, save it in `onWillReleaseContent` with `panel.api.updateParameters()`. `createContent()` passes the panel's current parameters to the new component.
-
-A released component's `dispose()` runs while its panel stays open, so a JavaScript renderer should remove the listeners it added to `panel.api` in `dispose()`.
-
 ## Lazy rendering
 
 :::info
@@ -651,7 +402,7 @@ const api = createDockview(element, {
 ```
 </FrameworkSpecific>
 
-A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`. A lazy panel decides for itself when its component is created, so `deferContent` is not called for it.
+A single panel can be lazy under another default with `renderer: 'lazy'` in `addPanel`.
 
 The `lazyRendering` option sets when hidden lazy panels release their component:
 
@@ -666,7 +417,15 @@ Both limits can change at runtime:
 api.updateOptions({ lazyRendering: { maxCached: 5, releaseAfterMs: 60_000 } });
 ```
 
-A released component is created again the next time its panel is shown, with the panel's current title and parameters. Releasing it disposes the component, the same as `releaseContent()` described above, so anything the component held is lost: its framework state (React or Vue state, Angular fields), scroll positions, focus, form input and anything else in its DOM. Save what you need in `onWillReleaseContent`, for example into the panel's parameters with `updateParameters`, and read it back when the component is created again. Panels with `'always'` or `'onlyWhenVisible'` are never released.
+A released component is created again the next time its panel is shown, with the panel's current title and parameters. Releasing it disposes the component, so anything the component held is lost: its framework state (React or Vue state, Angular fields), scroll positions, focus, form input and anything else in its DOM. Save what you need in `onWillReleaseContent`, for example into the panel's parameters with `updateParameters`, and read it back when the component is created again. Panels with `'always'` or `'onlyWhenVisible'` are never released.
+
+The panel api reports what is happening:
+
+- `isContentCreated`: whether the component currently exists.
+- `onWillReleaseContent`: fires before the component is released, while it still exists.
+- `onDidContentChange`: fires after the component is created or released.
+
+The panel stays open when its component is released, so a JavaScript renderer should remove the listeners it added to `panel.api` in `dispose()`.
 
 If creating a lazy panel's component throws, for example because the component name is not registered, the error is logged and the panel is still shown, with no content.
 
