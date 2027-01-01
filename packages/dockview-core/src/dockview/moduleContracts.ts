@@ -830,7 +830,7 @@ export interface IAdvancedOverflowService extends IDisposable {
     renderOverflow(params: AdvancedOverflowRenderParams): void;
 }
 
-/** What the LazyRendering module (`renderer: 'lazy'`) reads from its component. */
+/** What the LazyRendering module (`renderer: 'lazy'`) uses of its component. */
 export interface ILazyRenderingHost {
     readonly options: DockviewComponentOptions;
     readonly onDidRemovePanel: Event<IDockviewPanel>;
@@ -838,17 +838,24 @@ export interface ILazyRenderingHost {
     readonly onDidMaximizedGroupChange: Event<unknown>;
     hasMaximizedGroup(): boolean;
     isMaximizedGroup(group: DockviewGroupPanel): boolean;
+    /** Create the panel's content if it doesn't exist. */
+    createContent(panel: IDockviewPanel): void;
+    /**
+     * Dispose the panel's content, if it exists, and keep the panel in the
+     * layout without it.
+     */
+    releaseContent(panel: IDockviewPanel): void;
 }
 
 /**
  * Decides when panels' content is created. Consulted once per panel, as it
- * is added or restored, before `options.deferContent`.
+ * is added or restored.
  */
 export interface IContentLifecycleService extends IDisposable {
     /**
      * `true` to leave the panel's content uncreated (the service then calls
-     * `panel.api.createContent()` when it wants it), `false` to create it
-     * now, `undefined` to leave the decision to `options.deferContent`.
+     * `createContent` on its host when it wants it), `false` or `undefined`
+     * to create it now.
      */
     deferContent(panel: IDockviewPanel): boolean | undefined;
     /**

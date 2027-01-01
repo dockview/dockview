@@ -1,7 +1,7 @@
 ---
 title: What's new in v9
 sidebar_position: 1
-description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, configurable tab close gestures, sash double-click and cancel, sizing options, new themes, popout window control and Angular signal inputs."
+description: "Dockview 9.0: lazy rendering, window visibility, configurable tab close gestures, sash double-click and cancel, sizing options, new themes, popout window control and Angular signal inputs."
 ---
 
 Dockview 9.0 gives you control over when panel content exists, how tabs close
@@ -15,10 +15,8 @@ changes.
 ## Panel content
 
 - **[Lazy rendering](/docs/core/panels/rendering#lazy-rendering)** <EnterpriseBadge variant="inline" />:
-  create a panel's content when it is first shown, and limit how much hidden
-  content is kept.
-- **[Deferred content](/docs/core/panels/rendering#deferring-and-releasing-content)**:
-  create and release a panel's content yourself while the panel stays open.
+  create a panel's content when it is first shown, and free memory by limiting
+  how much hidden content is kept.
 - **[Window visibility](/docs/core/panels/rendering#window-visibility)**: pause
   work when a panel's window is minimised or in a background tab.
 

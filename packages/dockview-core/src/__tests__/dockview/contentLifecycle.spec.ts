@@ -59,6 +59,20 @@ function panelOf(dockview: DockviewComponent, id: string): IDockviewPanel {
     }
     return panel;
 }
+
+/** What the test module below answers for each panel. */
+let deferContent: ((panel: IDockviewPanel) => boolean) | undefined;
+
+const DeferTestModule: DockviewModule<DockviewComponent> = {
+    moduleName: 'DeferTest',
+    services: {
+        contentLifecycleService: () => ({
+            deferContent: (panel: IDockviewPanel) => deferContent?.(panel),
+            dispose() {},
+        }),
+    },
+};
+
 const live = (id: string) => created(id).filter((p) => !p.disposed);
 
 function create(
@@ -67,9 +81,10 @@ function create(
         deferContent?: (panel: IDockviewPanel) => boolean;
     } = {}
 ): DockviewComponent {
+    deferContent = options.deferContent;
     const dockview = new DockviewComponent(document.createElement('div'), {
         createComponent: (o) => new Part(o.id),
-        ...options,
+        defaultRenderer: options.defaultRenderer,
     });
     dockview.layout(1000, 800);
     return dockview;
@@ -93,6 +108,30 @@ afterEach(() => {
 });
 
 describe('content lifecycle hook (core)', () => {
+    let saved: ReturnType<typeof getRegisteredModules>;
+
+    beforeEach(() => {
+        saved = getRegisteredModules();
+        registerModules([DeferTestModule]);
+    });
+
+    afterEach(() => {
+        clearRegisteredModules();
+        registerModules(saved);
+    });
+
+    test('the panel reports its content, and only the host creates or releases it', () => {
+        const dockview = create();
+        const panel = dockview.api.addPanel({ id: 'a', component: 'x' });
+        for (const name of ['createContent', 'releaseContent']) {
+            expect(name in dockview).toBe(true);
+            expect(name in dockview.api).toBe(false);
+            expect(name in panel.api).toBe(false);
+        }
+        expect(panel.api.isContentCreated).toBe(true);
+        dockview.dispose();
+    });
+
     test('without the hook, content is created when the panel is added', () => {
         const dockview = create();
         const panel = dockview.addPanel({ id: 'a', component: 'x' });
@@ -145,7 +184,7 @@ describe('content lifecycle hook (core)', () => {
 
         const events: boolean[] = [];
         panel.api.onDidContentChange((e) => events.push(e.isCreated));
-        panel.api.createContent();
+        dockview.createContent(panel);
 
         const [part] = created('a');
         expect(part.initParams?.title).toBe('second');
@@ -172,7 +211,7 @@ describe('content lifecycle hook (core)', () => {
         }
 
         // idempotent
-        panel.api.createContent();
+        dockview.createContent(panel);
         expect(created('a')).toHaveLength(1);
         dockview.dispose();
     });
@@ -182,7 +221,7 @@ describe('content lifecycle hook (core)', () => {
         const a = dockview.addPanel({ id: 'a', component: 'x' });
         const b = dockview.addPanel({ id: 'b', component: 'x' });
         expect(b.api.isVisible).toBe(true);
-        a.api.createContent();
+        dockview.createContent(a);
         const [part] = created('a');
         expect(part.element.parentElement).toBeNull();
         a.api.setActive();
@@ -203,7 +242,7 @@ describe('content lifecycle hook (core)', () => {
         );
         panel.api.onDidContentChange((e) => log.push(`did:${e.isCreated}`));
 
-        panel.api.releaseContent();
+        dockview.releaseContent(panel);
         expect(log).toEqual(['will:true:false', 'did:false']);
         expect(first.disposed).toBe(true);
         expect(first.element.isConnected).toBe(false);
@@ -212,7 +251,7 @@ describe('content lifecycle hook (core)', () => {
             panel.view.content.element.closest('.dv-render-overlay')
         ).not.toBeNull();
 
-        panel.api.createContent();
+        dockview.createContent(panel);
         expect(created('a')).toHaveLength(2);
         const second = created('a')[1];
         expect(second).not.toBe(first);
@@ -227,14 +266,14 @@ describe('content lifecycle hook (core)', () => {
         const [first] = created('a');
         expect(first.shows).toBe(1);
 
-        panel.api.releaseContent();
+        dockview.releaseContent(panel);
         expect(first.hides).toBe(1);
         expect(first.disposed).toBe(true);
         expect(panel.view.content.element.parentElement?.className).toContain(
             'dv-content-container'
         );
 
-        panel.api.createContent();
+        dockview.createContent(panel);
         const second = created('a')[1];
         expect(second.shows).toBe(1);
         expect(second.element.parentElement?.className).toContain(
@@ -249,9 +288,9 @@ describe('content lifecycle hook (core)', () => {
         let calls = 0;
         panel.api.onWillReleaseContent(() => {
             calls++;
-            panel.api.releaseContent();
+            dockview.releaseContent(panel);
         });
-        panel.api.releaseContent();
+        dockview.releaseContent(panel);
         expect(calls).toBe(1);
         expect(created('a')).toHaveLength(1);
         expect(panel.api.isContentCreated).toBe(false);
@@ -264,7 +303,7 @@ describe('content lifecycle hook (core)', () => {
         panel.api.close();
         expect(created('a')).toHaveLength(0);
         // the api is disposed: the calls are no-ops
-        panel.api.createContent();
+        dockview.createContent(panel);
         expect(created('a')).toHaveLength(0);
         dockview.dispose();
     });
@@ -295,7 +334,7 @@ describe('content lifecycle hook (core)', () => {
         });
         const a = dockview.addPanel({ id: 'a', component: 'x' });
         dockview.addFloatingGroup(a);
-        a.api.createContent();
+        dockview.createContent(a);
         const [part] = created('a');
         expect(part.element.closest('.dv-render-overlay')).not.toBeNull();
         expect(document.querySelectorAll('.dv-content-pending')).toHaveLength(
@@ -343,7 +382,7 @@ describe('content lifecycle hook (core)', () => {
         await dockview.addPopoutGroup(b);
         await settle();
         expect(b.api.location.type).toBe('popout');
-        b.api.createContent();
+        dockview.createContent(b);
         const [part] = created('b');
         const overlay = part.element.closest('.dv-render-overlay');
         expect(overlay).not.toBeNull();
@@ -362,7 +401,7 @@ describe('content lifecycle hook (core)', () => {
         dockview.onDidAddPanel((panel) => {
             const createIfShown = () => {
                 if (panel.api.isVisible) {
-                    panel.api.createContent();
+                    dockview.createContent(panel);
                 }
             };
             createIfShown();
@@ -435,16 +474,16 @@ describe('content lifecycle hook: a module deciding lazily', () => {
     const LazyTestModule: DockviewModule<DockviewComponent> = {
         moduleName: 'LazyTest',
         services: {
-            contentLifecycleService: () => ({
+            contentLifecycleService: (dockview) => ({
                 deferContent(panel: IDockviewPanel) {
                     panel.api.onDidVisibilityChange((e) => {
                         if (e.isVisible) {
-                            panel.api.createContent();
+                            dockview.createContent(panel);
                         }
                     });
                     queueMicrotask(() => {
                         if (panel.api.isVisible) {
-                            panel.api.createContent();
+                            dockview.createContent(panel);
                         }
                     });
                     return true;
@@ -462,14 +501,6 @@ describe('content lifecycle hook: a module deciding lazily', () => {
     afterEach(() => {
         clearRegisteredModules();
         registerModules(saved);
-    });
-
-    test('the module is consulted before options.deferContent', () => {
-        const deferContent = jest.fn(() => false);
-        const dockview = create({ deferContent });
-        dockview.addPanel({ id: 'a', component: 'x', inactive: true });
-        expect(deferContent).not.toHaveBeenCalled();
-        dockview.dispose();
     });
 
     test('fromJSON of 2 groups x 4 panels creates only the 2 shown panels', async () => {
