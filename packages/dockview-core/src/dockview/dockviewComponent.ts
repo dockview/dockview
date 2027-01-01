@@ -892,6 +892,7 @@ export class DockviewComponent
     private readonly _heldPopouts = new Set<DockviewGroupPanel>();
     // reports the window that is being opened, if it is not reported yet
     private _reportOpenedPopout: (() => void) | undefined;
+    private _isClearingForLoad = false;
     // depth of `removingPopouts()` calls
     private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
@@ -2507,7 +2508,8 @@ export class DockviewComponent
     /** The live popout `Window` handles, one per open popout group. The
      *  narrow surface accessibility services need to mirror per-window state. */
     getPopoutWindows(): Window[] {
-        return this.getPopouts().map((popout) => popout.window);
+        // one that is closing has no window, though its panels may still be in it
+        return this.getPopouts().flatMap(({ window }) => window ?? []);
     }
 
     private _doAddPopoutGroup(
@@ -2708,10 +2710,25 @@ export class DockviewComponent
                 } else if (options?.overridePopoutGroup) {
                     group = options.overridePopoutGroup;
                 } else {
+                    const itemGroup =
+                        itemToPopout instanceof DockviewPanel
+                            ? itemToPopout.group
+                            : undefined;
                     group = this.createGroup({ id: groupId });
 
                     if (popoutContainer) {
                         this._onDidAddGroup.fire(group);
+                        if (
+                            !this.isInLayout(itemToPopout) ||
+                            (itemGroup &&
+                                (itemToPopout as DockviewPanel).group !==
+                                    itemGroup)
+                        ) {
+                            // a listener has closed or moved it
+                            this.doRemoveGroup(group);
+                            popoutWindowDisposable.dispose();
+                            return false;
+                        }
                     }
                 }
 
@@ -3275,22 +3292,31 @@ export class DockviewComponent
     /**
      * Remove `source`, whose last panels are on their way into `target`. When
      * that is the placeholder they left behind it is kept, and shown.
+     *
+     * Returns the group to put them in: a new one if a listener of the removal
+     * has removed `target`.
      */
     private removeEmptiedGroup(
         source: DockviewGroupPanel,
         target: DockviewGroupPanel
-    ): void {
+    ): DockviewGroupPanel {
         if (this.keepWhileRestoring(source)) {
-            return;
+            return target;
         }
+        // one that holds panels for a load is not
+        const isInLayout = this.hasGroup(target);
         const isPlaceholder = this.isPlaceholderOf(target, source);
         this.doRemoveGroup(source, {
             skipActive: true,
             skipPopoutAssociated: isPlaceholder,
         });
+        if (isInLayout && !this.hasGroup(target)) {
+            return this.createGroupAtLocation([0]);
+        }
         if (isPlaceholder) {
             this.showGroup(target, this.hasMaximizedGroup());
         }
+        return target;
     }
 
     /**
@@ -3629,6 +3655,11 @@ export class DockviewComponent
 
             group = this.createGroup();
             this._onDidAddGroup.fire(group);
+            if (item.group !== sourceGroup || !this.isInLayout(item)) {
+                // a listener has closed or moved it
+                this.doRemoveGroup(group);
+                return;
+            }
 
             this.movingLock(() =>
                 this.removePanel(item, {
@@ -5144,17 +5175,14 @@ export class DockviewComponent
                     temporaryGroups,
                     disposables: temporaryGroupDisposables,
                 });
-                this.clear();
-                this.reportAllPopouts();
+                this.clearForLoad();
             } catch (err) {
                 this.removeStagedPanels(new Set(temporaryGroups.values()));
                 disposeTemporaryGroups();
                 throw err;
             }
         } else {
-            this.clear();
-            // before the new layout, which can have the same ids
-            this.reportAllPopouts();
+            this.clearForLoad();
         }
 
         const { grid, panels, activeGroup } = data;
@@ -6353,7 +6381,7 @@ export class DockviewComponent
                 return panel;
             }
         } else {
-            referenceGroup = this.activeGroup;
+            referenceGroup = this.defaultGroup();
         }
 
         let panel: DockviewPanel;
@@ -6945,6 +6973,24 @@ export class DockviewComponent
         return false;
     }
 
+    /**
+     * The group for a panel added without a position. A listener of a group's
+     * removal can add one while that group is still the active one.
+     */
+    private defaultGroup(): DockviewGroupPanel | undefined {
+        const active = this.activeGroup;
+        return active && !this.hasGroup(active)
+            ? this._groups.values().next().value?.value
+            : active;
+    }
+
+    /** Whether `item` is still in the layout. */
+    private isInLayout(item: DockviewPanel | DockviewGroupPanel): boolean {
+        return item instanceof DockviewPanel
+            ? this.panels.includes(item)
+            : this.hasGroup(item);
+    }
+
     /** Whether `group` is still in the layout. */
     private hasGroup(group: DockviewGroupPanel): boolean {
         return this._groups.get(group.id)?.value === group;
@@ -7002,6 +7048,14 @@ export class DockviewComponent
             if (!this.hasGroup(group)) {
                 // a listener of the removals has removed it
                 return group;
+            }
+            if (group.size > 0) {
+                // a listener of the removals has put a panel in it
+                if (!this._isClearingForLoad) {
+                    return group;
+                }
+                // the layout being loaded can have a group of this id
+                this.moveOutOfWay(group);
             }
         }
 
@@ -7075,6 +7129,10 @@ export class DockviewComponent
                         (this.closeEmptyGroups || !refGroup.api.isVisible)
                     ) {
                         this.removeGroup(refGroup);
+                        if (!this.hasGroup(group) || group.size > 0) {
+                            // as above, a listener of that removal
+                            return group;
+                        }
                     }
                 }
 
@@ -7107,6 +7165,8 @@ export class DockviewComponent
                 const item = this._groups.get(group.id);
                 item?.disposable.dispose();
                 this.disposeGroupRecord(group);
+                // which otherwise goes by the grid's own events
+                this._watermarkService?.update();
             }
 
             this.activateFallbackGroupIfRemoved(group, options?.skipActive);
@@ -7212,6 +7272,26 @@ export class DockviewComponent
                 this.reportRemovedPopouts();
             }
         }
+    }
+
+    /** Clear the layout for the one being loaded, which can have the same ids. */
+    private clearForLoad(): void {
+        this._isClearingForLoad = true;
+        try {
+            this.clear();
+        } finally {
+            this._isClearingForLoad = false;
+        }
+        this.reportAllPopouts();
+    }
+
+    /** Move the panels of `group` to a new one, which the load then removes. */
+    private moveOutOfWay(group: DockviewGroupPanel): void {
+        const to = this.createGroupAtLocation([0], undefined, {
+            // the next id can be one in the layout being loaded
+            id: `replaced-${group.id}`,
+        });
+        this.movingLock(() => moveGroupWithoutDestroying({ from: group, to }));
     }
 
     /** Report every window that has opened or gone, without waiting. */
@@ -7409,10 +7489,11 @@ export class DockviewComponent
      * announced.
      */
     private fireDidMovePanel(
-        panel: IDockviewPanel,
+        panel: IDockviewPanel | undefined,
         from: DockviewGroupPanel
     ): void {
-        if (!this.hasGroup(panel.group)) {
+        if (!panel || !this.hasGroup(panel.group)) {
+            // a listener has closed it
             return;
         }
         this._onDidMovePanel.fire({
@@ -7579,11 +7660,10 @@ export class DockviewComponent
         sourceGroup: DockviewGroupPanel,
         sourceItemId: string
     ): void {
-        const destinationGroup = options.to.group;
         const at = resolvePanelPlacement(options.to);
         const wasActive = this.isActiveGroupFilled();
 
-        if (sourceGroup === destinationGroup) {
+        if (sourceGroup === options.to.group) {
             // A reorder within the group: the panel stays put, only its place
             // in the tab strip changes.
             const panel = sourceGroup.panels.find((p) => p.id === sourceItemId);
@@ -7597,7 +7677,7 @@ export class DockviewComponent
                 })
             );
             if (!options.skipSetActive) {
-                this.doSetGroupAndPanelActive(destinationGroup);
+                this.doSetGroupAndPanelActive(sourceGroup);
             }
             this.fireDidMovePanel(panel, sourceGroup);
             return;
@@ -7614,9 +7694,13 @@ export class DockviewComponent
             throw new Error(`dockview: No panel with id ${sourceItemId}`);
         }
 
+        let destinationGroup = options.to.group;
         if (!this.keepEmptyGroups(options) && sourceGroup.model.size === 0) {
             // remove the group and do not set a new group as active
-            this.removeEmptiedGroup(sourceGroup, destinationGroup);
+            destinationGroup = this.removeEmptiedGroup(
+                sourceGroup,
+                destinationGroup
+            );
         }
 
         // Check if destination group is empty - if so, force render the component
@@ -7748,7 +7832,7 @@ export class DockviewComponent
                         this.showMovedPanel(sourceGroup, sourceItemId);
 
                         this.fireDidMovePanel(
-                            this.getGroupPanel(sourceItemId)!,
+                            this.getGroupPanel(sourceItemId),
                             sourceGroup
                         );
 
@@ -7802,20 +7886,13 @@ export class DockviewComponent
                         skipPopoutAssociated: isTargetPlaceholder,
                     });
 
-                    const updatedTargetLocation = getRelativeLocation(
-                        destinationGridview.orientation,
-                        getGridLocation(destinationGroup.element),
-                        destinationTarget
-                    );
-
-                    const newGroup = this.createGroupAtLocation(
-                        updatedTargetLocation,
-                        this.sizingForDrop(
-                            getGridLocation(destinationGroup.element)
-                        ),
-                        undefined,
-                        destinationGridview
-                    );
+                    // a listener can have removed the target
+                    const newGroup = this.hasGroup(destinationGroup)
+                        ? this.createGroupBeside(
+                              destinationGroup,
+                              destinationTarget
+                          )
+                        : this.createGroupAtLocation([0]);
                     this.openMovedPanel(newGroup, removedPanel, {
                         skipSetGroupActive: options.skipSetActive,
                     });
@@ -7831,7 +7908,7 @@ export class DockviewComponent
                     );
 
                     this.fireDidMovePanel(
-                        this.getGroupPanel(sourceItemId)!,
+                        this.getGroupPanel(sourceItemId),
                         sourceGroup
                     );
                     return;
@@ -7911,7 +7988,7 @@ export class DockviewComponent
                 );
 
                 this.fireDidMovePanel(
-                    this.getGroupPanel(sourceItemId)!,
+                    this.getGroupPanel(sourceItemId),
                     sourceGroup
                 );
             } else {
@@ -8094,7 +8171,7 @@ export class DockviewComponent
             sourceGroup.model.size === 0 &&
             sourceGroup !== targetGroup
         ) {
-            this.removeEmptiedGroup(sourceGroup, targetGroup);
+            targetGroup = this.removeEmptiedGroup(sourceGroup, targetGroup);
         }
 
         addPanelsToGroup(targetGroup);
@@ -8154,7 +8231,7 @@ export class DockviewComponent
 
     private _doMoveGroup(options: MoveGroupOptions): void {
         const from = options.from.group;
-        const to = options.to.group;
+        let to = options.to.group;
         const target = options.to.position;
 
         // A group cannot be placed relative to itself: detaching it first
@@ -8195,7 +8272,7 @@ export class DockviewComponent
             );
 
             if (from?.model.size === 0) {
-                this.removeEmptiedGroup(from, to);
+                to = this.removeEmptiedGroup(from, to);
             }
 
             // as when moving a panel, `to` goes on showing the panel it shows
@@ -8408,7 +8485,14 @@ export class DockviewComponent
             // Place `source` next to `to`, in whichever gridview root `to`
             // lives in. When `to` is inside a floating / popout window this
             // splits that window's nested layout rather than spawning a new one.
-            if (
+            if (!this.hasGroup(source)) {
+                // a listener has removed it
+                return;
+            }
+            if (!this.hasGroup(to)) {
+                // a listener has removed it
+                this.movingLock(() => this.redockGroupToMainGrid(source));
+            } else if (
                 to.api.location.type === 'grid' ||
                 to.api.location.type === 'floating' ||
                 to.api.location.type === 'popout'
@@ -8753,6 +8837,20 @@ export class DockviewComponent
             referenceLocation.length === 0
                 ? 0
                 : referenceLocation[referenceLocation.length - 1]
+        );
+    }
+
+    private createGroupBeside(
+        group: DockviewGroupPanel,
+        position: Position
+    ): DockviewGroupPanel {
+        const gridview = this.getGridviewForGroup(group);
+        const location = getGridLocation(group.element);
+        return this.createGroupAtLocation(
+            getRelativeLocation(gridview.orientation, location, position),
+            this.sizingForDrop(location),
+            undefined,
+            gridview
         );
     }
 

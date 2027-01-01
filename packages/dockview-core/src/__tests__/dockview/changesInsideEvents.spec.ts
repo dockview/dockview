@@ -842,4 +842,216 @@ describe('changing the layout inside an event', () => {
             });
         });
     });
+
+    describe('part way through an operation', () => {
+        beforeEach(() => {
+            jest.spyOn(window, 'open').mockImplementation(() =>
+                setupMockWindow()
+            );
+        });
+
+        afterEach(() => jest.restoreAllMocks());
+
+        const ids = () => dockview.panels.map(({ id }) => id).sort();
+        const watermark = () =>
+            dockview.element.querySelector('.dv-watermark-container');
+
+        /** Do this the first time that `event` fires from here on. */
+        const once = (
+            event: 'onDidAddGroup' | 'onDidRemoveGroup' | 'onDidRemovePanel',
+            act: () => void
+        ) => {
+            let isDone = false;
+            (dockview.api[event] as (listener: () => void) => void)(() => {
+                if (!isDone) {
+                    isDone = true;
+                    act();
+                }
+            });
+        };
+
+        test.each([
+            'docked',
+            'popped out',
+        ])('a layout with a %s group loads as saved for an app that always keeps a panel open', async (place) => {
+            add('a');
+            add('b');
+            add('c', { position: { direction: 'right' } });
+            if (place === 'popped out') {
+                await dockview.api.addPopoutGroup(
+                    dockview.api.getPanel('c')!.group
+                );
+            }
+            const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
+            addHomeWhenEmpty();
+
+            dockview.api.fromJSON(saved);
+            await dockview.popoutRestorationPromise;
+
+            expect(JSON.parse(JSON.stringify(dockview.toJSON()))).toEqual(
+                saved
+            );
+        });
+
+        const addHomeWhenEmpty = () =>
+            dockview.api.onDidRemovePanel(() => {
+                if (!dockview.panels.length) {
+                    add('home');
+                }
+            });
+
+        test('a layout saved elsewhere loads as saved for such an app too', () => {
+            const other = new DockviewComponent(document.createElement('div'), {
+                createComponent: () => ({
+                    element: document.createElement('div'),
+                    init: () => {},
+                }),
+            });
+            other.layout(1000, 600);
+            for (const id of ['a', 'b', 'c']) {
+                other.api.addPanel({
+                    id,
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+            }
+            const saved = JSON.parse(JSON.stringify(other.toJSON()));
+            other.dispose();
+            add('old');
+            addHomeWhenEmpty();
+
+            dockview.api.fromJSON(saved);
+
+            expect(JSON.parse(JSON.stringify(dockview.toJSON()))).toEqual(
+                saved
+            );
+        });
+
+        test('a panel added for each one that a load removes is on screen if it stays', () => {
+            add('a');
+            add('b', { position: { direction: 'right' } });
+            const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
+            let count = 0;
+            dockview.api.onDidRemovePanel(() => {
+                if (count < 20) {
+                    add(`extra ${count++}`);
+                }
+            });
+
+            dockview.api.fromJSON(saved);
+
+            expect(ids()).toEqual(expect.arrayContaining(['a', 'b']));
+            for (const { element } of dockview.groups) {
+                expect(container.contains(element)).toBe(true);
+            }
+        });
+
+        test('a popped out panel moved back to its place is never reported hidden', async () => {
+            add('a');
+            add('b', { position: { direction: 'right' } });
+            const panel = dockview.api.getPanel('a')!;
+            const place = panel.group;
+            await dockview.api.addPopoutGroup(place);
+            const seen: boolean[] = [];
+            panel.api.onDidVisibilityChange(({ isVisible }) =>
+                seen.push(isVisible)
+            );
+
+            panel.api.moveTo({ group: place });
+
+            expect(panel.group).toBe(place);
+            expect(seen).toEqual([]);
+        });
+
+        test('a group emptied by a move is gone before its target is active', () => {
+            add('a');
+            add('b', { position: { direction: 'right' } });
+            const seen: string[] = [];
+            dockview.api.onDidRemoveGroup(() => seen.push('removed'));
+            dockview.api.onDidActiveGroupChange(() => seen.push('active'));
+
+            dockview.api.getPanel('b')!.api.moveTo({
+                group: dockview.api.getPanel('a')!.group,
+            });
+
+            expect(seen).toEqual(['removed', 'active']);
+        });
+
+        test('a layout cleared as a popped out panel is docked stays empty', async () => {
+            add('c');
+            add('p', { position: { direction: 'right' } });
+            const panel = dockview.api.getPanel('p')!;
+            await dockview.api.addPopoutGroup(panel);
+            once('onDidAddGroup', () => dockview.api.clear());
+
+            panel.api.moveTo({
+                group: dockview.api.getPanel('c')!.group,
+                position: 'right',
+            });
+
+            expect(ids()).toEqual([]);
+            expect(dockview.gridview).toHaveLength(0);
+        });
+
+        test('a layout cleared as an edge group is docked stays empty', () => {
+            add('c');
+            dockview.api.addEdgeGroup('left', { id: 'edge' });
+            add('e', { position: { referenceGroup: 'edge' } });
+            once('onDidAddGroup', () => dockview.api.clear());
+
+            dockview.api.getPanel('e')!.group.api.moveTo({
+                group: dockview.api.getPanel('c')!.group,
+                position: 'right',
+            });
+
+            expect(ids()).toEqual([]);
+            expect(dockview.gridview).toHaveLength(0);
+        });
+
+        test.each([
+            [
+                'floated',
+                (panel: IDockviewPanel) => dockview.api.addFloatingGroup(panel),
+            ],
+            [
+                'popped out',
+                (panel: IDockviewPanel) => dockview.api.addPopoutGroup(panel),
+            ],
+        ])('the only panel, closed as it is %s, leaves the watermark', async (_, act) => {
+            add('a');
+            const panel = dockview.api.getPanel('a')!;
+            once('onDidAddGroup', () => panel.api.close());
+
+            await act(panel);
+
+            expect(dockview.groups).toEqual([]);
+            expect(dockview.api.getPopouts()).toEqual([]);
+            expect(watermark()).not.toBeNull();
+        });
+
+        test.each([
+            [
+                'floated',
+                (panel: IDockviewPanel) => dockview.api.addFloatingGroup(panel),
+            ],
+            [
+                'popped out',
+                (panel: IDockviewPanel) => dockview.api.addPopoutGroup(panel),
+            ],
+        ])('a panel moved by a listener as it is %s stays where that put it', async (_, act) => {
+            add('a');
+            add('b');
+            add('c', { position: { direction: 'right' } });
+            const panel = dockview.api.getPanel('a')!;
+            const { group } = dockview.api.getPanel('c')!;
+            once('onDidAddGroup', () => panel.api.moveTo({ group }));
+
+            await act(panel);
+
+            expect(panel.group).toBe(group);
+            expect(dockview.groups).toHaveLength(2);
+            expect(dockview.floatingGroups).toEqual([]);
+            expect(dockview.api.getPopouts()).toEqual([]);
+        });
+    });
 });
