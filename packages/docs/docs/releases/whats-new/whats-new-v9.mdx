@@ -4,119 +4,59 @@ sidebar_position: 1
 description: "Dockview 9.0: lazy rendering, deferred panel content, window visibility, hidden panels, configurable tab close gestures, sash double-click and cancel, sizing options, new themes, popout window control and Angular signal inputs."
 ---
 
-Dockview 9.0 adds ways to control when panel content exists, how tabs close
-and how sashes behave, along with new themes and more control over popout
-windows.
+Dockview 9.0 gives you control over when panel content exists, how tabs close
+and how groups resize. It also adds new themes, more control over popout
+windows and better Angular support.
 
-For the upgrade steps, see
-[Migrating to v9](/docs/releases/migrating/migrating-to-v9).
+Upgrading from v8? See
+[Migrating to v9](/docs/releases/migrating/migrating-to-v9) for the breaking
+changes.
 
-## Highlights
+## Panel content
 
-### Lazy rendering <EnterpriseBadge variant="inline" /> {#lazy-rendering}
+- **[Lazy rendering](/docs/core/panels/rendering#lazy-rendering)** <EnterpriseBadge variant="inline" />:
+  create a panel's content when it is first shown, and limit how much hidden
+  content is kept.
+- **[Deferred content](/docs/core/panels/rendering#deferring-and-releasing-content)**:
+  create and release a panel's content yourself while the panel stays open.
+- **[Window visibility](/docs/core/panels/rendering#window-visibility)**: pause
+  work when a panel's window is minimised or in a background tab.
+- **[Hidden panels](/docs/core/panels/hiddenPanels)**: park a panel in its
+  group with `setHidden(true)`. Its tab goes and it is never active, but it
+  keeps its position, params and saved state, and comes back in place.
 
-The `'lazy'` renderer creates a panel's content the first time the panel is
-shown, and `lazyRendering` limits how much hidden content is kept:
-`maxCached` caps the number of hidden panels that keep their content, and
-`releaseAfterMs` releases a panel's content once it has been hidden that long.
-See
-[Lazy rendering](/docs/core/panels/rendering#lazy-rendering).
+## Tabs and resizing
 
-### Deferring and releasing content
+- **[Tab close gestures](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click)**:
+  choose which keys close a tab, and whether middle-click does.
+- **[Sash double-click](/docs/core/sizing#double-clicking-a-sash)**: even out
+  the groups beside a sash, or a whole row or column with Shift.
+- **[Cancel a resize](/docs/core/sizing#cancelling-a-sash-drag)**: press Escape
+  during a sash drag to put the sizes back.
+- **Sizing options**: choose where space goes when a group is
+  [removed](/docs/core/sizing#sizing-groups-after-a-removal), or
+  [hidden or shown](/docs/core/sizing#hiding-and-showing-groups).
 
-`deferContent` lets you choose which panels create their content only when
-asked, and `panel.api.createContent()` and `releaseContent()` create and
-release it at any time while the panel stays open. See
-[Deferring and releasing content](/docs/core/panels/rendering#deferring-and-releasing-content).
+## Themes
 
-### Window visibility
+- **New themes**: Base, Slate, Graphite and Dark Rounded. Slate and Graphite
+  come in light and dark.
+- **[Build your own](/docs/core/theming#build-your-own-theme)**: start from the
+  Base theme and set just five variables, or add rounded cards or folder tabs
+  to any theme.
 
-`panel.api.isWindowVisible` and `onDidWindowVisibilityChange` say whether the
-window a panel is in is minimised or in a background tab, for the main window
-and each popout window. Use them to pause work nobody can see. See
-[Window visibility](/docs/core/panels/rendering#window-visibility).
+## Popout windows and edge groups
 
-### Hidden panels
+- **[Open popout windows yourself](/docs/core/groups/popoutGroups#opening-the-window-yourself)**:
+  supply the window, for example from Electron, or pass your own `window.open`
+  features.
+- **[Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position)** <EnterpriseBadge variant="inline" />:
+  keep a pinned auto-hide group's tabs on its own edge.
 
-`panel.api.setHidden(true)` parks a panel in its group: its tab goes, it is
-never the active panel, and the overflow dropdown and tab navigation skip it,
-but it keeps its position, params and saved state and comes back in place with
-`setHidden(false)`. Use it for a panel the current user may not see, or a
-feature behind a flag, instead of removing and re-adding it. `isHidden`,
-`onDidHiddenChange` and the container's `onDidPanelHiddenChange` report it,
-and the layout saves it as `hidden: true`. See
-[Hidden panels](/docs/core/panels/hiddenPanels).
+## Frameworks
 
-### Closing tabs with keys and middle-click
-
-`tabCloseGestures` sets which keys close the focused tab and whether
-middle-click closes a tab. Both work for every tab, including custom tab
-components. See [Closing tabs with keys and middle-click](/docs/core/panels/tabs#closing-tabs-with-keys-and-middle-click).
-
-### Sash double-click and cancel
-
-Double-click a sash to even out the groups beside it, or Shift+double-click to
-even out its whole row or column. Press Escape during a drag to put the sizes
-back. Set `disableSashDoubleClick` to turn double-click off. See
-[Double-clicking a sash](/docs/core/sizing#double-clicking-a-sash)
-and [Cancelling a sash drag](/docs/core/sizing#cancelling-a-sash-drag).
-
-### Sizing after a removal, hide or show
-
-Two new options choose where space goes. `removeSizing: 'adjacent'` gives the
-space a removed group leaves to its neighbour instead of sharing it out, and
-`visibilityDistribution: 'proportional'` shares the space a hidden or shown
-group frees or takes across the whole row or column. See
-[Sizing groups after a removal](/docs/core/sizing#sizing-groups-after-a-removal)
-and [Hiding and showing groups](/docs/core/sizing#hiding-and-showing-groups).
-
-### New themes
-
-`themeBase`, `themeSlate`, `themeSlateDark`, `themeGraphite`,
-`themeGraphiteDark` and `themeDarkRounded` join the built-in themes. Every
-theme is now a set of `--dv-*` variables. `themeBase` derives the rest from
-five base tokens (background, foreground, accent, spacing and border radius),
-so a custom theme built on it can set just those five.
-
-Three layout classes can be added to any theme: `dockview-spaced` lays groups
-out as rounded cards, `dockview-tabs-connected` gives folder tabs, and
-`dockview-base-colors` recolours a theme from the base tokens. See
-[Build your own theme](/docs/core/theming#build-your-own-theme).
-
-### Opening popout windows yourself
-
-`popoutWindowFactory` lets you supply the window a popout group opens in, for
-example from Electron. `popoutWindowFeatures` adds `window.open` features to
-every popout window, and `extraWindowFeatures` on `addPopoutGroup` adds them
-to one. See
-[Opening the window yourself](/docs/core/groups/popoutGroups#opening-the-window-yourself).
-
-### Pinned tab position for auto-hide edge groups <EnterpriseBadge variant="inline" /> {#pinned-tab-position-for-auto-hide-edge-groups}
-
-Set `edgeGroupPeek: { pinnedTabPosition: 'edge' }` to keep a pinned auto-hide
-group's tabs on its own edge instead of moving them to the bottom. See
-[Pinned tab position](/docs/core/groups/autoHideEdgeGroups#pinned-tab-position).
-
-### Angular inputs
-
-Custom components in `dockview-angular` have their input values from the first
-render, so `ngOnInit` and templates can read `api` and `params`. Signal inputs
-work too: `input()`, `input.required()`, aliases and transforms. This covers
-panels, tabs, watermarks, header actions, tab group chips and drag ghosts.
-
-In apps without zone.js, the default for new Angular 21 apps, components now
-show their values and follow later updates. See
-[Registering panels](/docs/core/panels/register).
-
-### Minimum framework versions
-
-`dockview-react` needs React 16.8, `dockview-vue` needs Vue 3.4 and
-`dockview-angular` needs Angular 21.0.6. These are minimums only, so Dockview
-no longer blocks installing with a newer major version of React or Vue. See
-[Installation](/docs/overview/installation).
-
-## Breaking changes
-
-v9 removes some API and changes two defaults.
-[Migrating to v9](/docs/releases/migrating/migrating-to-v9) lists each change
-and what to do about it.
+- **[Angular inputs](/docs/core/panels/register)**: components have their
+  inputs from the first render. Signal inputs and apps without zone.js work
+  too.
+- **[Minimum versions](/docs/overview/installation)**: React 16.8, Vue 3.4 and
+  Angular 21.0.6, with no upper limit.

@@ -2192,13 +2192,15 @@ export class DockviewGroupPanelModel
         }
 
         if (panel.isHidden) {
+            // the tab goes first: a listener of the active panel change may
+            // add a panel, whose tab index counts the panels that have one
+            this.tabsContainer.delete(panel.id);
             if (this._activePanel === panel) {
                 this.contentContainer.closePanel();
                 // through `doSetActivePanel`, so the group announces the size
                 // limits it has without this panel
                 this.doSetActivePanel(this.mostRecentlyUsedVisiblePanel());
             }
-            this.tabsContainer.delete(panel.id);
         } else {
             this.openTab(panel);
             if (panel.api.renderer === 'always') {

@@ -132,6 +132,11 @@ would have caught it:
 - `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and
   `layoutRoundTripMatrix.spec.ts`: each layout change fires the event, is
   restored, and is undone alone.
+- `eventReactionMatrix.<n>.spec.ts` (enterprise): a listener that changes the
+  layout inside each event of each operation. A new operation or event goes in
+  `eventReactions.ts`.
+- `popoutCloseActivationMatrix.spec.ts`: what is active after a popout window
+  closes.
 - `floatingSetSize.spec.ts`: `setSize` in each floating arrangement.
 - `runtimeOptionsMatrix.spec.ts`: each option changed after panels are open.
 - `dragSourceRemoved.spec.ts`: what is being dragged is closed, moved or

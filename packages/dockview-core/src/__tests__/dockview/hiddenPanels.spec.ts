@@ -206,6 +206,29 @@ describe('hidden panels', () => {
     });
 
     describe('tab strip', () => {
+        test('a panel added as the hidden panel hands over gets its tab last', () => {
+            const dockview = createDockview();
+            const { p1, p3, group } = threePanels(dockview);
+            p1.api.setActive();
+            // p3 was used last before p1, so it takes over
+            dockview.api.onDidActivePanelChange(({ panel }) => {
+                if (panel === p3) {
+                    dockview.addPanel({ id: 'extra', component: 'default' });
+                }
+            });
+
+            p1.api.setHidden(true);
+
+            expect(group.panels.map(({ id }) => id)).toEqual([
+                'p1',
+                'p2',
+                'p3',
+                'extra',
+            ]);
+            expect(tabIds(dockview, group.id)).toEqual(['p2', 'p3', 'extra']);
+            dockview.dispose();
+        });
+
         test('hiding removes the tab and showing restores it in place', () => {
             const dockview = createDockview();
             const { p2, group } = threePanels(dockview);

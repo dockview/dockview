@@ -59,6 +59,45 @@ test.describe('cross-window popout lifecycle', () => {
         ).toBe(1);
     });
 
+    test('closing a popout keeps its panel active', async ({
+        page,
+        context,
+    }) => {
+        await page.goto('/e2e/fixtures/index.html');
+        await page.waitForFunction(() => (window as any).__ready === true);
+        await page.evaluate(() => {
+            const add = (id: string) =>
+                (window as any).__dockview.addPanel({
+                    id,
+                    component: 'default',
+                    position: { direction: 'right' },
+                });
+            add('alpha');
+            add('beta');
+            add('gamma');
+        });
+        const [win] = await Promise.all([
+            context.waitForEvent('page'),
+            page.evaluate(() => {
+                const dockview = (window as any).__dockview;
+                void dockview.addPopoutGroup(dockview.getGroupPanel('beta'));
+            }),
+        ]);
+        await win.waitForLoadState();
+        await expect(win.locator('.dv-test-panel')).toContainText('beta');
+
+        await win.close({ runBeforeUnload: true });
+
+        await expect(page.locator('.dv-tab')).toHaveText([
+            'alpha',
+            'beta',
+            'gamma',
+        ]);
+        await expect(
+            page.locator('.dv-active-group .dv-active-tab')
+        ).toHaveText('beta');
+    });
+
     /**
      * A window can go away without its unload handlers running: a native shell
      * destroying its webview, or a browser discarding the page. Playwright's
