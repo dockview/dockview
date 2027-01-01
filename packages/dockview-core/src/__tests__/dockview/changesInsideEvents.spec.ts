@@ -622,6 +622,74 @@ describe('changing the layout inside an event', () => {
                 ]);
             });
 
+            describe.each([
+                ['active', 'popped'],
+                ['not active', 'main'],
+            ])('popped out again while %s, and an active panel listener', (_, active) => {
+                const again = async (act: () => void) => {
+                    jest.spyOn(console, 'error').mockImplementation(() => {});
+                    add('other', { floating: { width: 300, height: 200 } });
+                    await dockview.api.addPopoutGroup(
+                        dockview.api.getPanel('other')!.group
+                    );
+                    dockview.api.getPanel(active)!.api.setActive();
+                    const { group } = popped();
+                    const seen: unknown[] = [];
+                    dockview.api.onDidRemovePopoutGroup((event) => {
+                        if (event.group === group) {
+                            seen.push(
+                                dockview.api
+                                    .getPopouts()
+                                    .some((e) => e.group === popped().group)
+                            );
+                        }
+                    });
+                    let isDone = false;
+                    dockview.api.onDidActivePanelChange(() => {
+                        if (!isDone && !dockview.groups.includes(group)) {
+                            isDone = true;
+                            act();
+                        }
+                    });
+                    const isOpen = await dockview.api.addPopoutGroup(group);
+                    return { isOpen, isDone, seen };
+                };
+
+                afterEach(() => jest.restoreAllMocks());
+
+                test('changes the layout', async () => {
+                    expect(
+                        await again(() => add('extra', { inactive: true }))
+                    ).toEqual({ isOpen: true, isDone: true, seen: [true] });
+                });
+
+                test('closes another window', async () => {
+                    const { isOpen, isDone, seen } = await again(() => {
+                        const other = dockview.api.getPanel('other')!.group;
+                        dockview.api
+                            .getPopouts()
+                            .find(({ group }) => group === other)!
+                            .window.close();
+                    });
+                    expect([isOpen, isDone, seen]).toEqual([
+                        true,
+                        true,
+                        [true],
+                    ]);
+                    expect(
+                        dockview.api.getPanel('other')!.api.location.type
+                    ).toBe('floating');
+                });
+
+                test('throws', async () => {
+                    const { isDone, seen } = await again(() => {
+                        throw new Error('boom');
+                    });
+                    expect(isDone).toBe(true);
+                    expect(seen).toHaveLength(1);
+                });
+            });
+
             test('a listener that throws does not stop the next window being reported', async () => {
                 add('other', { position: { direction: 'below' } });
                 await dockview.api.addPopoutGroup(

@@ -887,7 +887,10 @@ export class DockviewComponent
     // Not left to `_transaction`: that can stay open while another window
     // loads, and is not open for a window the user closes.
     private _removedPopouts: PopoutGroup[] = [];
-    // depth of `holdingRemovedPopouts()` calls
+    // the group of each of those that is being popped out again, which waits
+    // until its new window is open
+    private readonly _reopeningPopouts = new Set<DockviewGroupPanel>();
+    // depth of `removingPopouts()` calls
     private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
@@ -2821,10 +2824,8 @@ export class DockviewComponent
                                         itemToPopout
                                     )?.overlay.toJSON();
 
-                                // reported below, once its panels are in the new one
-                                this.holdingRemovedPopouts(() =>
-                                    this.removeGroup(referenceGroup)
-                                );
+                                this._reopeningPopouts.add(referenceGroup);
+                                this.removeGroup(referenceGroup);
 
                                 break;
                         }
@@ -2908,10 +2909,6 @@ export class DockviewComponent
                     }
                 }
 
-                if (!options?.skipActiveGroup) {
-                    this.doSetGroupAndPanelActive(group);
-                }
-
                 const resizeObserverDisposable = service.observeGridviewSize(
                     _window,
                     popoutGridview,
@@ -2941,7 +2938,6 @@ export class DockviewComponent
                         })
                     );
                 };
-                bindFocusRouting(group);
 
                 // Holder so the close teardown (extracted below) can publish
                 // the group that was returned to the main grid back to the
@@ -3025,15 +3021,11 @@ export class DockviewComponent
 
                 service.add(value);
 
-                // one that a listener closes is reported after it is added
-                this.removingPopouts(() => {
-                    // the window it was in, if popped out again
-                    this.reportRemovedPopouts();
-                    this._onDidAddPopoutGroup.fire({
-                        id: value.popoutGroup.id,
-                        group: value.popoutGroup,
-                        window: value.getWindow(),
-                    });
+                this.reportOpenedPopout(value, {
+                    previous: referenceGroup,
+                    activate: options?.skipActiveGroup ? undefined : group,
+                    // not before, as the new window has focus already
+                    onDidActivate: () => bindFocusRouting(value.popoutGroup),
                 });
 
                 for (const { panel, from } of movedPanels) {
@@ -3047,8 +3039,60 @@ export class DockviewComponent
                 // Its setup failed part way, so stop updating its theme.
                 this._livePopoutWindows.delete(_window);
                 console.error('dockview: failed to create popout.', err);
+                if (itemToPopout instanceof DockviewGroupPanel) {
+                    this.reportFailedReopen(itemToPopout);
+                }
                 return false;
             });
+    }
+
+    /**
+     * Report a popout window that is now open, after the one that `previous`
+     * was in if it was popped out again.
+     */
+    private reportOpenedPopout(
+        entry: PopoutGroupEntry,
+        options: {
+            previous: DockviewGroupPanel;
+            activate: DockviewGroupPanel | undefined;
+            onDidActivate: () => void;
+        }
+    ): void {
+        const { previous, activate, onDidActivate } = options;
+        const event: PopoutGroup = {
+            id: entry.popoutGroup.id,
+            group: entry.popoutGroup,
+            window: entry.getWindow(),
+        };
+        // one that a listener closes is reported after it is added
+        this.removingPopouts(() => {
+            this._reopeningPopouts.delete(previous);
+            // whatever a listener throws, the window is open
+            try {
+                this.reportRemovedPopouts(previous);
+                // not before the window is registered, as listeners can change
+                // the layout; one may have closed it
+                if (activate && this.hasGroup(activate)) {
+                    this.doSetGroupAndPanelActive(activate);
+                }
+            } finally {
+                onDidActivate();
+                this._onDidAddPopoutGroup.fire(event);
+            }
+        });
+    }
+
+    /** The window that `group` was in is gone, though no new one opened. */
+    private reportFailedReopen(group: DockviewGroupPanel): void {
+        this._reopeningPopouts.delete(group);
+        try {
+            this.reportRemovedPopouts(group);
+        } catch (err) {
+            console.error(
+                'dockview: an onDidRemovePopoutGroup listener failed.',
+                err
+            );
+        }
     }
 
     /**
@@ -7135,30 +7179,22 @@ export class DockviewComponent
      * it does so itself as soon as their panels are placed.
      */
     private removingPopouts<T>(func: () => T): T {
+        this._popoutRemovalDepth++;
         try {
-            return this.holdingRemovedPopouts(func);
+            return func();
         } finally {
+            this._popoutRemovalDepth--;
             if (this._popoutRemovalDepth === 0) {
                 this.reportRemovedPopouts();
             }
         }
     }
 
-    /** Leave the popout windows that `func` takes away to be reported later. */
-    private holdingRemovedPopouts<T>(func: () => T): T {
-        this._popoutRemovalDepth++;
-        try {
-            return func();
-        } finally {
-            this._popoutRemovalDepth--;
-        }
-    }
-
-    /** Report the window of `only`, or all of them. */
+    /** Report the window of `only`, or all but those being popped out again. */
     private reportRemovedPopouts(only?: DockviewGroupPanel): void {
         const errors: unknown[] = [];
-        const events = this._removedPopouts.filter(
-            ({ group }) => !only || group === only
+        const events = this._removedPopouts.filter(({ group }) =>
+            only ? group === only : !this._reopeningPopouts.has(group)
         );
         // those that a listener removes are reported on their own
         this._removedPopouts = this._removedPopouts.filter(
