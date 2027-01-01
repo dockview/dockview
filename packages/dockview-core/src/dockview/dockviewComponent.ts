@@ -890,6 +890,8 @@ export class DockviewComponent
     // the groups of those not to report yet: one being popped out again waits
     // for its new window, and a new one is not reported before it is added
     private readonly _heldPopouts = new Set<DockviewGroupPanel>();
+    // reports the window that is being opened, if it is not reported yet
+    private _reportOpenedPopout: (() => void) | undefined;
     // depth of `removingPopouts()` calls
     private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
@@ -3063,12 +3065,28 @@ export class DockviewComponent
         }
     ): void {
         const { previous, activate, onDidActivate } = options;
-        const event: PopoutGroup = {
-            id: entry.popoutGroup.id,
-            group: entry.popoutGroup,
-            window: entry.getWindow(),
+        const window = entry.getWindow();
+        const { popoutGroup } = entry;
+        let isAdded = false;
+        const report = () => {
+            this._heldPopouts.delete(previous);
+            try {
+                this.reportRemovedPopouts(previous);
+            } finally {
+                this._heldPopouts.delete(popoutGroup);
+                if (!isAdded) {
+                    isAdded = true;
+                    const group = entry.popoutGroup;
+                    this._onDidAddPopoutGroup.fire({
+                        id: group.id,
+                        group,
+                        window,
+                    });
+                }
+            }
         };
-        this._heldPopouts.add(event.group);
+        this._heldPopouts.add(popoutGroup);
+        this._reportOpenedPopout = report;
         this.removingPopouts(() => {
             // whatever a listener throws, the window is open
             try {
@@ -3079,15 +3097,10 @@ export class DockviewComponent
                 }
             } finally {
                 onDidActivate();
-                this._heldPopouts.delete(previous);
                 try {
-                    this.reportRemovedPopouts(previous);
+                    report();
                 } finally {
-                    try {
-                        this._onDidAddPopoutGroup.fire(event);
-                    } finally {
-                        this._heldPopouts.delete(event.group);
-                    }
+                    this._reportOpenedPopout = undefined;
                 }
             }
         });
@@ -5132,7 +5145,7 @@ export class DockviewComponent
                     disposables: temporaryGroupDisposables,
                 });
                 this.clear();
-                this.reportRemovedPopouts();
+                this.reportAllPopouts();
             } catch (err) {
                 this.removeStagedPanels(new Set(temporaryGroups.values()));
                 disposeTemporaryGroups();
@@ -5141,7 +5154,7 @@ export class DockviewComponent
         } else {
             this.clear();
             // before the new layout, which can have the same ids
-            this.reportRemovedPopouts();
+            this.reportAllPopouts();
         }
 
         const { grid, panels, activeGroup } = data;
@@ -7198,6 +7211,15 @@ export class DockviewComponent
             if (this._popoutRemovalDepth === 0) {
                 this.reportRemovedPopouts();
             }
+        }
+    }
+
+    /** Report every window that has opened or gone, without waiting. */
+    private reportAllPopouts(): void {
+        try {
+            this._reportOpenedPopout?.();
+        } finally {
+            this.reportRemovedPopouts();
         }
     }
 

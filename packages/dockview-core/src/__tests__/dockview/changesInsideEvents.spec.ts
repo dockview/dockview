@@ -483,7 +483,6 @@ describe('changing the layout inside an event', () => {
         });
 
         describe('while something else goes on', () => {
-            let saved: ReturnType<DockviewComponent['toJSON']>;
             const open = () =>
                 fromPartial<Window>({ ...setupMockWindow(), focus: () => {} });
             const events: string[] = [];
@@ -547,6 +546,45 @@ describe('changing the layout inside an event', () => {
                 });
                 await dockview.popoutRestorationPromise;
 
+                expect(popped()).toBeDefined();
+            });
+
+            test.each([
+                'onDidAddPopoutGroup',
+                'onDidRemovePopoutGroup',
+                'onDidActivePanelChange',
+                'onDidActiveGroupChange',
+            ] as const)('a layout loaded inside %s, while popped out again, is left alone too', async (event) => {
+                const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
+                dockview.api.getPanel('main')!.api.setActive();
+                const { group } = popped();
+                const seen: string[] = [];
+                dockview.api.onDidAddPopoutGroup(() => seen.push('add'));
+                dockview.api.onDidRemovePopoutGroup((removed) => {
+                    seen.push(
+                        removed.group === group ? 'remove old' : 'remove'
+                    );
+                    popped()?.api.close();
+                });
+                let isDone = false;
+                const load = () => {
+                    if (!isDone && !dockview.groups.includes(group)) {
+                        isDone = true;
+                        dockview.api.fromJSON(saved);
+                        seen.push('loaded');
+                    }
+                };
+                (dockview.api[event] as (listener: () => void) => void)(load);
+
+                await dockview.api.addPopoutGroup(group);
+                await dockview.popoutRestorationPromise;
+
+                expect(seen.slice(0, 4)).toEqual([
+                    'remove old',
+                    'add',
+                    'remove',
+                    'loaded',
+                ]);
                 expect(popped()).toBeDefined();
             });
 
@@ -727,19 +765,10 @@ describe('changing the layout inside an event', () => {
             });
 
             test.each([
-                [
-                    'closes it',
-                    () => dockview.api.getPopouts().at(-1)!.window.close(),
-                ],
-                [
-                    'loads a layout',
-                    () =>
-                        dockview.api.fromJSON(
-                            JSON.parse(JSON.stringify(saved))
-                        ),
-                ],
-            ])('a new window is reported added first when a listener %s', async (_, act) => {
-                saved = dockview.toJSON();
+                'closes it',
+                'loads a layout',
+            ])('a new window is reported added first when a listener %s', async (act) => {
+                const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
                 add('float', { floating: { width: 300, height: 200 } });
                 dockview.api.getPanel('main')!.api.setActive();
                 const seen: string[] = [];
@@ -753,7 +782,11 @@ describe('changing the layout inside an event', () => {
                 dockview.api.onDidActiveGroupChange((group) => {
                     if (!id && group?.api.location.type === 'popout') {
                         id = group.id;
-                        act();
+                        if (act === 'closes it') {
+                            dockview.api.getPopouts().at(-1)!.window.close();
+                        } else {
+                            dockview.api.fromJSON(saved);
+                        }
                     }
                 });
 
