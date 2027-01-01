@@ -137,15 +137,28 @@ jobs:
                       exit 1
                   fi
 
+    # The matrix and fuzz tests take most of the time, so they run on their
+    # own. A spec belongs to them by its file name; `unit` is all the others.
     test-jest:
+        name: test-${{ matrix.name }}
         runs-on: ubuntu-latest
 
         strategy:
-            # Let every shard finish, so one run shows all the failures.
+            # Let every job finish, so one run shows all the failures.
             fail-fast: false
             matrix:
-                # sonar-project.properties lists each shard's reports.
-                shard: [1, 2, 3]
+                # sonar-project.properties lists each job's reports.
+                include:
+                    - name: unit
+                      args: --testPathIgnorePatterns /node_modules/ '[Mm]atrix' '[Ff]uzz'
+                    - name: matrix-1
+                      args: --testPathPatterns '[Mm]atrix' --shard=1/2
+                    - name: matrix-2
+                      args: --testPathPatterns '[Mm]atrix' --shard=2/2
+                    - name: fuzz-1
+                      args: --testPathPatterns '[Ff]uzz' --shard=1/2
+                    - name: fuzz-2
+                      args: --testPathPatterns '[Ff]uzz' --shard=2/2
 
         steps:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -153,11 +166,11 @@ jobs:
                   persist-credentials: false
             - uses: ./.github/actions/setup
 
-            - run: npx jest --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+            - run: npx jest --coverage ${{ matrix.args }}
 
             - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
-                  name: coverage-jest-${{ matrix.shard }}
+                  name: coverage-${{ matrix.name }}
                   path: |
                       coverage/lcov.info
                       test-report.xml
