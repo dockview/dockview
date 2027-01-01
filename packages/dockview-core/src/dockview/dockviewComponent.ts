@@ -883,6 +883,12 @@ export class DockviewComponent
                 this.fireLayoutChange('structure');
             },
         });
+    // Popout windows that are gone, to report once their panels are placed.
+    // Not left to `_transaction`: that can stay open while another window
+    // loads, and is not open for a window the user closes.
+    private _removedPopouts: PopoutGroup[] = [];
+    // depth of `holdingRemovedPopouts()` calls
+    private _popoutRemovalDepth = 0;
     // depth of synchronous `mutation()` calls only
     private _syncMutationDepth = 0;
     // restored groups that stay, though emptied, until the restore is done
@@ -2048,16 +2054,19 @@ export class DockviewComponent
         // Surface popout removal symmetrically with `onDidAddPopoutGroup`. The
         // service is the single point every removal path funnels through, both
         // a genuine window close and an explicit removal, and it suppresses
-        // the event during component teardown.
+        // the event during component teardown. A removal happens part way
+        // through, before the window's groups are back in the layout, so the
+        // event waits for the end.
         const popoutWindowService = this._popoutWindowService;
         if (popoutWindowService) {
             this.addDisposables(
                 popoutWindowService.onDidRemove((entry) => {
-                    this._onDidRemovePopoutGroup.fire({
+                    this._removedPopouts.push({
                         id: entry.popoutGroup.id,
                         group: entry.popoutGroup,
                         window: entry.getWindow(),
                     });
+                    this._onDidChangePopouts.fire();
                 })
             );
         }
@@ -2206,9 +2215,6 @@ export class DockviewComponent
             // Coalesce popout add/remove into a single "the popout set changed"
             // signal for per-window accessibility state.
             this._onDidAddPopoutGroup.event(() =>
-                this._onDidChangePopouts.fire()
-            ),
-            this._onDidRemovePopoutGroup.event(() =>
                 this._onDidChangePopouts.fire()
             ),
             this._onDidOpenPopoutWindowFail,
@@ -2815,7 +2821,10 @@ export class DockviewComponent
                                         itemToPopout
                                     )?.overlay.toJSON();
 
-                                this.removeGroup(referenceGroup);
+                                // reported below, once its panels are in the new one
+                                this.holdingRemovedPopouts(() =>
+                                    this.removeGroup(referenceGroup)
+                                );
 
                                 break;
                         }
@@ -3000,24 +3009,31 @@ export class DockviewComponent
                     }),
                     overlayRenderContainer,
                     Disposable.from(() =>
-                        this.disposePopoutWindow({
-                            group,
-                            referenceGroup,
-                            popoutGridview,
-                            isGroupAddedToDom,
-                            floatingBox,
-                            disposePopoutGridview,
-                            closeResult,
-                        })
+                        this.removingPopouts(() =>
+                            this.disposePopoutWindow({
+                                group,
+                                referenceGroup,
+                                popoutGridview,
+                                isGroupAddedToDom,
+                                floatingBox,
+                                disposePopoutGridview,
+                                closeResult,
+                            })
+                        )
                     )
                 );
 
                 service.add(value);
 
-                this._onDidAddPopoutGroup.fire({
-                    id: value.popoutGroup.id,
-                    group: value.popoutGroup,
-                    window: value.getWindow(),
+                // one that a listener closes is reported after it is added
+                this.removingPopouts(() => {
+                    // the window it was in, if popped out again
+                    this.reportRemovedPopouts();
+                    this._onDidAddPopoutGroup.fire({
+                        id: value.popoutGroup.id,
+                        group: value.popoutGroup,
+                        window: value.getWindow(),
+                    });
                 });
 
                 for (const { panel, from } of movedPanels) {
@@ -3446,12 +3462,16 @@ export class DockviewComponent
             // while the rest dock to the grid), so dock the anchor to the grid
             // alongside the other members once they're no longer alone.
             if (floatingBox && anchorIsSoleMember) {
-                // the re-float path reports the moves itself
-                this.addFloatingGroup(group, {
-                    height: floatingBox.height,
-                    width: floatingBox.width,
-                    position: floatingBox,
-                    skipActiveGroup: true,
+                // one change to the layout, with what a listener does
+                this.mutation('float', () => {
+                    // the re-float path reports the moves itself
+                    this.addFloatingGroup(group, {
+                        height: floatingBox.height,
+                        width: floatingBox.width,
+                        position: floatingBox,
+                        skipActiveGroup: true,
+                    });
+                    this.reportRemovedPopouts(group);
                 });
             } else {
                 this.doRemoveGroup(group, {
@@ -5057,6 +5077,7 @@ export class DockviewComponent
                     disposables: temporaryGroupDisposables,
                 });
                 this.clear();
+                this.reportRemovedPopouts();
             } catch (err) {
                 this.removeStagedPanels(new Set(temporaryGroups.values()));
                 disposeTemporaryGroups();
@@ -5064,6 +5085,8 @@ export class DockviewComponent
             }
         } else {
             this.clear();
+            // before the new layout, which can have the same ids
+            this.reportRemovedPopouts();
         }
 
         const { grid, panels, activeGroup } = data;
@@ -7093,7 +7116,7 @@ export class DockviewComponent
         const close = this.openMutation(kind);
         this._syncMutationDepth++;
         try {
-            return func();
+            return this.removingPopouts(func);
         } finally {
             this._syncMutationDepth--;
             try {
@@ -7104,6 +7127,56 @@ export class DockviewComponent
             } finally {
                 close();
             }
+        }
+    }
+
+    /**
+     * Report the popout windows that `func` takes away once it is done, unless
+     * it does so itself as soon as their panels are placed.
+     */
+    private removingPopouts<T>(func: () => T): T {
+        try {
+            return this.holdingRemovedPopouts(func);
+        } finally {
+            if (this._popoutRemovalDepth === 0) {
+                this.reportRemovedPopouts();
+            }
+        }
+    }
+
+    /** Leave the popout windows that `func` takes away to be reported later. */
+    private holdingRemovedPopouts<T>(func: () => T): T {
+        this._popoutRemovalDepth++;
+        try {
+            return func();
+        } finally {
+            this._popoutRemovalDepth--;
+        }
+    }
+
+    /** Report the window of `only`, or all of them. */
+    private reportRemovedPopouts(only?: DockviewGroupPanel): void {
+        const errors: unknown[] = [];
+        const events = this._removedPopouts.filter(
+            ({ group }) => !only || group === only
+        );
+        // those that a listener removes are reported on their own
+        this._removedPopouts = this._removedPopouts.filter(
+            (event) => !events.includes(event)
+        );
+        for (const event of events) {
+            if (this.isDisposed) {
+                break;
+            }
+            try {
+                this._onDidRemovePopoutGroup.fire(event);
+            } catch (error) {
+                // must not stop the others from being reported
+                errors.push(error);
+            }
+        }
+        if (errors.length > 0) {
+            throw errors[0];
         }
     }
 
