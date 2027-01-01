@@ -1,6 +1,6 @@
 {
   "name": "dockview-enterprise",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "Enterprise feature modules and licensing for dockview",
   "keywords": [
     "dockview",
@@ -58,6 +58,6 @@
     "format:check": "biome format src"
   },
   "dependencies": {
-    "dockview": "^9.0.0"
+    "dockview": "^9.0.1"
   }
 }
