@@ -7219,6 +7219,7 @@ export class DockviewComponent
         try {
             this._reportOpenedPopout?.();
         } finally {
+            this._heldPopouts.clear();
             this.reportRemovedPopouts();
         }
     }

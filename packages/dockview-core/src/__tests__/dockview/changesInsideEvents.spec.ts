@@ -588,6 +588,30 @@ describe('changing the layout inside an event', () => {
                 expect(popped()).toBeDefined();
             });
 
+            test('a layout loaded as the group popped out again gives way to another is left alone too', async () => {
+                const saved = JSON.parse(JSON.stringify(dockview.toJSON()));
+                popped().api.setActive();
+                const seen: string[] = [];
+                dockview.api.onDidRemovePopoutGroup(() => {
+                    seen.push('remove');
+                    popped()?.api.close();
+                });
+                let isDone = false;
+                dockview.api.onDidActivePanelChange(({ panel }) => {
+                    if (!isDone && panel?.id === 'main') {
+                        isDone = true;
+                        dockview.api.fromJSON(saved);
+                        seen.push('loaded');
+                    }
+                });
+
+                await dockview.api.addPopoutGroup(popped().group);
+                await dockview.popoutRestorationPromise;
+
+                expect(seen).toEqual(['remove', 'loaded']);
+                expect(popped()).toBeDefined();
+            });
+
             test.each([
                 'it is docked',
                 'it is floated',
