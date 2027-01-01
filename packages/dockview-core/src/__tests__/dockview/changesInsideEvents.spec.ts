@@ -990,7 +990,7 @@ describe('changing the layout inside an event', () => {
             });
 
             expect(ids()).toEqual([]);
-            expect(dockview.gridview.length).toBe(0);
+            expect(dockview.gridview).toHaveLength(0);
         });
 
         test('a layout cleared as an edge group is docked stays empty', () => {
@@ -1005,7 +1005,7 @@ describe('changing the layout inside an event', () => {
             });
 
             expect(ids()).toEqual([]);
-            expect(dockview.gridview.length).toBe(0);
+            expect(dockview.gridview).toHaveLength(0);
         });
 
         test.each([

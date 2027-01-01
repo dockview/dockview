@@ -269,6 +269,8 @@ function trackPopouts({ api }: Dockview) {
 
 /** Runs an operation. Resolves to the events it fired and what went wrong. */
 async function run(operation: string, reaction?: Reaction) {
+    mockPopoutWindows();
+    mockFloatingSizes();
     const dockview = await arrange();
     const fired = new Map<Event, number>();
     const { before, run: act } = OPERATIONS[operation];
@@ -325,11 +327,14 @@ async function run(operation: string, reaction?: Reaction) {
     } finally {
         dockview.dispose();
         document.body.replaceChildren();
+        jest.restoreAllMocks();
     }
 }
 
 /** Every reaction to every event of an operation: what went wrong, by case. */
-async function findReactionProblems(operation: string): Promise<string[]> {
+export async function findReactionProblems(
+    operation: string
+): Promise<string[]> {
     const { fired, problem } = await run(operation);
     expect(fired.size).toBeGreaterThan(0);
     const found = problem ? [`nothing: ${problem}`] : [];
@@ -347,21 +352,11 @@ async function findReactionProblems(operation: string): Promise<string[]> {
 }
 
 /** One spec file's share of the matrix, for jest to run them side by side. */
-export function eventReactionMatrixShard(shard: number, shards: number): void {
-    const operations = Object.keys(OPERATIONS).filter(
-        (_, index) => index % shards === shard - 1
-    );
-
-    describe(`a listener that changes the layout, ${shard} of ${shards}`, () => {
-        beforeEach(() => {
-            mockPopoutWindows();
-            mockFloatingSizes();
-        });
-
-        afterEach(() => jest.restoreAllMocks());
-
-        test.each(operations)('as an app does: %s', async (operation) => {
-            expect(await findReactionProblems(operation)).toEqual([]);
-        }, 60_000);
-    });
+export function eventReactionShard(shard: number, shards: number) {
+    return {
+        title: `${shard} of ${shards}`,
+        operations: Object.keys(OPERATIONS).filter(
+            (_, index) => index % shards === shard - 1
+        ),
+    };
 }
