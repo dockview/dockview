@@ -7,6 +7,8 @@ export interface SplitviewAngularReadyEvent {
 
 export interface SplitviewAngularOptions extends SplitviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to declared inputs on newly created components. */
+    bindComponentParams?: boolean;
 }
 
 export interface SplitviewAngularEvents {

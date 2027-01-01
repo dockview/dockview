@@ -7,6 +7,8 @@ export interface PaneviewAngularReadyEvent {
 
 export interface PaneviewAngularOptions extends PaneviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to inputs on newly created pane content. */
+    bindComponentParams?: boolean;
     headerComponents?: Record<string, Type<any> | TemplateRef<any>>;
 }
 

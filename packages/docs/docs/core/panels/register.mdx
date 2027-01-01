@@ -159,22 +159,29 @@ change.
 </FrameworkSpecific>
 
 <FrameworkSpecific framework='Angular'>
-Declare an input for each field you want to receive, with `@Input()` or
-`input()`. Inputs have their values by the time `ngOnInit` runs. The `params`
-input receives the entire object passed to `api.addPanel({ params: ... })`, and
-is updated when you call `panel.api.updateParameters(...)`. `api`,
-`group`, and `containerApi` are always provided.
+Declare inputs with `@Input()` or `input()`. Panels and tabs receive the full `params` object from `api.addPanel(...)`, along with `api` and `containerApi`. These values are available in `ngOnInit`.
 
-```tsx
+#### Binding individual parameters
+
+Set `[bindComponentParams]="true"` on `<dv-dockview>`, `<dv-gridview>`, `<dv-splitview>` or `<dv-paneview>` to pass individual values from `params` to matching inputs on newly created panel content components. The option defaults to `false`. Tabs and pane headers still receive the full `params` object, and context menu items receive `componentProps`.
+
+Use the public input name for aliased inputs. A parameter can't replace an input that Dockview provides: `params`, `api` and `containerApi`, plus `title` in a paneview.
+
+In the example below, `params: { recordId: '123' }` sets both `recordId` and `params.recordId`. Calling `panel.api.updateParameters({ recordId: '456' })` updates both. Passing `{ recordId: undefined }` removes the key, and the input goes back to the value it had before the parameter was set. For most inputs that is their default. A required signal input has no default, so it becomes `undefined`. If the input has a transform, the restored value passes through it.
+
+```ts
+import { Component, Input } from '@angular/core';
+import { DockviewAngularComponent, type DockviewApi, type DockviewPanelApi, type DockviewReadyEvent } from 'dockview-angular';
+
 @Component({
     selector: 'panel-component-1',
-    template: `<div>Panel Content 1: {{ params?.myCustomKey }}</div>`,
+    template: `<div>Record {{ recordId }}</div>`,
 })
 export class PanelComponent1 {
-    @Input() params: { myCustomKey?: string };
-    @Input() api: DockviewPanelApi;
-    @Input() group: any;
-    @Input() containerApi: DockviewApi;
+    @Input() recordId?: string;
+    @Input() params?: { recordId?: string };
+    @Input() api!: DockviewPanelApi;
+    @Input() containerApi!: DockviewApi;
 }
 
 @Component({
@@ -182,15 +189,19 @@ export class PanelComponent1 {
     template: `<div>Panel Content 2</div>`,
 })
 export class PanelComponent2 {
-    @Input() params: Record<string, unknown>;
-    @Input() api: DockviewPanelApi;
+    @Input() params?: Record<string, unknown>;
+    @Input() api!: DockviewPanelApi;
 }
 
 @Component({
     selector: 'app-root',
+    imports: [DockviewAngularComponent],
     template: `
-        <dv-dockview [components]="components" (ready)="onReady($event)">
-        </dv-dockview>
+        <dv-dockview
+            [components]="components"
+            [bindComponentParams]="true"
+            (ready)="onReady($event)"
+        />
     `,
 })
 export class AppComponent {
@@ -203,6 +214,7 @@ export class AppComponent {
         event.api.addPanel({
             id: 'panel_1',
             component: 'component_1',
+            params: { recordId: '123' },
         });
 
         event.api.addPanel({

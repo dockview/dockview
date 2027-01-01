@@ -7,6 +7,8 @@ export interface GridviewAngularReadyEvent {
 
 export interface GridviewAngularOptions extends GridviewOptions {
     components: Record<string, Type<any> | TemplateRef<any>>;
+    /** Bind individual params to declared inputs on newly created components. */
+    bindComponentParams?: boolean;
 }
 
 export interface GridviewAngularEvents {

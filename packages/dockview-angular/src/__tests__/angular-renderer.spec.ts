@@ -4,9 +4,14 @@ import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
+    Directive,
     EnvironmentInjector,
     inject,
     Injector,
+    Input,
+    input,
+    numberAttribute,
+    signal,
     TemplateRef,
     ViewChild,
 } from '@angular/core';
@@ -19,10 +24,75 @@ import { AngularRenderer } from '../lib/utils/angular-renderer';
         '<div class="test-component">{{ params?.title }} - {{ params?.value }}</div>',
 })
 class TestComponent {
+    @Input() label = 'default';
     params: { title?: string; value?: string } = {};
     api: any = undefined;
     containerApi: any = undefined;
 }
+
+@Component({ template: '' })
+class ValidatingPanel {
+    @Input() label = 'default';
+    @Input() category = 'untouched';
+
+    @Input() set params(value: { fail?: boolean }) {
+        if (value.fail) {
+            throw new Error('Invalid params');
+        }
+    }
+
+    @Input() set recordId(value: string) {
+        if (value === 'bad') {
+            throw new Error('Invalid record ID');
+        }
+    }
+}
+
+@Component({ template: '' })
+class ThrowingDestroyPanel extends ValidatingPanel {
+    ngOnDestroy(): void {
+        throw new Error('Destroy failed');
+    }
+}
+
+@Component({ template: '' })
+class DefaultsPanel {
+    @Input() plain = 'plain default';
+    @Input({ transform: numberAttribute }) size = 5;
+    @Input() empty?: string;
+    @Input() holder = signal('held');
+    readonly fromSignal = input('signal default');
+    readonly count = input(7, { transform: numberAttribute });
+    readonly needed = input.required<string>();
+}
+
+@Component({ template: '' })
+class StrictPanel {
+    @Input() label = 'default';
+    readonly upper = input(undefined, {
+        transform: (value: string) => value.toUpperCase(),
+    });
+}
+
+@Component({ template: '' })
+class FrameworkNamesPanel {
+    @Input() params?: object;
+    @Input() api?: object;
+    @Input() group = 'default';
+    @Input() panel = 'default';
+    @Input() close = 'default';
+    @Input() tabGroup = 'default';
+    @Input() tabLocation = 'default';
+    @Input() componentProps = 'default';
+}
+
+@Directive()
+class PanelBase {
+    @Input('api') service?: object;
+}
+
+@Component({ template: '', inputs: ['service: panelService'] })
+class AliasedPanel extends PanelBase {}
 
 @Component({
     standalone: false,
@@ -195,6 +265,29 @@ describe('AngularRenderer', () => {
         }).toThrow();
     });
 
+    it.each([
+        ValidatingPanel,
+        ThrowingDestroyPanel,
+    ])('releases the view and preserves the initial input error for %p', (component) => {
+        const renderer = new AngularRenderer({
+            component,
+            injector,
+            bindComponentParams: true,
+        });
+        const before = application.viewCount;
+        const log = jest.spyOn(console, 'error').mockImplementation();
+        try {
+            expect(() =>
+                renderer.init({ params: { recordId: 'bad' } })
+            ).toThrow('Invalid record ID');
+            expect(application.viewCount).toBe(before);
+            expect(renderer.component).toBeNull();
+        } finally {
+            log.mockRestore();
+            renderer.dispose();
+        }
+    });
+
     it('should not throw when updating after dispose', () => {
         const renderer = new AngularRenderer<TestComponent>({
             component: TestComponent,
@@ -285,6 +378,176 @@ describe('AngularRenderer', () => {
         expect(instance.api).toEqual({ mockApi: true });
         expect(instance.containerApi).toEqual({ mockContainerApi: true });
         expect((instance as any).title).toBeUndefined();
+    });
+
+    it('keeps named inputs when params are omitted and restores their defaults on removal', () => {
+        const renderer = new AngularRenderer({
+            component: TestComponent,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { label: 'custom' } });
+        const instance = renderer.component!.instance;
+        expect(instance.label).toBe('custom');
+
+        renderer.update({ api: {} });
+        expect(instance.label).toBe('custom');
+
+        renderer.update({ params: undefined });
+        expect(instance.label).toBe('default');
+        renderer.dispose();
+    });
+
+    it('tracks only applied named inputs after a failed update', () => {
+        const renderer = new AngularRenderer({
+            component: ValidatingPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { label: 'old' } });
+        const panel = renderer.component!.instance;
+        expect(panel.label).toBe('old');
+
+        expect(() =>
+            renderer.update({ params: { fail: true, category: 'new' } })
+        ).toThrow('Invalid params');
+        renderer.update({ params: {} });
+        expect(panel.label).toBe('default');
+        expect(panel.category).toBe('untouched');
+        renderer.dispose();
+    });
+
+    it('restores an input applied before a later setter failed', () => {
+        const renderer = new AngularRenderer({
+            component: ValidatingPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: {} });
+        const panel = renderer.component!.instance;
+        expect(() =>
+            renderer.update({ params: { label: 'applied', recordId: 'bad' } })
+        ).toThrow('Invalid record ID');
+        expect(panel.label).toBe('applied');
+
+        renderer.update({ params: {} });
+        expect(panel.label).toBe('default');
+        renderer.dispose();
+    });
+
+    it('restores the default of each kind of input when its param is removed', () => {
+        const renderer = new AngularRenderer({
+            component: DefaultsPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const values = () => {
+            const panel = renderer.component!.instance;
+            return [
+                panel.plain,
+                panel.size,
+                panel.empty,
+                panel.fromSignal(),
+                panel.count(),
+                panel.needed(),
+            ];
+        };
+        const params = {
+            plain: 'a',
+            size: '1',
+            empty: 'b',
+            fromSignal: 'c',
+            count: '2',
+            needed: 'd',
+        };
+        // Twice: a param set again after its removal is removed again.
+        renderer.init({ params });
+        for (let i = 0; i < 2; i++) {
+            expect(values()).toEqual(['a', 1, 'b', 'c', 2, 'd']);
+            renderer.update({ params: {} });
+            expect(values()).toEqual([
+                'plain default',
+                5,
+                undefined,
+                'signal default',
+                7,
+                undefined,
+            ]);
+            renderer.update({ params });
+        }
+        renderer.dispose();
+    });
+
+    it('restores the same signal when it is the default of a decorator input', () => {
+        const renderer = new AngularRenderer({
+            component: DefaultsPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { needed: 'a' } });
+        const panel = renderer.component!.instance;
+        const original = panel.holder;
+        renderer.update({ params: { needed: 'a', holder: signal('other') } });
+        expect(panel.holder()).toBe('other');
+        renderer.update({ params: { needed: 'a' } });
+        expect(panel.holder).toBe(original);
+        renderer.dispose();
+    });
+
+    it('does not retry a removal that the input rejects', () => {
+        const renderer = new AngularRenderer({
+            component: StrictPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        renderer.init({ params: { upper: 'a' } });
+        const panel = renderer.component!.instance;
+        expect(() => renderer.update({ params: {} })).toThrow(TypeError);
+
+        renderer.update({ params: { label: 'next' } });
+        expect(panel.label).toBe('next');
+        renderer.update({ params: { upper: 'b' } });
+        expect(panel.upper()).toBe('B');
+        renderer.dispose();
+    });
+
+    it('reserves only the inputs that dockview provides to the component', () => {
+        const names = {
+            group: 'a',
+            panel: 'b',
+            close: 'c',
+            tabGroup: 'd',
+            tabLocation: 'e',
+            componentProps: 'f',
+        };
+        const renderer = new AngularRenderer({
+            component: FrameworkNamesPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const api = { id: 'panel' };
+        renderer.init({ api, params: { ...names, api: 'custom' } });
+        expect(renderer.component!.instance).toMatchObject({ ...names, api });
+
+        renderer.update({ params: { group: 'g', api: 'custom' } });
+        expect(renderer.component!.instance).toMatchObject({
+            group: 'g',
+            panel: 'default',
+            api,
+        });
+        renderer.dispose();
+    });
+
+    it('protects the panel API through an inherited input alias', () => {
+        const renderer = new AngularRenderer({
+            component: AliasedPanel,
+            injector,
+            bindComponentParams: true,
+        });
+        const api = { id: 'panel' };
+        renderer.init({ api, params: { panelService: 'custom' } });
+        expect(renderer.component!.instance.service).toBe(api);
+        renderer.dispose();
     });
 
     it('forwards tabLocation from tab init parameters', () => {

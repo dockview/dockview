@@ -15,11 +15,10 @@ import {
     SplitviewPanel,
     IPanePart,
 } from 'dockview';
-import { AngularRenderer } from './angular-renderer';
+import { AngularRenderer, AngularRendererOptions } from './angular-renderer';
 import { AngularHeaderActionsRenderer } from '../dockview/angular-header-actions-renderer';
 import { AngularGridviewPanel } from '../gridview/angular-gridview-panel';
 import { AngularSplitviewPanel } from '../splitview/angular-splitview-panel';
-import { AngularPanePart } from '../paneview/angular-pane-part';
 
 /**
  * Sentinel passed to dockview-core as its `defaultTabComponent` option name.
@@ -62,71 +61,64 @@ export class AngularFrameworkComponentFactory {
         this.defaultTabComponent = maps.defaultTabComponent;
     }
 
-    createDockviewComponent(options: CreateComponentOptions): IContentRenderer {
-        const component = this.components[options.name];
+    private panelOptions(
+        name: string,
+        bindComponentParams: boolean
+    ): AngularRendererOptions {
+        const component = this.components[name];
         if (!component) {
             throw new Error(
-                `Component '${options.name}' not found in component registry`
+                `Component '${name}' not found in component registry`
             );
         }
 
-        const renderer = new AngularRenderer({
+        return {
             component,
             injector: this.injector,
             environmentInjector: this.environmentInjector,
-        });
-
-        // Core calls `init` with the panel's values next, which renders it.
-        return renderer;
+            bindComponentParams,
+        };
     }
 
-    createGridviewComponent(options: CreateComponentOptions): GridviewPanel {
-        const component = this.components[options.name];
-        if (!component) {
-            throw new Error(
-                `Component '${options.name}' not found in component registry`
-            );
-        }
+    createDockviewComponent(
+        options: CreateComponentOptions,
+        bindComponentParams = false
+    ): IContentRenderer {
+        return new AngularRenderer(
+            this.panelOptions(options.name, bindComponentParams)
+        );
+    }
 
+    createGridviewComponent(
+        options: CreateComponentOptions,
+        bindComponentParams = false
+    ): GridviewPanel {
         return new AngularGridviewPanel(
             options.id,
             options.name,
-            component,
-            this.injector,
-            this.environmentInjector
+            this.panelOptions(options.name, bindComponentParams)
         );
     }
 
-    createSplitviewComponent(options: CreateComponentOptions): SplitviewPanel {
-        const component = this.components[options.name];
-        if (!component) {
-            throw new Error(
-                `Component '${options.name}' not found in component registry`
-            );
-        }
-
+    createSplitviewComponent(
+        options: CreateComponentOptions,
+        bindComponentParams = false
+    ): SplitviewPanel {
         return new AngularSplitviewPanel(
             options.id,
             options.name,
-            component,
-            this.injector,
-            this.environmentInjector
+            this.panelOptions(options.name, bindComponentParams)
         );
     }
 
-    createPaneviewComponent(options: CreateComponentOptions): IPanePart {
-        const component = this.components[options.name];
-        if (!component) {
-            throw new Error(
-                `Component '${options.name}' not found in component registry`
-            );
-        }
-
-        return new AngularPanePart(
-            component,
-            this.injector,
-            this.environmentInjector
-        );
+    createPaneviewComponent(
+        options: CreateComponentOptions,
+        bindComponentParams = false
+    ): IPanePart {
+        return new AngularRenderer({
+            ...this.panelOptions(options.name, bindComponentParams),
+            extraInputs: ['title'],
+        });
     }
 
     createTabComponent(
