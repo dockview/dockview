@@ -285,8 +285,12 @@ function recreateTabGroups(
 function moveGroupWithoutDestroying(options: {
     from: DockviewGroupPanel;
     to: DockviewGroupPanel;
+    /** Leave the active panel of `to`, if it has one, as it is. */
+    keepActivePanel?: boolean;
 }) {
-    const activePanel = options.from.activePanel;
+    const activePanel =
+        (options.keepActivePanel && options.to.activePanel) ||
+        options.from.activePanel;
     const tabGroups = describeTabGroups(options.from);
     const panels = [...options.from.panels];
     for (const panel of activeLast(panels)) {
@@ -3105,7 +3109,9 @@ export class DockviewComponent
             // A fresh group was created for the popout, so return its panels to
             // the reference group and discard the now-empty popout group so it
             // doesn't linger as an orphan.
-            this.returnPanelsToGroup(group, referenceGroup, behindMaximize);
+            this.returnPanelsToGroup(group, referenceGroup, {
+                behindMaximize,
+            });
 
             if (group.model.size === 0 && this._groups.has(group.id)) {
                 group.dispose();
@@ -3273,10 +3279,16 @@ export class DockviewComponent
     private returnPanelsToGroup(
         from: DockviewGroupPanel,
         to: DockviewGroupPanel,
-        behindMaximize = false
+        options?: { behindMaximize?: boolean; keepActivePanel?: boolean }
     ): void {
-        this.showGroup(to, behindMaximize);
-        this.movingLock(() => moveGroupWithoutDestroying({ from, to }));
+        this.showGroup(to, options?.behindMaximize === true);
+        this.movingLock(() =>
+            moveGroupWithoutDestroying({
+                from,
+                to,
+                keepActivePanel: options?.keepActivePanel,
+            })
+        );
     }
 
     /**
@@ -3311,10 +3323,10 @@ export class DockviewComponent
      * window closes (by user, by `removeGroup` / `moveGroup`, or by component
      * disposal). On a genuine close it relocates every member group back to
      * the main grid (or to a floating window when the anchor came from one),
-     * then disposes the nested gridview. On an explicit removal it only hands
-     * the anchor back and disposes the nested gridview: the remover places the
-     * group itself. `closeResult.returnedGroup` is read by the entry's
-     * `dispose()` contract.
+     * then disposes the nested gridview; whatever was active stays active. On an
+     * explicit removal it only hands the anchor back and disposes the nested
+     * gridview: the remover places the group itself.
+     * `closeResult.returnedGroup` is read by the entry's `dispose()` contract.
      */
     private disposePopoutWindow(params: {
         group: DockviewGroupPanel;
@@ -3418,10 +3430,21 @@ export class DockviewComponent
             // the popout group is rebuilt on the way out and discarded here,
             // so its panels genuinely change group
             const rehomed = [...group.panels];
-            this.returnPanelsToGroup(group, referenceGroup);
+            this.returnPanelsToGroup(group, referenceGroup, {
+                keepActivePanel: this.activeGroup === referenceGroup,
+            });
 
             for (const panel of rehomed) {
                 movedPanels.push({ panel, from: group });
+            }
+
+            if (
+                this.activeGroup === group ||
+                this.activeGroup === referenceGroup
+            ) {
+                // before the group is removed: removing the active group
+                // activates the first group
+                this.doSetGroupActive(referenceGroup);
             }
 
             if (this.getPanel(group.id)) {
@@ -3446,8 +3469,8 @@ export class DockviewComponent
                         height: floatingBox.height,
                         width: floatingBox.width,
                         position: floatingBox,
+                        skipActiveGroup: true,
                     });
-                    this.doSetGroupAndPanelActive(group);
                     this.reportRemovedPopouts(group);
                 });
             } else {
@@ -3468,7 +3491,6 @@ export class DockviewComponent
                 for (const panel of group.panels) {
                     movedPanels.push({ panel, from: group });
                 }
-                this.doSetGroupAndPanelActive(group);
             }
         }
 
@@ -3595,6 +3617,7 @@ export class DockviewComponent
                 } else {
                     this.doRemoveGroup(item, {
                         skipDispose: true,
+                        skipActive: options?.skipActiveGroup,
                         skipPopoutReturn: true,
                         skipPopoutAssociated: false,
                     });
