@@ -65,6 +65,68 @@ test.describe('tab overflow dropdown', () => {
     });
 
     /**
+     * The rows hold tab renderers, but a theme sizes its tabs by the strip:
+     * the spaced themes give them no padding at all. Every theme's list has to
+     * read as a menu: rows tall enough to hit, straight edges, a fill and a
+     * border that set it apart from the panel under it.
+     */
+    test('the list reads as a menu in every theme', async ({ page }) => {
+        await setup(page);
+        const names: string[] = await page.evaluate(() =>
+            Object.keys((window as any).dockview).filter((key) =>
+                /^theme[A-Z]/.test(key)
+            )
+        );
+        expect(names.length).toBeGreaterThan(20);
+
+        for (const name of names) {
+            await page.evaluate(
+                (key) =>
+                    (window as any).__dockview.updateOptions({
+                        theme: (window as any).dockview[key],
+                    }),
+                name
+            );
+            await page.locator('.dv-tabs-overflow-dropdown-default').click();
+            const list = page.locator('.dv-tabs-overflow-container');
+            await expect(list).toBeVisible();
+
+            const look = await list.evaluate((element) => {
+                const style = getComputedStyle(element);
+                const rows = [...element.querySelectorAll('.dv-tab')];
+                // the alpha of a computed colour, in either notation
+                const alpha = (color: string): number => {
+                    const match = /(?:rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(color);
+                    return match ? Number(match[1]) : 1;
+                };
+                return {
+                    rowHeight: Math.min(
+                        ...rows.map((row) => row.getBoundingClientRect().height)
+                    ),
+                    dividers: rows.filter(
+                        (row) =>
+                            getComputedStyle(row).borderBottomStyle !== 'none'
+                    ).length,
+                    fill: alpha(style.backgroundColor),
+                    border: alpha(style.borderTopColor) > 0,
+                    shadow: style.boxShadow !== 'none',
+                };
+            });
+            expect({ name, ...look, rowHeight: look.rowHeight >= 28 }).toEqual({
+                name,
+                rowHeight: true,
+                dividers: 0,
+                fill: 1,
+                border: true,
+                shadow: true,
+            });
+
+            await page.keyboard.press('Escape');
+            await expect(list).toHaveCount(0);
+        }
+    });
+
+    /**
      * The count matches the tabs that are cut off, after anything that moves
      * tabs along the strip and not only a resize of the strip itself. Each
      * change runs at several sizes, as a stale count can be right by luck.

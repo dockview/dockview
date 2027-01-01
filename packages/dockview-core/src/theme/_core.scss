@@ -18,9 +18,8 @@
     --dv-tab-font-size: inherit;
     --dv-border-radius: 0px;
     @include dv.declare(dv.$radius-tokens);
-    // Tab dividers are opt-in. Also the context-menu / overflow-list border;
-    // declared, not left unset, so `var()` consumers without a fallback stay
-    // valid.
+    // Tab dividers are opt-in; declared, not left unset, so `var()` consumers
+    // without a fallback stay valid.
     --dv-tab-divider-color: transparent;
     --dv-paneview-header-border-color: #{dv.ref('separator-border')};
     // Active-tab marker on the tab edge facing the content (drawn in

@@ -284,6 +284,27 @@ describe('theme stylesheet', () => {
         }
     });
 
+    test('menus keep an edge in layouts without lines', () => {
+        const edgeless = rules
+            .flatMap(({ selectors }) => selectors)
+            .filter(
+                (selector) =>
+                    declarationsOf(selector).get('--_dv-layout-separator') ===
+                    'transparent'
+            );
+        expect(edgeless.length).toBeGreaterThan(0);
+        // unset, it would fall back to the hidden separator
+        const withoutEdge = [...edgeless, '.dockview-base-colors'].filter(
+            (selector) =>
+                /^$|^transparent$|separator/.test(
+                    declarationsOf(selector).get(
+                        '--dv-context-menu-border-color'
+                    ) ?? ''
+                )
+        );
+        expect(withoutEdge).toEqual([]);
+    });
+
     const spaced = [
         '.dockview-spaced',
         '.dockview-theme-abyss-spaced',

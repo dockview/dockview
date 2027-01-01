@@ -974,15 +974,33 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     }
 }
 
+// Registered so that a radius `min()` can't take, such as a bare `0`, leaves no
+// inset rather than making every length built from it invalid.
+@property --_dv-overflow-row-inset {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+// The list of tabs that don't fit the strip: a menu with the look of the
+// context menu, whose rows hold tab renderers.
 .dv-tabs-overflow-container {
+    // Rounded themes inset the rows from the menu's edge; on square ones they
+    // run edge to edge.
+    --_dv-overflow-row-inset: min(4px, #{dv.ref('dropdown-border-radius')});
+    --_dv-overflow-row-padding: max(8px, #{dv.ref('tab-padding-inline')});
+
     flex-direction: column;
     height: unset;
+    box-sizing: border-box;
+    padding-block: 4px;
     border-radius: #{dv.ref('dropdown-border-radius')};
     font-size: #{dv.ref('tabs-and-actions-container-font-size')};
     max-height: min(50vh, 400px);
     overflow-y: auto;
-    border: 1px solid #{dv.ref('separator-border')};
-    background-color: #{dv.ref('group-view-background-color')};
+    border: 1px solid #{dv.ref('context-menu-border-color')};
+    background-color: #{dv.ref('context-menu-background-color')};
+    box-shadow: #{dv.ref('floating-box-shadow')};
 
     /* Scrollbar styling for webkit browsers */
     &::-webkit-scrollbar {
@@ -1001,9 +1019,23 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     /* Firefox scrollbar */
     scrollbar-width: thin;
 
+    // The strip sizes its tabs by its own height, so a theme's tab margin and
+    // block padding don't give a row its height here.
     .dv-tab {
-        &:not(:last-child) {
-            border-bottom: 1px solid #{dv.ref('tab-divider-color')};
+        display: flex;
+        align-items: center;
+        min-height: 28px;
+        margin: 0 var(--_dv-overflow-row-inset);
+        padding-inline: var(--_dv-overflow-row-padding);
+        border-radius: #{dv.ref('dropdown-border-radius')};
+
+        @media (pointer: coarse) {
+            min-height: 36px;
+        }
+
+        > * {
+            flex: 1 1 auto;
+            min-width: 0;
         }
     }
 
@@ -1012,20 +1044,25 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
     }
     .dv-inactive-tab {
-        background-color: #{dv.ref('activegroup-hiddenpanel-tab-background-color')};
+        background-color: transparent;
         color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
+
+        &:hover {
+            background-color: #{dv.ref('icon-hover-background-color')};
+        }
     }
 
     .dv-tabs-overflow-group-header {
         display: flex;
         align-items: center;
         gap: 6px;
-        padding: 4px 8px;
-        font-size: 0.8em;
+        margin: 0 var(--_dv-overflow-row-inset);
+        padding: 6px var(--_dv-overflow-row-padding) 4px;
+        border-radius: #{dv.ref('dropdown-border-radius')};
+        font-size: 0.85em;
         font-weight: 600;
         color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
         cursor: pointer;
-        border-bottom: 1px solid #{dv.ref('separator-border')};
 
         &:hover {
             background-color: #{dv.ref('icon-hover-background-color')};
@@ -1054,7 +1091,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         opacity: 0.7;
         padding: 1px 4px;
         border-radius: 3px;
-        background-color: #{dv.ref('tab-divider-color')};
+        background-color: #{dv.ref('icon-hover-background-color')};
     }
 
     // The "Pinned" section header (pinned tabs that clipped out of the strip).
@@ -1079,8 +1116,9 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         }
     }
 
+    // Under the group's name, past its 8px dot and the gap.
     .dv-tab.dv-tab--grouped {
-        padding-left: 16px;
+        padding-inline-start: calc(var(--_dv-overflow-row-padding) + 14px);
     }
 }
 
@@ -1096,14 +1134,24 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     .dv-tabs-overflow-search {
         box-sizing: border-box;
         width: 100%;
-        padding: 6px 8px;
+        margin-bottom: 4px;
+        padding: 4px
+            calc(
+                var(--_dv-overflow-row-padding) + var(--_dv-overflow-row-inset)
+            )
+            8px;
         border: none;
-        border-bottom: 1px solid #{dv.ref('separator-border')};
+        border-bottom: 1px solid #{dv.ref('context-menu-border-color')};
         outline: none;
         font-size: inherit;
         font-family: inherit;
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
-        background-color: #{dv.ref('group-view-background-color')};
+        background-color: transparent;
+
+        &::placeholder {
+            color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
+            opacity: 1;
+        }
     }
 
     .dv-tabs-overflow-list {
@@ -1115,6 +1163,10 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     .dv-tab.dv-tabs-overflow-option--focused {
         outline: #{dv.ref('focus-ring-width')} solid #{dv.ref('focus-ring-color')};
         outline-offset: calc(-1 * #{dv.ref('focus-ring-width')});
-        background-color: #{dv.ref('icon-hover-background-color')};
+
+        // the active tab keeps its own fill
+        &.dv-inactive-tab {
+            background-color: #{dv.ref('icon-hover-background-color')};
+        }
     }
 }
