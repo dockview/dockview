@@ -45,6 +45,26 @@
         outline-color: HighlightText !important;
     }
 
+    .dv-context-menu-item:hover {
+        outline: 1px solid Highlight;
+        outline-offset: -1px;
+    }
+
+    // The colour is what a swatch is for.
+    .dv-context-menu-color-swatch,
+    .dv-tabs-overflow-group-color {
+        forced-color-adjust: none;
+    }
+
+    .dv-context-menu-color-swatch--selected {
+        outline-color: CanvasText !important;
+    }
+
+    .dv-context-menu-separator {
+        forced-color-adjust: none;
+        background: CanvasText !important;
+    }
+
     .dv-drop-target-selection,
     .dv-drop-target-anchor,
     .dv-dnd-compass-edge-preview {

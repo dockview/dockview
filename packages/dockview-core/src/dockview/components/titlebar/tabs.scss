@@ -974,69 +974,16 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
     }
 }
 
-// Registered so that a radius `min()` can't take, such as a bare `0`, leaves no
-// inset rather than making every length built from it invalid.
-@property --_dv-overflow-row-inset {
-    syntax: '<length>';
-    inherits: true;
-    initial-value: 0px;
-}
-
-// The list of tabs that don't fit the strip: a menu with the look of the
-// context menu, whose rows hold tab renderers.
+// The list of tabs that don't fit the strip: the menu control
+// (theme/_context-menu.scss), whose rows hold tab renderers.
 .dv-tabs-overflow-container {
-    // Rounded themes inset the rows from the menu's edge; on square ones they
-    // run edge to edge.
-    --_dv-overflow-row-inset: min(4px, #{dv.ref('dropdown-border-radius')});
-    --_dv-overflow-row-padding: max(8px, #{dv.ref('tab-padding-inline')});
-
     flex-direction: column;
     height: unset;
-    box-sizing: border-box;
-    padding-block: 4px;
-    border-radius: #{dv.ref('dropdown-border-radius')};
-    font-size: #{dv.ref('tabs-and-actions-container-font-size')};
     max-height: min(50vh, 400px);
-    overflow-y: auto;
-    border: 1px solid #{dv.ref('context-menu-border-color')};
-    background-color: #{dv.ref('context-menu-background-color')};
-    box-shadow: #{dv.ref('floating-box-shadow')};
 
-    /* Scrollbar styling for webkit browsers */
-    &::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    &::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-        background: #{dv.ref('tabs-container-scrollbar-color')};
-        border-radius: 3px;
-    }
-
-    /* Firefox scrollbar */
-    scrollbar-width: thin;
-
-    // The strip sizes its tabs by its own height, so a theme's tab margin and
-    // block padding don't give a row its height here.
-    .dv-tab {
-        display: flex;
-        align-items: center;
-        min-height: 28px;
-        margin: 0 var(--_dv-overflow-row-inset);
-        padding-inline: var(--_dv-overflow-row-padding);
-        border-radius: #{dv.ref('dropdown-border-radius')};
-
-        @media (pointer: coarse) {
-            min-height: 36px;
-        }
-
-        > * {
-            flex: 1 1 auto;
-            min-width: 0;
-        }
+    .dv-tab > * {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     .dv-active-tab {
@@ -1044,20 +991,15 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
     }
     .dv-inactive-tab {
-        background-color: transparent;
         color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
-
-        &:hover {
-            background-color: #{dv.ref('icon-hover-background-color')};
-        }
     }
 
     .dv-tabs-overflow-group-header {
         display: flex;
         align-items: center;
         gap: 6px;
-        margin: 0 var(--_dv-overflow-row-inset);
-        padding: 6px var(--_dv-overflow-row-padding) 4px;
+        margin: 0 var(--_dv-menu-item-inset);
+        padding: 6px var(--_dv-menu-item-padding) 4px;
         border-radius: #{dv.ref('dropdown-border-radius')};
         font-size: 0.85em;
         font-weight: 600;
@@ -1118,7 +1060,7 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
 
     // Under the group's name, past its 8px dot and the gap.
     .dv-tab.dv-tab--grouped {
-        padding-inline-start: calc(var(--_dv-overflow-row-padding) + 14px);
+        padding-inline-start: calc(var(--_dv-menu-item-padding) + 14px);
     }
 }
 
@@ -1130,29 +1072,6 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
  */
 .dv-tabs-overflow-container.dv-tabs-overflow-advanced {
     min-width: 220px;
-
-    .dv-tabs-overflow-search {
-        box-sizing: border-box;
-        width: 100%;
-        margin-bottom: 4px;
-        padding: 4px
-            calc(
-                var(--_dv-overflow-row-padding) + var(--_dv-overflow-row-inset)
-            )
-            8px;
-        border: none;
-        border-bottom: 1px solid #{dv.ref('context-menu-border-color')};
-        outline: none;
-        font-size: inherit;
-        font-family: inherit;
-        color: #{dv.ref('activegroup-visiblepanel-tab-color')};
-        background-color: transparent;
-
-        &::placeholder {
-            color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
-            opacity: 1;
-        }
-    }
 
     .dv-tabs-overflow-list {
         display: flex;

@@ -31,6 +31,7 @@ import {
     TabDropResolution,
 } from '../../moduleContracts';
 import { PopupService } from '../popupService';
+import { createMenu, createMenuItem } from '../menu';
 import { createPinButton } from '../../../svg';
 
 /** Resolves a header drop against the pin boundary; a number is the index
@@ -737,8 +738,7 @@ export class TabsContainer
                 }
                 const child = tabComponent.element;
 
-                const wrapper = document.createElement('div');
-                toggleClass(wrapper, 'dv-tab', true);
+                const wrapper = createMenuItem('dv-tab');
                 toggleClass(wrapper, 'dv-active-tab', panel.api.isActive);
                 toggleClass(wrapper, 'dv-inactive-tab', !panel.api.isActive);
                 if (tg) {
@@ -811,9 +811,8 @@ export class TabsContainer
     private renderFreeOverflowList(
         context: IAdvancedOverflowRenderContext
     ): HTMLElement {
-        const el = document.createElement('div');
+        const el = createMenu('dv-tabs-overflow-container');
         el.style.overflow = 'auto';
-        el.className = 'dv-tabs-overflow-container';
 
         // Pinned tabs that clipped out of the strip render first, under a
         // dedicated "Pinned" header, so an overflowing pinned block stays

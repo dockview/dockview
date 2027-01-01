@@ -502,7 +502,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-context-menu-color',
-            text: 'Text colour of the context menu; defaults to the visible panel’s tab colour.',
+            text: 'Text colour of the context menu and of the search field of the tab overflow list; defaults to the visible panel’s tab colour.',
         },
         {
             key: '--dv-context-menu-border-color',

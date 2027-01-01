@@ -65,12 +65,15 @@ test.describe('tab overflow dropdown', () => {
     });
 
     /**
-     * The rows hold tab renderers, but a theme sizes its tabs by the strip:
-     * the spaced themes give them no padding at all. Every theme's list has to
-     * read as a menu: rows tall enough to hit, straight edges, a fill and a
-     * border that set it apart from the panel under it.
+     * The overflow list and the context menu are one control, so each theme
+     * gives them the same look. That look has to read as a menu: rows tall
+     * enough to hit, and a fill, border and shadow that set it apart from the
+     * panel under it. (The list's rows hold tab renderers, and a theme sizes
+     * its tabs by the strip: the spaced themes give them no padding at all.)
      */
-    test('the list reads as a menu in every theme', async ({ page }) => {
+    test('the list and the context menu look the same in every theme', async ({
+        page,
+    }) => {
         await setup(page);
         const names: string[] = await page.evaluate(() =>
             Object.keys((window as any).dockview).filter((key) =>
@@ -78,6 +81,53 @@ test.describe('tab overflow dropdown', () => {
             )
         );
         expect(names.length).toBeGreaterThan(20);
+
+        const look = async () => {
+            const menu = page.locator('.dv-context-menu');
+            await expect(menu).toBeVisible();
+            await page.mouse.move(1, 490); // off the rows, so none is hovered
+            const result = await menu.evaluate((element) => {
+                const pick = (target: Element, keys: string[]) => {
+                    const style = getComputedStyle(target);
+                    return Object.fromEntries(
+                        keys.map((key) => [key, style.getPropertyValue(key)])
+                    );
+                };
+                // not the row the list marks for the keyboard
+                const row = element.querySelector(
+                    '.dv-context-menu-item:not(.dv-active-tab, .dv-tabs-overflow-option--focused)'
+                )!;
+                return {
+                    menu: pick(element, [
+                        'background-color',
+                        'border',
+                        'border-radius',
+                        'box-shadow',
+                        'font-size',
+                        'padding',
+                    ]),
+                    row: {
+                        height: row.getBoundingClientRect().height,
+                        ...pick(row, [
+                            'background-color',
+                            'border-width',
+                            'border-radius',
+                            'font-size',
+                            'margin',
+                            'padding',
+                        ]),
+                    },
+                };
+            });
+            await page.keyboard.press('Escape');
+            await expect(menu).toHaveCount(0);
+            return result;
+        };
+        // the alpha of a computed colour, in either notation
+        const alpha = (color: string): number => {
+            const match = /(?:rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(color);
+            return match ? Number(match[1]) : 1;
+        };
 
         for (const name of names) {
             await page.evaluate(
@@ -88,41 +138,25 @@ test.describe('tab overflow dropdown', () => {
                 name
             );
             await page.locator('.dv-tabs-overflow-dropdown-default').click();
-            const list = page.locator('.dv-tabs-overflow-container');
-            await expect(list).toBeVisible();
+            await expect(
+                page.locator('.dv-tabs-overflow-container')
+            ).toBeVisible();
+            const list = await look();
+            await page
+                .locator('.dv-tabs-container .dv-active-tab')
+                .click({ button: 'right' });
+            const contextMenu = await look();
 
-            const look = await list.evaluate((element) => {
-                const style = getComputedStyle(element);
-                const rows = [...element.querySelectorAll('.dv-tab')];
-                // the alpha of a computed colour, in either notation
-                const alpha = (color: string): number => {
-                    const match = /(?:rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(color);
-                    return match ? Number(match[1]) : 1;
-                };
-                return {
-                    rowHeight: Math.min(
-                        ...rows.map((row) => row.getBoundingClientRect().height)
-                    ),
-                    dividers: rows.filter(
-                        (row) =>
-                            getComputedStyle(row).borderBottomStyle !== 'none'
-                    ).length,
-                    fill: alpha(style.backgroundColor),
-                    border: alpha(style.borderTopColor) > 0,
-                    shadow: style.boxShadow !== 'none',
-                };
-            });
-            expect({ name, ...look, rowHeight: look.rowHeight >= 28 }).toEqual({
-                name,
-                rowHeight: true,
-                dividers: 0,
-                fill: 1,
-                border: true,
-                shadow: true,
-            });
-
-            await page.keyboard.press('Escape');
-            await expect(list).toHaveCount(0);
+            expect({ name, ...list }).toEqual({ name, ...contextMenu });
+            expect(list.row.height, name).toBeGreaterThanOrEqual(28);
+            expect(alpha(list.menu['background-color']), name).toBe(1);
+            const border = list.menu.border;
+            expect(border, name).toMatch(/^1px solid /);
+            expect(
+                alpha(border.replace('1px solid ', '')),
+                name
+            ).toBeGreaterThan(0);
+            expect(list.menu['box-shadow'], name).not.toBe('none');
         }
     });
 

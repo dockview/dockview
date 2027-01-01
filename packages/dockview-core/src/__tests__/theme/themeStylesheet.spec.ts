@@ -305,6 +305,14 @@ describe('theme stylesheet', () => {
         expect(withoutEdge).toEqual([]);
     });
 
+    test('the base colours part recolours the menu text too', () => {
+        expect(
+            declarationsOf('.dockview-base-colors').get(
+                '--dv-context-menu-color'
+            )
+        ).toContain('--dv-activegroup-visiblepanel-tab-color');
+    });
+
     const spaced = [
         '.dockview-spaced',
         '.dockview-theme-abyss-spaced',

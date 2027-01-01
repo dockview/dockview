@@ -1,35 +1,71 @@
 @use 'tokens' as dv;
 
-// ─── Context menu ─────────────────────────────────────────────────────────────
+// ─── Menu ────────────────────────────────────────────────────────────────────
+// One control for the context menus and the tab overflow list, built by
+// components/menu.ts. The list's own parts (tab rows, group headers) are in
+// titlebar/tabs.scss.
+
+// Registered so that a radius `min()` can't take, such as a bare `0`, leaves no
+// inset rather than making every length built from it invalid.
+@property --_dv-menu-item-inset {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
 
 .dv-context-menu {
+    // Rounded themes inset the rows from the menu's edge; on square ones they
+    // run edge to edge. Either way their text starts 12px in.
+    --_dv-menu-item-inset: min(4px, #{dv.ref('dropdown-border-radius')});
+    --_dv-menu-item-padding: calc(12px - var(--_dv-menu-item-inset));
+
+    box-sizing: border-box;
     min-width: 160px;
-    overflow: hidden;
+    padding-block: 4px;
+    overflow: auto;
     // Strip colour rather than the hidden-tab background, which is transparent
     // on themes with text-only tabs.
     background: #{dv.ref('context-menu-background-color')};
-    color: var(
-        --dv-context-menu-color,
-        #{dv.ref('activegroup-visiblepanel-tab-color')}
-    );
-    border: 1px solid
-        #{dv.ref('context-menu-border-color')};
+    color: #{dv.ref('context-menu-color')};
+    border: 1px solid #{dv.ref('context-menu-border-color')};
     border-radius: #{dv.ref('dropdown-border-radius')};
     box-shadow: #{dv.ref('floating-box-shadow')};
-    padding: 4px 0;
+    font-size: #{dv.ref('tabs-and-actions-container-font-size')};
+    scrollbar-width: thin;
+
+    &::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: #{dv.ref('tabs-container-scrollbar-color')};
+        border-radius: 3px;
+    }
 }
 
 .dv-context-menu-item {
-    height: 25px;
-    padding: 0 12px;
     display: flex;
     align-items: center;
+    box-sizing: border-box;
+    min-height: 28px;
+    margin: 0 var(--_dv-menu-item-inset);
+    padding: 0 var(--_dv-menu-item-padding);
+    border-radius: #{dv.ref('dropdown-border-radius')};
     cursor: pointer;
     font-size: #{dv.ref('tabs-and-actions-container-font-size')};
     white-space: nowrap;
     user-select: none;
 
-    &:hover {
+    @media (pointer: coarse) {
+        min-height: 36px;
+    }
+
+    // the active tab of the overflow list keeps its own fill
+    &:where(:not(.dv-active-tab)):hover {
         background: #{dv.ref('icon-hover-background-color')};
     }
 
@@ -46,28 +82,28 @@
     margin: 4px 0;
 }
 
-.dv-context-menu-rename {
-    padding: 8px 12px 4px;
-}
-
-.dv-context-menu-rename-input {
-    width: 100%;
+// The name of a tab group, and the search of the overflow list.
+.dv-context-menu-input {
+    display: block;
     box-sizing: border-box;
-    padding: 8px 10px;
-    border: 1px solid
-        #{dv.ref('context-menu-border-color')};
+    width: calc(100% - 16px);
+    margin: 4px 8px 8px;
+    padding: 6px 8px;
+    border: 1px solid #{dv.ref('context-menu-border-color')};
     border-radius: #{dv.ref('dropdown-border-radius')};
-    background: inherit;
-    color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+    background: transparent;
+    color: #{dv.ref('context-menu-color')};
+    font-family: inherit;
     font-size: #{dv.ref('tabs-and-actions-container-font-size')};
     outline: none;
 
     &:focus {
-        border-color: #{dv.ref('activegroup-visiblepanel-tab-color')};
+        border-color: #{dv.ref('focus-ring-color')};
     }
 
     &::placeholder {
         color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
+        opacity: 1;
     }
 }
 
@@ -96,7 +132,7 @@
     }
 
     &.dv-context-menu-color-swatch--selected {
-        outline: 2px solid #{dv.ref('activegroup-visiblepanel-tab-color')};
+        outline: 2px solid #{dv.ref('context-menu-color')};
         outline-offset: 2px;
     }
 }
