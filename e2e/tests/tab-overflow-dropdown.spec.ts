@@ -97,7 +97,34 @@ test.describe('tab overflow dropdown', () => {
                 const row = element.querySelector(
                     '.dv-context-menu-item:not(.dv-active-tab, .dv-tabs-overflow-option--focused)'
                 )!;
+                // the contrast of the row's text on what is painted behind it
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const paint = canvas.getContext('2d')!;
+                const luminance = (...colors: string[]) => {
+                    for (const color of colors) {
+                        paint.fillStyle = color;
+                        paint.fillRect(0, 0, 1, 1);
+                    }
+                    const [r, g, b] = [
+                        ...paint.getImageData(0, 0, 1, 1).data,
+                    ].map((value) => {
+                        const channel = value / 255;
+                        return channel <= 0.03928
+                            ? channel / 12.92
+                            : ((channel + 0.055) / 1.055) ** 2.4;
+                    });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const fills = [element, row].map(
+                    (target) => getComputedStyle(target).backgroundColor
+                );
+                const behind = luminance(...fills);
+                const text = luminance(...fills, getComputedStyle(row).color);
                 return {
+                    contrast:
+                        (Math.max(behind, text) + 0.05) /
+                        (Math.min(behind, text) + 0.05),
                     menu: pick(element, [
                         'background-color',
                         'border',
@@ -141,14 +168,15 @@ test.describe('tab overflow dropdown', () => {
             await expect(
                 page.locator('.dv-tabs-overflow-container')
             ).toBeVisible();
-            const list = await look();
+            const { contrast, ...list } = await look();
             await page
                 .locator('.dv-tabs-container .dv-active-tab')
                 .click({ button: 'right' });
-            const contextMenu = await look();
+            const { contrast: _, ...contextMenu } = await look();
 
             expect({ name, ...list }).toEqual({ name, ...contextMenu });
             expect(list.row.height, name).toBeGreaterThanOrEqual(28);
+            expect(contrast, name).toBeGreaterThanOrEqual(4.5);
             expect(alpha(list.menu['background-color']), name).toBe(1);
             const border = list.menu.border;
             expect(border, name).toMatch(/^1px solid /);

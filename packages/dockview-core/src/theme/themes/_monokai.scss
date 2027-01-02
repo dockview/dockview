@@ -40,6 +40,8 @@
     --dv-paneview-header-border-color: var(--dv-color-monokai-bg-light);
     --dv-scrollbar-background-color: rgba(117, 113, 94, 0.5);
     --dv-tab-inactive-hover-background-color: #35342a;
+    // The strip is too light behind the muted labels of the overflow list.
+    --dv-context-menu-background-color: #2d2c25;
     // The separator colour equals the strip here, so give the menu its own.
     --dv-context-menu-border-color: var(--dv-color-monokai-comment);
 

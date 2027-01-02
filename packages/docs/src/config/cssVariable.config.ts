@@ -30,7 +30,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-border-radius',
-            text: 'Base corner radius: groups, floating groups and peeks use it; tabs and dropdowns ⅔ of it, sashes ⅓, drop previews ¼. Default `0px`.',
+            text: 'Base corner radius: groups, floating groups and peeks use it; tabs and dropdowns ⅔ of it, sashes ⅓, drop previews ¼. Default `0px`; keep the unit, as a bare `0` breaks the sizes worked out from it.',
         },
         ],
     },
