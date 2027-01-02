@@ -1,8 +1,8 @@
 # AGENTS.md - dockview-enterprise
 
 The separately-published **enterprise** package: dockview's paid feature modules
-plus the license gate. Depends only on `dockview` (the free package) at an exact
-version and re-exports it (`export * from 'dockview'`), so it is a drop-in
+plus the license gate. Depends only on `dockview` (the free package), at the same
+version as a `^` range, and re-exports it (`export * from 'dockview'`), so it is a drop-in
 superset of the free package. Importing it self-registers its modules + the
 license check.
 
@@ -23,6 +23,8 @@ calls `registerModules(Modules)` at import (a side effect — hence
 - `PinnedTabsModule` (`pinnedTabsService.ts`)
 - `AdvancedOverflowModule` (`advancedOverflowService.ts`)
 - `KeyboardDockingModule` (`keyboardDockingService.ts`) — `dependsOn` `AdvancedDnDModule` + `LiveRegionModule` (core)
+- `LazyRenderingModule` (`lazyRenderingService.ts`) — `renderer: 'lazy'` and its
+  `lazyRendering` options
 - `LicenseModule` (`licenseService.ts`) — the license gate; renders a corner
   watermark unless a valid key is set. Supported by
   `LicenseManager` (`licenseRegistry.ts`), the pure verifier
@@ -52,8 +54,9 @@ calls `registerModules(Modules)` at import (a side effect — hence
 
 ## Build / Test
 
-- `build` - `tsc` declarations only (`emitDeclarationOnly`; no CSS, styles live
-  in core). The runtime JS ships as the rolldown bundles.
+- `build` - `tsc` declarations (`emitDeclarationOnly`), then `build:css`, which
+  copies the CSS from `dockview-core` (the styles live there). The runtime JS
+  ships as the rolldown bundles.
 - `build:bundle` - rolldown; externalizes `dockview`. Emits the CJS/ESM package
   entries (`dist/package`) and UMD bundle, and stamps the build date into
   `releaseDate.ts` (replacing the `__DOCKVIEW_RELEASE_DATE__` token) for
@@ -65,5 +68,5 @@ calls `registerModules(Modules)` at import (a side effect — hence
 
 ## Dependencies
 
-- Depends on: `dockview` (exact version). Build chain: `dockview-core` ->
+- Depends on: `dockview`. Build chain: `dockview-core` ->
   `dockview` -> `dockview-enterprise`.

@@ -20,7 +20,8 @@ See per-package `AGENTS.md` files under `packages/` for package-specific guidanc
 
 ### Build
 
--   `yarn build` - Build all publishable packages via NX (dockview-core, dockview, dockview-vue, dockview-react, dockview-angular)
+-   `yarn build` - Build all publishable packages via NX (dockview-core, dockview, dockview-enterprise, dockview-vue, dockview-react, dockview-angular)
+-   `yarn build:bundle` - Build the JS bundles of the same packages
 -   `yarn clean` - Clean all packages
 -   `npx nx run <package>:<script>` - Run a specific script for a single package (e.g. `npx nx run dockview-core:build`)
 
@@ -31,11 +32,13 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     dockview-core → dockview → dockview-react
     dockview-core → dockview → dockview-vue
     dockview-core → dockview → dockview-angular
+    dockview-core → dockview → dockview-enterprise
 
 ### CSS Flow
 
--   `dockview-core` compiles SCSS to CSS via Gulp (`gulp sass`)
+-   `dockview-core` compiles SCSS to CSS with `sass-embedded` (`scripts/build-css.js`)
 -   All other packages copy CSS from `dockview-core` using `scripts/copy-css.js`
+    (`scripts/copy-css.cjs` in `dockview-vue`)
 
 ### Testing
 
@@ -55,6 +58,12 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 > indent, single quotes, 80 columns). Running `npx prettier` reformats files
 > to a different style, so always format through `yarn format` or
 > `npx nx run <package>:format`.
+
+### Generated Files
+
+-   `yarn gen` - Regenerate `__generated__/`, the lists of what the packages
+    export. Run it after adding, renaming or removing an export and commit the
+    result: CI's `gen` check fails when the files are out of date
 
 ### Documentation
 
@@ -80,6 +89,7 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   **packages/dockview-react** - Canonical React bindings package — what docs, READMEs, and examples point users at (`npm install dockview-react`). Holds the actual React source and depends on `dockview`.
 -   **packages/dockview-vue** - Vue 3 bindings and components
 -   **packages/dockview-angular** - Angular bindings and components
+-   **packages/dockview-enterprise** - Commercial package (`npm install dockview-enterprise`). Re-exports `dockview` and adds the enterprise features and the licence check.
 -   **packages/dockview-tauri-demo** - Private Tauri desktop shell hosting dockview. A testbed for host-environment behaviour (popouts in a native webview, native window isolation, cross-process layout sync); not published, and not built by CI.
 -   **packages/docs** - Documentation website (Docusaurus v3)
 
@@ -115,8 +125,8 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   **NX** for monorepo orchestration (package-based, `useInferencePlugins: false`)
 -   **Yarn v1** for package management and workspaces
 -   **TypeScript** (`tsc`) for the `.d.ts` declarations; rolldown builds the JS bundles
--   **Gulp** for SCSS processing (dockview-core only)
--   **Rollup** for UMD bundles (dockview-core, dockview, dockview-react)
+-   **sass-embedded** for SCSS processing (dockview-core only)
+-   **rolldown** for the package and UMD bundles (dockview-core, dockview, dockview-react, dockview-enterprise)
 -   **Vite** for Vue package builds
 -   **ng-packagr** for Angular Package Format builds
 
@@ -156,7 +166,7 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
     patch.
 -   Biome handles both linting and formatting; its configuration lives in the
     root `biome.json` and extends the recommended rules
--   Linting targets source files in packages/\*/src/\*\* (excludes tests, docs, node_modules)
+-   Linting targets packages/\*/src/\*\*, tests included (excludes docs, `__mocks__` and dist)
 -   Current rules focus on TypeScript best practices while allowing some flexibility
 -   **Prefer a standard design pattern to a home-grown one.** Reuse what the
     codebase has first (`Emitter`, `AsapEvent`, `Transaction`,
@@ -205,6 +215,9 @@ NX handles build ordering automatically via `dependsOn: ["^build"]`. The depende
 -   When fixing a bug, write a failing test that reproduces it first, then make it pass.
 -   Code comments describe the current state of the code, not its history. Don't reference the fix, PR, or what changed unless that context is critical to understanding the code as it stands.
 -   Keep comments brief and concise.
+-   The message of a new error starts with `dockview: `, e.g.
+    `throw new Error('dockview: group not found')`. Leave existing messages as
+    they are: tests and apps may match their text.
 -   An object that a public API method takes or returns has a named, exported
     type, not one written inline in the signature. Reuse a type that already
     has the shape before adding one.
@@ -352,8 +365,8 @@ the Linear MCP tools. Linear's native GitHub integration is the source of truth
 for status transitions; these steps make Claude's updates align with it and cover
 the in-session gaps.
 
-1.  **Starting work** — set the issue to **In Progress** (Linear `save_issue`
-    with `state: "In Progress"`) before making changes. Skip if it's already
+1.  **Starting work** — set the issue to **In Progress** (the Linear MCP
+    server's tool for updating an issue) before making changes. Skip if it's already
     In Progress / Done.
 2.  **Opening a PR — link the issue(s).** How to link depends on how many
     issues the PR resolves:
@@ -374,8 +387,7 @@ the in-session gaps.
     relies on the integration's PR-merged→Done status mapping to close it. When
     in doubt, include the magic word.
 3.  **On merge** — when a watched PR merges (the merge webhook arrives during a
-    session), set each resolved issue to **Done** (Linear `save_issue` with
-    `state: "Done"`) as a backup in case the native integration's status
+    session), set each resolved issue to **Done** (the same tool) as a backup in case the native integration's status
     mapping isn't configured. Idempotent — skip if already Done.
 
 Do not change Linear state for issues the user hasn't asked you to work on, and
