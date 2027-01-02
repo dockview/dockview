@@ -28,6 +28,9 @@
             'context-menu-background-color',
         )
     );
+    // Unset rather than declared, for that hint, but never the host's: the text
+    // colour that goes with it is reset too.
+    --dv-context-menu-background-color: initial;
     // Layout switches (set by the spaced and sheet layouts) don't reach a
     // nested dock.
     --_dv-layout-separator: initial;

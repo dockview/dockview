@@ -163,9 +163,10 @@ test.describe('tab overflow dropdown', () => {
     /**
      * The list's text and fill come from different variables of a theme, and an
      * app can change either. Its rows stay readable in every theme, and when an
-     * app gives its menus colours of its own or the system forces them.
+     * app gives its menus colours of its own, the system forces them, or the
+     * dock sits inside a theme that sets its own menu colours.
      */
-    for (const [title, style] of [
+    for (const [title, style, host = ''] of [
         ['', ''],
         [
             ' with an app\'s dark menus',
@@ -176,6 +177,8 @@ test.describe('tab overflow dropdown', () => {
             '--dv-context-menu-background-color: #ffffff; --dv-context-menu-color: #111827',
         ],
         [' in high contrast mode', ''],
+        [' inside a Slate dock', '', 'dockview-theme-slate'],
+        [' inside a Slate Dark dock', '', 'dockview-theme-slate-dark'],
     ]) {
         test(`the list is readable in every theme${title}`, async ({
             page,
@@ -184,6 +187,9 @@ test.describe('tab overflow dropdown', () => {
             if (title.includes('high contrast')) {
                 await page.emulateMedia({ forcedColors: 'active' });
             }
+            await page.evaluate((className) => {
+                document.body.className = className;
+            }, host);
             await page.addStyleTag({
                 content: `.app-menus.app-menus { ${style} }`,
             });
