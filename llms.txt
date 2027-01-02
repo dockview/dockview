@@ -30,7 +30,6 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 
 | Package | Framework | Install |
 |---|---|---|
-| dockview-core | JavaScript (core) | `npm install dockview-core` |
 | dockview | JavaScript | `npm install dockview` |
 | dockview-react | React | `npm install dockview-react` |
 | dockview-vue | Vue 3 | `npm install dockview-vue` |

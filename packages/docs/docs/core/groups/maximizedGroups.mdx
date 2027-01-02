@@ -11,6 +11,8 @@ Only groups in the main grid can be maximised. Asking for a group in an edge, a 
 
 The other groups keep their sizes while they are hidden. Resizing the dock, or calling `api.setSize` on a group, resizes them as it would without the maximise, and restoring shows them at those sizes. Saving with `toJSON()` records the layout behind the maximise along with the maximised group, and tells the hidden groups and their panels nothing.
 
+Making another group active ends the maximise. That includes adding a floating panel, unless you add it with `inactive: true`.
+
 <CodeRunner id="dockview/maximize-group" />
 
 ## Options

@@ -111,7 +111,7 @@ export class AppComponent implements OnDestroy {
             // Attach custom metadata when an internal panel/group drag starts,
             // so an external drop zone can read it via dataTransfer.
             api.onWillDragPanel((event) => {
-                if (!(event.nativeEvent instanceof DragEvent)) {
+                if (!('dataTransfer' in event.nativeEvent)) {
                     return;
                 }
                 event.nativeEvent.dataTransfer?.setData(
@@ -120,7 +120,7 @@ export class AppComponent implements OnDestroy {
                 );
             }),
             api.onWillDragGroup((event) => {
-                if (!(event.nativeEvent instanceof DragEvent)) {
+                if (!('dataTransfer' in event.nativeEvent)) {
                     return;
                 }
                 event.nativeEvent.dataTransfer?.setData(

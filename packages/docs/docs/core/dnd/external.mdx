@@ -46,12 +46,14 @@ Narrow before reading `DragEvent`-only fields like `dataTransfer`:
 
 ```ts
 api.onWillDragPanel((event) => {
-    if (!(event.nativeEvent instanceof DragEvent)) {
+    if (!('dataTransfer' in event.nativeEvent)) {
         return; // touch / pen drag, no DataTransfer
     }
     event.nativeEvent.dataTransfer?.setData('text/plain', '...');
 });
 ```
+
+Check for the property rather than using `instanceof DragEvent`, which is `false` for a drag that starts in a [popout window](/docs/core/groups/popoutGroups): each window has its own `DragEvent` class.
 
 Touch and pen drags cannot bridge to external HTML5 drop zones, so skipping them here is the intended behaviour; the drag still works inside Dockview.
 

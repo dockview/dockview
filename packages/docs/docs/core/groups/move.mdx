@@ -20,6 +20,10 @@ You can move a group through the [Group API](/docs/api/dockview/groupApi) and yo
 panel.group.api.moveTo({ group, position, index });
 ```
 
+A group can't be moved to the side of an [edge group](/docs/core/groups/edgeGroups), because an edge group can't be split. `moveTo` throws and leaves the layout unchanged. Use `position: 'center'` to move its panels into the edge group.
+
+Pass `skipSetActive: true` to leave what is active as it is. A group you merge into then goes on showing the panel it shows. If the move leaves the active group empty, the group where the panels land becomes active.
+
 ## See also
 
 - [Managing groups](/docs/core/groups/add): create, remove, and clear groups
