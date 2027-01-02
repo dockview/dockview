@@ -127,6 +127,8 @@ to the table, and a fix for a combination they leave out adds the case that
 would have caught it:
 
 - `moveMatrix.spec.ts`: each kind of move, from and to every place.
+- `moveActivationMatrix.spec.ts`: what is active after each move made with
+  `skipSetActive`.
 - `relocationEventMatrix.spec.ts`: the events each way of moving a panel
   reports.
 - `layoutChangeMatrix.spec.ts`, `viewLayoutChangeMatrix.spec.ts` and

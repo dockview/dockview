@@ -38,11 +38,17 @@ model. When writing or editing docs:
 - `static/templates/` - Auto-generated from `templates/` source directory. Do not edit manually.
 - Templates contain examples for plain TypeScript plus the supported frameworks: React, Vue, and Angular
 
+### Files for AI agents
+
+- `llms.txt` and `llms-full.txt` live at the **repository root**. `scripts/copyLlms.mjs` copies them into `static/` when the site is built or started, and the copies are ignored by git. Edit the root files.
+- `static/agents.md` (https://dockview.dev/agents.md) is written by hand, in place.
+- All three are public, so the writing style above and "Public Documentation" in the root `AGENTS.md` apply to them. The quickstart samples in `llms-full.txt` are the same code as in `docs/overview/quickstart.mdx`, apart from comments and small layout differences. Change them together, and build and run a changed sample before you commit it.
+
 ### Live Examples (`<CodeRunner>` + `templates/`)
 
 **This is where docs examples live.** A page embeds a live example with `<CodeRunner id="dockview/<id>" />`. That renders an iframe pointing at `/templates/dockview/<id>/<framework>/index.html`, generated from `templates/` by `scripts/buildTemplates.mjs`. So:
 
-- The example SOURCE for `id` lives in `templates/dockview/<id>/{react,typescript,vue,angular}/` (each a small standalone app: `react/{package.json,tsconfig.json,src/index.tsx,src/app.tsx}`, `typescript/src/index.ts`, etc.). Copy an existing complete example (e.g. `templates/dockview/tab-overflow/` or `templates/dockview/layout-history/`) as the skeleton and only change the dockview options + panel setup.
+- The example SOURCE for `id` lives in `templates/dockview/<id>/{react,typescript,vue,angular}/` (each a small standalone app: `react/{package.json,tsconfig.json,src/index.tsx,src/app.tsx}`, `typescript/src/index.ts`, etc.). Copy an existing complete example (`templates/dockview/basic/`, or `templates/dockview/layout-history/` for an enterprise feature) as the skeleton and only change the dockview options + panel setup.
 - **New examples go in `templates/`, NOT `sandboxes/`.** `sandboxes/react/dockview/<id>/` folders are NOT what `CodeRunner` renders.
 - The docs framework switcher's **"JavaScript" tab maps to the `typescript/` folder** — a `typescript/` variant is required for the default view to render. A missing framework folder 404s that tab (`buildTemplates.mjs` `continue`s past absent frameworks), so provide all four for full parity.
 

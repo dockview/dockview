@@ -12,7 +12,7 @@ Vue 3 bindings for dockview.
 
 - `build:js` - Vite build (produces ES, UMD, and CJS outputs)
 - `build:types` - Type declarations via `vue-tsc` (`tsconfig.build-types.json`)
-- `build:css` - Copies CSS from `dockview-core` (`node scripts/copy-css.js`)
+- `build:css` - Copies CSS from `dockview-core` (`node scripts/copy-css.cjs`)
 - `build` - All three above in sequence
 - `build:bundle` - No-op (`echo 'noop'`), Vite already produces all needed formats
 - `clean` - Remove `dist/`, `.build/`, `.rollup.cache/`
