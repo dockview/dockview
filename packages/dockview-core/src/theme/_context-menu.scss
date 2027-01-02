@@ -23,7 +23,7 @@
     box-sizing: border-box;
     min-width: 160px;
     padding-block: 4px;
-    overflow: auto;
+    overflow: hidden auto;
     // Strip colour rather than the hidden-tab background, which is transparent
     // on themes with text-only tabs.
     background: #{dv.ref('context-menu-background-color')};
@@ -52,6 +52,8 @@
     display: flex;
     align-items: center;
     box-sizing: border-box;
+    // inside the inset, for an item that is `width: 100%`
+    max-width: calc(100% - 2 * var(--_dv-menu-item-inset, 0px));
     min-height: 28px;
     margin: 0 var(--_dv-menu-item-inset);
     padding: 0 var(--_dv-menu-item-padding, 12px);
