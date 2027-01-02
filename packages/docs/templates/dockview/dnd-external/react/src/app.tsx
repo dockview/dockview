@@ -88,7 +88,7 @@ const DndDockview = (props: { renderVisibleOnly: boolean; theme?: string }) => {
         // Pointer (touch) drags can't bridge to external HTML5 drop
         // zones outside dockview; narrow before reading `dataTransfer`.
         const panelDragDisposable = api.onWillDragPanel((event) => {
-            if (!(event.nativeEvent instanceof DragEvent)) {
+            if (!('dataTransfer' in event.nativeEvent)) {
                 return;
             }
             const dataTransfer = event.nativeEvent.dataTransfer;
@@ -106,7 +106,7 @@ const DndDockview = (props: { renderVisibleOnly: boolean; theme?: string }) => {
         });
 
         const groupDragDisposable = api.onWillDragGroup((event) => {
-            if (!(event.nativeEvent instanceof DragEvent)) {
+            if (!('dataTransfer' in event.nativeEvent)) {
                 return;
             }
             const dataTransfer = event.nativeEvent.dataTransfer;

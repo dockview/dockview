@@ -81,17 +81,13 @@ export class AppComponent implements OnDestroy {
                 if (!this.disablePanelDrag) {
                     return;
                 }
-                if (e.nativeEvent instanceof DragEvent) {
-                    e.nativeEvent.preventDefault();
-                }
+                e.nativeEvent.preventDefault();
             }),
             api.onWillDragGroup((e) => {
                 if (!this.disableGroupDrag) {
                     return;
                 }
-                if (e.nativeEvent instanceof DragEvent) {
-                    e.nativeEvent.preventDefault();
-                }
+                e.nativeEvent.preventDefault();
             }),
             api.onWillShowOverlay((e) => {
                 if (!this.disableOverlay) {

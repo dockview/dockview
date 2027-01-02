@@ -154,7 +154,7 @@ api.addPanel({
 // Pointer (touch) drags can't bridge to external HTML5 drop
 // zones outside dockview; narrow before reading `dataTransfer`.
 api.onWillDragPanel((event) => {
-    if (!(event.nativeEvent instanceof DragEvent)) {
+    if (!('dataTransfer' in event.nativeEvent)) {
         return;
     }
     const dataTransfer = event.nativeEvent.dataTransfer;
@@ -172,7 +172,7 @@ api.onWillDragPanel((event) => {
 });
 
 api.onWillDragGroup((event) => {
-    if (!(event.nativeEvent instanceof DragEvent)) {
+    if (!('dataTransfer' in event.nativeEvent)) {
         return;
     }
     const dataTransfer = event.nativeEvent.dataTransfer;

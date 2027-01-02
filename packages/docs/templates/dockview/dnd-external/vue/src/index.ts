@@ -66,7 +66,7 @@ const App = defineComponent({
             // zones outside dockview; narrow before reading dataTransfer.
             const panelDragDisposable = api.value.onWillDragPanel(
                 (event: any) => {
-                    if (!(event.nativeEvent instanceof DragEvent)) {
+                    if (!('dataTransfer' in event.nativeEvent)) {
                         return;
                     }
                     const dataTransfer = event.nativeEvent.dataTransfer;
@@ -85,7 +85,7 @@ const App = defineComponent({
 
             const groupDragDisposable = api.value.onWillDragGroup(
                 (event: any) => {
-                    if (!(event.nativeEvent instanceof DragEvent)) {
+                    if (!('dataTransfer' in event.nativeEvent)) {
                         return;
                     }
                     const dataTransfer = event.nativeEvent.dataTransfer;
