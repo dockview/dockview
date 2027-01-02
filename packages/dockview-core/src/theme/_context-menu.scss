@@ -54,7 +54,7 @@
     box-sizing: border-box;
     min-height: 28px;
     margin: 0 var(--_dv-menu-item-inset);
-    padding: 0 var(--_dv-menu-item-padding);
+    padding: 0 var(--_dv-menu-item-padding, 12px);
     border-radius: #{dv.ref('dropdown-border-radius')};
     cursor: pointer;
     font-size: #{dv.ref('tabs-and-actions-container-font-size')};
@@ -103,8 +103,8 @@
     }
 
     &::placeholder {
-        color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
-        opacity: 1;
+        color: inherit;
+        opacity: 0.85;
     }
 }
 

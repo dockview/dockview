@@ -986,12 +986,16 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         min-width: 0;
     }
 
+    // The other rows are menu items: the menu's text on the menu's fill. This
+    // one is a piece of the strip, whose colour shows through text-only tabs, so
+    // that its text is always on the fill it was chosen for.
     .dv-active-tab {
-        background-color: #{dv.ref('activegroup-visiblepanel-tab-background-color')};
+        background:
+            linear-gradient(
+                #{dv.ref('activegroup-visiblepanel-tab-background-color')} 0 100%
+            ),
+            #{dv.ref('tabs-and-actions-container-background-color')};
         color: #{dv.ref('activegroup-visiblepanel-tab-color')};
-    }
-    .dv-inactive-tab {
-        color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
     }
 
     .dv-tabs-overflow-group-header {
@@ -1003,7 +1007,6 @@ $rail-inner: var(--dv-vertical-tab-content-side-border-radius, #{$rail-outer});
         border-radius: #{dv.ref('dropdown-border-radius')};
         font-size: 0.85em;
         font-weight: 600;
-        color: #{dv.ref('activegroup-hiddenpanel-tab-color')};
         cursor: pointer;
 
         &:hover {

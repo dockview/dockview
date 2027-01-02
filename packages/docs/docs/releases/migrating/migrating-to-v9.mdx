@@ -87,7 +87,9 @@ on `:root`, set it on the theme's class instead:
 
 - The tab overflow list is now the same menu as the context menu, so CSS for
   `.dv-context-menu` and `.dv-context-menu-item`, and the `--dv-context-menu-*`
-  variables, apply to it too.
+  variables, apply to it too. Its text was the colour of a hidden tab. If your
+  theme has tabs that are light on a dark strip, or the reverse, set
+  `--dv-context-menu-background-color` and `--dv-context-menu-color` together.
 - Menus set a font size (`--dv-tabs-and-actions-container-font-size`), so a
   custom context menu item without the `dv-context-menu-item` class no longer
   takes the page's. Items with the class are at least 28px tall, 36px on touch.

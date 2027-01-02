@@ -97,34 +97,7 @@ test.describe('tab overflow dropdown', () => {
                 const row = element.querySelector(
                     '.dv-context-menu-item:not(.dv-active-tab, .dv-tabs-overflow-option--focused)'
                 )!;
-                // the contrast of the row's text on what is painted behind it
-                const canvas = document.createElement('canvas');
-                canvas.width = canvas.height = 1;
-                const paint = canvas.getContext('2d')!;
-                const luminance = (...colors: string[]) => {
-                    for (const color of colors) {
-                        paint.fillStyle = color;
-                        paint.fillRect(0, 0, 1, 1);
-                    }
-                    const [r, g, b] = [
-                        ...paint.getImageData(0, 0, 1, 1).data,
-                    ].map((value) => {
-                        const channel = value / 255;
-                        return channel <= 0.03928
-                            ? channel / 12.92
-                            : ((channel + 0.055) / 1.055) ** 2.4;
-                    });
-                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                };
-                const fills = [element, row].map(
-                    (target) => getComputedStyle(target).backgroundColor
-                );
-                const behind = luminance(...fills);
-                const text = luminance(...fills, getComputedStyle(row).color);
                 return {
-                    contrast:
-                        (Math.max(behind, text) + 0.05) /
-                        (Math.min(behind, text) + 0.05),
                     menu: pick(element, [
                         'background-color',
                         'border',
@@ -168,15 +141,14 @@ test.describe('tab overflow dropdown', () => {
             await expect(
                 page.locator('.dv-tabs-overflow-container')
             ).toBeVisible();
-            const { contrast, ...list } = await look();
+            const list = await look();
             await page
                 .locator('.dv-tabs-container .dv-active-tab')
                 .click({ button: 'right' });
-            const { contrast: _, ...contextMenu } = await look();
+            const contextMenu = await look();
 
             expect({ name, ...list }).toEqual({ name, ...contextMenu });
             expect(list.row.height, name).toBeGreaterThanOrEqual(28);
-            expect(contrast, name).toBeGreaterThanOrEqual(4.5);
             expect(alpha(list.menu['background-color']), name).toBe(1);
             const border = list.menu.border;
             expect(border, name).toMatch(/^1px solid /);
@@ -187,6 +159,129 @@ test.describe('tab overflow dropdown', () => {
             expect(list.menu['box-shadow'], name).not.toBe('none');
         }
     });
+
+    /**
+     * The list's text and fill come from different variables of a theme, and an
+     * app can change either. Its rows stay readable in every theme, and when an
+     * app gives its menus colours of its own or the system forces them.
+     */
+    for (const [title, style] of [
+        ['', ''],
+        [
+            ' with an app\'s dark menus',
+            '--dv-context-menu-background-color: #1f2937; --dv-context-menu-color: #f9fafb',
+        ],
+        [
+            ' with an app\'s light menus',
+            '--dv-context-menu-background-color: #ffffff; --dv-context-menu-color: #111827',
+        ],
+        [' in high contrast mode', ''],
+    ]) {
+        test(`the list is readable in every theme${title}`, async ({
+            page,
+        }) => {
+            await setup(page);
+            if (title.includes('high contrast')) {
+                await page.emulateMedia({ forcedColors: 'active' });
+            }
+            await page.addStyleTag({
+                content: `.app-menus.app-menus { ${style} }`,
+            });
+            // the active tab is the last one, so it is in the list once the
+            // strip is back at its start
+            await page.evaluate(() =>
+                (window as any).__dockview.panels.at(-1).api.setActive()
+            );
+            const names: string[] = await page.evaluate(() =>
+                Object.keys((window as any).dockview).filter((key) =>
+                    /^theme[A-Z]/.test(key)
+                )
+            );
+            const tooFaint: string[] = [];
+
+            for (const name of names) {
+                await page.evaluate((key) => {
+                    const theme = (window as any).dockview[key];
+                    (window as any).__dockview.updateOptions({
+                        theme: {
+                            ...theme,
+                            className: `${theme.className} app-menus`,
+                        },
+                    });
+                }, name);
+                const list = page.locator('.dv-tabs-overflow-container');
+                await expect(async () => {
+                    await page.keyboard.press('Escape');
+                    await page
+                        .locator('.dv-tabs-container')
+                        .evaluate((strip) => strip.scrollTo({ left: 0 }));
+                    await page
+                        .locator('.dv-tabs-overflow-dropdown-default')
+                        .click();
+                    await expect(list.locator('.dv-active-tab')).toHaveCount(
+                        1,
+                        { timeout: 200 }
+                    );
+                }).toPass();
+                await page.mouse.move(1, 490); // off the rows
+                const contrasts = await list.evaluate((element) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvas.height = 1;
+                    const paint = canvas.getContext('2d')!;
+                    const luminance = (colors: string[]) => {
+                        for (const color of colors) {
+                            paint.fillStyle = color;
+                            paint.fillRect(0, 0, 1, 1);
+                        }
+                        const [r, g, b] = [
+                            ...paint.getImageData(0, 0, 1, 1).data,
+                        ].map((value) => {
+                            const channel = value / 255;
+                            return channel <= 0.03928
+                                ? channel / 12.92
+                                : ((channel + 0.055) / 1.055) ** 2.4;
+                        });
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    };
+                    const fills = (target: Element) => {
+                        const { backgroundColor, backgroundImage } =
+                            getComputedStyle(target);
+                        // a flat gradient paints its one colour over the fill
+                        const flat = /^linear-gradient\((.+\)) 0/.exec(
+                            backgroundImage
+                        );
+                        return flat
+                            ? [backgroundColor, flat[1]]
+                            : [backgroundColor];
+                    };
+                    const contrast = (selector: string) => {
+                        const row = element.querySelector(selector)!;
+                        const behind = [...fills(element), ...fills(row)];
+                        const a = luminance(behind);
+                        const b = luminance([
+                            ...behind,
+                            getComputedStyle(row).color,
+                        ]);
+                        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+                    };
+                    return {
+                        row: contrast(
+                            '.dv-inactive-tab:not(.dv-tabs-overflow-option--focused)'
+                        ),
+                        active: contrast('.dv-active-tab'),
+                    };
+                });
+                await page.keyboard.press('Escape');
+                await expect(list).toHaveCount(0);
+                for (const [row, contrast] of Object.entries(contrasts)) {
+                    if (!(contrast >= 4.5)) {
+                        tooFaint.push(`${name} ${row} ${contrast.toFixed(2)}`);
+                    }
+                }
+            }
+            expect(tooFaint).toEqual([]);
+        });
+    }
 
     test.describe('with a touch screen', () => {
         test.use({ hasTouch: true, isMobile: true });
