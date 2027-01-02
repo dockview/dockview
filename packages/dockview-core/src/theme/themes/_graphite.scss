@@ -81,6 +81,9 @@
     --dv-tab-inactive-hover-background-color: rgba(0, 0, 0, 0.05);
 
     --dv-tab-divider-color: #d1d5db;
+
+    --dv-floating-box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 @mixin dockview-theme-graphite-dark-mixin {

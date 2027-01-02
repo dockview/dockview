@@ -1340,6 +1340,26 @@ describe('ContextMenuController', () => {
         });
     });
 
+    test('the rename field is the text field of the menu control', () => {
+        const { accessor, openPopover } = makeAccessor({
+            getTabGroupChipContextMenuItems: jest
+                .fn()
+                .mockReturnValue(['rename']),
+        });
+        new ContextMenuController(accessor).showForChip(
+            fromPartial<ITabGroup>({ label: 'Build' }),
+            makeGroup(),
+            new MouseEvent('contextmenu')
+        );
+
+        const menu = openPopover.mock.calls[0][0] as HTMLElement;
+        const input = menu.querySelector<HTMLInputElement>(
+            '.dv-context-menu-rename-input'
+        )!;
+        expect(input.classList.contains('dv-context-menu-input')).toBe(true);
+        expect(input.value).toBe('Build');
+    });
+
     describe('color picker', () => {
         function makeChipAccessor(palette: TabGroupColorPalette) {
             const openPopover = jest.fn();

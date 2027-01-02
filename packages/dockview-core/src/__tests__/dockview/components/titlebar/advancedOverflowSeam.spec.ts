@@ -79,6 +79,9 @@ describe('advanced overflow seam: free fallback (no module)', () => {
 
         const body = container.querySelector('.dv-tabs-overflow-container');
         expect(body).toBeTruthy();
+        // It is the menu control, which gives it its surface and rows.
+        expect(body!.classList.contains('dv-context-menu')).toBe(true);
+        expect(body!.querySelectorAll('.dv-context-menu-item')).toHaveLength(2);
         // The module-only marker class must be absent.
         expect(body!.classList.contains('dv-tabs-overflow-advanced')).toBe(
             false

@@ -33,6 +33,36 @@ test.describe('tab context menu', () => {
         await expect(menu).toContainText('Close');
     });
 
+    test('a custom item as wide as the menu fits inside it', async ({
+        page,
+    }) => {
+        await setup(page);
+        await page.evaluate(() => {
+            const element = document.createElement('button');
+            element.className = 'dv-context-menu-item';
+            element.style.width = '100%';
+            element.textContent = 'Float this tab somewhere else';
+            (window as any).__dockview.updateOptions({
+                // a rounded theme, which insets the rows
+                theme: (window as any).dockview.themeLightSpaced,
+                getTabContextMenuItems: () => ['close', { element }],
+            });
+        });
+        await page.locator('.dv-tab').first().click({ button: 'right' });
+
+        const menu = page.locator('.dv-context-menu');
+        await expect(menu.locator('button')).toBeVisible();
+        const [rows, overflow] = await menu.evaluate((element) => [
+            [...element.querySelectorAll('.dv-context-menu-item')].map(
+                (row) => row.getBoundingClientRect().right
+            ),
+            element.scrollWidth - element.clientWidth,
+        ]);
+        expect(overflow).toBe(0);
+        expect(rows).toHaveLength(2);
+        expect(rows[1]).toBeCloseTo(rows[0], 1);
+    });
+
     test('clicking "Close" closes just that panel', async ({ page }) => {
         await setup(page);
         await page

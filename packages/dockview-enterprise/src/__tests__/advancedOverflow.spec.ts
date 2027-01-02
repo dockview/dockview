@@ -143,9 +143,13 @@ describe('OverflowListView: search scope', () => {
 
         // The full group set is rendered (switch to any tab), not just overflow.
         expect(optionRows(opened.body).sort()).toEqual(['a', 'b', 'c']);
+        // The surface and the field are core's menu control, by class name.
+        expect(opened.body!.classList.contains('dv-context-menu')).toBe(true);
         expect(
-            opened.body!.querySelector('.dv-tabs-overflow-search')
-        ).toBeTruthy();
+            opened
+                .body!.querySelector('.dv-tabs-overflow-search')!
+                .classList.contains('dv-context-menu-input')
+        ).toBe(true);
         view.dispose();
     });
 

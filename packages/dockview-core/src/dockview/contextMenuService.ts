@@ -1,5 +1,6 @@
 import { findRelativeZIndexParent, isElement } from '../dom';
 import { CompositeDisposable } from '../lifecycle';
+import { createMenu, createMenuInput, createMenuItem } from './components/menu';
 import { DockviewGroupPanel } from './dockviewGroupPanel';
 import { IDockviewPanel } from './dockviewPanel';
 import { activeLast } from './panelRemovalOrder';
@@ -59,8 +60,7 @@ function buildItem(
     action: () => void,
     disabled?: boolean
 ): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'dv-context-menu-item';
+    const el = createMenuItem();
     el.setAttribute('role', 'menuitem');
     if (disabled) {
         el.classList.add('dv-context-menu-item--disabled');
@@ -129,9 +129,7 @@ function buildRenameInput(tabGroup: ITabGroup): HTMLElement {
     const wrapper = document.createElement('div');
     wrapper.className = 'dv-context-menu-rename';
 
-    const input = document.createElement('input');
-    input.className = 'dv-context-menu-rename-input';
-    input.type = 'text';
+    const input = createMenuInput('dv-context-menu-rename-input');
     input.placeholder = 'Name This Group';
     input.value = tabGroup.label;
     input.addEventListener('input', () => {
@@ -463,8 +461,7 @@ export class ContextMenuController implements IContextMenuService {
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
         const renderers = new CompositeDisposable();
-        const menuEl = document.createElement('div');
-        menuEl.className = 'dv-context-menu';
+        const menuEl = createMenu();
         menuEl.setAttribute('role', 'menu');
 
         try {
@@ -542,8 +539,7 @@ export class ContextMenuController implements IContextMenuService {
         const popupService = this.accessor.getPopupServiceForGroup(group);
         const close = () => popupService.close();
         const renderers = new CompositeDisposable();
-        const menuEl = document.createElement('div');
-        menuEl.className = 'dv-context-menu';
+        const menuEl = createMenu();
         menuEl.setAttribute('role', 'menu');
 
         try {

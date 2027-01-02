@@ -65,6 +65,247 @@ test.describe('tab overflow dropdown', () => {
     });
 
     /**
+     * The overflow list and the context menu are one control, so each theme
+     * gives them the same look. That look has to read as a menu: rows tall
+     * enough to hit, and a fill, border and shadow that set it apart from the
+     * panel under it. (The list's rows hold tab renderers, and a theme sizes
+     * its tabs by the strip: the spaced themes give them no padding at all.)
+     */
+    test('the list and the context menu look the same in every theme', async ({
+        page,
+    }) => {
+        await setup(page);
+        const names: string[] = await page.evaluate(() =>
+            Object.keys((window as any).dockview).filter((key) =>
+                /^theme[A-Z]/.test(key)
+            )
+        );
+        expect(names.length).toBeGreaterThan(20);
+
+        const look = async () => {
+            const menu = page.locator('.dv-context-menu');
+            await expect(menu).toBeVisible();
+            await page.mouse.move(1, 490); // off the rows, so none is hovered
+            const result = await menu.evaluate((element) => {
+                const pick = (target: Element, keys: string[]) => {
+                    const style = getComputedStyle(target);
+                    return Object.fromEntries(
+                        keys.map((key) => [key, style.getPropertyValue(key)])
+                    );
+                };
+                // not the row the list marks for the keyboard
+                const row = element.querySelector(
+                    '.dv-context-menu-item:not(.dv-active-tab, .dv-tabs-overflow-option--focused)'
+                )!;
+                return {
+                    menu: pick(element, [
+                        'background-color',
+                        'border',
+                        'border-radius',
+                        'box-shadow',
+                        'font-size',
+                        'padding',
+                    ]),
+                    row: {
+                        height: row.getBoundingClientRect().height,
+                        ...pick(row, [
+                            'background-color',
+                            'border-width',
+                            'border-radius',
+                            'font-size',
+                            'margin',
+                            'padding',
+                        ]),
+                    },
+                };
+            });
+            await page.keyboard.press('Escape');
+            await expect(menu).toHaveCount(0);
+            return result;
+        };
+        // the alpha of a computed colour, in either notation
+        const alpha = (color: string): number => {
+            const match = /(?:rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(color);
+            return match ? Number(match[1]) : 1;
+        };
+
+        for (const name of names) {
+            await page.evaluate(
+                (key) =>
+                    (window as any).__dockview.updateOptions({
+                        theme: (window as any).dockview[key],
+                    }),
+                name
+            );
+            await page.locator('.dv-tabs-overflow-dropdown-default').click();
+            await expect(
+                page.locator('.dv-tabs-overflow-container')
+            ).toBeVisible();
+            const list = await look();
+            await page
+                .locator('.dv-tabs-container .dv-active-tab')
+                .click({ button: 'right' });
+            const contextMenu = await look();
+
+            expect({ name, ...list }).toEqual({ name, ...contextMenu });
+            expect(list.row.height, name).toBeGreaterThanOrEqual(28);
+            expect(alpha(list.menu['background-color']), name).toBe(1);
+            const border = list.menu.border;
+            expect(border, name).toMatch(/^1px solid /);
+            expect(
+                alpha(border.replace('1px solid ', '')),
+                name
+            ).toBeGreaterThan(0);
+            expect(list.menu['box-shadow'], name).not.toBe('none');
+        }
+    });
+
+    /**
+     * The list's text and fill come from different variables of a theme, and an
+     * app can change either. Its rows stay readable in every theme, and when an
+     * app gives its menus colours of its own, the system forces them, or the
+     * dock sits inside a theme that sets its own menu colours.
+     */
+    for (const [title, style, host = ''] of [
+        ['', ''],
+        [
+            ' with an app\'s dark menus',
+            '--dv-context-menu-background-color: #1f2937; --dv-context-menu-color: #f9fafb',
+        ],
+        [
+            ' with an app\'s light menus',
+            '--dv-context-menu-background-color: #ffffff; --dv-context-menu-color: #111827',
+        ],
+        [' in high contrast mode', ''],
+        [' inside a Slate dock', '', 'dockview-theme-slate'],
+        [' inside a Slate Dark dock', '', 'dockview-theme-slate-dark'],
+    ]) {
+        test(`the list is readable in every theme${title}`, async ({
+            page,
+        }) => {
+            await setup(page);
+            if (title.includes('high contrast')) {
+                await page.emulateMedia({ forcedColors: 'active' });
+            }
+            await page.evaluate((className) => {
+                document.body.className = className;
+            }, host);
+            await page.addStyleTag({
+                content: `.app-menus.app-menus { ${style} }`,
+            });
+            // the active tab is the last one, so it is in the list once the
+            // strip is back at its start
+            await page.evaluate(() =>
+                (window as any).__dockview.panels.at(-1).api.setActive()
+            );
+            const names: string[] = await page.evaluate(() =>
+                Object.keys((window as any).dockview).filter((key) =>
+                    /^theme[A-Z]/.test(key)
+                )
+            );
+            const tooFaint: string[] = [];
+
+            for (const name of names) {
+                await page.evaluate((key) => {
+                    const theme = (window as any).dockview[key];
+                    (window as any).__dockview.updateOptions({
+                        theme: {
+                            ...theme,
+                            className: `${theme.className} app-menus`,
+                        },
+                    });
+                }, name);
+                const list = page.locator('.dv-tabs-overflow-container');
+                await expect(async () => {
+                    await page.keyboard.press('Escape');
+                    await page
+                        .locator('.dv-tabs-container')
+                        .evaluate((strip) => strip.scrollTo({ left: 0 }));
+                    await page
+                        .locator('.dv-tabs-overflow-dropdown-default')
+                        .click();
+                    await expect(list.locator('.dv-active-tab')).toHaveCount(
+                        1,
+                        { timeout: 200 }
+                    );
+                }).toPass();
+                await page.mouse.move(1, 490); // off the rows
+                const contrasts = await list.evaluate((element) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvas.height = 1;
+                    const paint = canvas.getContext('2d')!;
+                    const luminance = (colors: string[]) => {
+                        for (const color of colors) {
+                            paint.fillStyle = color;
+                            paint.fillRect(0, 0, 1, 1);
+                        }
+                        const [r, g, b] = [
+                            ...paint.getImageData(0, 0, 1, 1).data,
+                        ].map((value) => {
+                            const channel = value / 255;
+                            return channel <= 0.03928
+                                ? channel / 12.92
+                                : ((channel + 0.055) / 1.055) ** 2.4;
+                        });
+                        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                    };
+                    const fills = (target: Element) => {
+                        const { backgroundColor, backgroundImage } =
+                            getComputedStyle(target);
+                        // a flat gradient paints its one colour over the fill
+                        const flat = /^linear-gradient\((.+\)) 0/.exec(
+                            backgroundImage
+                        );
+                        return flat
+                            ? [backgroundColor, flat[1]]
+                            : [backgroundColor];
+                    };
+                    const contrast = (selector: string) => {
+                        const row = element.querySelector(selector)!;
+                        const behind = [...fills(element), ...fills(row)];
+                        const a = luminance(behind);
+                        const b = luminance([
+                            ...behind,
+                            getComputedStyle(row).color,
+                        ]);
+                        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+                    };
+                    return {
+                        row: contrast(
+                            '.dv-inactive-tab:not(.dv-tabs-overflow-option--focused)'
+                        ),
+                        active: contrast('.dv-active-tab'),
+                    };
+                });
+                await page.keyboard.press('Escape');
+                await expect(list).toHaveCount(0);
+                for (const [row, contrast] of Object.entries(contrasts)) {
+                    if (!(contrast >= 4.5)) {
+                        tooFaint.push(`${name} ${row} ${contrast.toFixed(2)}`);
+                    }
+                }
+            }
+            expect(tooFaint).toEqual([]);
+        });
+    }
+
+    test.describe('with a touch screen', () => {
+        test.use({ hasTouch: true, isMobile: true });
+
+        test('the rows are taller', async ({ page }) => {
+            await setup(page);
+            await page.locator('.dv-tabs-overflow-dropdown-default').click();
+            const heights = await page
+                .locator('.dv-tabs-overflow-container .dv-tab')
+                .evaluateAll((rows) =>
+                    rows.map((row) => row.getBoundingClientRect().height)
+                );
+            expect(heights.length).toBeGreaterThan(0);
+            expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
+        });
+    });
+
+    /**
      * The count matches the tabs that are cut off, after anything that moves
      * tabs along the strip and not only a resize of the strip itself. Each
      * change runs at several sizes, as a stale count can be right by luck.

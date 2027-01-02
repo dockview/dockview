@@ -14,6 +14,9 @@ import { MruTracker } from './mruTracker';
 
 const SEARCH_DEBOUNCE_MS = 80;
 
+// The menu control's surface and text field (core's `components/menu.ts`).
+const MENU_CLASS = 'dv-context-menu';
+const MENU_INPUT_CLASS = 'dv-context-menu-input';
 const CONTAINER_CLASS = 'dv-tabs-overflow-container';
 const ADVANCED_CLASS = 'dv-tabs-overflow-advanced';
 const SEARCH_CLASS = 'dv-tabs-overflow-search';
@@ -116,12 +119,12 @@ export class OverflowListView extends CompositeDisposable {
 
         this._body = document.createElement('div');
         this._body.style.overflow = 'auto';
-        this._body.className = `${CONTAINER_CLASS} ${ADVANCED_CLASS}`;
+        this._body.className = `${MENU_CLASS} ${CONTAINER_CLASS} ${ADVANCED_CLASS}`;
 
         if (this._search.enabled) {
             this._input = document.createElement('input');
             this._input.type = 'text';
-            this._input.className = SEARCH_CLASS;
+            this._input.className = `${MENU_INPUT_CLASS} ${SEARCH_CLASS}`;
             this._input.placeholder = this._search.placeholder;
             this._input.setAttribute('role', 'combobox');
             this._input.setAttribute('aria-autocomplete', 'list');

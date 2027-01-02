@@ -61,6 +61,8 @@
 
     // Popups sit on a sheet, not the canvas.
     --dv-context-menu-background-color: var(--dv-color-slate-background);
+    // The selected tab's label is the accent, which would read as links here.
+    --dv-context-menu-color: var(--dv-color-slate-5);
     --dv-context-menu-border-color: var(--dv-color-slate-3);
 
     --dv-floating-titlebar-handle-color: var(--dv-color-slate-3);
@@ -134,6 +136,8 @@
     --dv-tab-inactive-hover-background-color: rgba(255, 255, 255, 0.06);
 
     --dv-context-menu-background-color: var(--dv-color-slate-background);
+    // The selected tab has the sheet's fill here too: its label marks it.
+    --dv-context-menu-color: var(--dv-color-slate-5);
     --dv-context-menu-border-color: var(--dv-color-slate-3);
 
     --dv-floating-titlebar-handle-color: var(--dv-color-slate-3);

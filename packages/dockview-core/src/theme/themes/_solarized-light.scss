@@ -42,6 +42,8 @@
     --dv-tab-inactive-hover-background-color: #e2dcc8;
     // Deeper blue for the focus ring: base blue is <3:1 on the warm tab fills.
     --dv-focus-ring-color: #1f7bbf;
+    // The tab's label colour is below 4.5:1 on the strip.
+    --dv-context-menu-color: #41545a;
     // The separator colour equals the strip here, so give the menu its own.
     --dv-context-menu-border-color: var(--dv-color-sol-base1);
 

@@ -2087,13 +2087,14 @@ const INVENTORY: Inventory = {
         pointerdown: ['popover outside pointerdown closes'],
         focusin: [FOCUS_OUT, FOCUS_OUT],
     },
+    'dockview/components/menu.ts': { input: [NOT_A_LISTENER] },
     'dockview/contextMenuService.ts': {
         click: [
             'context menu item click',
             'tab group colour swatch click',
             STOPS_PROPAGATION,
         ],
-        input: [out("typing in dockview's own field"), NOT_A_LISTENER],
+        input: [out("typing in dockview's own field")],
         keydown: [STOPS_PROPAGATION],
     },
     'dnd/backend.ts': {

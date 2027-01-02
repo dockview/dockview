@@ -30,7 +30,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-border-radius',
-            text: 'Base corner radius: groups, floating groups and peeks use it; tabs and dropdowns ⅔ of it, sashes ⅓, drop previews ¼. Default `0px`.',
+            text: 'Base corner radius: groups, floating groups and peeks use it; tabs and dropdowns ⅔ of it, sashes ⅓, drop previews ¼. Default `0px`; keep the unit, as a bare `0` breaks the sizes worked out from it.',
         },
         ],
     },
@@ -171,7 +171,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         { key: '--dv-sash-border-radius', text: 'Corner radius of the resize sashes.' },
         {
             key: '--dv-dropdown-border-radius',
-            text: 'Corner radius of the tab overflow button and list.',
+            text: 'Corner radius of the tab overflow button, and of the tab overflow list, the context menu and their rows. Give it a unit, such as `0px`.',
         },
         {
             key: '--dv-tabs-overflow-dropdown-height',
@@ -235,7 +235,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         },
         {
             key: '--dv-tab-divider-color',
-            text: 'Hairline between adjacent tabs; also between the items of the tab overflow list.',
+            text: 'Hairline between adjacent tabs.',
         },
         {
             key: '--dv-separator-border',
@@ -498,15 +498,15 @@ export const cssVariableGroups: CssVariableGroup[] = [
         title: 'Context menu',
         variables: [        {
             key: '--dv-context-menu-background-color',
-            text: 'Background of the tab context menu; defaults to the tab strip colour.',
+            text: 'Background of the tab context menu and the tab overflow list; defaults to the tab strip colour.',
         },
         {
             key: '--dv-context-menu-color',
-            text: 'Text colour of the context menu; defaults to the visible panel’s tab colour.',
+            text: 'Text colour of the context menu and the tab overflow list, except the row of the active tab, which has its tab colours; defaults to the visible panel’s tab colour.',
         },
         {
             key: '--dv-context-menu-border-color',
-            text: 'Border and separator colour of the context menu; defaults to `--dv-separator-border`.',
+            text: 'Border and separator colour of the context menu and the tab overflow list; defaults to `--dv-separator-border`, or a light tint of the text colour on the spaced themes.',
         },
         ],
     },

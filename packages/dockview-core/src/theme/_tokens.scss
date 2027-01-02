@@ -129,6 +129,7 @@ $defaults: -set(
     'context-menu-background-color',
     ref('tabs-and-actions-container-background-color')
 );
+$defaults: -set($defaults, 'context-menu-color', ref('activegroup-visiblepanel-tab-color'));
 $defaults: -set($defaults, 'context-menu-border-color', ref('separator-border'));
 
 // ── Accent ─────────────────────────────────────────────────────────────────
@@ -217,6 +218,7 @@ $color-tokens: (
     'tabs-container-scrollbar-color',
     'scrollbar-background-color',
     'context-menu-background-color',
+    'context-menu-color',
     'context-menu-border-color',
     'paneview-active-outline-color',
     'focus-ring-color',

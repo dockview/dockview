@@ -7,6 +7,11 @@
     // Layouts without lines (spaced, sheet) keep them hidden.
     --dv-separator-border: var(--_dv-layout-separator, #{dv.default('separator-border')});
     --dv-tab-divider-color: var(--_dv-layout-tab-divider, #{dv.default('tab-divider-color')});
+    // Menus keep an edge in the layouts without lines.
+    --dv-context-menu-border-color: var(
+        --_dv-layout-menu-border,
+        #{dv.ref('separator-border')}
+    );
     // The canvas and strip of a layout that paints them itself (the sheet).
     --dv-group-view-background-color: var(
         --_dv-layout-group-background,
