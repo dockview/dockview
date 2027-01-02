@@ -1,4 +1,4 @@
-# Dockview — Full Reference
+# Dockview: Full Reference
 
 > A zero dependency layout manager supporting tabs, groups, grids and splitviews for React, Vue, Angular, and JavaScript.
 
@@ -20,8 +20,8 @@ Dockview is an open-source docking layout library that lets you build IDE-like a
 - Built-in themes plus CSS custom property theming
 - Splitview, gridview, paneview, and dockview layout strategies
 - Strict CSP support and Shadow DOM compatibility
-- Accessibility: ARIA roles/labels, screen-reader announcements, keyboard navigation
-- Comprehensive programmatic API and a full event surface
+- Accessibility: ARIA roles/labels, screen-reader announcements, keyboard focus navigation
+- Programmatic API and events
 - TypeScript-first with full type definitions
 
 ## Editions
@@ -33,7 +33,7 @@ Enterprise superset.
 - **Dockview Enterprise**: commercial licence with a free 30-day trial. A drop-in superset that adds: smart guides (snapping), DnD compass, layout history (undo/redo), multi-row tabs, pinned tabs, advanced tab overflow (search and previews), auto-hide and dock-to-edge groups, lazy panel rendering (`renderer: 'lazy'`), and spatial keyboard navigation/docking.
 
 Enterprise features live in a separate `dockview-enterprise` package unlocked
-with a licence key. In JavaScript it is a drop-in replacement — install it
+with a licence key. In JavaScript it is a drop-in replacement: install it
 instead of `dockview` and import from it. In React/Vue/Angular, keep importing
 components from the framework package and add a one-line side-effect import
 (`import 'dockview-enterprise';`) at start-up. See
@@ -43,14 +43,13 @@ https://dockview.dev/docs/overview/licence for the full feature comparison.
 
 | Package | Framework | Install |
 |---|---|---|
-| dockview-core | JavaScript (core engine) | `npm install dockview-core` |
-| dockview | JavaScript (re-exports core) | `npm install dockview` |
+| dockview | JavaScript | `npm install dockview` |
 | dockview-react | React | `npm install dockview-react` |
 | dockview-vue | Vue 3 | `npm install dockview-vue` |
 | dockview-angular | Angular | `npm install dockview-angular` |
 | dockview-enterprise | All (commercial superset) | `npm install dockview-enterprise` |
 
-## Quick Start — JavaScript
+## Quick Start: JavaScript
 
 Install:
 
@@ -77,7 +76,7 @@ class MyPanel implements IContentRenderer {
     }
 
     init(params: GroupPanelPartInitParameters) {
-        this._element.textContent = params.params?.title ?? 'Panel';
+        this._element.textContent = params.title;
     }
 }
 
@@ -95,10 +94,14 @@ api.addPanel({
 });
 ```
 
+Give the container a height. Dockview fills its parent, and a parent with no
+height of its own collapses, so the layout doesn't show and no error is thrown.
+This applies to every framework.
+
 The theme can be applied via the `theme` option (a theme object) as above, or by
 adding the theme's CSS class to a parent element.
 
-## Quick Start — React
+## Quick Start: React
 
 Install:
 
@@ -138,17 +141,18 @@ export default function App() {
     };
 
     return (
-        <DockviewReact
-            className="dockview-theme-abyss"
-            style={{ width: '100%', height: '100%' }}
-            onReady={onReady}
-            components={components}
-        />
+        <div style={{ height: '100dvh' }}>
+            <DockviewReact
+                className="dockview-theme-abyss"
+                onReady={onReady}
+                components={components}
+            />
+        </div>
     );
 }
 ```
 
-## Quick Start — Vue 3
+## Quick Start: Vue 3
 
 Install:
 
@@ -166,8 +170,9 @@ import {
     type DockviewReadyEvent,
     type IDockviewPanelProps,
 } from 'dockview-vue';
-import { defineComponent, type PropType } from 'vue';
+import { defineComponent, h, type PropType } from 'vue';
 
+// This can also be a component imported from its own .vue file
 const MyPanel = defineComponent({
     name: 'MyPanel',
     props: {
@@ -176,7 +181,8 @@ const MyPanel = defineComponent({
             required: true,
         },
     },
-    template: `<div style="padding: 16px">{{ params.api.title }}</div>`,
+    setup: (props) => () =>
+        h('div', { style: 'padding: 16px' }, props.params.api.title),
 });
 
 function onReady(event: DockviewReadyEvent) {
@@ -191,16 +197,18 @@ function onReady(event: DockviewReadyEvent) {
 </script>
 
 <template>
-    <DockviewVue
-        style="width:100%;height:100%"
-        class="dockview-theme-abyss"
-        :components="{ 'my-panel': MyPanel }"
-        @ready="onReady"
-    />
+    <div style="height:100dvh">
+        <DockviewVue
+            style="width:100%;height:100%"
+            class="dockview-theme-abyss"
+            :components="{ 'my-panel': MyPanel }"
+            @ready="onReady"
+        />
+    </div>
 </template>
 ```
 
-## Quick Start — Angular
+## Quick Start: Angular
 
 Install:
 
@@ -212,35 +220,48 @@ Import the stylesheet in your `styles.css` or `angular.json`, then use the
 `dv-dockview` component:
 
 ```ts
+// don't forget the stylesheet (or add it to the "styles" array in angular.json)
 import 'dockview-angular/dist/styles/dockview.css';
-import { Component, Input, NgModule, Type } from '@angular/core';
-import { BrowserModule } from '@angular/platform-browser';
-import { DockviewAngularModule } from 'dockview-angular';
+import { Component, input } from '@angular/core';
+import {
+    DockviewAngularModule,
+    themeAbyss,
+    type DockviewPanelApi,
+    type DockviewReadyEvent,
+} from 'dockview-angular';
 
 @Component({
     selector: 'my-panel',
-    template: `<div style="padding: 16px">{{ api.title }}</div>`,
+    template: `<div style="padding: 16px">{{ api().title }}</div>`,
 })
 export class MyPanelComponent {
-    @Input() api: any;
+    readonly api = input.required<DockviewPanelApi>();
 }
 
 @Component({
     selector: 'app-root',
+    imports: [DockviewAngularModule],
     template: `
-        <dv-dockview
-            [components]="components"
-            class="dockview-theme-abyss"
-            (ready)="onReady($event)"
-        ></dv-dockview>
+        <div style="height: 100dvh">
+            <dv-dockview
+                [theme]="theme"
+                [components]="components"
+                (ready)="onReady($event)"
+            ></dv-dockview>
+        </div>
     `,
 })
 export class AppComponent {
-    components: Record<string, Type<any>> = { default: MyPanelComponent };
+    theme = themeAbyss;
+    components = { default: MyPanelComponent };
 
-    onReady(event: any) {
-        event.api.addPanel({ id: 'panel_1', component: 'default', title: 'Panel 1' });
-        event.api.addPanel({
+    onReady({ api }: DockviewReadyEvent) {
+        api.addPanel({
+            id: 'panel_1',
+            component: 'default',
+            title: 'Panel 1',
+        });
+        api.addPanel({
             id: 'panel_2',
             component: 'default',
             title: 'Panel 2',
@@ -248,13 +269,6 @@ export class AppComponent {
         });
     }
 }
-
-@NgModule({
-    declarations: [AppComponent, MyPanelComponent],
-    imports: [BrowserModule, DockviewAngularModule],
-    bootstrap: [AppComponent],
-})
-export class AppModule {}
 ```
 
 ## API Overview
@@ -263,10 +277,10 @@ export class AppModule {}
 
 Recommended factory functions (each returns the corresponding API):
 
-- `createDockview(element, options)` — docking layout with tabs, groups, and drag and drop
-- `createGridview(element, options)` — grid-based layout
-- `createSplitview(element, options)` — split-based layout
-- `createPaneview(element, options)` — accordion/pane-based layout
+- `createDockview(element, options)`: docking layout with tabs, groups, and drag and drop
+- `createGridview(element, options)`: grid-based layout
+- `createSplitview(element, options)`: split-based layout
+- `createPaneview(element, options)`: accordion/pane-based layout
 
 The underlying classes (`DockviewComponent`, `GridviewComponent`,
 `SplitviewComponent`, `PaneviewComponent`) remain available for advanced use.
@@ -279,27 +293,27 @@ The `DockviewApi` (available via the `onReady` event, or as the return value of
 `createDockview`) provides:
 
 Panels and groups:
-- `addPanel(options)` / `removePanel(panel)` — add or remove a panel
-- `addGroup(options)` / `removeGroup(group)` / `closeAllGroups()` — manage groups
-- `getPanel(id)` / `getGroup(id)` — look up by ID
-- `panels` / `groups` / `activePanel` / `activeGroup` — current state
+- `addPanel(options)` / `removePanel(panel)`: add or remove a panel
+- `addGroup(options)` / `removeGroup(group)` / `closeAllGroups()`: manage groups
+- `getPanel(id)` / `getGroup(id)`: look up by ID
+- `panels` / `groups` / `activePanel` / `activeGroup`: current state
 - `focus()` / `layout(width, height)` / `clear()`
 
 Advanced groups and windows:
-- `addFloatingGroup(item, options)` — create a floating group
-- `addPopoutGroup(item, options)` — pop a group out to a new window; `getPopouts()`
-- `addEdgeGroup(position, options)` — pin a group to a layout edge
-- `createTabGroup(options)` — create a tab group for visual organization
+- `addFloatingGroup(item, options)`: create a floating group
+- `addPopoutGroup(item, options)`: pop a group out to a new window; `getPopouts()`
+- `addEdgeGroup(position, options)`: pin a group to a layout edge
+- `createTabGroup(options)`: create a tab group for visual organization
 - `maximizeGroup(panel)` / `exitMaximizedGroup()` / `hasMaximizedGroup()`
-- `activateNext()` / `activatePrevious()` — navigate between panels (formerly `moveToNext` / `moveToPrevious`, now deprecated aliases)
-- `dndCapabilities` — which drag-and-drop backends `dndStrategy` resolved to on this device
+- `activateNext()` / `activatePrevious()`: navigate between panels (formerly `moveToNext` / `moveToPrevious`, now deprecated aliases)
+- `dndCapabilities`: which drag-and-drop backends `dndStrategy` resolved to on this device
 
 State and history:
-- `toJSON()` — serialize the layout
-- `fromJSON(data)` — deserialize/restore a layout
+- `toJSON()`: serialize the layout
+- `fromJSON(data)`: deserialize/restore a layout
 - `serializeGroup(group)` / `addGroupFromJSON(data, options)`: move one group between layouts or instances
 - `addPanelFromJSON(state, options)`: add a panel from its `toJSON()` state
-- `undo()` / `redo()` / `canUndo` / `canRedo` / `clearHistory()` — layout history
+- `undo()` / `redo()` / `canUndo` / `canRedo` / `clearHistory()`: layout history (Enterprise)
 
 Events (a selection of the full surface):
 - `onDidLayoutChange` / `onDidLayoutFromJSON`
@@ -329,8 +343,9 @@ via the `theme` option/prop):
 - `dockview-theme-graphite` / `dockview-theme-graphite-dark`: cards on a canvas with flat tabs, light and dark (`themeGraphite`, `themeGraphiteDark`)
 - `dockview-theme-dark-rounded`: dark palette with a rounded, connected active tab (`themeDarkRounded`)
 
-Most themes also ship a `-spaced` variant (e.g. `dockview-theme-abyss-spaced`,
-`dockview-theme-nord-spaced`) that adds padding/gaps between groups.
+Abyss, Light, Nord, Catppuccin Mocha, Solarized Light, GitHub Dark and GitHub
+Light also have a `-spaced` variant (e.g. `dockview-theme-abyss-spaced`) that
+adds padding and gaps between groups.
 
 Custom themes can be created using CSS custom properties (CSS variables).
 `themeBase` (`dockview-theme-base`) derives every colour, radius and padding

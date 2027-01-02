@@ -70,7 +70,7 @@ class MyPanel implements IContentRenderer {
     }
 
     init(params: GroupPanelPartInitParameters) {
-        this._element.textContent = params.params?.title ?? 'Panel';
+        this._element.textContent = params.title;
     }
 }
 
@@ -147,8 +147,9 @@ import {
     type DockviewReadyEvent,
     type IDockviewPanelProps,
 } from 'dockview-vue';
-import { defineComponent, type PropType } from 'vue';
+import { defineComponent, h, type PropType } from 'vue';
 
+// This can also be a component imported from its own .vue file
 const MyPanel = defineComponent({
     name: 'MyPanel',
     props: {
@@ -157,7 +158,8 @@ const MyPanel = defineComponent({
             required: true,
         },
     },
-    template: `<div style="padding: 16px">{{ params.api.title }}</div>`,
+    setup: (props) => () =>
+        h('div', { style: 'padding: 16px' }, props.params.api.title),
 });
 
 function onReady(event: DockviewReadyEvent) {
