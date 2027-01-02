@@ -294,15 +294,24 @@ describe('theme stylesheet', () => {
             );
         expect(edgeless.length).toBeGreaterThan(0);
         // unset, it would fall back to the hidden separator
-        const withoutEdge = [...edgeless, '.dockview-base-colors'].filter(
-            (selector) =>
-                /^$|^transparent$|separator/.test(
-                    declarationsOf(selector).get(
-                        '--dv-context-menu-border-color'
-                    ) ?? ''
-                )
+        const withoutEdge = edgeless.filter((selector) =>
+            ['--dv-context-menu-border-color', '--_dv-layout-menu-border'].some(
+                (name) =>
+                    /^$|^transparent$|separator/.test(
+                        declarationsOf(selector).get(name) ?? ''
+                    )
+            )
         );
         expect(withoutEdge).toEqual([]);
+        // The base colours part keeps that edge, and elsewhere follows the
+        // separator colour, an app's own included.
+        expect(
+            declarationsOf('.dockview-base-colors').get(
+                '--dv-context-menu-border-color'
+            )
+        ).toMatch(
+            /^var\(\s*--_dv-layout-menu-border,\s*var\(--dv-separator-border\b/
+        );
     });
 
     test('the base colours part recolours the menu text too', () => {

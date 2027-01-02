@@ -72,9 +72,9 @@ the group:
 `--dv-tab-margin-block` is removed. Use `--dv-tab-margin-outer` and
 `--dv-tab-margin-inner`.
 
-Every built-in theme now sets `--dv-tab-divider-color` and
-`--dv-scrollbar-background-color`. If you set either on `:root`, set it on the
-theme's class instead:
+Every built-in theme now sets `--dv-tab-divider-color`,
+`--dv-scrollbar-background-color` and `--dv-context-menu-color`. If you set one
+on `:root`, set it on the theme's class instead:
 
 ```diff
 - :root {
@@ -85,6 +85,9 @@ theme's class instead:
 
 ### Less common changes
 
+- The tab overflow list is now the same menu as the context menu, so CSS for
+  `.dv-context-menu` and `.dv-context-menu-item`, and the `--dv-context-menu-*`
+  variables, apply to it too.
 - `panel.isPinned` is `false` while pinned tabs are turned off, the same as
   `panel.api.isPinned`.
 - `Splitview.marginShare` is removed.

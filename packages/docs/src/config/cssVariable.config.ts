@@ -171,7 +171,7 @@ export const cssVariableGroups: CssVariableGroup[] = [
         { key: '--dv-sash-border-radius', text: 'Corner radius of the resize sashes.' },
         {
             key: '--dv-dropdown-border-radius',
-            text: 'Corner radius of the tab overflow button, and of the tab overflow list and its rows.',
+            text: 'Corner radius of the tab overflow button, and of the tab overflow list, the context menu and their rows. Give it a unit, such as `0px`.',
         },
         {
             key: '--dv-tabs-overflow-dropdown-height',

@@ -160,6 +160,22 @@ test.describe('tab overflow dropdown', () => {
         }
     });
 
+    test.describe('with a touch screen', () => {
+        test.use({ hasTouch: true, isMobile: true });
+
+        test('the rows are taller', async ({ page }) => {
+            await setup(page);
+            await page.locator('.dv-tabs-overflow-dropdown-default').click();
+            const heights = await page
+                .locator('.dv-tabs-overflow-container .dv-tab')
+                .evaluateAll((rows) =>
+                    rows.map((row) => row.getBoundingClientRect().height)
+                );
+            expect(heights.length).toBeGreaterThan(0);
+            expect(Math.min(...heights)).toBeGreaterThanOrEqual(36);
+        });
+    });
+
     /**
      * The count matches the tabs that are cut off, after anything that moves
      * tabs along the strip and not only a resize of the strip itself. Each

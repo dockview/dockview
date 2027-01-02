@@ -6,7 +6,8 @@
 // titlebar/tabs.scss.
 
 // Registered so that a radius `min()` can't take, such as a bare `0`, leaves no
-// inset rather than making every length built from it invalid.
+// inset rather than making every length built from it invalid. (A shadow root
+// ignores `@property`, so there the radius has to have a unit.)
 @property --_dv-menu-item-inset {
     syntax: '<length>';
     inherits: true;

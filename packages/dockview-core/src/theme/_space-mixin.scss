@@ -37,6 +37,7 @@
     --_dv-layout-separator: transparent;
     --_dv-layout-tab-divider: transparent;
     // Menus open over a card of their own colour, so they do need an edge.
+    --_dv-layout-menu-border: #{dv.mix(dv.ref('foreground-color'), 18%)};
     --dv-context-menu-border-color: #{dv.mix(dv.ref('foreground-color'), 18%)};
 
     // The gap and drag-and-drop settings are on the theme object.
